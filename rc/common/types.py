@@ -119,6 +119,7 @@ class Privileged:
     masks: dict[str, dict[str, np.ndarray]]       # cam -> name -> HxW bool (names include "robot")
     goal_poses: dict[str, ObjectState] = field(default_factory=dict)
     cameras: dict[str, dict[str, Any]] = field(default_factory=dict)    # cam -> {"K":3x3,"T_world_cam":4x4,"w":..,"h":..}
+    extra: dict[str, Any] = field(default_factory=dict)                 # env-specific facts, e.g. table_z
 
 
 @dataclass
