@@ -158,3 +158,28 @@ fewer episodes than GR00T or π0 for most teams. The #2 team: π0 "persistent bu
 10. **Does the policy container get the GB10's GPU (CUDA) during judging?** GHOST needs SAM 3 in the container: in
     rehearsal the cheap colour segmenter as a fallback scored 0/20 where simulator-quality masks scored 7/20.
 9. Is code and tooling written before the event allowed (the FAQ only bans private datasets and policies trained beforehand)? If yes, we say so openly; if not, we rebuild on the day.
+
+## 8. Who the organisers are, and new rehearsal repos (added 26 Nov, evening)
+
+- **Team:** Desmond Zee (Cambridge) with Lucas Lim, Wee Joe (Joe) Tan and Shashank Durgad (UCL CS).
+  - They won AI Engine's earlier hackathon (UCL AI Festival, 24 h, open-ended). Their project, Sentrix, was a
+    "police force" for autonomous agent workflows.
+  - They then won the **Intel Physical AI Challenge at Junction 2026** (Espoo, 13–15 Nov): an SO-101 arm
+    teleoperated for demos, a VLA fine-tuned in Intel Physical AI Studio, Anomalib for defects. The arm picks Duplo
+    bricks, shows them to an inspection camera and sorts them into good and defective bowls, all on an Intel Core
+    Ultra laptop through OpenVINO.
+  - Judging there: task success 25, Intel tech 25, dataset and pipeline quality 20, efficiency 20, creativity 10.
+  - Their own Junction project isn't public. Second place (Ricotta Pi) fine-tuned π0.5 on 316 demos, with one
+    policy switched by language instruction and PatchCore for defects.
+- **Research taste:**
+  - world-action models (FastWAM, FasterWAM, H3-WAM) and DICE-RL residual RL;
+  - "weight-space programming": LLM agents editing a model's weights. `shashankdurgad/wsp-robotics` asks whether an
+    LLM can repair a failing robot policy by editing its weights, with pre-registered success criteria and strict
+    train/dev/test seed splits. They value that kind of rigour.
+- **New rehearsal repos (26 Nov):**
+  - `lucasucal/rc-mock-smolvla`: fine-tuned weights `lucaslim/rc-mock-smolvla-ft`.
+  - `lucasucal/rc-mock-flux3`: wraps **LeRobot FLUX 3 Action** (`lerobot.policies.flux3`, base model
+    `black-forest-labs/flux-3-action-base`), which is in our lerobot 0.7.0. A backbone candidate: check its size,
+    licence and speed.
+  - `lucasucal/rc-mock-scripted`: a pure scripted routine whose `load()` ignores `/weights`. A scripted
+    submission works mechanically; whether the rules allow it is still question 3.

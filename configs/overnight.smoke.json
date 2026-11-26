@@ -1,0 +1,16 @@
+{
+  "name": "smoke",
+  "tasks": ["cup_lift_v0"],
+  "base_datasets": ["/Volumes/YES/rc/lerobot/lift_v2"],
+  "champion": "/Volumes/YES/rc/runs/weights/lift_v2_act",
+  "train_steps": 60,
+  "demos_per_cycle": 4,
+  "factory_workers": 2,
+  "round_episodes": 3,
+  "min_success_for_rounds": 0.0,
+  "student_perception": "gt",
+  "eval_seeds": "50-53",
+  "eval_perception": "ghost",
+  "max_cycles": 2,
+  "min_free_gb": 5
+}

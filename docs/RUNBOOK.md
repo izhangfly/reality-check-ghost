@@ -65,9 +65,16 @@ real-final checkpoint can differ from the best sim submission; whether code writ
 
 ## 21:00–03:00 — G3: flywheel overnight
 
-- `python -m rc.flywheel.round --name night --base $RC_STORE/lerobot/base_v1 --student <weights> --rounds 3 --episodes 120`
-  (student = SmolVLA; each round fine-tunes from the last). Ledger on the portal's Flywheel page.
-- π0.5 run #2 on the aggregated data when round 2 lands. Submit the best sim checkpoint by 03:00.
+- Before leaving the venue, start the unattended loop on the GB10. Copy `configs/overnight.example.json`, fill in
+  the champion (best weights at bedtime), the datasets so far and the deadline, then:
+  `nohup tools/overnight.sh configs/overnight.sat.json > /dev/null 2>&1 &` (or inside tmux).
+  Each cycle generates fresh expert demos (more for weak tasks), runs a correction round for tasks the champion
+  already solves at least 30% of the time, merges, fine-tunes a challenger, scores it on fixed held-out seeds, and
+  promotes it only if its lower bound beats the champion's. It resumes after a crash, stops at the deadline, and
+  never starts a cycle it can't finish. It also stops on `touch $RC_STORE/runs/overnight/sat/STOP` or at the disk floor.
+- Watch from a phone: portal doc `overnight-sat`, or `python -m rc.flywheel.overnight status sat` over SSH.
+- In the morning `$RC_STORE/runs/overnight/sat/champion` is the best model so far. Submit it (G3), then forecast (G4).
+- π0.5 on Modal in parallel if credits allow: queue it with `queue-job --kind train` and let a Modal worker take it.
 
 ## 03:00–08:00 — G4: forecast and choose the real-final model
 
