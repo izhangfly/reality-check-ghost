@@ -37,6 +37,35 @@ def svg(w, h, label, body):
             f'xmlns="http://www.w3.org/2000/svg">{DEFS}{body}</svg>')
 
 
+
+# ------------------------------------------------------------------ figure 0: what "the policy" is
+def fig_policy():
+    b = []
+    b.append('<rect class="zone in" x="16" y="40" width="380" height="330" rx="4"/>')
+    b.append('<text class="zt" x="30" y="30">Judged policy: one folder + our code</text>')
+    b.append('<rect class="zone out" x="470" y="40" width="340" height="330" rx="4"/>')
+    b.append('<text class="zt" x="484" y="30">Stays at home: makes the folder</text>')
+    b.append(box(36, 60, 340, 52, "Our code (rc.policy)", ["grounding, painting, batching, safety"]))
+    b.append(box(36, 124, 340, 52, "Main model weights", ["SmolVLA or pi0.5: picks the joint moves"], "box model"))
+    b.append(box(36, 188, 340, 52, "SAM 3 weights", ["finds target, destination, robot"], "box model"))
+    b.append(box(36, 252, 340, 52, "Small heads (optional)", ["phase head, residual correction"], "box model"))
+    b.append(box(36, 316, 340, 40, "config.json", []))
+    for i, (t, ls) in enumerate([("Simulator + adapter", ["true poses, masks"]),
+                                 ("Scripted expert", ["needs true poses: the judge never sends them"]),
+                                 ("Data factory + painter", ["demos and painted views"]),
+                                 ("Training + overnight loop", ["turns demos into weights"]),
+                                 ("Forecaster", ["picks which folder goes to the real arm"])]):
+        b.append(box(490, 56 + i * 62, 300, 52, t, ls, "box src"))
+    b.append(path([(470, 205), (396, 205)], "flow", "weights", 404, 197))
+    b.append(path([(16, 392), (130, 392)], "flow"))
+    b.append('<text class="lbl" x="16" y="410">request: 4 images, words, goal image, joints</text>')
+    b.append(path([(260, 392), (396, 392)], "flow"))
+    b.append('<text class="lbl" x="268" y="410">reply: joint moves</text>')
+    return svg(830, 420, "The judged policy is one folder of weights (main model, SAM 3, small heads, settings) plus our code; "
+               "the simulator, scripted expert, data factory, training, overnight loop and forecaster stay at home and "
+               "produce that folder", "".join(b))
+
+
 # ------------------------------------------------------------------ figure 1: end to end
 def fig_end_to_end():
     S, W = 40, 300            # spine column x, width
@@ -169,7 +198,7 @@ def fig_team():
 
 # ------------------------------------------------------------------ strategy table
 CHIP = {"measured": "Measured", "built": "Built", "testing": "Testing tonight", "new": "New candidate",
-        "dropped": "Dropped", "plan": "Planned"}
+        "dropped": "Parked", "plan": "Planned"}
 STRATS = [
     ("What the policy sees", [
         ("GHOST painting", "Real and simulated views look alike once painted", "measured", "7/20 painted vs 0/20 raw, same 199 demos"),
@@ -198,10 +227,12 @@ STRATS = [
         ("Reality-gap forecaster", "Pick by worst plausible score, not best sim score", "measured", "run end to end"),
         ("Separate real-arm checkpoint", "The organisers allow it", "plan", ""),
     ]),
-    ("Not doing", [
-        ("Colour-segmenter fallback", "Too inconsistent to learn from", "dropped", "0/20, 1/20 even trained on it"),
-        ("Reverse-video SAM fine-tuning", "Sim gives exact masks already", "dropped", "only for real footage"),
-        ("Instruction parsing by API model", "No internet in the judged container", "dropped", ""),
+    ("Parked: could come back on Saturday", [
+        ("Colour-segmenter fallback", "0/20 in MockCell, 1/20 even trained on it", "dropped", "back if SAM 3 cannot run and the official objects are flat-coloured"),
+        ("Reverse-video SAM fine-tuning", "Sim gives exact masks already", "dropped", "back if the tele-op set is real footage, or SAM 3 misses official objects"),
+        ("Instruction parsing by a language model", "No internet in the container", "dropped", "back as a small local model if hidden tasks use words SAM 3 cannot ground"),
+        ("Scripted find-and-move (Plan B)", "Height calibration bug in MockCell", "dropped", "back if the rules allow scripted parts"),
+        ("FLUX 3 Action backbone", "7B, gated licence", "dropped", "back if size limit, licence and GB10 speed allow"),
     ]),
 ]
 
@@ -284,6 +315,8 @@ figcaption{border-top:1px solid var(--line);padding:10px 14px;color:var(--muted)
 .box.loopbox rect{stroke:var(--loop);stroke-width:1.6;stroke-dasharray:5 3}
 .box.src rect{fill:var(--bg)}
 .box .t{fill:var(--ink);font:600 13px var(--sans)}
+.zone{fill:none;stroke-width:1.4}.zone.in{stroke:var(--out)}.zone.out{stroke:var(--line);stroke-dasharray:4 3}
+.zt{fill:var(--ink);font:600 13px var(--sans)}
 .box .s{fill:var(--muted);font:11.5px var(--sans)}
 .flow{stroke:var(--flow);stroke-width:1.6;fill:none}
 .loop{stroke:var(--loop);stroke-width:1.6;fill:none;stroke-dasharray:6 4}
@@ -321,6 +354,11 @@ def page():
 <p class="lede">How data, models and decisions move through our entry, from the official simulator to the model that runs on the real UR12e arm. Solid lines carry data forward; dashed lines are the loops that feed results back in.</p>
 <div class="key"><span><i></i>data / model flow</span><span><i class="l"></i>feedback loop</span><span><i class="m"></i>a model does this step</span><span><i class="o"></i>a result we keep</span></div>
 </header>
+
+<h2>0. What "the policy" is</h2>
+<p>"Policy" means two things. In the judge's sense it is the whole program they run: our code plus one folder of weights, answering requests offline. That program is itself a small pipeline, and every model it needs (the main model, SAM 3, small heads) ships inside the folder. In machine-learning talk, "the policy" often means just the main model that picks joint moves. Everything else in this map stays at home and exists to produce that folder.</p>
+<figure><div class="frame">{fig_policy()}</div>
+<figcaption>What decides what goes into the folder: no internet at run time, a 60-second budget per episode (SAM 3 is the slowest part), the size limit on the weights repo (still to ask), the licences of gated models (SAM 3, the PaliGemma tokenizer, FLUX 3), and the rules on scripted parts. The scripted expert can never go in: it reads true object positions from the simulator, which the judge does not send.</figcaption></figure>
 
 <h2>1. End to end</h2>
 <p>The scripted expert, reading true object poses from the simulator, makes unlimited clean demos. The painter turns every frame into the GHOST view. Training turns demos into a policy, and two loops feed results back: the best model's own mistakes come back as expert-labelled corrections, and tasks it does badly get more fresh demos.</p>
