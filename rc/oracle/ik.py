@@ -26,20 +26,38 @@ class Kinematics:
     """Geometry-free arm model. Default: the MockCell arm (UR12e DH + 2F-85 fingertip TCP).
     For rc_engine pass that engine's kinematics model and its TCP site name."""
 
-    def __init__(self, model: mujoco.MjModel | None = None, site: str = "tcp"):
+    ARM = ("shoulder_pan", "shoulder_lift", "elbow", "wrist_1", "wrist_2", "wrist_3")
+
+    def __init__(self, model: mujoco.MjModel | None = None, site: str = "tcp", joints: list[str] | None = None):
         if model is None:
             from rc.sim.scene import build_kinematics_model
             model = build_kinematics_model()
         self.m = model
         self.d = mujoco.MjData(model)
         self.site = model.site(site).id
-        self.lo = model.jnt_range[:6, 0].copy()
-        self.hi = model.jnt_range[:6, 1].copy()
+        jids = self._arm_joints(model, joints)
+        self.qadr = np.array([model.jnt_qposadr[j] for j in jids])   # a full engine model may put free-joint
+        self.dadr = np.array([model.jnt_dofadr[j] for j in jids])    # objects before the arm: never assume [:6]
+        self.lo = model.jnt_range[jids, 0].copy()
+        self.hi = model.jnt_range[jids, 1].copy()
         self._jp = np.zeros((3, model.nv))
         self._jr = np.zeros((3, model.nv))
 
+    @classmethod
+    def _arm_joints(cls, m: mujoco.MjModel, joints: list[str] | None) -> list[int]:
+        if joints:
+            return [m.joint(n).id for n in joints]
+        hinges = [j for j in range(m.njnt) if m.jnt_type[j] == mujoco.mjtJoint.mjJNT_HINGE]
+        found = []
+        for key in cls.ARM:                          # UR names, with or without a prefix / "_joint" suffix
+            hit = [j for j in hinges if key in m.joint(j).name.split("/")[-1]]
+            if len(hit) != 1:
+                return hinges[:6]
+            found.append(hit[0])
+        return found
+
     def fk(self, q) -> tuple[np.ndarray, np.ndarray]:
-        self.d.qpos[:6] = q
+        self.d.qpos[self.qadr] = q
         mujoco.mj_kinematics(self.m, self.d)
         return self.d.site_xpos[self.site].copy(), self.d.site_xmat[self.site].reshape(3, 3).copy()
 
@@ -48,7 +66,7 @@ class Kinematics:
         q = np.array(q0, dtype=float)
         m, d = self.m, self.d
         for _ in range(iters):
-            d.qpos[:6] = q
+            d.qpos[self.qadr] = q
             mujoco.mj_kinematics(m, d)
             mujoco.mj_comPos(m, d)
             p = d.site_xpos[self.site]
@@ -58,7 +76,7 @@ class Kinematics:
             if np.linalg.norm(ep) < tol and np.linalg.norm(er) < 5 * tol:
                 break
             mujoco.mj_jacSite(m, d, self._jp, self._jr, self.site)
-            J = np.vstack([self._jp[:, :6], rot_weight * self._jr[:, :6]])
+            J = np.vstack([self._jp[:, self.dadr], rot_weight * self._jr[:, self.dadr]])
             e = np.r_[ep, rot_weight * er]
             dq = J.T @ np.linalg.solve(J @ J.T + damping ** 2 * np.eye(6), e)
             q = np.clip(q + dq, self.lo, self.hi)

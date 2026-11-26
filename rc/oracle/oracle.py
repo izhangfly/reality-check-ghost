@@ -33,6 +33,7 @@ def _body(o) -> Body:
 class ScriptedOracle:
     def __init__(self, kin: Kinematics | None = None, vmax: float = 0.40):
         self.kin = kin or Kinematics()
+        self._auto_kin = kin is None          # adopt env.kinematics() on the first reset, if the env has one
         self.vmax = vmax
         self.spec: TaskSpec | None = None
         self.reset_memory()
@@ -51,6 +52,9 @@ class ScriptedOracle:
         self.notes: list[str] = []
 
     def reset(self, env: EnvAdapter, spec: TaskSpec) -> None:
+        if self._auto_kin and hasattr(env, "kinematics"):
+            self.kin = env.kinematics()
+            self._auto_kin = False
         self.spec = spec
         self.reset_memory()
 

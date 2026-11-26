@@ -79,6 +79,14 @@ class RcEngineEnv:
             dest = name(int(np.flatnonzero(m.body_mocapid == self.env.target_mocap)[0]))   # mocap id -> body
         return TaskSpec(self.task_id, fam, tgt, dest, instr)
 
+    def kinematics(self):
+        """IK/FK on the ENGINE's own arm and gripper (UR12e + 2F-140), not MockCell's 2F-85 default. The
+        scripted expert picks this up automatically (ScriptedOracle.reset)."""
+        from rc.oracle.ik import Kinematics
+        if not self._tcp_site:
+            raise RuntimeError("no gripper TCP site found in the engine model: set RC_ENGINE_TCP_SITE")
+        return Kinematics(self._model(), site=self._tcp_site)
+
     def _find_site(self, words: tuple[str, ...]) -> str | None:
         m = self._model()
         for i in range(m.nsite):

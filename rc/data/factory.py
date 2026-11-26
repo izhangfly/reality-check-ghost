@@ -102,15 +102,24 @@ def run_episode(env, oracle, task_id: str, seed: int, dr: DRConfig, dart: float 
     return {"frames": frames, "record": rec, "meta": meta, "snapshot": snap, "ok": ok}
 
 
+def make_env(env_spec: str | None, slip: float = 0.0):
+    """MockCell by default; `module:Factory` (e.g. rc.sim.rc_engine_env:RcEngineEnv) for the official engine."""
+    if not env_spec or env_spec == "rc.sim.mockcell:MockCell":
+        from rc.sim.mockcell import MockCell
+        return MockCell(width=IMG_W, height=IMG_H, slip_prob=slip)
+    mod, fn = env_spec.split(":")
+    return getattr(importlib.import_module(mod), fn)()
+
+
 def build(tasks: list[str], seeds: list[int], dr_preset: str, out: str, dart: float = 0.0, slip: float = 0.0,
-          frame_transform: FrameTransform | None = None, root: Path | None = None, verbose: bool = True) -> dict:
+          frame_transform: FrameTransform | None = None, root: Path | None = None, verbose: bool = True,
+          env_spec: str | None = None) -> dict:
     setup_env()
     from rc.flywheel.sink import LeRobotSink
     from rc.oracle.oracle import ScriptedOracle
-    from rc.sim.mockcell import MockCell
 
     root = Path(root) if root else store() / "lerobot" / out
-    env = MockCell(width=IMG_W, height=IMG_H, slip_prob=slip)
+    env = make_env(env_spec, slip)
     oracle = ScriptedOracle()
     sink = LeRobotSink(out, with_ghost=frame_transform is not None, root=root)
     snap_dir = sink.root / "snapshots"
@@ -139,14 +148,15 @@ def build(tasks: list[str], seeds: list[int], dr_preset: str, out: str, dart: fl
         if verbose:
             print(f"{task}: kept {kept}/{len(seeds)}  ({time.time() - t0:.0f}s)", flush=True)
     sink.finalize()
-    env.close()
+    if hasattr(env, "close"):
+        env.close()
     stats["root"] = str(sink.root)
     stats["wall_s"] = round(time.time() - t0, 1)
     return stats
 
 
 def build_parallel(tasks: list[str], seeds: list[int], dr_preset: str, out: str, workers: int, dart: float = 0.0,
-                   slip: float = 0.0, transform: str | None = None) -> dict:
+                   slip: float = 0.0, transform: str | None = None, env_spec: str | None = None) -> dict:
     """Shard the seeds over `workers` processes (each a normal single-process build into its own dataset),
     then aggregate into $RC_STORE/lerobot/<out> and merge the episodes_meta.jsonl / snapshot sidecars.
     Episodes are bit-identical to a serial build: every episode's RNG depends only on (task, seed)."""
@@ -175,6 +185,8 @@ def build_parallel(tasks: list[str], seeds: list[int], dr_preset: str, out: str,
                str(shard_root / f"s{i}"), "--dart", str(dart), "--slip", str(slip)]
         if transform:
             cmd += ["--transform", transform]
+        if env_spec:
+            cmd += ["--env", env_spec]
         fh = open(logs / f"factory_{out}_s{i}.log", "w")
         procs.append((i, subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT), fh))
     failed = []
@@ -228,15 +240,18 @@ def main(argv=None) -> None:
     ap.add_argument("--slip", type=float, default=0.0, help="probability of an injected grasp slip")
     ap.add_argument("--transform", default=None, help="module:function frame_transform(obs, priv) -> {cam: img}")
     ap.add_argument("--workers", type=int, default=1, help="parallel processes (seeds sharded, then aggregated)")
+    ap.add_argument("--env", default=None, help="module:Factory of an EnvAdapter (default MockCell); "
+                                                "rc.sim.rc_engine_env:RcEngineEnv for the official engine")
     ap.add_argument("--root", default=None, help="dataset root (default $RC_STORE/lerobot/<out>)")
     a = ap.parse_args(argv)
     tasks = list(TASK_IDS) if a.tasks == "all" else a.tasks.split(",")
     if a.workers > 1:
         stats = build_parallel(tasks, parse_range(a.seeds), a.dr, a.out, a.workers, dart=a.dart, slip=a.slip,
-                               transform=a.transform)
+                               transform=a.transform, env_spec=a.env)
     else:
         stats = build(tasks, parse_range(a.seeds), a.dr, a.out, dart=a.dart, slip=a.slip,
-                      frame_transform=load_transform(a.transform), root=Path(a.root) if a.root else None)
+                      frame_transform=load_transform(a.transform), root=Path(a.root) if a.root else None,
+                      env_spec=a.env)
     print(json.dumps(stats, indent=1))
 
 
