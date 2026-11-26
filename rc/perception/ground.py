@@ -599,7 +599,7 @@ class CamPropagator:
                 r = cv2.matchTemplate(search, tmpl, cv2.TM_SQDIFF, mask=np.repeat(tmask[..., None], 3, -1))
                 r = np.nan_to_num(r, nan=np.inf)
                 mn, _, loc, _ = cv2.minMaxLoc(r)
-                rms = np.sqrt(mn / (3.0 * tmask.sum()))
+                rms = np.sqrt(max(mn, 0.0) / (3.0 * tmask.sum()))   # TM_SQDIFF can dip below 0 by rounding
                 if rms < self.cfg.get("prop_follow_max_rms", 30.0):
                     return float(sx0 + loc[0] - x0), float(sy0 + loc[1] - y0)
             except cv2.error:

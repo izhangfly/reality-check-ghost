@@ -31,8 +31,16 @@ View sets: `--views ghost` (3 painted + raw wrist, the GHOST default), `--views 
 | Phase head (MLP) | seconds | small | CPU |
 | Dataset writing | ~0.16 s per frame for 7 video streams | — | serial encoding; parallel encoding of 7 streams crashed once on 6 episodes |
 
+| ACT, 60 cup-lift demos (2,807 frames), 4,000 steps | 3.5 steps/s alone, ~1.7 with SAM 3 running | — | 19 min alone; crashed at step 3,369 while SAM 3 shared the GPU (see below) |
+| SAM 3 grounding (MPS fp16) | 9–12 s per full grounding, 15 ms per tracked step | ~4.3 GB | model load 30–70 s from the SD card |
+
 So on the laptop: ACT students and phase heads freely; SmolVLA only for short runs (≤ 2,000 steps overnight);
 π0.5 never (3.6B parameters, 14.5 GB in fp32).
+
+**One GPU job at a time on the laptop.** On 26 Nov, ACT training and a SAM 3 bench ran together: swap grew to
+7.7 GB on an internal disk that was 99% full, and training died at step 3,369 with exit 120 (stdout flush
+failed). Checkpoints every 1,000 steps saved the run. Run the SAM 3 bench or SAM 3 data painting only when
+nothing is training, and keep ≥ 15 GB free on the internal disk (swap lives there, not on the SD card).
 
 ## Profiles (`--profile`)
 

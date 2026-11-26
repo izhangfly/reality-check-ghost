@@ -45,7 +45,8 @@ def make_weights(student_dir: str, checkpoint: str, out: Path) -> str:
 
 
 def flywheel_loop(name: str, base: str, student_dir: str, rounds: int, tasks: list[str], episodes: int,
-                  train_steps: int, backbone: str = "act", views_backend: str = "gt", recap: bool = False) -> list[dict]:
+                  train_steps: int, backbone: str = "act", views_backend: str = "gt", recap: bool = False,
+                  student_perception: str = "policy") -> list[dict]:
     from rc.flywheel.round import InProcessStudent
     from rc.train.train import TrainSpec, run
 
@@ -53,7 +54,7 @@ def flywheel_loop(name: str, base: str, student_dir: str, rounds: int, tasks: li
     success = {t: 0.5 for t in tasks}
     for r in range(1, rounds + 1):
         cfg = RoundConfig(name=name, round=r, tasks=tasks, alloc=guild_allocation(success, episodes), recap=recap)
-        student = InProcessStudent(student_dir)
+        student = InProcessStudent(student_dir, perception=student_perception)
         from rc.flywheel.views import GhostViewMaker
         summary = run_round(cfg, _env_factory, _oracle_factory, student,
                             lambda n: LeRobotSink(n, with_ghost=True),

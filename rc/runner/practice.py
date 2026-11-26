@@ -310,9 +310,27 @@ def env_tasks(env: Any) -> list[str]:
     return list(TASK_IDS)
 
 
-def gt_grounding_fn(env: Any) -> Callable[[dict, dict], Any]:
-    """Sim-truth grounding for in-process runs (RCPolicy.grounding_override). Measurement only."""
+def gt_grounding_fn(env: Any, mode: str = "ghost") -> Callable[[dict, dict], Any]:
+    """Sim-truth grounding for in-process runs (RCPolicy.grounding_override). Measurement only.
+
+    mode "ghost" (default): the perception pipeline's GT backend with the goal image, i.e. exactly how the
+    factory painted the training views (target, destination, robot AND the ghost), minus the mask noise.
+    mode "masks": raw simulator masks only, no ghost (what evals before 26 Nov 12:40 used: a train/test
+    mismatch for policies trained on ghost views)."""
     from rc.common.types import Grounding
+
+    if mode == "ghost" and not hasattr(env, "gt_grounding"):
+        from rc.perception.api import GhostPerception, default_cfg
+        cfg = default_cfg()
+        cfg["backend"] = "gt"
+        perc = GhostPerception(cfg)
+
+        def ghost_fn(envelope: dict, images: dict) -> Any:
+            obs = env.observe()
+            goal = (getattr(obs, "goal_images", None) or {}).get("overhead") if envelope.get("goal") else None
+            return perc.ground(images, envelope.get("instruction", obs.instruction), goal, obs.proprio,
+                               int(envelope.get("step", obs.step)), privileged=env.privileged())
+        return ghost_fn
 
     def fn(envelope: dict, images: dict) -> Any:
         if hasattr(env, "gt_grounding"):
@@ -392,6 +410,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--budget", type=float, default=BUDGET_S, help="scenario wall-clock budget per episode (s)")
     ap.add_argument("--gt-grounding", action="store_true",
                     help="in-process only: feed sim-truth masks to the policy (measures the policy, not perception)")
+    ap.add_argument("--gt-mode", default="ghost", choices=["ghost", "masks"],
+                    help="with --gt-grounding: 'ghost' paints like the training views (GT perception + goal "
+                         "image, ghost drawn); 'masks' = raw sim masks, no ghost")
     ap.add_argument("--out", default="", help="report path (default $RC_STORE/runs/practice/...)")
     a = ap.parse_args(argv)
 
@@ -406,15 +427,15 @@ def main(argv: list[str] | None = None) -> int:
         client: Any = HTTPClient(a.policy)
     else:
         pol = load_policy(a.weights)
-        pol.grounding_override = gt_grounding_fn(env) if a.gt_grounding else None
-        client = InProcessClient(pol, f"inprocess:{a.weights}" + (" +gt-grounding" if a.gt_grounding else ""))
+        pol.grounding_override = gt_grounding_fn(env, a.gt_mode) if a.gt_grounding else None
+        client = InProcessClient(pol, f"inprocess:{a.weights}" + (f" +gt-grounding:{a.gt_mode}" if a.gt_grounding else ""))
     try:
         report = run_practice(env, client, tasks, seeds, dr_from_arg(a.dr), hidden=a.hidden,
                               retry_prob=a.retry_prob, budget_s=a.budget)
     finally:
         client.close()
     report["dr"] = a.dr
-    report["gt_grounding"] = bool(a.gt_grounding)
+    report["gt_grounding"] = a.gt_mode if a.gt_grounding else False
     out = Path(a.out) if a.out else runs_dir("practice") / f"practice_{time.strftime('%Y%m%d_%H%M%S')}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2, default=str))

@@ -69,12 +69,20 @@ def guild_allocation(success: dict[str, float], total: int, floor: int = 2) -> d
 class InProcessStudent:
     """The judged policy class, called with real /act envelopes (same path as the container)."""
 
-    def __init__(self, weights_dir: str):
+    def __init__(self, weights_dir: str, perception: str = "policy"):
         import os
         os.environ["RC_WEIGHTS_DIR"] = str(weights_dir)
         from rc.policy.main import RCPolicy
         self.policy = RCPolicy()
         self.policy.load()
+        self.perception = perception        # "policy": the package's own perception; "gt": sim truth (ghost)
+
+    def attach(self, env: EnvAdapter) -> None:
+        """With perception="gt", paint the student's views from sim truth exactly like the training views
+        (rc.runner.practice.gt_grounding_fn, ghost mode), so the round measures the policy, not perception."""
+        if self.perception == "gt":
+            from rc.runner.practice import gt_grounding_fn
+            self.policy.grounding_override = gt_grounding_fn(env, "ghost")
 
     def act(self, envelope: dict) -> list[JointDelta]:
         return validate_action(self.policy.act(envelope))
@@ -192,6 +200,8 @@ def run_round(cfg: RoundConfig, env_factory: Callable[[], EnvAdapter], oracle_fa
     from rc.robust.battery import training_dr
 
     env, oracle = env_factory(), oracle_factory()
+    if hasattr(student, "attach"):
+        student.attach(env)
     views = views_factory() if views_factory else None
     rng = np.random.default_rng(cfg.round)
     logs: list[EpisodeLog] = []
@@ -269,11 +279,13 @@ def main() -> None:
     ap.add_argument("--backbone", default="act")
     ap.add_argument("--views-backend", default="gt", choices=["gt", "sam3", "color"])
     ap.add_argument("--recap", action="store_true", help="RECAP-lite quality tags (language backbones only)")
+    ap.add_argument("--student-perception", default="policy", choices=["policy", "gt"],
+                    help="gt: the student sees sim-truth ghost views (matches practice --gt-grounding)")
     a = ap.parse_args()
     from rc.flywheel.pipeline import flywheel_loop
     tasks = list(TASK_IDS) if a.tasks == "all" else a.tasks.split(",")
     flywheel_loop(a.name, a.base, a.student, a.rounds, tasks, a.episodes, a.train_steps, a.backbone,
-                  views_backend=a.views_backend, recap=a.recap)
+                  views_backend=a.views_backend, recap=a.recap, student_perception=a.student_perception)
 
 
 if __name__ == "__main__":
