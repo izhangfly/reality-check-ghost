@@ -144,6 +144,10 @@ These numbers come from the stand-in simulator and a laptop, so they test the pl
   1,500 training steps, scored 0 of 10; the same extra steps on the original demos scored 1 of 10. At
   this size that's noise. It matches the organisers' experience: one round on a weak student isn't
   enough. The loop needs a student that gets somewhere first, and more rounds than a laptop can run.
+- **More demos is what fixed the approach.** The same recipe on 199 demos instead of 60 lifts the cup in
+  7 of 20 unseen layouts, against 1 of 20 for the 60-demo model (80% intervals 23–49% vs 2–15%, no
+  overlap). On the day, the first lever is scripted-expert data volume. Correction rounds come after the
+  student reliably reaches the object.
 - **Evaluation has to see what training saw.** Our first scores fed the policy views without the ghost
   overlay it was trained on, and the first round's student used a different segmenter than the
   evaluation. Both are fixed, and the runner now paints exactly like the training data.
