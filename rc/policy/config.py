@@ -98,6 +98,8 @@ class GeomConfig:
     min_pixels: int = 60
     arrive_xy: float = 0.02
     arrive_z: float = 0.03
+    stall_steps: int = 6               # arm stopped this long within 2x arrive_xy of a waypoint = arrived
+    stall_eps: float = 0.002           #   (contact: open fingers resting on the object stop the descent)
     dwell_close: int = 12
     dwell_open: int = 6
     step_rad: float = 0.045             # per-step joint motion of the target trajectory

@@ -178,6 +178,15 @@ class GeomBackend(Backend):
         # arrival + dwell from the MEASURED pose, then advance
         tcp = self.kin.fk_pos(q_meas)
         arrived = (np.linalg.norm(tcp[:2] - pos[:2]) < g.arrive_xy and abs(tcp[2] - pos[2]) < g.arrive_z)
+        # stalled near the waypoint (contact stops the arm short of it): count it as arrived, or the
+        # baseline waits forever with the gripper open (seen in MockCell: 0/20, never closed)
+        prev = st.get("tcp_prev")
+        still = prev is not None and float(np.linalg.norm(tcp - np.asarray(prev))) < g.stall_eps
+        st["still"] = st.get("still", 0) + 1 if still else 0
+        st["tcp_prev"] = tcp.tolist()
+        if (not arrived and st["still"] >= g.stall_steps
+                and np.linalg.norm(tcp[:2] - pos[:2]) < 2 * g.arrive_xy and tcp[2] - pos[2] < 0.06):
+            arrived = True
         if st["wps"] and name != "done":
             if arrived:
                 if st["arrived"] is None:
