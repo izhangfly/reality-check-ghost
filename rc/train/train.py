@@ -43,6 +43,9 @@ class TrainSpec:
     save_freq: int = 1000
     seed: int = 1000
     use_peft: bool = False                 # LoRA for pi05 when memory is tight
+    image_keys: list[str] | None = None    # override views: exact dataset image keys (e.g. the official set's)
+    state_key: str = "observation.state"
+    action_key: str = "action"
     tags: dict = field(default_factory=dict)
 
 
@@ -57,19 +60,27 @@ def _device(pref: str) -> str:
     return "cpu"
 
 
-def select_features(ds_features: dict, views: str) -> tuple[dict, dict]:
-    """Return (input_features, output_features) as PolicyFeature dicts for the chosen view set."""
-    from lerobot.configs.types import FeatureType
+def select_features(ds_features: dict, views: str, image_keys: list[str] | None = None,
+                    state_key: str = "observation.state", action_key: str = "action") -> tuple[dict, dict]:
+    """Return (input_features, output_features) as PolicyFeature dicts for the chosen view set.
+
+    `image_keys` overrides the view preset, so a dataset with different camera names (e.g. the official
+    tele-op set: observation.images.top) trains without code changes. `views="auto"` takes every image key."""
     from lerobot.utils.feature_utils import dataset_to_policy_features
 
     all_pf = dataset_to_policy_features(ds_features)
-    wanted = GHOST_VIEWS if views == "ghost" else RAW_VIEWS
-    missing = [k for k in wanted if k not in all_pf]
+    if image_keys:
+        wanted = tuple(image_keys)
+    elif views == "auto":
+        wanted = tuple(k for k in all_pf if k.startswith("observation.images."))
+    else:
+        wanted = GHOST_VIEWS if views == "ghost" else RAW_VIEWS
+    missing = [k for k in (*wanted, state_key, action_key) if k not in all_pf and k not in ds_features]
     if missing:
         raise KeyError(f"dataset lacks {missing}; available: {sorted(all_pf)}")
     inputs = {k: all_pf[k] for k in wanted}
-    inputs["observation.state"] = all_pf["observation.state"]
-    outputs = {k: v for k, v in all_pf.items() if v.type is FeatureType.ACTION and k == "action"}
+    inputs[state_key] = all_pf[state_key]
+    outputs = {action_key: all_pf[action_key]}
     return inputs, outputs
 
 
@@ -79,7 +90,7 @@ def build_config(spec: TrainSpec):
     from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 
     meta = LeRobotDatasetMetadata(spec.dataset_repo_id, root=spec.dataset_root)
-    inputs, outputs = select_features(meta.features, spec.views)
+    inputs, outputs = select_features(meta.features, spec.views, spec.image_keys, spec.state_key, spec.action_key)
     device = _device(spec.device)
 
     if spec.backbone == "act":
@@ -173,7 +184,9 @@ def main() -> None:
     ap.add_argument("--backbone", default="act", choices=["act", "smolvla", "pi05"])
     ap.add_argument("--dataset", required=True, help="local LeRobot dataset root")
     ap.add_argument("--repo-id", default="local/ghost")
-    ap.add_argument("--views", default="ghost", choices=["ghost", "raw"])
+    ap.add_argument("--views", default="ghost", choices=["ghost", "raw", "auto"])
+    ap.add_argument("--image-keys", default="", help="comma list of exact image feature keys (overrides --views)")
+    ap.add_argument("--profile", default="", help="preset from rc.train.profiles (mac-smoke, mac-act, cloud-pi05, ...)")
     ap.add_argument("--steps", type=int, default=2000)
     ap.add_argument("--batch-size", type=int, default=8)
     ap.add_argument("--chunk-size", type=int, default=30)
@@ -183,9 +196,17 @@ def main() -> None:
     ap.add_argument("--peft", action="store_true")
     ap.add_argument("--no-portal", action="store_true")
     a = ap.parse_args()
+    if a.profile:                         # preset values fill in only what the command line left at default
+        from rc.train.profiles import get as get_profile
+        prof = get_profile(a.profile)
+        for attr, key in (("backbone", "backbone"), ("steps", "steps"), ("batch_size", "batch_size"),
+                          ("chunk_size", "chunk_size"), ("peft", "use_peft")):
+            if key in prof and getattr(a, attr) == ap.get_default(attr):
+                setattr(a, attr, prof[key])
     spec = TrainSpec(backbone=a.backbone, dataset_root=a.dataset, dataset_repo_id=a.repo_id, views=a.views,
                      steps=a.steps, batch_size=a.batch_size, chunk_size=a.chunk_size, init_from=a.init_from,
-                     output_dir=a.out, device=a.device, use_peft=a.peft)
+                     output_dir=a.out, device=a.device, use_peft=a.peft,
+                     image_keys=[k for k in a.image_keys.split(",") if k] or None)
     print(json.dumps(run(spec, portal=not a.no_portal), indent=2))
 
 

@@ -40,7 +40,8 @@ def _fit(img: np.ndarray) -> np.ndarray:
 
 
 class LeRobotSink:
-    def __init__(self, name: str, with_ghost: bool = True, root: Path | None = None):
+    def __init__(self, name: str, with_ghost: bool = True, root: Path | None = None, parallel_encoding: bool = False):
+        self.parallel_encoding = parallel_encoding
         from lerobot.datasets.lerobot_dataset import LeRobotDataset
         self.root = Path(root) if root else data_dir("flywheel") / name
         if self.root.exists():
@@ -63,7 +64,7 @@ class LeRobotSink:
             row["observation.stage"] = np.asarray([fr["stage"]], dtype=np.int64)
             row["task"] = fr["task"]
             self.ds.add_frame(row)
-        self.ds.save_episode()
+        self.ds.save_episode(parallel_encoding=self.parallel_encoding)
         with self.meta_path.open("a") as f:
             f.write(json.dumps({"episode_index": self.n, **meta}) + "\n")
         self.n += 1

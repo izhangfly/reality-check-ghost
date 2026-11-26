@@ -4,7 +4,7 @@ version = "0.0.1"
 description = "GHOST: goal-highlighted observations for sim-to-real transfer (Reality Check hackathon pipeline)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-  "lerobot[smolvla,pi]==0.7.0",
+  "lerobot[dataset,smolvla,pi]==0.7.0",
   "mujoco==4.0.1",
   "transformers==5.22.2",
   "numpy>=2.0,<2.3",
