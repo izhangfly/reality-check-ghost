@@ -155,4 +155,6 @@ fewer episodes than GR00T or π0 for most teams. The #2 team: π0 "persistent bu
 6. Modal allocation (GPU type and hours)? How much Spark time per team?
 7. Is the tele-op dataset sim or real? What format (LeRobot v3?) and which cameras?
 8. Can the real-final checkpoint differ from the best sim submission?
+10. **Does the policy container get the GB10's GPU (CUDA) during judging?** GHOST needs SAM 3 in the container: in
+    rehearsal the cheap colour segmenter as a fallback scored 0/20 where simulator-quality masks scored 7/20.
 9. Is code and tooling written before the event allowed (the FAQ only bans private datasets and policies trained beforehand)? If yes, we say so openly; if not, we rebuild on the day.

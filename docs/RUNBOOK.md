@@ -41,6 +41,12 @@ real-final checkpoint can differ from the best sim submission; whether code writ
 - Factory on every public task with training DR, in parallel (bit-identical to serial):
   `python -m rc.data.factory --tasks all --seeds 0-199 --dr default --slip 0.2 --dart 0.003 --out base_v1 --workers 16 --transform rc.flywheel.views:factory_transform`
   (`RC_VIEWS_BACKEND=gt` for simulator masks with SAM 3-calibrated noise, `sam3` on a GPU worker).
+  Size `--workers` to memory: on the 16 GB laptop 4 workers got one shard killed, so use ≤ 2 there; on the GB10
+  (128 GB) start around 16 and watch memory. A crashed shard is retried once, and rerunning the same command
+  resumes from the finished shards.
+  **Paint training views with the segmenter that runs at test time** (`RC_VIEWS_BACKEND=sam3` on a GPU worker).
+  In rehearsal, a model trained on simulator-mask views scored 7/20 with those masks but 0/20 with a different
+  segmenter at test time.
   **Data volume is the first lever**: in rehearsal, 199 lift demos gave 7/20 vs 1/20 with 60. Aim for
   ≥ 200 demos per task before starting correction rounds.
 - Anyone can queue work for whichever machine has the GPU: `python -m rc.portal_client.cli queue-job --kind train
