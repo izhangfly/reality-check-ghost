@@ -148,6 +148,13 @@ These numbers come from the stand-in simulator and a laptop, so they test the pl
   7 of 20 unseen layouts, against 1 of 20 for the 60-demo model (80% intervals 23–49% vs 2–15%, no
   overlap). On the day, the first lever is scripted-expert data volume. Correction rounds come after the
   student reliably reaches the object.
+- **Painting is what makes the policy work at all.** Same 199 demos, same ACT, same training loss
+  (0.70 vs 0.71). The painted-view model lifts the cup in 7 of 20 unseen layouts, or 4 of 20 when its masks
+  carry SAM 3-sized errors. The raw-camera model manages 0 of 20, and in 9 of 10 rollouts it never even
+  reaches the cup. With every perturbation on at once (the pre-registered reality prior), the painted
+  model holds at 4 of 20. Its weak spot is camera geometry: moving the cameras or changing their field
+  of view costs the most, because painting fixes how things look, not where the camera is. So on the
+  day we randomise camera pose harder in training.
 - **Evaluation has to see what training saw.** Our first scores fed the policy views without the ghost
   overlay it was trained on, and the first round's student used a different segmenter than the
   evaluation. Both are fixed, and the runner now paints exactly like the training data.
