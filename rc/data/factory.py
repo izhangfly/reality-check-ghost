@@ -37,12 +37,16 @@ DR_PRESETS = {
                     image_noise=0.3),
     "strong": dict(light=1.0, texture=1.0, camera_pose=1.0, camera_fov=1.0, friction=1.0, table_height=1.0,
                    image_noise=1.0),
+    # "default" with camera geometry pushed past the forecaster's test range (camera_pose 1.0 = +-2 cm / +-3 deg):
+    # camera pose/FOV were the painted policy's biggest sensitivities in rehearsal (26 Nov)
+    "camera": dict(light=0.5, texture=0.5, camera_pose=1.5, camera_fov=1.0, friction=0.5, table_height=0.5,
+                   image_noise=0.3),
 }
 
 
 def make_dr(preset: str, seed: int, rng: np.random.Generator) -> DRConfig:
     kw = dict(DR_PRESETS[preset])
-    if preset in ("default", "strong"):
+    if preset in ("default", "strong", "camera"):
         kw["distractors"] = int(rng.integers(0, 3 if preset == "default" else 5))
         kw["jpeg_quality"] = int(rng.integers(70, 96)) if preset == "strong" else 90
     if preset == "strong":
@@ -168,41 +172,68 @@ def build_parallel(tasks: list[str], seeds: list[int], dr_preset: str, out: str,
     setup_env()
     final = store() / "lerobot" / out
     shard_root = store() / "lerobot" / "_shards" / out
-    for p in (final, shard_root):
-        if p.exists():
-            shutil.rmtree(p)
-    shard_root.mkdir(parents=True)
+    if final.exists():
+        shutil.rmtree(final)
+    shard_root.mkdir(parents=True, exist_ok=True)
     logs = Path(os.environ.get("RC_LOGS", str(store() / "logs")))
     logs.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    procs = []
-    for i in range(workers):
-        sh = seeds[i::workers]
-        if not sh:
-            continue
+    plan = {i: seeds[i::workers] for i in range(workers) if seeds[i::workers]}
+
+    def complete(i: int) -> bool:
+        """A shard is reusable if its last run finished (marker written by main) with the same seeds/settings."""
+        mk = shard_root / f"s{i}" / "_complete.json"
+        if not mk.exists():
+            return False
+        m = json.loads(mk.read_text())
+        return m.get("seeds") == plan[i] and m.get("tasks") == tasks and m.get("dr") == dr_preset
+
+    def launch(i: int):
+        d = shard_root / f"s{i}"
+        if d.exists():
+            shutil.rmtree(d)                       # partial shard from a crash: rebuild it
         cmd = [sys.executable, "-m", "rc.data.factory", "--tasks", ",".join(tasks), "--seeds",
-               ",".join(map(str, sh)), "--dr", dr_preset, "--out", f"{out}__s{i}", "--root",
-               str(shard_root / f"s{i}"), "--dart", str(dart), "--slip", str(slip)]
+               ",".join(map(str, plan[i])), "--dr", dr_preset, "--out", f"{out}__s{i}", "--root", str(d),
+               "--dart", str(dart), "--slip", str(slip)]
         if transform:
             cmd += ["--transform", transform]
         if env_spec:
             cmd += ["--env", env_spec]
-        fh = open(logs / f"factory_{out}_s{i}.log", "w")
-        procs.append((i, subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT), fh))
-    failed = []
-    for i, pr, fh in procs:
-        if pr.wait() != 0:
-            failed.append(i)
-        fh.close()
+        fh = open(logs / f"factory_{out}_s{i}.log", "a")
+        return subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT), fh
+
+    def run(ids: list[int], at_once: int) -> dict[int, int]:
+        codes, queue, live = {}, list(ids), []
+        while queue or live:
+            while queue and len(live) < at_once:
+                i = queue.pop(0)
+                live.append((i, *launch(i)))
+            i, pr, fh = live.pop(0)
+            codes[i] = pr.wait()
+            fh.close()
+        return codes
+
+    todo = [i for i in plan if not complete(i)]
+    reused = [i for i in plan if i not in todo]
+    codes = run(todo, workers)
+    failed = [i for i, c in codes.items() if c != 0]
+    if failed:                                     # one retry, one at a time (crashes are usually memory)
+        print(f"[factory] shards {failed} exited with {[codes[i] for i in failed]} (negative = killed by "
+              f"signal); retrying them one at a time", file=sys.stderr, flush=True)
+        codes.update(run(failed, 1))
+        failed = [i for i in failed if codes[i] != 0]
     if failed:
-        raise RuntimeError(f"factory shards {failed} failed; logs in {logs}/factory_{out}_s*.log")
+        raise RuntimeError(f"factory shards {failed} failed twice (exit {[codes[i] for i in failed]}); logs in "
+                           f"{logs}/factory_{out}_s*.log. Completed shards are kept: rerun the same command to resume.")
+    procs = [(i, None, None) for i in plan]
     shards = [shard_root / f"s{i}" for i, _, _ in procs if (shard_root / f"s{i}" / "meta" / "info.json").exists()]
     from lerobot.datasets.aggregate import aggregate_datasets
     aggregate_datasets(repo_ids=[f"local/{out}__{p.name}" for p in shards], aggr_repo_id=f"local/{out}",
                        roots=shards, aggr_root=final)
     # sidecars: episode order after aggregation = shard order, so renumber with a running offset
     (final / "snapshots").mkdir(parents=True, exist_ok=True)
-    stats = {"kept": 0, "rejected": 0, "frames": 0, "by_task": {}, "workers": len(procs)}
+    stats = {"kept": 0, "rejected": 0, "frames": 0, "by_task": {}, "workers": workers, "reused_shards": reused,
+             "built_shards": todo}
     with open(final / "episodes_meta.jsonl", "w") as out_meta:
         for p in shards:
             for line in open(p / "episodes_meta.jsonl"):
@@ -252,6 +283,9 @@ def main(argv=None) -> None:
         stats = build(tasks, parse_range(a.seeds), a.dr, a.out, dart=a.dart, slip=a.slip,
                       frame_transform=load_transform(a.transform), root=Path(a.root) if a.root else None,
                       env_spec=a.env)
+        if a.root:                                 # shard of a parallel build: mark it reusable
+            Path(a.root, "_complete.json").write_text(json.dumps(
+                {"seeds": parse_range(a.seeds), "tasks": tasks, "dr": a.dr, "kept": stats["kept"]}))
     print(json.dumps(stats, indent=1))
 
 
