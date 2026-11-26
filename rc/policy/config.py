@@ -29,7 +29,7 @@ def weights_dir() -> Path:
 
 @dataclass
 class ChunkConfig:
-    mode: str = "adaptive"              # adaptive | fixed
+    mode: str = "adaptive"              # adaptive (phase rules) | geoaac (GeoAAC from flow geometry) | fixed
     fixed_len: int = 8
     horizons: dict[str, int] = field(default_factory=lambda: {
         "transport": 16, "approach": 12, "pre_grasp": 4, "place": 4, "release": 4,
@@ -41,6 +41,8 @@ class ChunkConfig:
     blend_steps: int = 4
     blend_w0: float = 0.75              # weight of the old plan on the first overlapping step
     spread_ref: float = 0.02            # rad; sample spread above this shortens the horizon
+    geo_k_min: int = 2                  # GeoAAC Eq. 12 minimum horizon
+    geo_alpha: float = 0.3              # GeoAAC Eq. 11 motion reference scale (rad of joint path)
     # heuristic phase thresholds (proprio only)
     slow_speed: float = 0.05            # m/s TCP speed below which the arm counts as "slow"
     low_z: float = 0.20                 # m TCP height below which slow motion counts as fine work

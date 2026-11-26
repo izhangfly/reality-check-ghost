@@ -145,7 +145,14 @@ class LeRobotBackend(Backend):
             if self.flow:
                 g = torch.Generator(device="cpu").manual_seed(int(seed))
                 noise = torch.randn((1, self.chunk_size, self.max_action_dim or self.action_dim), generator=g)
-                chunk = self.policy.predict_action_chunk(obs, noise=noise.to(self.device))
+                self._last_vel = None
+                if getattr(self.cfg.chunk, "mode", "") == "geoaac":
+                    from ..geoaac import VelocityRecorder
+                    with VelocityRecorder(self.policy) as rec:
+                        chunk = self.policy.predict_action_chunk(obs, noise=noise.to(self.device))
+                    self._last_vel = rec.arrays(min(7, self.action_dim or 7))
+                else:
+                    chunk = self.policy.predict_action_chunk(obs, noise=noise.to(self.device))
             else:
                 with torch.random.fork_rng(devices=[]):
                     torch.manual_seed(int(seed))
@@ -196,6 +203,13 @@ class LeRobotBackend(Backend):
         a = self._run(obs, batch["seed"])
         targets = self._to_targets(a, batch)
         aux: dict[str, Any] = {}
+        vel = getattr(self, "_last_vel", None)
+        if vel is not None:
+            from ..geoaac import geoaac_horizon
+            c = self.cfg.chunk
+            geo = geoaac_horizon(vel[0], targets, vel[1], horizon=16, k_min=int(c.geo_k_min), alpha=float(c.geo_alpha))
+            aux["geoaac_k"] = geo["k"]
+            aux["info"] = {"geoaac": {k: geo[k] for k in ("k", "k50", "k_motion")}}
         if self.flow and self.cfg.model.two_sample:
             obs2 = self.pre(frame)
             b = self._to_targets(self._run(obs2, (int(batch["seed"]) + 1) & 0xFFFFFFFF), batch)

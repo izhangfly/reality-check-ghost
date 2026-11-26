@@ -103,6 +103,8 @@ class Chunker:
         c = self.cfg
         if c.mode == "fixed":
             h = int(c.fixed_len)
+        elif c.mode == "geoaac" and aux.get("geoaac_k") is not None and phase != "gripper_event":
+            h = int(aux["geoaac_k"])                 # GeoAAC boundary (gripper events still force short chunks)
         else:
             h = int(c.horizons.get(phase, c.horizons.get("approach", 8)))
             spread = aux.get("spread")
