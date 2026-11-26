@@ -8,7 +8,7 @@ goes to the portal (https://robo.ianzhyy.com) and a one-line board post.
 Ask the organisers (INTEL §6): final task list and hidden-task count; goal image and cameras in the real
 final; engine source access; whether scripted parts are allowed; `/weights` size limit; π0.5 tokenizer and
 SAM 3 in the base cache; does sim time pause during `/act`; Modal allocation; tele-op set format; whether the
-real-final checkpoint can differ from the best sim submission.
+real-final checkpoint can differ from the best sim submission; whether code written before the event is allowed.
 
 ## Saturday 09:30–12:00: swap in the real engine
 
