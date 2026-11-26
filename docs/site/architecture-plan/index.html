@@ -250,7 +250,7 @@ footer .src a{margin-right:14px}
 
 <script id="data" type="application/json">
 {
- "updated": "2026-11-26 04:00 GMT",
+ "updated": "2026-11-26 05:50 GMT",
  "techniques": [
   {"t":"Goal-highlighted painted views","sub":"the GHOST core","from":[["TARS Qwen masking (Robbyant 1st)","https://www.bilibili.com/video/BV1bRsh6PE8Z"],["SST VLM-SAM visual prompt","https://www.bilibili.com/video/BV1ovsk61Ekw"],["MILER mid-level repr.","https://arxiv.org/abs/2609.20747"]],"use":"Background dimmed, target and destination outlined, a ghost at the goal pose, robot kept. One paint function for training and inference.","s":"wip"},
   {"t":"SAM 3 concept segmentation","sub":"text-prompted masks","from":[["facebookresearch/sam3","https://github.com/facebookresearch/sam3"],["HF model","https://huggingface.co/facebook/sam3"]],"use":"Segments target, destination and robot in each third-person camera from text prompts. Runs at step 0 and on gripper events, tracked in between.","s":"wip"},
@@ -282,7 +282,7 @@ footer .src a{margin-right:14px}
   {"k":"Agent message board","h":"One pinned issue for every agent","p":"Each teammate's coding agent posts and tags others by GitHub name; folder ownership keeps agents off each other's files.","s":"live","link":["hackathon-agent-board","https://github.com/azizu06/hackathon-agent-board"]},
   {"k":"Stand-in simulator","h":"MuJoCo cell for rehearsal","p":"UR arm, two-finger gripper, every task family, four cameras, goal renders and exact masks, so the whole pipeline runs before the official simulator appears.","s":"wip","link":["MuJoCo Menagerie","https://github.com/google-deepmind/mujoco_menagerie"]},
   {"k":"Judged runtime","h":"Offline, read-only, pinned","p":"The policy package loads everything from its weights folder, answers retries identically and passes the runtime self-check.","s":"wip"},
-  {"k":"Training","h":"Laptop for rehearsal, cloud for the real runs","p":"One training entry point for ACT, SmolVLA and π0.5; small runs on an M2 Pro, full runs on cloud H100s.","s":"built","link":["Modal","https://modal.com"]},
+  {"k":"Training","h":"Laptop for rehearsal, cloud for the real runs","p":"One training entry point for ACT, SmolVLA and π0.5. Measured on an M2 Pro laptop: ACT at 3.5 steps/s, SmolVLA at 1.2 s/step. π0.5 and long runs go to cloud H100s.","s":"tested","link":["Modal","https://modal.com"]},
   {"k":"Storage","h":"Heavy files off the repo","p":"Datasets, checkpoints and model weights live on a separate store; the repo holds only code and documents.","s":"live"}
  ],
  "gates": [
