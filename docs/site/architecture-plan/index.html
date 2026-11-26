@@ -250,7 +250,7 @@ footer .src a{margin-right:14px}
 
 <script id="data" type="application/json">
 {
- "updated": "2026-11-26 06:30 GMT",
+ "updated": "2026-11-26 12:00 GMT",
  "techniques": [
   {
    "t": "Goal-highlighted painted views",
@@ -406,7 +406,7 @@ footer .src a{margin-right:14px}
   },
   {
    "t": "Adaptive action chunking",
-   "sub": "GeoAAC-style",
+   "sub": "GeoAAC, full method",
    "from": [
     [
      "GeoAAC",
@@ -417,7 +417,7 @@ footer .src a{margin-right:14px}
      "https://github.com/sou350121/VLA-Handbook"
     ]
    ],
-   "use": "A cheap version: chunk length set by the predicted phase and by disagreement between two seeded flow samples. Not the full denoising-geometry method.",
+   "use": "Implemented from the paper's equations (no code was released): the flow head's velocity is recorded at every denoising step, the prefix-wise geometric profile gives the execution boundary, and a motion-aware lower bound keeps chunks sensible. Verified inside a real SmolVLA checkpoint; gripper events still force short chunks.",
    "s": "tested"
   },
   {
@@ -529,8 +529,8 @@ footer .src a{margin-right:14px}
      "https://www.pi.website/blog/pistar06"
     ]
    ],
-   "use": "A good/bad token on each segment so failed attempts become usable data.",
-   "s": "planned"
+   "use": "Every training segment carries a quality tag: expert data is good; the student's own actions are good if the task stage advanced within 40 steps, otherwise bad. The policy always asks for good. The same prompt function writes training data and runs at test time.",
+   "s": "built"
   },
   {
    "t": "Policy backbones",
