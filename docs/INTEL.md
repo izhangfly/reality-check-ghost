@@ -1,0 +1,157 @@
+# Reality Check (London, 28–29 Nov 2026): what we actually know
+
+Compiled 2026-11-26. Each fact is marked **[site]** (official page), **[org-repo]** (organisers' public
+rehearsal repos, which may change before Saturday) or **[inferred]**. The official site still says
+"tracks: to be announced" and "access methods will be shared with participants", so treat everything
+marked [org-repo] as a strong preview, not the rules.
+
+## 1. Format and timeline [site]
+
+| When | What |
+|---|---|
+| Thu 26 Nov 17:30–21:00 | Kick-off drinks at Wayve (York Way). Organisers present, so ask the questions in section 7 there |
+| Sat 09:30–12:00 | Kick-off, challenge and evaluation briefing (Desmond Zee), partner demos, team matching |
+| **Sat 12:00 → Sun 12:30** | **Heads-down build: 24.5 h.** Climb the sim qualifier leaderboard |
+| Sun 13:00–15:00 | Sim evaluation, plus a qualitative judging session (in parallel) |
+| Sun 15:00–16:00 | **Sim-to-real final**: operators load each qualified team's *selected checkpoint* onto real arms |
+
+- 20 teams of 4. Scoring is objective and automated across multiple tasks on one robot. A separate
+  **bounty panel** awards side prizes for *approach and data strategy*. No slides.
+- The leaderboard has two columns, Sim and Real. Sim gets you into the final; Real decides it.
+- Rules: open-source base models are allowed. Synthetic data generated during the event is "very much yes".
+  Private datasets and policies trained before the event are not allowed. "Around 3B parameters is the
+  sweet spot". "Bring an opinion about action chunking".
+
+## 2. Sponsors → what each gives us [site]
+
+| Sponsor | Resource | How we use it |
+|---|---|---|
+| Modal | Cloud GPU training | All fine-tuning runs |
+| Dell | GB10 (DGX Spark, **arm64**, 128 GB unified memory) on site | Local eval; same box the judged runner uses |
+| Whistle Robotics | Physical arms for the final | The UR12e cell (they publish `ur-ros2-starter`) |
+| NVIDIA | Isaac Sim, Omniverse, Cosmos | Optional. The judged engine looks like MuJoCo, not Isaac (section 3) |
+| Project Sim (Kaedim) | Sim-ready, physics-tagged 3D assets | Object-variation randomisation |
+| Black Forest Labs | FLUX models | Background and texture randomisation (counts as synthetic data) |
+| Prolific | Human data curation | Optional label QA |
+| Cognition | Devin | Extra coding agent |
+| OpenAI | API models | Dev-time only: the judged container has **no network** |
+| Hugging Face, LeRobot | Model support | LeRobot 0.7.0 is baked into the judged image |
+
+## 3. The real setup (from the organisers' public rehearsal repos) [org-repo]
+
+Sources: `desmondzee/reality-check-demo` (9–10 Nov) and `lucasucal/{rc-ur12e-arm, rc-ur12e-lifts,
+rc-ur12e-cups-bc, rc-smolvla-example, reality-check-organizer-pi05-test, rc-policy-image, policy-a/b/c}`
+(10–24 Nov). Desmond Zee and Lucas Lim are the listed technical organisers.
+
+**Embodiment**: **UR12e + Robotiq 2F-140**. The Franka on the website is decoration. Joint order:
+shoulder pan, shoulder lift, elbow, wrist 1, wrist 2, wrist 3. Home pose
+`[-0.2055, -0.60, 1.15, -3.60, 1.5708, 0.0]`. On the real arm, each delta becomes an absolute command
+sent through `servoj` at 20 Hz (ROS 2 `forward_position_controller`).
+
+**Sim engine**: `rc_engine` (in a private `reality-check` monorepo), **MuJoCo-based**
+(`rc_engine.tasks.cups.CupsEnv`, `rc_engine.schema.JointDelta`, `kin/ur12e_kin.xml`). It runs as a GPU
+container on the Spark (`rc-engine`, port 8090). Practice scoring: `rc_runner.practice --engine ... --policy ... --seeds 0-19`.
+The organiser's oracle reads **privileged state** (true object and target poses) straight from the env.
+
+**Task families seen so far** (expect these or close variants, plus hidden ones):
+- `bench_lift_{can,cereal,bread,milk,bottle}_v0`: robosuite-style objects
+- `cup_lift_v0`, `cup_pick_red_v0`, `cup_place_v0`, `cup_stack_v0`, `cup_tip_v0`: red, blue and green cups
+- `task_id: "hidden"` for tasks whose name is not public, so the policy must work from the instruction
+- The website's toy demo is "move a cube into the green bin; *some grasps are configured to slip*"
+
+**Episode and control**: 20 Hz, **300 steps = 15 s** per episode. The evaluator allows up to **60 s
+of scenario wall time per repetition**, so the average budget is about 200 ms per step unless we chunk.
+
+**Observation** (`POST /act` JSON):
+- `episode_id`, `step`, `task_id`, `schema_version: 2`, `instruction` (newer), `goal` (newer: an image of the finished scene)
+- `images`: v0 had only `top` (640×480 JPEG, quality 90). Newer examples use `three_view` = **`wrist`, `left`, `right`**, plus `overhead`. Booth and side cameras exist on the cell
+- `proprio`: `joint_pos[6]`, `joint_vel[6]`, `gripper` (0 = closed, 1 = open), `ee_pos[3]` (m, base frame), `ee_quat[4]` (**wxyz**). Twenty dimensions in all
+
+**Action**:
+- `{"type":"joint_delta","values":[6 × Δq, each ≤ 0.05 rad],"gripper":0..1}`, where gripper is an absolute opening, or
+- `{"type":"action_chunk","actions":[1..16 joint_delta]}`, applied with no new observation in between. Server capability `chunking: true`
+- There is no Cartesian command. Unknown fields are rejected unless the name starts with `_`. The same `(episode_id, step)` can be re-sent and must return a valid action (memoise it)
+
+**Submission (newest, rc_runtime v8–v10)**:
+- A public code repo holding `manifest.json` `{"contract":"v0","entry_point":"pkg.module:PolicyClass","port":8080}` plus pure Python.
+  **No Dockerfile and no install step.** It runs inside the pinned image `ghcr.io/lucasucal/rc-policy:vN`
+- Weights: a **public, ungated HF model repo** linked in the dashboard, mounted read-only at `/weights`
+- Hardened run: `--network none --read-only --user 10001 --cap-drop ALL`, `/scratch` tmpfs. **No internet at inference**, so no Qwen, DeepSeek or OpenAI calls
+- Image contents: torch 2.14.1 (CUDA 13), JAX 0.12.1, `lerobot[smolvla,pi,diffusion]` 0.7.0, transformers, onnxruntime, opencv, open3d, casadi, pinocchio, scipy. An offline curated HF cache `/hf-base` holds ungated base models (e.g. SmolVLM2). **The cache tool refuses gated models**
+- Memory: 16 GB container default, 100 GB documented cap for big policies. Sim and policy share the Spark's 128 GB
+
+**Base models the organisers rehearsed**: SmolVLA (`lerobot/smolvla_base`, 450M, Apache-2.0, works offline),
+**π0.5** (`lerobot/pi05_base`, 3.6B params, 14.5 GB fp32. "~3B" on the site almost certainly means this),
+ACT, an MLP, and frozen CLIP plus an MLP head. The π0.5 snag: its tokenizer `google/paligemma-3b-pt-224` is **gated**,
+so the organisers' π0.5 scaffold is marked "private, cannot be submitted yet". Ask whether they will provide it.
+The π0.5 base config expects 3 views at 224², 32-d padded state and action, 10 flow steps and a 50-action queue.
+
+**The organisers' own lesson** (most important line in their repos): *"Action-chunk cloning matched the
+demos open-loop and lost the grasp as soon as the arm left those states."* They added a DAgger round, and
+their best sim score (**0.95 mean** on the 5 cup tasks) came from a non-learned pipeline: segment the
+overhead image, map the target to the table with an affine fit, then follow the oracle's IK waypoints.
+
+## 4. What the winners elsewhere did
+
+**Robbyant / 蚂蚁灵波 LingBot challenge** (48 h, real arms, LingBot-VLA 2.0 for everyone), from your transcripts and slides:
+- **TARS, 1st (82.5)**:
+  - Efficient infra loop: collect → batch-merge → train → open-loop eval → scheduled real eval, with training **4.7× faster**
+  - **Qwen-VL masking**: box the first frame once (14.2 s), track on CPU after that, paint out up to 16 distractors. The *same `paint()` runs in training and inference*
+  - Re-designed the grasp affordance: held the dustpan rim instead of the handle, slips 43 → 0, and dropped all 216 official demos
+  - Gravity-sag compensation table measured with a water-bottle weight
+  - Auto-grounding labels: before/after diff "finds the target", gripper projection "verifies the target"
+- **EVA, 2nd**: RSI loop of autonomous run → auto judge (1,053 auto-labels) → DAgger takeover (24 segments) → retrain. 7 rounds, 705 episodes recycled
+- **SST, 3rd**:
+  - DeepSeek parses the instruction, then SAM3 makes the mask; background ×0.1 with a 2 px outline on the main camera, wrist camera left raw
+  - SAM3 fine-tuned from **reverse-played demo videos**: the object the gripper last held is the free label. They froze the trunk and trained class adapters
+- **Another team**: data audit with 35 rules derived from the official demos (self-collected demos passed only 52.5% against 78.5% for official), keeping 323 of 615
+- **Tongji (微达)**: adaptive chunk blending, GeoAAC-style
+- **The sim-first team underperformed** because of the sim-to-real gap and time
+
+**LeRobot Worldwide Hackathon 2025** (3,000+ people, 250 submissions): SmolVLA gave better results with
+fewer episodes than GR00T or π0 for most teams. The #2 team: π0 "persistent but failed to complete", SmolVLA about 70%.
+
+**BEHAVIOR Challenge 2025, 1st** (Larchenko, *Zarin*, Karnatak; Gleb Zarin speaks on Thursday):
+- π0.5 with correlated noise for flow matching
+- Language replaced by learned task embeddings
+- One multi-task model fine-tuned into 4 checkpoints routed by task
+- Soft inpainting: predict 30, execute 26
+- Code: `IliaLarchenko/behavior-1k-solution`. Runner-up `mli0603/openpi-comet` (also π0.5)
+
+**Relevant items from the news-radar digests**:
+- GeoAAC adaptive chunking (arXiv 2609.20776)
+- EXIMO, VLM-guided exploration for VLA fine-tuning (2608.19891)
+- RPG "Reconstruct, Practice, Go Real" (2610.02204)
+- MILER: a *semantic mid-level representation* closes the sim-to-real gap (2609.20747), which is the academic justification for masking
+- T2-z and PhysCalWorld: test-time physics-latent calibration (2610.22364, 2610.30125)
+- facebook/sam3 has been the #1 trending CV model for weeks, but it is **gated** on HF
+- "One Policy for 100 Household Tasks" (BEHAVIOR 2026, Larchenko and Zarin, 2611.14432)
+
+## 5. What this means (analysis)
+
+1. **We can make unlimited expert data and corrections in sim.** The engine exposes privileged object
+   poses, so a scripted IK oracle labels any state. Demo generation, **DAgger labels**, recovery data and
+   failure-state mining are all free and automatic, with no human in the loop. This is our version of
+   EVA's RSI flywheel, and it is cheaper.
+2. **Pure behaviour cloning on demos will fail closed-loop.** The organisers proved it on this exact cell. Every plan needs on-policy correction (DAgger) or a structured perception front-end.
+3. **For the real final, the visual gap is the main risk.** Joint-delta control on a UR12e through servoj tracks well (little sag),
+   proprio is exact, and the 2F-140 is slower and slippier in reality. MuJoCo renders do not look like real cameras.
+   That makes **masking a sim-to-real tool, not only a distractor filter**: a dimmed background plus a
+   highlighted target looks much the same in sim and on the bench.
+4. **No network at inference.** Every VLM or segmenter must ship inside `/weights` and run on the GB10
+   alongside the policy within the time budget. SAM3 and the PaliGemma tokenizer are gated, so check the licences and ask the organisers.
+5. **Latency and chunking matter.** 300 steps in ≤60 s while π0.5 runs 10 flow steps per call means
+   multi-step `action_chunk` replies are required. The best length is a real "opinion about action chunking".
+6. **We choose the checkpoint for the real final separately** ("your selected policy checkpoint"). Optimise the qualifier for sim score,
+   then choose the real-final checkpoint by **robustness under perturbation**, not by peak sim score.
+
+## 6. Open questions to resolve Thursday night or Saturday morning
+
+1. Final task list, weights, and number of hidden tasks. Will `goal` and `instruction` always be present? Which cameras in sim, and which in the real final? Do the real camera poses match sim?
+2. Do contestants get `rc_engine` source, so privileged state and the oracle are possible? Any practice-runner quota? Leaderboard submission rate limit?
+3. **Are scripted or IK components allowed inside the policy, or must a fine-tuned pretrained model produce the actions?** (This decides plan A or B)
+4. Size limit for `/weights`? Can it hold several models (VLA plus segmenter)? Will they supply the PaliGemma tokenizer or SAM3 in `/hf-base`?
+5. Does sim time pause during `/act`? In the real final, does the arm hold position while waiting for a reply?
+6. Modal allocation (GPU type and hours)? How much Spark time per team?
+7. Is the tele-op dataset sim or real? What format (LeRobot v3?) and which cameras?
+8. Can the real-final checkpoint differ from the best sim submission?
