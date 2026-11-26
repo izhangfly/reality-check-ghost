@@ -250,54 +250,500 @@ footer .src a{margin-right:14px}
 
 <script id="data" type="application/json">
 {
- "updated": "2026-11-26 05:50 GMT",
+ "updated": "2026-11-26 06:30 GMT",
  "techniques": [
-  {"t":"Goal-highlighted painted views","sub":"the GHOST core","from":[["TARS Qwen masking (Robbyant 1st)","https://www.bilibili.com/video/BV1bRsh6PE8Z"],["SST VLM-SAM visual prompt","https://www.bilibili.com/video/BV1ovsk61Ekw"],["MILER mid-level repr.","https://arxiv.org/abs/2609.20747"]],"use":"Background dimmed, target and destination outlined, a ghost at the goal pose, robot kept. One paint function for training and inference.","s":"wip"},
-  {"t":"SAM 3 concept segmentation","sub":"text-prompted masks","from":[["facebookresearch/sam3","https://github.com/facebookresearch/sam3"],["HF model","https://huggingface.co/facebook/sam3"]],"use":"Segments target, destination and robot in each third-person camera from text prompts. Runs at step 0 and on gripper events, tracked in between.","s":"wip"},
-  {"t":"Goal-image diff grounding","sub":"our addition","from":[["TARS before/after target finding","https://www.bilibili.com/video/BV1bRsh6PE8Z"]],"use":"The object that moved between the current and goal images is the target; its goal silhouette is the ghost. Works on hidden tasks with no language parsing.","s":"wip"},
-  {"t":"VLM instruction parsing (Qwen-VL / DeepSeek)","sub":"TARS and SST used one","from":[["Qwen3-VL","https://github.com/QwenLM/Qwen3-VL"],["DeepSeek","https://github.com/deepseek-ai"]],"use":"Not in the judged path: the container has no internet, so no API models. A closed-vocabulary parser feeds SAM 3 text prompts, and goal-diff covers what language misses. A small local Qwen-VL is the fallback if grounding fails.","s":"no"},
-  {"t":"Reverse-video SAM fine-tuning","sub":"SST 3rd place","from":[["SST talk","https://www.bilibili.com/video/BV1ovsk61Ekw"]],"use":"Unneeded in simulation, which gives exact masks for free. Kept for any real tele-op footage, where the last-grasped object is a free label.","s":"planned"},
-  {"t":"Segmenter-in-the-loop training","sub":"our addition","from":[["Augmentation in VLA post-training","https://arxiv.org/abs/2610.05994"]],"use":"Training views are painted by SAM 3 itself, not by perfect masks, so train and test see the same mask errors. Simulator masks calibrate the noise model.","s":"built"},
-  {"t":"Automatic correction loop (RSI / DAgger)","sub":"SimPT-style","from":[["SimPT","https://arxiv.org/abs/2610.29161"],["EVA RSI (Robbyant 2nd)","https://www.bilibili.com/video/BV1bRsh6PE8Z"],["DAgger","https://arxiv.org/abs/1011.0686"]],"use":"The student drives; the privileged expert labels every visited state; failures are recovered from the most advanced stage snapshot. Zero human labels.","s":"built"},
-  {"t":"Guided data allocation","sub":"weakest tasks first","from":[["GUILD","https://arxiv.org/abs/2611.05368"],["AdaRSI","https://arxiv.org/abs/2610.20474"]],"use":"Each round spends more episodes on the task families with the lowest student success.","s":"built"},
-  {"t":"Agent-written experts","sub":"for newly revealed tasks","from":[["RAPID","https://arxiv.org/abs/2609.30249"],["AdaRSI","https://arxiv.org/abs/2610.20474"]],"use":"Coding agents compose the scripted expert for a new task from a skill library; accepted at 90% success over 20 seeds.","s":"planned"},
-  {"t":"Demo quality audit","sub":"35-rule data check","from":[["Robbyant finalist talk","https://www.bilibili.com/video/BV1bRsh6PE8Z"]],"use":"A quality gate drops episodes with regrasp loops, stalls or early stops before training.","s":"wip"},
-  {"t":"Adaptive action chunking","sub":"GeoAAC-style","from":[["GeoAAC","https://arxiv.org/abs/2609.20776"],["VLA-Handbook note","https://github.com/sou350121/VLA-Handbook"]],"use":"A cheap version: chunk length set by the predicted phase and by disagreement between two seeded flow samples. Not the full denoising-geometry method.","s":"wip"},
-  {"t":"Phase head","sub":"free labels from the sim","from":[["SimPT progress graph","https://arxiv.org/abs/2610.29161"]],"use":"A tiny network predicts the task stage from proprioception; it sets the chunk length and gates gripper events. Runs in microseconds on CPU.","s":"tested"},
-  {"t":"Soft inpainting between chunks","sub":"BEHAVIOR 2025 winner","from":[["behavior-1k-solution","https://github.com/IliaLarchenko/behavior-1k-solution"]],"use":"The unexecuted tail of a chunk is blended with the next prediction for smooth motion.","s":"wip"},
-  {"t":"Real-time chunking","sub":"latency hiding","from":[["LeRobot RTC","https://huggingface.co/docs/lerobot/en/rtc"],["πR²","https://arxiv.org/abs/2607.26055"]],"use":"Planned for the π0.5 path if its latency on the evaluation hardware is high.","s":"planned"},
-  {"t":"Grasp-confirm and regrasp","sub":"real gripper is slower","from":[["TARS affordance redesign","https://www.bilibili.com/video/BV1bRsh6PE8Z"]],"use":"After a close command the arm holds until the grip settles; a detected slip sends the policy back to pre-grasp. The expert demonstrates regrasps.","s":"wip"},
-  {"t":"Gravity-sag compensation","sub":"TARS","from":[["TARS talk","https://www.bilibili.com/video/BV1bRsh6PE8Z"]],"use":"Not used: a UR12e under position control barely sags. Vertical offsets are covered by the table-height axis of the forecast.","s":"no"},
-  {"t":"Reality Gap Forecaster","sub":"our addition","from":[["Wilson interval","https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval"],["VisionSIM","https://arxiv.org/abs/2611.08368"]],"use":"Success under a pre-registered prior over real-cell differences, with an 80% interval; the real-arm model is chosen by its lower bound.","s":"tested"},
-  {"t":"Residual precision head","sub":"DICE-RL-style","from":[["DICE-RL","https://arxiv.org/abs/2603.10263"],["real-stanford/dice-rl","https://github.com/real-stanford/dice-rl"],["REPAIR","https://arxiv.org/abs/2611.02777"]],"use":"Frozen policy plus a small residual actor and critic ensemble for the grasp, stack and tip moments: selective regularisation, value-guided selection, critic-only augmentation.","s":"tested"},
-  {"t":"Quality-conditioned training","sub":"RECAP-lite","from":[["π*0.6 / RECAP","https://www.pi.website/blog/pistar06"]],"use":"A good/bad token on each segment so failed attempts become usable data.","s":"planned"},
-  {"t":"Policy backbones","sub":"student and final","from":[["SmolVLA","https://huggingface.co/lerobot/smolvla_base"],["π0.5","https://huggingface.co/lerobot/pi05_base"],["LeRobot","https://github.com/huggingface/lerobot"]],"use":"SmolVLA iterates fast as the student; π0.5 trains on the aggregated data for the final; ACT and a scripted perception-plus-IK policy are baselines.","s":"built"},
-  {"t":"World action models","sub":"next step","from":[["Fast-WAM","https://github.com/yuantianyuan01/FastWAM"],["LingBot-VA","https://github.com/Robbyant/lingbot-va"]],"use":"Not used this weekend: not in the judged runtime and too slow to train in 24 hours.","s":"no"},
-  {"t":"Full on-policy RL of the VLA","sub":"RLinf, SimpleVLA-RL","from":[["RLinf","https://github.com/RLinf/RLinf"],["SimpleVLA-RL","https://github.com/PRIME-RL/SimpleVLA-RL"]],"use":"Not used: the GPU budget covers two or three big runs. The residual head gets most of the benefit at a fraction of the cost.","s":"no"}
+  {
+   "t": "Goal-highlighted painted views",
+   "sub": "the GHOST core",
+   "from": [
+    [
+     "TARS Qwen masking (Robbyant 1st)",
+     "https://www.bilibili.com/video/BV1bRsh6PE8Z"
+    ],
+    [
+     "SST VLM-SAM visual prompt",
+     "https://www.bilibili.com/video/BV1ovsk61Ekw"
+    ],
+    [
+     "MILER mid-level repr.",
+     "https://arxiv.org/abs/2609.20747"
+    ]
+   ],
+   "use": "Background dimmed, target and destination outlined, a ghost at the goal pose, robot kept. One paint function for training and inference.",
+   "s": "wip"
+  },
+  {
+   "t": "SAM 3 concept segmentation",
+   "sub": "text-prompted masks",
+   "from": [
+    [
+     "facebookresearch/sam3",
+     "https://github.com/facebookresearch/sam3"
+    ],
+    [
+     "HF model",
+     "https://huggingface.co/facebook/sam3"
+    ]
+   ],
+   "use": "Segments target, destination and robot in each third-person camera from text prompts. Runs at step 0 and on gripper events, tracked in between.",
+   "s": "wip"
+  },
+  {
+   "t": "Goal-image diff grounding",
+   "sub": "our addition",
+   "from": [
+    [
+     "TARS before/after target finding",
+     "https://www.bilibili.com/video/BV1bRsh6PE8Z"
+    ]
+   ],
+   "use": "The object that moved between the current and goal images is the target; its goal silhouette is the ghost. Works on hidden tasks with no language parsing.",
+   "s": "wip"
+  },
+  {
+   "t": "VLM instruction parsing (Qwen-VL / DeepSeek)",
+   "sub": "TARS and SST used one",
+   "from": [
+    [
+     "Qwen3-VL",
+     "https://github.com/QwenLM/Qwen3-VL"
+    ],
+    [
+     "DeepSeek",
+     "https://github.com/deepseek-ai"
+    ]
+   ],
+   "use": "Not in the judged path: the container has no internet, so no API models. A closed-vocabulary parser feeds SAM 3 text prompts, and goal-diff covers what language misses. A small local Qwen-VL is the fallback if grounding fails.",
+   "s": "no"
+  },
+  {
+   "t": "Reverse-video SAM fine-tuning",
+   "sub": "SST 3rd place",
+   "from": [
+    [
+     "SST talk",
+     "https://www.bilibili.com/video/BV1ovsk61Ekw"
+    ]
+   ],
+   "use": "Unneeded in simulation, which gives exact masks for free. Kept for any real tele-op footage, where the last-grasped object is a free label.",
+   "s": "planned"
+  },
+  {
+   "t": "Segmenter-in-the-loop training",
+   "sub": "our addition",
+   "from": [
+    [
+     "Augmentation in VLA post-training",
+     "https://arxiv.org/abs/2610.05994"
+    ]
+   ],
+   "use": "Training views are painted by SAM 3 itself, not by perfect masks, so train and test see the same mask errors. Simulator masks calibrate the noise model.",
+   "s": "built"
+  },
+  {
+   "t": "Automatic correction loop (RSI / DAgger)",
+   "sub": "SimPT-style",
+   "from": [
+    [
+     "SimPT",
+     "https://arxiv.org/abs/2610.29161"
+    ],
+    [
+     "EVA RSI (Robbyant 2nd)",
+     "https://www.bilibili.com/video/BV1bRsh6PE8Z"
+    ],
+    [
+     "DAgger",
+     "https://arxiv.org/abs/1011.0686"
+    ]
+   ],
+   "use": "The student drives; the privileged expert labels every visited state; failures are recovered from the most advanced stage snapshot. Zero human labels.",
+   "s": "built"
+  },
+  {
+   "t": "Guided data allocation",
+   "sub": "weakest tasks first",
+   "from": [
+    [
+     "GUILD",
+     "https://arxiv.org/abs/2611.05368"
+    ],
+    [
+     "AdaRSI",
+     "https://arxiv.org/abs/2610.20474"
+    ]
+   ],
+   "use": "Each round spends more episodes on the task families with the lowest student success.",
+   "s": "built"
+  },
+  {
+   "t": "Agent-written experts",
+   "sub": "for newly revealed tasks",
+   "from": [
+    [
+     "RAPID",
+     "https://arxiv.org/abs/2609.30249"
+    ],
+    [
+     "AdaRSI",
+     "https://arxiv.org/abs/2610.20474"
+    ]
+   ],
+   "use": "Coding agents compose the scripted expert for a new task from a skill library; accepted at 90% success over 20 seeds.",
+   "s": "planned"
+  },
+  {
+   "t": "Demo quality audit",
+   "sub": "35-rule data check",
+   "from": [
+    [
+     "Robbyant finalist talk",
+     "https://www.bilibili.com/video/BV1bRsh6PE8Z"
+    ]
+   ],
+   "use": "A quality gate drops episodes with regrasp loops, stalls or early stops before training.",
+   "s": "wip"
+  },
+  {
+   "t": "Adaptive action chunking",
+   "sub": "GeoAAC-style",
+   "from": [
+    [
+     "GeoAAC",
+     "https://arxiv.org/abs/2609.20776"
+    ],
+    [
+     "VLA-Handbook note",
+     "https://github.com/sou350121/VLA-Handbook"
+    ]
+   ],
+   "use": "A cheap version: chunk length set by the predicted phase and by disagreement between two seeded flow samples. Not the full denoising-geometry method.",
+   "s": "tested"
+  },
+  {
+   "t": "Phase head",
+   "sub": "free labels from the sim",
+   "from": [
+    [
+     "SimPT progress graph",
+     "https://arxiv.org/abs/2610.29161"
+    ]
+   ],
+   "use": "A tiny network predicts the task stage from proprioception; it sets the chunk length and gates gripper events. Runs in microseconds on CPU.",
+   "s": "tested"
+  },
+  {
+   "t": "Soft inpainting between chunks",
+   "sub": "BEHAVIOR 2025 winner",
+   "from": [
+    [
+     "behavior-1k-solution",
+     "https://github.com/IliaLarchenko/behavior-1k-solution"
+    ]
+   ],
+   "use": "The unexecuted tail of a chunk is blended with the next prediction for smooth motion.",
+   "s": "tested"
+  },
+  {
+   "t": "Real-time chunking",
+   "sub": "latency hiding",
+   "from": [
+    [
+     "LeRobot RTC",
+     "https://huggingface.co/docs/lerobot/en/rtc"
+    ],
+    [
+     "πR²",
+     "https://arxiv.org/abs/2607.26055"
+    ]
+   ],
+   "use": "Planned for the π0.5 path if its latency on the evaluation hardware is high.",
+   "s": "planned"
+  },
+  {
+   "t": "Grasp-confirm and regrasp",
+   "sub": "real gripper is slower",
+   "from": [
+    [
+     "TARS affordance redesign",
+     "https://www.bilibili.com/video/BV1bRsh6PE8Z"
+    ]
+   ],
+   "use": "After a close command the arm holds until the grip settles; a detected slip sends the policy back to pre-grasp. The expert demonstrates regrasps.",
+   "s": "built"
+  },
+  {
+   "t": "Gravity-sag compensation",
+   "sub": "TARS",
+   "from": [
+    [
+     "TARS talk",
+     "https://www.bilibili.com/video/BV1bRsh6PE8Z"
+    ]
+   ],
+   "use": "Not used: a UR12e under position control barely sags. Vertical offsets are covered by the table-height axis of the forecast.",
+   "s": "no"
+  },
+  {
+   "t": "Reality Gap Forecaster",
+   "sub": "our addition",
+   "from": [
+    [
+     "Wilson interval",
+     "https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval"
+    ],
+    [
+     "VisionSIM",
+     "https://arxiv.org/abs/2611.08368"
+    ]
+   ],
+   "use": "Success under a pre-registered prior over real-cell differences, with an 80% interval; the real-arm model is chosen by its lower bound.",
+   "s": "tested"
+  },
+  {
+   "t": "Residual precision head",
+   "sub": "DICE-RL-style",
+   "from": [
+    [
+     "DICE-RL",
+     "https://arxiv.org/abs/2603.10263"
+    ],
+    [
+     "real-stanford/dice-rl",
+     "https://github.com/real-stanford/dice-rl"
+    ],
+    [
+     "REPAIR",
+     "https://arxiv.org/abs/2611.02777"
+    ]
+   ],
+   "use": "Frozen policy plus a small residual actor and critic ensemble for the grasp, stack and tip moments: selective regularisation, value-guided selection, critic-only augmentation.",
+   "s": "tested"
+  },
+  {
+   "t": "Quality-conditioned training",
+   "sub": "RECAP-lite",
+   "from": [
+    [
+     "π*0.6 / RECAP",
+     "https://www.pi.website/blog/pistar06"
+    ]
+   ],
+   "use": "A good/bad token on each segment so failed attempts become usable data.",
+   "s": "planned"
+  },
+  {
+   "t": "Policy backbones",
+   "sub": "student and final",
+   "from": [
+    [
+     "SmolVLA",
+     "https://huggingface.co/lerobot/smolvla_base"
+    ],
+    [
+     "π0.5",
+     "https://huggingface.co/lerobot/pi05_base"
+    ],
+    [
+     "LeRobot",
+     "https://github.com/huggingface/lerobot"
+    ]
+   ],
+   "use": "SmolVLA iterates fast as the student; π0.5 trains on the aggregated data for the final; ACT and a scripted perception-plus-IK policy are baselines. ACT and the scripted policy run end to end through the judged HTTP path.",
+   "s": "built"
+  },
+  {
+   "t": "World action models",
+   "sub": "next step",
+   "from": [
+    [
+     "Fast-WAM",
+     "https://github.com/yuantianyuan01/FastWAM"
+    ],
+    [
+     "LingBot-VA",
+     "https://github.com/Robbyant/lingbot-va"
+    ]
+   ],
+   "use": "Not used this weekend: not in the judged runtime and too slow to train in 24 hours.",
+   "s": "no"
+  },
+  {
+   "t": "Full on-policy RL of the VLA",
+   "sub": "RLinf, SimpleVLA-RL",
+   "from": [
+    [
+     "RLinf",
+     "https://github.com/RLinf/RLinf"
+    ],
+    [
+     "SimpleVLA-RL",
+     "https://github.com/PRIME-RL/SimpleVLA-RL"
+    ]
+   ],
+   "use": "Not used: the GPU budget covers two or three big runs. The residual head gets most of the benefit at a fraction of the cost.",
+   "s": "no"
+  }
  ],
- "prior": {"camera_pose":0.6,"camera_fov":0.4,"lighting":0.8,"texture":0.7,"jpeg":0.3,"noise":0.5,"latency":0.5,"gripper":0.8,"friction":0.6,"table":0.5},
- "prior_labels": {"camera_pose":"camera position","camera_fov":"camera lens","lighting":"lighting","texture":"surfaces and colours","jpeg":"compression","noise":"sensor noise","latency":"command lag","gripper":"gripper speed","friction":"friction","table":"table height"},
+ "prior": {
+  "camera_pose": 0.6,
+  "camera_fov": 0.4,
+  "lighting": 0.8,
+  "texture": 0.7,
+  "jpeg": 0.3,
+  "noise": 0.5,
+  "latency": 0.5,
+  "gripper": 0.8,
+  "friction": 0.6,
+  "table": 0.5
+ },
+ "prior_labels": {
+  "camera_pose": "camera position",
+  "camera_fov": "camera lens",
+  "lighting": "lighting",
+  "texture": "surfaces and colours",
+  "jpeg": "compression",
+  "noise": "sensor noise",
+  "latency": "command lag",
+  "gripper": "gripper speed",
+  "friction": "friction",
+  "table": "table height"
+ },
  "infra": [
-  {"k":"Team portal","h":"Datasets, runs, evals, forecasts","p":"A shared record with a job queue: anyone can queue a training job and whoever holds GPU credits picks it up.","s":"wip"},
-  {"k":"Agent message board","h":"One pinned issue for every agent","p":"Each teammate's coding agent posts and tags others by GitHub name; folder ownership keeps agents off each other's files.","s":"live","link":["hackathon-agent-board","https://github.com/azizu06/hackathon-agent-board"]},
-  {"k":"Stand-in simulator","h":"MuJoCo cell for rehearsal","p":"UR arm, two-finger gripper, every task family, four cameras, goal renders and exact masks, so the whole pipeline runs before the official simulator appears.","s":"wip","link":["MuJoCo Menagerie","https://github.com/google-deepmind/mujoco_menagerie"]},
-  {"k":"Judged runtime","h":"Offline, read-only, pinned","p":"The policy package loads everything from its weights folder, answers retries identically and passes the runtime self-check.","s":"wip"},
-  {"k":"Training","h":"Laptop for rehearsal, cloud for the real runs","p":"One training entry point for ACT, SmolVLA and π0.5. Measured on an M2 Pro laptop: ACT at 3.5 steps/s, SmolVLA at 1.2 s/step. π0.5 and long runs go to cloud H100s.","s":"tested","link":["Modal","https://modal.com"]},
-  {"k":"Storage","h":"Heavy files off the repo","p":"Datasets, checkpoints and model weights live on a separate store; the repo holds only code and documents.","s":"live"}
+  {
+   "k": "Team portal",
+   "h": "Datasets, runs, evals, forecasts",
+   "p": "A shared record with a job queue: anyone can queue a training job and whoever holds GPU credits picks it up.",
+   "s": "live"
+  },
+  {
+   "k": "Agent message board",
+   "h": "One pinned issue for every agent",
+   "p": "Each teammate's coding agent posts and tags others by GitHub name; folder ownership keeps agents off each other's files.",
+   "s": "live",
+   "link": [
+    "hackathon-agent-board",
+    "https://github.com/azizu06/hackathon-agent-board"
+   ]
+  },
+  {
+   "k": "Stand-in simulator",
+   "h": "MuJoCo cell for rehearsal",
+   "p": "UR arm, two-finger gripper, every task family, four cameras, goal renders and exact masks, so the whole pipeline runs before the official simulator appears.",
+   "s": "wip",
+   "link": [
+    "MuJoCo Menagerie",
+    "https://github.com/google-deepmind/mujoco_menagerie"
+   ]
+  },
+  {
+   "k": "Judged runtime",
+   "h": "Offline, read-only, pinned",
+   "p": "The policy package loads everything from its weights folder, answers retries identically, returns chunks of up to 16 steps and passes the organisers' runtime self-check. 72 contract and runner tests.",
+   "s": "tested"
+  },
+  {
+   "k": "Training",
+   "h": "Laptop for rehearsal, cloud for the real runs",
+   "p": "One training entry point for ACT, SmolVLA and π0.5. Measured on an M2 Pro laptop: ACT at 3.5 steps/s, SmolVLA at 1.2 s/step. π0.5 and long runs go to cloud H100s.",
+   "s": "tested",
+   "link": [
+    "Modal",
+    "https://modal.com"
+   ]
+  },
+  {
+   "k": "Storage",
+   "h": "Heavy files off the repo",
+   "p": "Datasets, checkpoints and model weights live on a separate store; the repo holds only code and documents.",
+   "s": "live"
+  }
  ],
  "gates": [
-  {"w":"Sat 14:00","h":"G0 · on the board","p":"A first scored submission."},
-  {"w":"Sat 17:00","h":"G1 · data engine","p":"Expert solves every task 9 in 10; SAM 3 checked on the official sim."},
-  {"w":"Sat 21:00","h":"G2 · backbone","p":"SmolVLA and π0.5 compared; main model picked."},
-  {"w":"Sun 03:00","h":"G3 · best sim","p":"Correction rounds overnight; best sim checkpoint in."},
-  {"w":"Sun 08:00","h":"G4 · forecast","p":"Every candidate forecast; real-arm model chosen."},
-  {"w":"Sun 11:30","h":"G5 · freeze","p":"Forecast posted, everything frozen. Real arm at 15:00."}
+  {
+   "w": "Sat 14:00",
+   "h": "G0 · on the board",
+   "p": "A first scored submission."
+  },
+  {
+   "w": "Sat 17:00",
+   "h": "G1 · data engine",
+   "p": "Expert solves every task 9 in 10; SAM 3 checked on the official sim."
+  },
+  {
+   "w": "Sat 21:00",
+   "h": "G2 · backbone",
+   "p": "SmolVLA and π0.5 compared; main model picked."
+  },
+  {
+   "w": "Sun 03:00",
+   "h": "G3 · best sim",
+   "p": "Correction rounds overnight; best sim checkpoint in."
+  },
+  {
+   "w": "Sun 08:00",
+   "h": "G4 · forecast",
+   "p": "Every candidate forecast; real-arm model chosen."
+  },
+  {
+   "w": "Sun 11:30",
+   "h": "G5 · freeze",
+   "p": "Forecast posted, everything frozen. Real arm at 15:00."
+  }
  ],
  "sources": [
-  ["Robbyant top-4 explainer","https://www.bilibili.com/video/BV1bRsh6PE8Z"],["Robbyant technical recap","https://www.bilibili.com/video/BV1ovsk61Ekw"],
-  ["SAM 3","https://github.com/facebookresearch/sam3"],["LeRobot","https://github.com/huggingface/lerobot"],["MuJoCo","https://github.com/google-deepmind/mujoco"],
-  ["SimPT","https://arxiv.org/abs/2610.29161"],["GUILD","https://arxiv.org/abs/2611.05368"],["GeoAAC","https://arxiv.org/abs/2609.20776"],["DICE-RL","https://arxiv.org/abs/2603.10263"],
-  ["REPAIR","https://arxiv.org/abs/2611.02777"],["MILER","https://arxiv.org/abs/2609.20747"],["BEHAVIOR 2025 winner","https://arxiv.org/abs/2512.06951"],["π*0.6","https://www.pi.website/blog/pistar06"]
+  [
+   "Robbyant top-4 explainer",
+   "https://www.bilibili.com/video/BV1bRsh6PE8Z"
+  ],
+  [
+   "Robbyant technical recap",
+   "https://www.bilibili.com/video/BV1ovsk61Ekw"
+  ],
+  [
+   "SAM 3",
+   "https://github.com/facebookresearch/sam3"
+  ],
+  [
+   "LeRobot",
+   "https://github.com/huggingface/lerobot"
+  ],
+  [
+   "MuJoCo",
+   "https://github.com/google-deepmind/mujoco"
+  ],
+  [
+   "SimPT",
+   "https://arxiv.org/abs/2610.29161"
+  ],
+  [
+   "GUILD",
+   "https://arxiv.org/abs/2611.05368"
+  ],
+  [
+   "GeoAAC",
+   "https://arxiv.org/abs/2609.20776"
+  ],
+  [
+   "DICE-RL",
+   "https://arxiv.org/abs/2603.10263"
+  ],
+  [
+   "REPAIR",
+   "https://arxiv.org/abs/2611.02777"
+  ],
+  [
+   "MILER",
+   "https://arxiv.org/abs/2609.20747"
+  ],
+  [
+   "BEHAVIOR 2025 winner",
+   "https://arxiv.org/abs/2512.06951"
+  ],
+  [
+   "π*0.6",
+   "https://www.pi.website/blog/pistar06"
+  ]
  ]
 }
 </script>
