@@ -119,12 +119,36 @@ from tonight is working plumbing.
 | Piece | Status |
 |---|---|
 | Contracts, rules, message board, storage | done |
-| Stand-in simulator (MuJoCo, arm, gripper, all task families, 4 cameras, goal images) | in progress |
-| Scripted expert and data factory | in progress |
-| GHOST perception with SAM 3 | in progress |
-| Judged policy package, local practice runner, submission export | in progress |
-| Team portal | in progress |
-| Training, data rounds, forecast | next |
+| Stand-in simulator (MuJoCo, arm, gripper, 11 tasks, 4 cameras, goal images and goal masks) | done, 34 tests |
+| Scripted expert and data factory | done: 20 of 20 seeds on every task, injected slips recovered |
+| GHOST perception with SAM 3 | built and measured, 62 tests; small objects overhead are the weak spot |
+| Judged policy package, local practice runner, submission export | done, 72 tests, organisers' self-check passes |
+| Team portal | live |
+| Training and data rounds | run end to end on the laptop (see below); real runs need the cloud |
+| Reality-gap forecast | built, not yet run end to end |
+
+### What the rehearsal taught us
+
+These numbers come from the stand-in simulator and a laptop, so they test the plumbing, not the final model.
+
+- **SAM 3 on simulator frames.** When it finds an object, its mask matches the simulator's to within a
+  few pixels (overlap 0.93–0.98). The trouble is finding small objects: it misses the target in the
+  overhead view in 13 of 39 scenes, at 640×480 as much as at 320×240. Two fixes landed today. If the
+  arm hides the target from the overhead camera, the side cameras now pick it up (19 of 22, up from 2).
+  If the target is lost everywhere, the policy searches again after 4, 8, 16 and 32 steps instead of
+  waiting 40.
+- **A small learned policy, honestly scored.** ACT trained on 60 painted cup-lift demos lifts the cup
+  in 1 of 10 unseen layouts. In 6 of the 10 it never reaches the cup, so the weak point is the approach,
+  not the grasp.
+- **One correction round didn't move it.** 30 episodes where the expert corrected the student, plus
+  1,500 training steps, scored 0 of 10; the same extra steps on the original demos scored 1 of 10. At
+  this size that's noise. It matches the organisers' experience: one round on a weak student isn't
+  enough. The loop needs a student that gets somewhere first, and more rounds than a laptop can run.
+- **Evaluation has to see what training saw.** Our first scores fed the policy views without the ghost
+  overlay it was trained on, and the first round's student used a different segmenter than the
+  evaluation. Both are fixed, and the runner now paints exactly like the training data.
+- **One GPU job at a time on the laptop.** Training died once when SAM 3 shared the GPU and swap
+  filled the disk.
 
 ## Risks and fallbacks
 
