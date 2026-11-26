@@ -15,6 +15,13 @@ from rc.flywheel.sink import LeRobotSink
 
 
 def _env_factory():
+    """MockCell, or RC_ENV=module:Factory (rc.sim.rc_engine_env:RcEngineEnv for the official engine)."""
+    import importlib
+    import os
+    spec = os.environ.get("RC_ENV", "")
+    if spec and spec != "rc.sim.mockcell:MockCell":
+        mod, fn = spec.split(":")
+        return getattr(importlib.import_module(mod), fn)()
     from rc.sim.mockcell import MockCell
     return MockCell()
 

@@ -279,9 +279,13 @@ def main() -> None:
     ap.add_argument("--backbone", default="act")
     ap.add_argument("--views-backend", default="gt", choices=["gt", "sam3", "color"])
     ap.add_argument("--recap", action="store_true", help="RECAP-lite quality tags (language backbones only)")
+    ap.add_argument("--env", default="", help="module:Factory of an EnvAdapter (sets RC_ENV; default MockCell)")
     ap.add_argument("--student-perception", default="policy", choices=["policy", "gt"],
                     help="gt: the student sees sim-truth ghost views (matches practice --gt-grounding)")
     a = ap.parse_args()
+    if a.env:
+        import os
+        os.environ["RC_ENV"] = a.env
     from rc.flywheel.pipeline import flywheel_loop
     tasks = list(TASK_IDS) if a.tasks == "all" else a.tasks.split(",")
     flywheel_loop(a.name, a.base, a.student, a.rounds, tasks, a.episodes, a.train_steps, a.backbone,
