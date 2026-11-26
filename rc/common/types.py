@@ -138,6 +138,7 @@ class DRConfig:
     friction: float = 0.0
     table_height: float = 0.0      # 1.0 = +-1 cm
     image_noise: float = 0.0
+    slip: float = 0.0              # probability of an injected grasp slip during transport
 
 
 # ----------------------------------------------------------------------------- action side
