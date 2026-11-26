@@ -46,6 +46,7 @@ class TrainSpec:
     augment: bool = False                  # LeRobot image augmentation: brightness/contrast/saturation/hue/
                                            # sharpness jitter + small affine (+-5 deg, +-5 % shift), 3 per sample
     view_dropout: float = 0.0              # blank one random camera view in this fraction of samples (rc.train.augment)
+    state_noise: float = 0.0               # Gaussian noise on the 20-d proprio, x rc.train.augment.STATE_SIGMA
     image_keys: list[str] | None = None    # override views: exact dataset image keys (e.g. the official set's)
     state_key: str = "observation.state"
     action_key: str = "action"
@@ -157,9 +158,10 @@ def run(spec: TrainSpec, portal: bool = True) -> dict:
     from lerobot.scripts.lerobot_train import train
 
     cfg = build_config(spec)
-    if spec.view_dropout > 0:
+    if spec.view_dropout > 0 or spec.state_noise > 0:
         from rc.train.augment import install
-        install(spec.view_dropout, [k for k, f in cfg.policy.input_features.items() if "image" in k])
+        install(spec.view_dropout, [k for k, f in cfg.policy.input_features.items() if "image" in k],
+                state_noise=spec.state_noise, state_key=spec.state_key)
     client = None
     run_id = None
     if portal:
@@ -207,6 +209,7 @@ def main() -> None:
     ap.add_argument("--peft", action="store_true")
     ap.add_argument("--augment", action="store_true", help="image augmentation (colour jitter + small affine)")
     ap.add_argument("--view-dropout", type=float, default=0.0, help="blank one random camera in this fraction of samples")
+    ap.add_argument("--state-noise", type=float, default=0.0, help="proprio noise scale (1.0 = encoder-level, see rc.train.augment)")
     ap.add_argument("--no-portal", action="store_true")
     a = ap.parse_args()
     if a.profile:                         # preset values fill in only what the command line left at default
@@ -218,7 +221,7 @@ def main() -> None:
                 setattr(a, attr, prof[key])
     spec = TrainSpec(backbone=a.backbone, dataset_root=a.dataset, dataset_repo_id=a.repo_id, views=a.views,
                      steps=a.steps, batch_size=a.batch_size, chunk_size=a.chunk_size, init_from=a.init_from,
-                     output_dir=a.out, device=a.device, use_peft=a.peft, augment=a.augment, view_dropout=a.view_dropout,
+                     output_dir=a.out, device=a.device, use_peft=a.peft, augment=a.augment, view_dropout=a.view_dropout, state_noise=a.state_noise,
                      image_keys=[k for k in a.image_keys.split(",") if k] or None)
     print(json.dumps(run(spec, portal=not a.no_portal), indent=2))
 
