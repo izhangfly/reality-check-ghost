@@ -40,6 +40,8 @@ class RoundConfig:
     dr_strength: float = 1.0
     hidden_task_frac: float = 0.25                          # send task_id "hidden" sometimes, like the judge
     max_recovery_tries: int = 3
+    recap: bool = False                                     # RECAP-lite: also keep the student's own actions, tagged
+    recap_lookahead: int = 40                               # steps within which progress makes an action "good"
 
 
 @dataclass
@@ -87,6 +89,7 @@ def _frame(obs: SimObs, label: JointDelta, stage: int, joint_cmd: np.ndarray, ex
         "action_delta": np.concatenate([vals, [label.gripper]]).astype(np.float32),
         "stage": int(stage),
         "task": obs.instruction,
+        "_q": np.asarray(joint_cmd, dtype=np.float32),
     }
 
 
@@ -115,6 +118,7 @@ def rollout(env: EnvAdapter, oracle: Oracle, student, task_id: str, seed: int, d
             label = oracle.act(env)                      # expert label at the state the STUDENT reached
             extra = views(obs, env) if views is not None else None
             frames.append(_frame(obs, label, env.privileged().stage_index, _joint_cmd(env, obs), extra))
+            frames[-1]["_exec"] = a
             res = env.step(a)
             obs, step = res.obs, step + 1
             si = env.privileged().stage_index
@@ -129,7 +133,32 @@ def rollout(env: EnvAdapter, oracle: Oracle, student, task_id: str, seed: int, d
             break
     failure = "" if success else ("stall" if step - last_progress > stall_steps else "timeout")
     log = EpisodeLog(task_id, seed, success, step, best_stage, failure, dagger_frames=len(frames))
+    if frames:
+        frames[-1]["_success"] = success
     return log, frames, snaps
+
+
+def recap_frames(frames: list[dict], lookahead: int = 40) -> list[dict]:
+    """The student's EXECUTED actions, tagged good if the progress-graph stage advanced within `lookahead`
+    steps (or the episode succeeded), else bad. RECAP-lite advantage = short-horizon stage progress."""
+    if not frames:
+        return []
+    stages = [f["stage"] for f in frames]
+    success = bool(frames[-1].get("_success"))
+    out = []
+    for i, f in enumerate(frames):
+        a = f.get("_exec")
+        if a is None:
+            continue
+        future = stages[i + 1:i + 1 + lookahead]
+        good = success or (bool(future) and max(future) > stages[i])
+        vals = np.asarray(a.values, dtype=np.float32)
+        g = dict(f)
+        g["action"] = np.concatenate([f["_q"] + vals, [a.gripper]]).astype(np.float32)
+        g["action_delta"] = np.concatenate([vals, [a.gripper]]).astype(np.float32)
+        g["quality"] = "good" if good else "bad"
+        out.append(g)
+    return out
 
 
 def recover(env: EnvAdapter, oracle: Oracle, snaps: dict[int, bytes], max_tries: int,
@@ -168,6 +197,9 @@ def run_round(cfg: RoundConfig, env_factory: Callable[[], EnvAdapter], oracle_fa
     logs: list[EpisodeLog] = []
     dagger = sink_factory(f"{cfg.name}_r{cfg.round}_dagger")
     recov = sink_factory(f"{cfg.name}_r{cfg.round}_recovery")
+    recap = sink_factory(f"{cfg.name}_r{cfg.round}_recap") if cfg.recap else None
+    if cfg.recap:                                            # expert-labelled data is always "good"
+        dagger.quality = recov.quality = "good"
     t0 = time.time()
     for task in cfg.tasks:
         for i in range(cfg.alloc.get(task, 4)):
@@ -178,6 +210,10 @@ def run_round(cfg: RoundConfig, env_factory: Callable[[], EnvAdapter], oracle_fa
                                          stall_steps=cfg.stall_steps, views=views)
             if frames:
                 dagger.add_episode(frames, {"task_id": task, "seed": seed, "kind": "dagger", "round": cfg.round})
+                if recap is not None:
+                    rf = recap_frames(frames, cfg.recap_lookahead)
+                    recap.add_episode(rf, {"task_id": task, "seed": seed, "kind": "recap", "round": cfg.round,
+                                           "good": sum(f["quality"] == "good" for f in rf), "n": len(rf)})
             if not log.success:
                 stage, rframes = recover(env, oracle, snaps, cfg.max_recovery_tries, views=views)
                 log.recovery_from_stage, log.recovery_success = stage, bool(rframes)
@@ -187,6 +223,8 @@ def run_round(cfg: RoundConfig, env_factory: Callable[[], EnvAdapter], oracle_fa
             logs.append(log)
     dagger.finalize()
     recov.finalize()
+    if recap is not None:
+        recap.finalize()
     per_task = {}
     for t in cfg.tasks:
         ls = [l for l in logs if l.task_id == t]
@@ -197,7 +235,8 @@ def run_round(cfg: RoundConfig, env_factory: Callable[[], EnvAdapter], oracle_fa
         "episodes": len(logs), "dagger_frames": sum(l.dagger_frames for l in logs),
         "recoveries": sum(1 for l in logs if l.recovery_success),
         "human_labels": 0, "wall_s": round(time.time() - t0, 1),
-        "datasets": {"dagger": str(getattr(dagger, "root", "")), "recovery": str(getattr(recov, "root", ""))},
+        "datasets": {"dagger": str(getattr(dagger, "root", "")), "recovery": str(getattr(recov, "root", "")),
+                     "recap": str(getattr(recap, "root", "")) if recap is not None else ""},
         "episodes_log": [asdict(l) for l in logs],
     }
     return summary
@@ -228,10 +267,13 @@ def main() -> None:
     ap.add_argument("--episodes", type=int, default=40, help="episodes per round across tasks")
     ap.add_argument("--train-steps", type=int, default=1500)
     ap.add_argument("--backbone", default="act")
+    ap.add_argument("--views-backend", default="gt", choices=["gt", "sam3", "color"])
+    ap.add_argument("--recap", action="store_true", help="RECAP-lite quality tags (language backbones only)")
     a = ap.parse_args()
     from rc.flywheel.pipeline import flywheel_loop
     tasks = list(TASK_IDS) if a.tasks == "all" else a.tasks.split(",")
-    flywheel_loop(a.name, a.base, a.student, a.rounds, tasks, a.episodes, a.train_steps, a.backbone)
+    flywheel_loop(a.name, a.base, a.student, a.rounds, tasks, a.episodes, a.train_steps, a.backbone,
+                  views_backend=a.views_backend, recap=a.recap)
 
 
 if __name__ == "__main__":

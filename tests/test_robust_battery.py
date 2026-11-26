@@ -35,3 +35,18 @@ def test_forecast_with_fake_evaluator():
     assert f["forecast_real"]["lo80"] <= f["forecast_real"]["mean"] <= f["forecast_real"]["hi80"]
     g = dict(f, weights="w2", forecast_real=dict(f["forecast_real"], lo80=0.99))
     assert choose([f, g])["weights"] == "w2"
+
+
+def test_recap_frames_tag_progress_good_and_stalls_bad():
+    import numpy as np
+    from rc.common.types import JointDelta
+    from rc.flywheel.round import recap_frames
+    fr = []
+    stages = [0] * 10 + [1] * 5 + [1] * 60          # progress at step 10, then a long stall
+    for i, s in enumerate(stages):
+        fr.append({"stage": s, "_q": np.zeros(6, np.float32), "_exec": JointDelta((0.01,) * 6, 1.0),
+                   "images": {}, "state": np.zeros(20), "action": np.zeros(7), "action_delta": np.zeros(7), "task": "t"})
+    fr[-1]["_success"] = False
+    out = recap_frames(fr, lookahead=40)
+    assert out[0]["quality"] == "good" and out[-1]["quality"] == "bad"
+    assert np.allclose(out[0]["action"][:6], 0.01)

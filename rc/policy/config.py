@@ -129,6 +129,7 @@ class PolicyConfig:
     device: str = "auto"                # auto | cpu | cuda | mps
     observation: str = "painted"        # painted | raw  (what the backend sees on third-person views)
     text: str = "grounded"              # grounded | raw
+    text_quality: str = ""              # RECAP-lite: "good" when the checkpoint was trained with quality tags
     perception: dict[str, Any] = field(default_factory=lambda: {"backend": "color"})
     chunk: ChunkConfig = field(default_factory=ChunkConfig)
     safety: SafetyConfig = field(default_factory=SafetyConfig)

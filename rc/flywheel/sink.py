@@ -40,8 +40,11 @@ def _fit(img: np.ndarray) -> np.ndarray:
 
 
 class LeRobotSink:
-    def __init__(self, name: str, with_ghost: bool = True, root: Path | None = None, parallel_encoding: bool = False):
+    def __init__(self, name: str, with_ghost: bool = True, root: Path | None = None, parallel_encoding: bool = False,
+                 grounded_text: bool = True, quality: str | None = None):
         self.parallel_encoding = parallel_encoding
+        self.grounded_text = grounded_text
+        self.quality = quality          # RECAP-lite tag for every frame unless a frame carries its own
         from lerobot.datasets.lerobot_dataset import LeRobotDataset
         self.root = Path(root) if root else data_dir("flywheel") / name
         if self.root.exists():
@@ -62,7 +65,8 @@ class LeRobotSink:
             row["action"] = np.asarray(fr["action"], dtype=np.float32)
             row["action_delta"] = np.asarray(fr["action_delta"], dtype=np.float32)
             row["observation.stage"] = np.asarray([fr["stage"]], dtype=np.int64)
-            row["task"] = fr["task"]
+            from rc.policy.prompt import prompt
+            row["task"] = prompt(fr["task"], quality=fr.get("quality", self.quality), grounded=self.grounded_text)
             self.ds.add_frame(row)
         self.ds.save_episode(parallel_encoding=self.parallel_encoding)
         with self.meta_path.open("a") as f:

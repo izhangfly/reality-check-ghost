@@ -45,21 +45,21 @@ def make_weights(student_dir: str, checkpoint: str, out: Path) -> str:
 
 
 def flywheel_loop(name: str, base: str, student_dir: str, rounds: int, tasks: list[str], episodes: int,
-                  train_steps: int, backbone: str = "act", views_backend: str = "gt") -> list[dict]:
+                  train_steps: int, backbone: str = "act", views_backend: str = "gt", recap: bool = False) -> list[dict]:
     from rc.flywheel.round import InProcessStudent
     from rc.train.train import TrainSpec, run
 
     history, roots = [], [base]
     success = {t: 0.5 for t in tasks}
     for r in range(1, rounds + 1):
-        cfg = RoundConfig(name=name, round=r, tasks=tasks, alloc=guild_allocation(success, episodes))
+        cfg = RoundConfig(name=name, round=r, tasks=tasks, alloc=guild_allocation(success, episodes), recap=recap)
         student = InProcessStudent(student_dir)
         from rc.flywheel.views import GhostViewMaker
         summary = run_round(cfg, _env_factory, _oracle_factory, student,
                             lambda n: LeRobotSink(n, with_ghost=True),
                             views_factory=lambda: GhostViewMaker(backend=views_backend, seed=r))
         success = summary["student_success"]
-        roots += [summary["datasets"]["dagger"], summary["datasets"]["recovery"]]
+        roots += [summary["datasets"]["dagger"], summary["datasets"]["recovery"], summary["datasets"].get("recap", "")]
         agg = aggregate(roots, f"{name}_r{r}_agg")
         out = runs_dir("flywheel", name, f"r{r}_train")
         res = run(TrainSpec(backbone=backbone, dataset_root=agg, dataset_repo_id=f"local/{name}_r{r}_agg",

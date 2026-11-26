@@ -308,6 +308,11 @@ class RCPolicy(_PolicyBase):
         return ep.goal_img
 
     def _text(self, instruction: str, grounding: Grounding | None) -> str:
+        text = self._text_core(instruction, grounding)
+        q = getattr(self.cfg, "text_quality", "")
+        return f"{text} | quality: {q}" if q else text
+
+    def _text_core(self, instruction: str, grounding: Grounding | None) -> str:
         if self.cfg.text != "grounded" or self._gtext is None:
             return instruction
         try:
