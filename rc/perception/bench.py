@@ -127,6 +127,9 @@ def run(args) -> dict:
             if c in M and "robot" in M[c] and M[c]["robot"].sum() > 200:
                 r[f"iou_r_{c}"] = iou(g.robot.get(c), M[c]["robot"])
                 errs.append(("robot", c, mask_error(g.robot.get(c), M[c]["robot"])))
+        r["ov_visible"] = bool(vis("overhead", tgt))
+        r["side_hits"] = sum(iou(g.target.get(c), M[c][tgt]) > 0.5 for c in ("left", "right") if vis(c, tgt))
+        r["side_n"] = sum(1 for c in ("left", "right") if vis(c, tgt))
         gt_t = M.get("overhead", {}).get(tgt)
         if vis("overhead", tgt):
             tt = info.get("text_target", {}).get("overhead")
@@ -168,6 +171,15 @@ def run(args) -> dict:
         },
         "iou": {k: mean(k)[0] for k in sorted({k for r in rows for k in r if k.startswith("iou_")})},
         "identity": {k: mean(k) for k in ("id_text", "id_goal", "id_consensus", "id_gt_backend")},
+        "split": {
+            "visible_overhead": {"n": sum(r["ov_visible"] for r in rows),
+                                 "overhead_hits": int(sum(r.get("id_consensus") or 0 for r in rows if r["ov_visible"])),
+                                 "side_hits": int(sum(r["side_hits"] for r in rows if r["ov_visible"])),
+                                 "side_n": int(sum(r["side_n"] for r in rows if r["ov_visible"]))},
+            "hidden_overhead": {"n": sum(not r["ov_visible"] for r in rows),
+                                "side_hits": int(sum(r["side_hits"] for r in rows if not r["ov_visible"])),
+                                "side_n": int(sum(r["side_n"] for r in rows if not r["ov_visible"]))},
+        },
         "rows": rows,
         "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
@@ -243,6 +255,12 @@ def _markdown(s: dict) -> str:
     L += ["", "| target identity | text route | goal route | consensus | (GT backend) |", "|---|---|---|---|---|",
           "| accuracy (n) | " + " | ".join(f"{_f(idt[k][0], True)} ({idt[k][1]})" for k in
                                            ("id_text", "id_goal", "id_consensus", "id_gt_backend")) + " |"]
+    sp = s.get("split")
+    if sp:
+        v, h = sp["visible_overhead"], sp["hidden_overhead"]
+        L += ["", f"split by overhead visibility: target visible overhead in {v['n']} scenes -> overhead hits "
+                  f"{v['overhead_hits']}/{v['n']}, side hits {v['side_hits']}/{v['side_n']}; hidden overhead in "
+                  f"{h['n']} scenes -> side hits {h['side_hits']}/{h['side_n']}"]
     lt = s["latency"]
     L += ["", f"latency: model load {s['load_s']:.1f} s; full grounding step 0 (3 cams + goal) "
               f"{_f(lt['full_step0_s'])} s; re-ground {_f(lt['reground_s'])} s; propagated step "

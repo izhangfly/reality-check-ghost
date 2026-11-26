@@ -56,6 +56,8 @@ _DEFAULT: dict[str, Any] = {
 
     # ---- timing / propagation --------------------------------------------------------------
     "reground_every": 40,
+    "search_every": 4,                 # target empty in every view after a full grounding: re-ground this often
+    "search_backoff_max": 3,           # search gaps double each miss, up to search_every * 2**3 = 32 steps
     "gt_full_every_step": True,        # gt backend: exact masks every step (identity tracked), no propagation
     "gt_goal_color_fallback": False,   # gt backend without goal-image masks: skip the goal route
     "gripper_close_delta": 0.05,       # closed when opening fell this far below the last open level

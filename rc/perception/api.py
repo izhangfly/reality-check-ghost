@@ -50,6 +50,8 @@ class _Episode:
     closed: bool = False
     pending: tuple[int, str] | None = None
     grasped: bool = False
+    searching: bool = False
+    search_n: int = 0                 # searches since the target was last seen (for back-off)
     fp0: bytes | None = None
     memo: OrderedDict = field(default_factory=OrderedDict)
     log: list = field(default_factory=list)
@@ -154,6 +156,9 @@ class GhostPerception:
             reason = "init"
         elif event is not None:
             reason = f"gripper_{event}"
+        elif (ep.searching and not ep.grasped and step - ep.last_full_step
+              >= self.cfg["search_every"] * 2 ** min(ep.search_n, self.cfg.get("search_backoff_max", 3))):
+            reason = "search"                            # 4, 8, 16, 32... steps apart: bounded cost on a GPU
         elif step - ep.last_full_step >= self.cfg["reground_every"]:
             reason = "periodic"
         elif self.cfg["backend"] == "gt" and self.cfg.get("gt_full_every_step", True) and privileged is not None:
@@ -205,6 +210,8 @@ class GhostPerception:
                 del ep.props[c]
         if not tracking:
             ep.full_info = res.info
+        ep.searching = not any(m is not None and m.any() for m in g.target.values())
+        ep.search_n = ep.search_n + 1 if (ep.searching and reason == "search") else (ep.search_n if ep.searching else 0)
         ep.last_full_step = step
         timing = getattr(self.backend, "last_timing", {})
         self.last_full_info = dict(res.info, reason=reason, backend_timing=timing)

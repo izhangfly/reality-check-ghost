@@ -83,17 +83,23 @@ def test_goal_route_alone_finds_target_and_destination():
         assert iou(g.target[c], m[c][s.spec.target]) > 0.8, c
 
 
-def test_goal_route_overrides_wrong_text():
+def test_goal_route_decides_among_same_noun_but_never_overrides_named_colour():
     s = make_scene("cup_place_v0", 4, cams=CAMS3)
-    p, cfg = _perc()
-    p.reset("x")
     f = s.first
-    # the instruction names the distractor; the goal image says the red cup moves
+    m = f.privileged.masks["overhead"]
+    # no colour in the phrase: two cups match the text, the goal image says the red one moves
+    p, _ = _perc()
+    p.reset("x")
+    g = p.ground(f.images, "put the cup on the blue plate", s.goal_images["overhead"], f.proprio, 0,
+                 privileged=f.privileged)
+    assert iou(g.target["overhead"], m[s.spec.target]) > 0.9
+    # the instruction names the green cup while the goal shows the red cup moving: the named colour wins,
+    # with low confidence (never steer to an object whose colour contradicts the instruction)
+    p.reset("y")
     g = p.ground(f.images, "put the green cup on the blue plate", s.goal_images["overhead"], f.proprio, 0,
                  privileged=f.privileged)
-    assert iou(g.target["overhead"], f.privileged.masks["overhead"][s.spec.target]) > 0.9
+    assert iou(g.target["overhead"], m["green_cup"]) > 0.9
     assert g.confidence <= 0.5
-    assert p.last_full_info["agree"] is False
 
 
 def test_color_backend_identity():
@@ -199,3 +205,41 @@ def test_gt_grounding_on_sim_samples():
         p, g, _ = _ground_first(s)
         ok += iou(g.target["overhead"], f.privileged.masks["overhead"][s.spec.target]) > 0.8
     assert ok >= 1
+
+
+HIDDEN_OVERHEAD = ("cup_stack_v0_1", "cup_place_v0_4")
+
+
+@pytest.mark.parametrize("name", HIDDEN_OVERHEAD)
+def test_target_hidden_overhead_found_in_side_views(name):
+    from rc.perception.samples import samples_root
+    d = samples_root() / name
+    if not d.is_dir():
+        pytest.skip(f"sample {name} not present")
+    s = load_sample(d)
+    f = s.first
+    m = f.privileged.masks
+    p, g, _ = _ground_first(s)
+    for c in ("left", "right"):
+        if m[c][s.spec.target].sum() >= 50:
+            assert iou(g.target[c], m[c][s.spec.target]) >= 0.9, (name, c, g.source)
+    # nothing else is highlighted as the target overhead
+    if m["overhead"][s.spec.target].sum() < 20:
+        assert g.target["overhead"].sum() < 50, name
+    assert "text" in g.source
+
+
+def test_search_mode_regrounds_until_found():
+    s = make_scene("cup_place_v0", 7, cams=CAMS3)
+    f = s.first
+    p, cfg = _perc(gt_full_every_step=False, search_every=4)
+    p.reset("search")
+    # the named object is absent: target empty everywhere -> re-ground every search_every steps
+    reasons = []
+    for step in range(61):
+        p.ground(f.images, "lift the purple bottle", None, f.proprio, step, privileged=f.privileged)
+        reasons.append(p.last_info["reason"])
+    assert reasons[0] == "init"
+    # gaps 4, 8, 16, 32: bounded cost if the target never appears
+    assert [i for i, r in enumerate(reasons) if r == "search"] == [4, 12, 28, 60]
+    assert p.episode.searching

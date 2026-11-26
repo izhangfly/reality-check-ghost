@@ -234,7 +234,7 @@ def full_ground(backend: Backend, images: dict[str, np.ndarray], parsed: Parsed,
     if use_goal:
         g_img = seg_imgs["goal"]
         g_rob = robot_mask(seg["goal"], g_img.shape[:2], cfg)
-        goal_cache.update(img=g_img, robot=g_rob, pool=pool(seg["goal"], g_img.shape[:2], cfg, g_rob))
+        goal_cache.update(img=g_img, robot=g_rob, pool=pool(seg["goal"], g_img.shape[:2], cfg, g_rob), seg=seg["goal"])
 
     info: dict = {"cams": cams, "prompts": prompts, "text_target": {}, "text_dest": {}, "goal_target": None,
                   "goal_dest": None, "agree": None, "routes": [], "ambiguous": False}
@@ -261,116 +261,148 @@ def full_ground(backend: Backend, images: dict[str, np.ndarray], parsed: Parsed,
         g.confidence, g.source = prev.confidence, prev.source.split("+prop")[0]
         return FullResult(g, info)
 
-    # ---------------- text route (every camera)
-    text_t, text_d = {}, {}
+    pc = parsed.target.color
+    dc = parsed.destination.color if parsed.destination else ""
+    no_dest = parsed.family in NO_DEST_FAMILIES
+    is_gt = backend.name == "gt"
+    fallback_ok = cfg.get("text_color_fallback", True) and not is_gt   # GT: a missing name means hidden
+
+    def col_ok(img, ins, col):
+        return ins is not None and (not col or inst_colour(img, ins) == col)
+
+    # ---------------- text route (every camera); a direct prompt hit outranks a colour fallback
+    text_t, text_d, t_rank = {}, {}, {}
     info["text_fallback"] = {}
     for c in cams:
         hw = images[c].shape[:2]
         ti, amb = text_pick(seg[c], t_phrase, hw, cfg, rob[c])
-        if ti is None and t_phrase and cfg.get("text_color_fallback", True):
-            ti, amb = colour_fallback(pools[c], images[c], parsed.target.color)
-            info["text_fallback"][c] = ti is not None
-        excl = ti.mask if ti is not None else None
-        di, _ = text_pick(seg[c], d_phrase, hw, cfg, rob[c], exclude=excl)
-        if di is None and d_phrase and parsed.destination is not None and cfg.get("text_color_fallback", True):
-            di, _ = colour_fallback(pools[c], images[c], parsed.destination.color, exclude=excl)
-        text_t[c], text_d[c] = ti, di
-        if c == "overhead" or (c == cams[0] and "overhead" not in cams):
+        direct = ti is not None and (is_gt or col_ok(images[c], ti, pc))
+        if not direct:
+            ti = None
+            if t_phrase and fallback_ok:
+                ti, amb = colour_fallback(pools[c], images[c], pc)
+                info["text_fallback"][c] = ti is not None
+        text_t[c] = ti
+        t_rank[c] = -1.0 if ti is None else (2.0 if direct else 1.0) + ti.score
+        if c == "overhead":
             info["ambiguous"] = amb
+        di = None
+        if d_phrase and not no_dest:
+            excl = ti.mask if ti is not None else None
+            di, _ = text_pick(seg[c], d_phrase, hw, cfg, rob[c], exclude=excl)
+            if di is not None and not (is_gt or col_ok(images[c], di, dc)):
+                di = None
+            if di is None and fallback_ok and parsed.destination is not None:
+                di, _ = colour_fallback(pools[c], images[c], dc, exclude=excl)
+        text_d[c] = di
         info["text_target"][c] = ti.mask if ti is not None else None
         info["text_dest"][c] = di.mask if di is not None else None
 
-    # ---------------- goal route (overhead only)
+    # ---------------- goal route (overhead only), gated by the parsed target colour
     gr = GoalRoute()
-    if cfg["use_goal_route"] and "pool" in goal_cache and "overhead" in cams:
-        gr = goal_route(images["overhead"], goal_cache["img"], pools["overhead"], goal_cache["pool"],
-                        rob["overhead"], goal_cache["robot"], cfg)
-        info["goal_target"] = gr.target_cur.mask if gr.target_cur is not None else None
-        info["goal_dest"] = gr.dest_cur.mask if gr.dest_cur is not None else None
-        info["goal_motion"] = [round(s, 3) for s, _, _ in gr.motion[:4]]
-
-    # ---------------- consensus on the reference camera
-    ref = "overhead" if "overhead" in cams else (cams[0] if cams else None)
-    tgt_ref: Instance | None = None
-    dst_ref: Instance | None = None
-    conf = 0.0
-    routes = []
-    t_text = text_t.get(ref) if ref else None
-    if t_text is not None and gr.motion and not (gr.ok and iou(gr.target_cur.mask, t_text.mask) >
-                                                  cfg["consensus_iou"]):
+    ov = "overhead" if "overhead" in cams else None
+    if cfg["use_goal_route"] and "pool" in goal_cache and ov:
+        gr = goal_route(images[ov], goal_cache["img"], pools[ov], goal_cache["pool"], rob[ov], goal_cache["robot"],
+                        cfg)
+        if gr.ok and pc and not col_ok(images[ov], gr.target_cur, pc):
+            alt = [(sc, i, j) for sc, i, j in gr.motion
+                   if sc >= cfg["goal_move_thr"] and col_ok(images[ov], pools[ov][i], pc)]
+            gr = _goal_select(gr, *alt[0][1:], pools[ov], goal_cache, cfg) if alt else GoalRoute(motion=gr.motion)
+            info["goal_recoloured"] = True
+        info["goal_motion"] = [round(x, 3) for x, _, _ in gr.motion[:4]]
+    t_ov = text_t.get(ov) if ov else None
+    if t_ov is not None and gr.motion and not (gr.ok and iou(gr.target_cur.mask, t_ov.mask) > cfg["consensus_iou"]):
         # the goal says which objects moved; if the text's choice is one of them, take it. An object that
         # vanished in the goal counts only when nothing else moved (e.g. a cube dropped into a bin).
         top = gr.motion[0][0]
         for sc, i, j in gr.motion:
             eligible = (sc >= cfg["goal_move_thr"] and sc >= top - 0.25) or (j < 0 and not gr.ok)
-            if eligible and iou(pools["overhead"][i].mask, t_text.mask) > cfg["consensus_iou"]:
-                gr = _goal_select(gr, i, j, pools["overhead"], goal_cache, cfg)
-                info["goal_target"] = gr.target_cur.mask
-                info["goal_dest"] = gr.dest_cur.mask if gr.dest_cur is not None else None
+            if eligible and iou(pools[ov][i].mask, t_ov.mask) > cfg["consensus_iou"]:
+                gr = _goal_select(gr, i, j, pools[ov], goal_cache, cfg)
                 break
-    if gr.ok and t_text is not None:
-        agree = iou(gr.target_cur.mask, t_text.mask) > cfg["consensus_iou"]
-        info["agree"] = bool(agree)
-        tgt_ref = gr.target_cur
-        conf = 1.0 if agree else 0.5
-        routes = ["text", "goal_diff"]
-    elif gr.ok:
-        tgt_ref, conf, routes = gr.target_cur, 0.7, ["goal_diff"]
-    elif t_text is not None:
-        tgt_ref, conf, routes = t_text, (0.5 if info["ambiguous"] else 0.7), ["text"]
-    d_text = text_d.get(ref) if ref else None
-    if d_text is not None and tgt_ref is not None and iou(d_text.mask, tgt_ref.mask) >= 0.5:
-        d_text = None
-    no_dest = parsed.family in NO_DEST_FAMILIES
-    if no_dest:
-        d_text = None
-    elif d_text is not None:
-        # the named destination wins over the goal heuristic ("whatever is under the ghost")
-        dst_ref = d_text
-        if gr.ok and gr.dest_cur is not None and iou(d_text.mask, gr.dest_cur.mask) <= cfg["consensus_iou"]:
-            conf = min(conf, 0.5)
-            info["dest_agree"] = False
-    elif gr.ok and gr.dest_cur is not None:
-        dst_ref = gr.dest_cur
-    info["routes"] = routes
-    text_agrees = info["agree"] is not False
-    dest_text_agrees = d_text is not None and dst_ref is d_text
+    info["goal_target"] = gr.target_cur.mask if gr.ok else None
+    info["goal_dest"] = gr.dest_cur.mask if (gr.ok and gr.dest_cur is not None) else None
 
-    # ---------------- per-camera association
-    t_lab = tgt_ref.lab(images[ref]) if tgt_ref is not None else None
-    d_lab = dst_ref.lab(images[ref]) if dst_ref is not None else None
+    # ---------------- target identity across all cameras
+    targets: dict[str, Instance] = {}
+    routes: list[str] = []
+    conf = 0.0
+    if gr.ok and t_ov is not None:
+        info["agree"] = bool(iou(gr.target_cur.mask, t_ov.mask) > cfg["consensus_iou"])
+        targets[ov] = gr.target_cur                       # goal wins on *what*
+        conf, routes = (1.0 if info["agree"] else 0.5), ["text", "goal_diff"]
+    elif gr.ok:
+        targets[ov] = gr.target_cur
+        conf, routes = 0.7, ["goal_diff"]
+    elif t_ov is not None:
+        targets[ov] = t_ov
+        conf, routes = (0.5 if info["ambiguous"] or info.get("goal_recoloured") else 0.7), ["text"]
+    text_trusted = info["agree"] is not False
+    for c in cams:
+        if c != ov and text_trusted and text_t[c] is not None:
+            targets[c] = text_t[c]
+    if targets and not routes:                             # found only in side views (hidden overhead)
+        conf, routes = 0.6, ["text"]
+    ref = ov if ov in targets else (max(targets, key=lambda c: t_rank.get(c, -1)) if targets else None)
+    info["ref_cam"] = ref
+    t_col = pc or (inst_colour(images[ref], targets[ref]) if ref else "")
+    t_lab = targets[ref].lab(images[ref]) if ref else None
+    for c in cams:
+        if c not in targets and ref is not None and not (text_trusted and "text" in routes and t_phrase):
+            # target known only from the goal route: associate by colour name + Lab
+            same = [q for q in pools[c] if inst_colour(images[c], q) == t_col]
+            m = _colour_match(same, images[c], t_lab, t_phrase, cfg)
+            if m is not None:
+                targets[c] = m
+
+    # ---------------- destination: named destination per camera beats the goal heuristic
+    dests: dict[str, Instance] = {}
+    if not no_dest:
+        for c in cams:
+            if text_d[c] is not None:
+                dests[c] = text_d[c]
+        if ov and gr.ok and gr.dest_cur is not None and (not dc or col_ok(images[ov], gr.dest_cur, dc)):
+            if ov in dests and iou(dests[ov].mask, gr.dest_cur.mask) <= cfg["consensus_iou"]:
+                conf = min(conf, 0.5)
+                info["dest_agree"] = False
+            elif ov not in dests and not any(dests.values()):
+                dests[ov] = gr.dest_cur
+                d_ref = ov
+                d_lab, d_col = gr.dest_cur.lab(images[ov]), dc or inst_colour(images[ov], gr.dest_cur)
+                for c in cams:
+                    if c != ov:
+                        same = [q for q in pools[c] if inst_colour(images[c], q) == d_col and
+                                (c not in targets or iou(q.mask, targets[c].mask) < 0.5)]
+                        m = _colour_match(same, images[c], d_lab, d_phrase, cfg)
+                        if m is not None:
+                            dests[c] = m
+
     info["target_lab"], info["dest_lab"] = {}, {}
     for c in cams:
-        if c == ref:
-            tm = tgt_ref.mask if tgt_ref is not None else empty_like(images[c])
-            dm = dst_ref.mask if dst_ref is not None else empty_like(images[c])
-        else:
-            ti = text_t[c] if (text_agrees and "text" in routes) else None
-            if ti is None and tgt_ref is not None:
-                # associate by colour, but only with instances of the same colour NAME (never a pink ball
-                # for a red cup); occluded in this view -> stays empty
-                cname = color_name_mask(images[ref], tgt_ref.mask)
-                same = [p for p in pools[c] if color_name_mask(images[c], p.mask) == cname]
-                ti = _colour_match(same, images[c], t_lab, t_phrase, cfg)
-            excl = ti.mask if ti is not None else None
-            di = text_d[c] if (text_d[c] is not None and dest_text_agrees) else None
-            if no_dest or (dest_text_agrees and di is None):
-                di = None
-            elif di is None and d_lab is not None:
-                dname = color_name_mask(images[ref], dst_ref.mask)
-                di = _colour_match([p for p in pools[c] if (excl is None or iou(p.mask, excl) < 0.5)
-                                    and color_name_mask(images[c], p.mask) == dname], images[c], d_lab, d_phrase, cfg)
-            tm = ti.mask if ti is not None else empty_like(images[c])
-            dm = di.mask if di is not None else empty_like(images[c])
+        tm = targets[c].mask if c in targets else empty_like(images[c])
+        dm = dests[c].mask if c in dests else empty_like(images[c])
         g.target[c], g.destination[c] = tm, dm & ~tm
         info["target_lab"][c] = mean_lab(images[c], tm) if tm.any() else None
         info["dest_lab"][c] = mean_lab(images[c], dm) if dm.any() else None
 
     # ---------------- ghost
     synth = False
+    goal_named = None
+    if ov and "seg" in goal_cache and not (gr.ok and gr.target_goal is not None) and t_phrase:
+        # target hidden in the current overhead view: take its goal appearance by name from the goal image
+        gi = goal_cache["img"]
+        cand, _ = text_pick(goal_cache["seg"], t_phrase, gi.shape[:2], cfg, goal_cache["robot"])
+        if cand is not None and (is_gt or col_ok(gi, cand, pc)):
+            goal_named = cand
     for c in cams:
-        if c == "overhead" and gr.ok and gr.target_goal is not None:
-            g.ghost_mask[c] = gr.target_goal.mask.copy()
+        if c == ov and gr.ok and gr.target_goal is not None:
+            gsrc = gr.target_goal
+        elif c == ov and goal_named is not None:
+            gsrc = goal_named
+        else:
+            gsrc = None
+        if gsrc is not None:
+            g.ghost_mask[c] = gsrc.mask.copy()
             g.ghost_rgb[c] = np.where(g.ghost_mask[c][..., None], goal_cache["img"], 0).astype(np.uint8)
             continue
         gm, rgb = synth_ghost(images[c], g.target[c], g.destination[c], parsed.family, c in TOP_CAMS, cfg)
@@ -381,14 +413,27 @@ def full_ground(backend: Backend, images: dict[str, np.ndarray], parsed: Parsed,
             g.ghost_mask[c] = empty_like(images[c])
             g.ghost_rgb[c] = np.zeros_like(images[c])
 
-    g.target_name = _instance_name(tgt_ref, images[ref] if ref else None, parsed.target.text)
-    g.destination_name = _instance_name(dst_ref, images[ref] if ref else None,
-                                        parsed.destination.text if parsed.destination else "") if dst_ref else (
-        parsed.destination.text if parsed.destination else "")
+    info["routes"] = routes
+    d_any = next(iter(dests.values()), None)
+    g.target_name = _instance_name(targets.get(ref), images[ref] if ref else None, parsed.target.text)
+    g.destination_name = (parsed.destination.text if parsed.destination else "") if not no_dest else ""
+    if not g.destination_name and d_any is not None:
+        dc_cam = next(c for c in cams if c in dests)
+        g.destination_name = _instance_name(d_any, images[dc_cam], "")
     parts = [backend.name] + routes + (["synth_ghost"] if synth else [])
     g.source = "+".join(parts)
-    g.confidence = float(conf)
+    g.confidence = float(conf if targets else 0.0)
     return FullResult(g, info)
+
+
+def inst_colour(img, ins: Instance) -> str:
+    """Colour word of an instance: from its GT name when it has one, else measured from the pixels."""
+    if ins.name:
+        from .gt_backend import name_color_noun
+        col, _ = name_color_noun(ins.name)
+        if col:
+            return col
+    return color_name_mask(img, ins.mask)
 
 
 def _colour_match(cands: list[Instance], img, lab, phrase: str, cfg) -> Instance | None:
