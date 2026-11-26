@@ -215,8 +215,10 @@ class StepResult:
 @dataclass
 class Grounding:
     """Output of GHOST grounding for one moment: which pixels matter in each third-person camera.
-    Masks are HxW bool at the camera's native resolution. `ghost` is the target's appearance at
-    its goal pose (RGB patch + mask), taken from the goal image when one is available."""
+    Masks are HxW bool at the camera's native resolution. The ghost is the target at its goal pose,
+    taken from the goal image when one is available: `ghost_mask[cam]` is HxW bool and
+    `ghost_rgb[cam]` is a full-frame HxWx3 uint8 image (only pixels under ghost_mask are meaningful).
+    Goal-image masks from the simulator go in `Privileged.masks["goal_overhead"]` by convention."""
     target: dict[str, np.ndarray] = field(default_factory=dict)
     destination: dict[str, np.ndarray] = field(default_factory=dict)
     robot: dict[str, np.ndarray] = field(default_factory=dict)
