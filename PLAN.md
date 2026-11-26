@@ -155,6 +155,16 @@ These numbers come from the stand-in simulator and a laptop, so they test the pl
   model holds at 4 of 20. Its weak spot is camera geometry: moving the cameras or changing their field
   of view costs the most, because painting fixes how things look, not where the camera is. So on the
   day we randomise camera pose harder in training.
+- **SAM 3 at test time keeps most of it; a cheap segmenter keeps none.** The painted model, trained on
+  simulator-mask views, lifts the cup in 3 of 10 layouts with SAM 3 painting its views live, against 4 of 10
+  with exact masks on the same seeds. The colour segmenter scores 0 of 20, and still only 1 of 20 when it
+  also paints the training views, so it is no fallback: SAM 3 has to run inside the judged container. On
+  the laptop a full SAM 3 grounding takes about 8 seconds and an episode runs 90–180 s, so the first thing
+  to measure on the GB10 is whether it fits the 60-second episode budget.
+- **Camera randomisation: suggestive, not proven.** Training with heavier camera randomisation raised the
+  forecast under the reality prior from 15% to 25% and the camera-shift score from 3/16 to 6/16, but
+  field-of-view changes got worse (4/16 to 1/16). At these sample sizes that's within noise. The
+  forecaster prefers it on the lower bound.
 - **Evaluation has to see what training saw.** Our first scores fed the policy views without the ghost
   overlay it was trained on, and the first round's student used a different segmenter than the
   evaluation. Both are fixed, and the runner now paints exactly like the training data.
