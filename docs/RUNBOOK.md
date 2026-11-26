@@ -12,9 +12,17 @@ real-final checkpoint can differ from the best sim submission; whether code writ
 
 ## Saturday 09:30–12:00: swap in the real engine
 
-1. Clone the official `reality-check` repo. Add `rc/sim/rc_engine_env.py` wrapping `rc_engine.tasks.*`
-   behind `EnvAdapter` (reset/step/privileged/snapshot/restore/observe/joint_command). The MockCell
-   tests in `tests/test_sim_*` are the acceptance tests: point them at the wrapper.
+1. Clone the official `reality-check` repo and point `RC_ENGINE` at it. `rc/sim/rc_engine_env.py` already
+   wraps `rc_engine.tasks.*` behind `EnvAdapter`. Its sim truth (objects, sizes, colours, robot and object
+   masks, finger contacts, stage, table height) comes from `rc/sim/mj_introspect.py` and is generic MuJoCo.
+   Through a fake engine with the rehearsal API (`tests/fake_rc_engine`) the scripted expert solves 55/55.
+   On the real engine:
+   - Check the API names the adapter guesses: `CupsEnv`, `PUBLIC`, `schema.JointDelta`, `obs.images["top"]`,
+     `env.data`/`env.target`/`env.cup_body`/`env.cup2_body`/`env.target_mocap`.
+   - Set the overrides if the guesses miss: `RC_ENGINE_TCP_SITE` (gripper pinch site, worth about 1.5% stage
+     accuracy over the pad-midpoint fallback), `RC_ENGINE_ROBOT_ROOT`, `RC_ENGINE_TABLE_Z`.
+   - Acceptance: `python -m pytest tests/test_sim_engine_adapter.py` with `FAKE` swapped for the real engine path.
+   - The UR12e + 2F-140 TCP offset differs from MockCell's 2F-85: check `rc/oracle/ik.py` before trusting the expert.
 2. Coding agents write oracles for every public task (agent-compiled; ≥ 90% over 20 seeds):
    `python -m pytest tests/test_oracle_success.py -q`.
 3. SAM 3 on real engine renders: `python -m rc.perception.bench --source engine` → IoU table and
@@ -30,8 +38,15 @@ real-final checkpoint can differ from the best sim submission; whether code writ
 
 ## 14:00–17:00 — G1: data engine running
 
-- Factory on every public task with training DR: `python -m rc.data.factory --tasks all --seeds 0-199 --dr default --out base_v1`.
-  Painted views: `--views gt` locally, `--views sam3` on a GPU worker.
+- Factory on every public task with training DR, in parallel (bit-identical to serial):
+  `python -m rc.data.factory --tasks all --seeds 0-199 --dr default --slip 0.2 --dart 0.003 --out base_v1 --workers 16 --transform rc.flywheel.views:factory_transform`
+  (`RC_VIEWS_BACKEND=gt` for simulator masks with SAM 3-calibrated noise, `sam3` on a GPU worker).
+  **Data volume is the first lever**: in rehearsal, 199 lift demos gave 7/20 vs 1/20 with 60. Aim for
+  ≥ 200 demos per task before starting correction rounds.
+- Anyone can queue work for whichever machine has the GPU: `python -m rc.portal_client.cli queue-job --kind train
+  --spec '{"module": "rc.train.train", "args": [...]}'`; the GPU box runs
+  `python -m rc.portal_client.cli worker --kinds train,eval,factory,forecast --cmd-template "python $PWD/tools/run_job.py {spec_file}"`
+  (only our own entry points can run; see `tools/run_job.py`).
 - Phase head: `python -m rc.train.phase_head --dataset $RC_STORE/lerobot/base_v1 --out <weights>/phase_head`.
 
 ## 17:00–21:00 — G2: pick the backbone
@@ -50,7 +65,8 @@ real-final checkpoint can differ from the best sim submission; whether code writ
 
 ## 03:00–08:00 — G4: forecast and choose the real-final model
 
-- `python -m rc.robust.forecast --weights <ckptA> --weights <ckptB> --tasks all --seeds 0-19`
+- `python -m rc.robust.forecast --weights <ckptA> --weights <ckptB> --tasks all --seeds 0-19 --perception policy`
+  (`--perception ghost_noisy` stands in for SAM 3 with calibrated mask noise when it's too slow to run)
 - The real-final checkpoint = best lower bound. Register it: `--register`.
 - Stretch W9 (residual precision head) only if G3 landed early.
 
