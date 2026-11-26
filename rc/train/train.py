@@ -43,6 +43,9 @@ class TrainSpec:
     save_freq: int = 1000
     seed: int = 1000
     use_peft: bool = False                 # LoRA for pi05 when memory is tight
+    augment: bool = False                  # LeRobot image augmentation: brightness/contrast/saturation/hue/
+                                           # sharpness jitter + small affine (+-5 deg, +-5 % shift), 3 per sample
+    view_dropout: float = 0.0              # blank one random camera view in this fraction of samples (rc.train.augment)
     image_keys: list[str] | None = None    # override views: exact dataset image keys (e.g. the official set's)
     state_key: str = "observation.state"
     action_key: str = "action"
@@ -122,8 +125,13 @@ def build_config(spec: TrainSpec):
     out = Path(spec.output_dir) if spec.output_dir else runs_dir(f"{spec.backbone}_{spec.views}_{time.strftime('%Y%m%d_%H%M%S')}")
     if out.exists() and not any(out.iterdir()):
         out.rmdir()                       # LeRobot refuses an existing output dir
+    dcfg = DatasetConfig(repo_id=spec.dataset_repo_id, root=spec.dataset_root)
+    if spec.augment:                      # sim-to-real: appearance + small camera-pose jitter at train time only
+        dcfg.image_transforms.enable = True
+        dcfg.image_transforms.max_num_transforms = 3
+        dcfg.image_transforms.random_order = True
     cfg = TrainPipelineConfig(
-        dataset=DatasetConfig(repo_id=spec.dataset_repo_id, root=spec.dataset_root),
+        dataset=dcfg,
         policy=policy,
         output_dir=out,
         steps=spec.steps,
@@ -149,6 +157,9 @@ def run(spec: TrainSpec, portal: bool = True) -> dict:
     from lerobot.scripts.lerobot_train import train
 
     cfg = build_config(spec)
+    if spec.view_dropout > 0:
+        from rc.train.augment import install
+        install(spec.view_dropout, [k for k, f in cfg.policy.input_features.items() if "image" in k])
     client = None
     run_id = None
     if portal:
@@ -194,6 +205,8 @@ def main() -> None:
     ap.add_argument("--out", default="")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--peft", action="store_true")
+    ap.add_argument("--augment", action="store_true", help="image augmentation (colour jitter + small affine)")
+    ap.add_argument("--view-dropout", type=float, default=0.0, help="blank one random camera in this fraction of samples")
     ap.add_argument("--no-portal", action="store_true")
     a = ap.parse_args()
     if a.profile:                         # preset values fill in only what the command line left at default
@@ -205,7 +218,7 @@ def main() -> None:
                 setattr(a, attr, prof[key])
     spec = TrainSpec(backbone=a.backbone, dataset_root=a.dataset, dataset_repo_id=a.repo_id, views=a.views,
                      steps=a.steps, batch_size=a.batch_size, chunk_size=a.chunk_size, init_from=a.init_from,
-                     output_dir=a.out, device=a.device, use_peft=a.peft,
+                     output_dir=a.out, device=a.device, use_peft=a.peft, augment=a.augment, view_dropout=a.view_dropout,
                      image_keys=[k for k in a.image_keys.split(",") if k] or None)
     print(json.dumps(run(spec, portal=not a.no_portal), indent=2))
 
