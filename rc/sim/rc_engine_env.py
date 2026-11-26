@@ -69,9 +69,23 @@ class RcEngineEnv:
         instr = getattr(self.env, "instruction", None) or getattr(getattr(self.env, "params", None), "instruction", "") \
             or self.task_id.replace("_v0", "").replace("_", " ")
         fam = next((f for f in ("lift", "pick", "place", "stack", "tip") if f in self.task_id or f in kind), "unknown")
-        dest = "target" if getattr(self.env, "target_mocap", None) is not None else (
-            "cup2" if getattr(self.env, "cup2_body", None) is not None else None)
-        return TaskSpec(self.task_id, fam, "cup", dest, instr)
+        m = self._model()
+        name = lambda b: m.body(int(b)).name                                         # noqa: E731
+        tgt = name(self.env.cup_body) if getattr(self.env, "cup_body", None) is not None else "cup"
+        dest = None
+        if getattr(self.env, "cup2_body", None) is not None:
+            dest = name(self.env.cup2_body)
+        elif getattr(self.env, "target_mocap", None) is not None:
+            dest = name(int(np.flatnonzero(m.body_mocapid == self.env.target_mocap)[0]))   # mocap id -> body
+        return TaskSpec(self.task_id, fam, tgt, dest, instr)
+
+    def _find_site(self, words: tuple[str, ...]) -> str | None:
+        m = self._model()
+        for i in range(m.nsite):
+            n = m.site(i).name
+            if any(w in n.lower() for w in words):
+                return n
+        return None
 
     # -- EnvAdapter ---------------------------------------------------------------------------------
     def reset(self, task_id: str, seed: int, dr: DRConfig | None = None) -> SimObs:
@@ -81,13 +95,27 @@ class RcEngineEnv:
         o = self.env.reset(seed)
         self.episode_length = int(getattr(getattr(self.env, "spec", None), "episode_length", 300))
         self.spec = self._spec()
-        self._goal = self._render_goal()
+        from rc.sim.mj_introspect import MjIntrospect
+        named = [n for n in (self.spec.target, self.spec.destination) if n]
+        free = [self._model().body(int(self._model().jnt_bodyid[j])).name for j in range(self._model().njnt)
+                if self._model().jnt_type[j] == 0]                       # mjJNT_FREE
+        self.mi = MjIntrospect(self._model(), self.env.data, object_bodies=list(dict.fromkeys(free + named)),
+                               robot_root=os.environ.get("RC_ENGINE_ROBOT_ROOT") or None)
+        self._tcp_site = os.environ.get("RC_ENGINE_TCP_SITE") or self._find_site(("tcp", "pinch", "grasp"))
+        self._rest_z = float(self.mi.body(self.spec.target).pos[2])
+        self._table_z = float(os.environ.get("RC_ENGINE_TABLE_Z", "nan"))
+        if self._table_z != self._table_z:                                     # NaN: find it
+            self._table_z = self.mi.table_top(default=0.0)
+        self._grip_cmd, self._latched = 1.0, False
+        self._goal = self._render_goal(o)
         return self._obs(o)
 
     def step(self, action: JointDelta) -> StepResult:
         from rc_engine.schema import JointDelta as EngineDelta
         a = action.clipped()
         r = self.env.step(EngineDelta(tuple(a.values), a.gripper))
+        self._grip_cmd = float(a.gripper)
+        self._latched = self._latched or bool(r.success)
         return StepResult(self._obs(r.obs), bool(r.success), bool(r.done), {})
 
     def observe(self) -> SimObs:
@@ -114,44 +142,48 @@ class RcEngineEnv:
         mujoco.mj_forward(self._model(), self.env.data)
         self._last = z["last"]
 
-    def privileged(self) -> Privileged:
-        d = self.env.data
+    def privileged(self, masks: bool = True) -> Privileged:
+        """Sim truth for the oracle, factory, flywheel and GT painting, derived generically (rc.sim.mj_introspect)."""
+        mi, spec = self.mi, self.spec
         objs = {}
-        for name, attr in (("cup", "cup_body"), ("cup2", "cup2_body")):
-            b = getattr(self.env, attr, None)
-            if b is not None:
-                objs[name] = ObjectState(name, d.xpos[b].copy(), d.xquat[b].copy())
-        if getattr(self.env, "target_mocap", None) is not None:
-            objs["target"] = ObjectState("target", d.mocap_pos[self.env.target_mocap].copy(), np.array([1.0, 0, 0, 0]))
-        return Privileged(objs, self.spec, "start", 0, masks=self._masks())
+        for n in mi.objects:
+            if not mi.in_workspace(n) and n not in (spec.target, spec.destination):
+                continue
+            b = mi.body(n)
+            objs[n] = ObjectState(n, b.pos, b.quat, b.size, tuple(float(x) for x in mi.objects[n].rgba[:3]))
+        o = self._last
+        grip = float(o.proprio.gripper) if o is not None else 1.0
+        tip_dir = getattr(self.env, "tip_dir", None)
+        truth = mi.truth(spec.family, spec.target, spec.destination, grip, self._grip_cmd, self._rest_z,
+                         table_z=self._table_z, tcp_site=self._tcp_site,
+                         tip_dir=np.asarray(tip_dir, float) if tip_dir is not None else None)
+        st, si = mi.stage(truth, success_latched=self._latched)
+        m = self._model()
+        cams = {}
+        for i in range(m.ncam):
+            short = m.camera(i).name.split("/")[-1]                                # "gripper/wrist" -> "wrist"
+            cams[CAMERA_ALIASES.get(short, short)] = i
+        mk = mi.masks(cams, self.render_size[1], self.render_size[0]) if masks else {}
+        # the same `extra` keys MockCell provides: the scripted expert reads held / rest height / table / tip
+        extra = {
+            "target_rest_z": self._rest_z, "table_z": self._table_z,
+            "tip_dir": list(np.asarray(tip_dir, float)) if tip_dir is not None else None,
+            "success": self._latched, "tcp_site": self._tcp_site,
+            "robot": {"q_cmd": self.joint_command(), "tcp_pos": truth.tcp, "gripper": truth.gripper,
+                      "gripper_cmd": self._grip_cmd, "held": truth.held, "left_contact": truth.left_contact,
+                      "right_contact": truth.right_contact},
+        }
+        return Privileged(objs, spec, st, si, masks=mk, extra=extra)
 
     # -- rendering helpers --------------------------------------------------------------------------
     def _model(self):
         return getattr(self.env, "model", None) or getattr(self.env, "m", None)
 
-    def _masks(self) -> dict:
-        try:
-            import mujoco
-            m = self._model()
-            if self._renderer is None:
-                self._renderer = mujoco.Renderer(m, self.render_size[1], self.render_size[0])
-            out = {}
-            for cam in range(m.ncam):
-                name = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_CAMERA, cam)
-                self._renderer.enable_segmentation_rendering()
-                self._renderer.update_scene(self.env.data, camera=cam)
-                seg = self._renderer.render()[..., 0]
-                self._renderer.disable_segmentation_rendering()
-                per = {}
-                for oname, attr in (("cup", "cup_body"), ("cup2", "cup2_body")):
-                    b = getattr(self.env, attr, None)
-                    if b is not None:
-                        geoms = [g for g in range(m.ngeom) if m.geom_bodyid[g] == b]
-                        per[oname] = np.isin(seg, geoms)
-                out[CAMERA_ALIASES.get(name, name)] = per
-            return out
-        except Exception:
-            return {}
-
-    def _render_goal(self) -> dict:
-        return {}  # fill on the day: place the cup at env.target_mocap (or on cup2) in a copy of data and render
+    def _render_goal(self, o=None) -> dict:
+        """Goal images: use the engine's own if it provides them (obs.goal_images / env.goal_image), otherwise
+        none, and GHOST synthesises the ghost from the instruction. Rendering our own needs the engine's goal
+        poses: once known, pass them to self.mi.goal_scene(...)."""
+        g = getattr(o, "goal_images", None) or {}
+        if not g and getattr(self.env, "goal_image", None) is not None:
+            g = {"overhead": np.asarray(self.env.goal_image)}
+        return {CAMERA_ALIASES.get(k, k): np.asarray(v) for k, v in g.items()}
