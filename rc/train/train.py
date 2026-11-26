@@ -1,0 +1,193 @@
+"""Programmatic LeRobot 0.7.0 training for GHOST.
+
+One entry point for every backbone (act | smolvla | pi05). It selects which camera views feed the
+policy (painted "ghost" views + raw wrist, or all raw views) by setting `policy.input_features`
+explicitly, so one dataset can hold both and each run picks one. Runs locally (MPS/CUDA/CPU) or
+inside the Modal app (rc/train/modal_app.py), and reports to the team portal when configured.
+
+    python -m rc.train.train --backbone act --dataset <root> --views ghost --steps 2000 --out <dir>
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from rc.common.paths import runs_dir, setup_env
+
+RAW_VIEWS = ("observation.images.overhead", "observation.images.left", "observation.images.right",
+             "observation.images.wrist")
+GHOST_VIEWS = ("observation.images.overhead_ghost", "observation.images.left_ghost",
+               "observation.images.right_ghost", "observation.images.wrist")
+
+PRETRAINED = {"smolvla": "lerobot/smolvla_base", "pi05": "lerobot/pi05_base"}
+
+
+@dataclass
+class TrainSpec:
+    backbone: str = "act"                  # act | smolvla | pi05
+    dataset_root: str = ""                 # local LeRobot v3 dataset directory
+    dataset_repo_id: str = "local/ghost"
+    views: str = "ghost"                   # ghost | raw
+    steps: int = 2000
+    batch_size: int = 8
+    lr: float | None = None
+    chunk_size: int = 30                   # actions predicted per call (we execute 1..16 of them)
+    n_action_steps: int = 16
+    init_from: str | None = None           # checkpoint dir / hub id to fine-tune from (default: backbone's base)
+    output_dir: str = ""
+    device: str = "auto"
+    num_workers: int = 2
+    save_freq: int = 1000
+    seed: int = 1000
+    use_peft: bool = False                 # LoRA for pi05 when memory is tight
+    tags: dict = field(default_factory=dict)
+
+
+def _device(pref: str) -> str:
+    if pref != "auto":
+        return pref
+    import torch
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return "cpu"
+
+
+def select_features(ds_features: dict, views: str) -> tuple[dict, dict]:
+    """Return (input_features, output_features) as PolicyFeature dicts for the chosen view set."""
+    from lerobot.configs.types import FeatureType
+    from lerobot.utils.feature_utils import dataset_to_policy_features
+
+    all_pf = dataset_to_policy_features(ds_features)
+    wanted = GHOST_VIEWS if views == "ghost" else RAW_VIEWS
+    missing = [k for k in wanted if k not in all_pf]
+    if missing:
+        raise KeyError(f"dataset lacks {missing}; available: {sorted(all_pf)}")
+    inputs = {k: all_pf[k] for k in wanted}
+    inputs["observation.state"] = all_pf["observation.state"]
+    outputs = {k: v for k, v in all_pf.items() if v.type is FeatureType.ACTION and k == "action"}
+    return inputs, outputs
+
+
+def build_config(spec: TrainSpec):
+    from lerobot.configs.default import DatasetConfig
+    from lerobot.configs.train import TrainPipelineConfig
+    from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
+
+    meta = LeRobotDatasetMetadata(spec.dataset_repo_id, root=spec.dataset_root)
+    inputs, outputs = select_features(meta.features, spec.views)
+    device = _device(spec.device)
+
+    if spec.backbone == "act":
+        from lerobot.policies.act.configuration_act import ACTConfig
+        policy = ACTConfig(chunk_size=spec.chunk_size, n_action_steps=spec.n_action_steps, device=device,
+                           input_features=inputs, output_features=outputs, push_to_hub=False)
+        if spec.lr:
+            policy.optimizer_lr = spec.lr
+        if spec.init_from:
+            policy.pretrained_path = Path(spec.init_from)
+    elif spec.backbone in ("smolvla", "pi05"):
+        from lerobot.configs.policies import PreTrainedConfig
+        src = spec.init_from or PRETRAINED[spec.backbone]
+        policy = PreTrainedConfig.from_pretrained(src)
+        policy.pretrained_path = Path(src) if Path(src).exists() else src
+        policy.device = device
+        policy.input_features = inputs
+        policy.output_features = outputs
+        policy.chunk_size = spec.chunk_size
+        policy.n_action_steps = min(spec.n_action_steps, spec.chunk_size)
+        policy.push_to_hub = False
+        if spec.use_peft:
+            policy.use_peft = True
+        if spec.lr:
+            policy.optimizer_lr = spec.lr
+    else:
+        raise ValueError(f"unknown backbone {spec.backbone}")
+
+    out = Path(spec.output_dir) if spec.output_dir else runs_dir(f"{spec.backbone}_{spec.views}_{time.strftime('%Y%m%d_%H%M%S')}")
+    if out.exists() and not any(out.iterdir()):
+        out.rmdir()                       # LeRobot refuses an existing output dir
+    cfg = TrainPipelineConfig(
+        dataset=DatasetConfig(repo_id=spec.dataset_repo_id, root=spec.dataset_root),
+        policy=policy,
+        output_dir=out,
+        steps=spec.steps,
+        batch_size=spec.batch_size,
+        num_workers=spec.num_workers,
+        save_freq=min(spec.save_freq, spec.steps),
+        log_freq=max(10, spec.steps // 50),
+        seed=spec.seed,
+    )
+    return cfg
+
+
+def last_checkpoint(output_dir: Path) -> Path | None:
+    ck = Path(output_dir) / "checkpoints" / "last" / "pretrained_model"
+    if ck.exists():
+        return ck
+    cands = sorted((Path(output_dir) / "checkpoints").glob("*/pretrained_model"))
+    return cands[-1] if cands else None
+
+
+def run(spec: TrainSpec, portal: bool = True) -> dict:
+    setup_env()
+    from lerobot.scripts.lerobot_train import train
+
+    cfg = build_config(spec)
+    client = None
+    run_id = None
+    if portal:
+        try:
+            from rc.portal_client.client import PortalClient
+            client = PortalClient.from_env()
+            run_id = client.create_run(backbone=spec.backbone, params=asdict(spec), status="running").get("id")
+        except Exception as exc:  # portal is optional; never block training on it
+            print(f"[train] portal unavailable: {exc}")
+    t0 = time.time()
+    status, err = "done", None
+    try:
+        train(cfg)
+    except Exception as exc:
+        status, err = "failed", repr(exc)
+        raise
+    finally:
+        ck = last_checkpoint(cfg.output_dir)
+        result = {"output_dir": str(cfg.output_dir), "checkpoint": str(ck) if ck else None,
+                  "wall_s": round(time.time() - t0, 1), "status": status, "error": err}
+        (Path(cfg.output_dir) / "ghost_train_result.json").write_text(json.dumps({"spec": asdict(spec), **result}, indent=2))
+        if client and run_id:
+            try:
+                client.update_run(run_id, status=status, checkpoint_uri=result["checkpoint"],
+                                  metrics={"wall_s": result["wall_s"]}, logs_tail=err or "")
+            except Exception as exc:
+                print(f"[train] portal update failed: {exc}")
+    return result
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--backbone", default="act", choices=["act", "smolvla", "pi05"])
+    ap.add_argument("--dataset", required=True, help="local LeRobot dataset root")
+    ap.add_argument("--repo-id", default="local/ghost")
+    ap.add_argument("--views", default="ghost", choices=["ghost", "raw"])
+    ap.add_argument("--steps", type=int, default=2000)
+    ap.add_argument("--batch-size", type=int, default=8)
+    ap.add_argument("--chunk-size", type=int, default=30)
+    ap.add_argument("--init-from", default=None)
+    ap.add_argument("--out", default="")
+    ap.add_argument("--device", default="auto")
+    ap.add_argument("--peft", action="store_true")
+    ap.add_argument("--no-portal", action="store_true")
+    a = ap.parse_args()
+    spec = TrainSpec(backbone=a.backbone, dataset_root=a.dataset, dataset_repo_id=a.repo_id, views=a.views,
+                     steps=a.steps, batch_size=a.batch_size, chunk_size=a.chunk_size, init_from=a.init_from,
+                     output_dir=a.out, device=a.device, use_peft=a.peft)
+    print(json.dumps(run(spec, portal=not a.no_portal), indent=2))
+
+
+if __name__ == "__main__":
+    main()
