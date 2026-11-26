@@ -109,11 +109,21 @@ def main() -> None:
     ap.add_argument("--axes", default="all")
     ap.add_argument("--register", action="store_true", help="mark as the pre-registered forecast for the final")
     ap.add_argument("--no-portal", action="store_true")
+    ap.add_argument("--perception", default="policy", choices=["policy", "ghost", "ghost_noisy"],
+                    help="policy: the package's own segmenter; ghost / ghost_noisy: sim-truth painting (noisy = "
+                         "with SAM 3-calibrated mask errors), for laptops where SAM 3 is too slow")
+    ap.add_argument("--axis-seeds", default="", help="seeds for the one-axis sweeps (default: half of --seeds)")
     a = ap.parse_args()
     tasks = list(TASK_IDS) if a.tasks == "all" else a.tasks.split(",")
     axes = None if a.axes == "all" else a.axes.split(",")
     ev = default_evaluator()
-    fcs = [forecast_checkpoint(ev, w, tasks, _parse_seeds(a.seeds), axes) for w in a.weights]
+    if a.perception != "policy":
+        base_ev, mode = ev, a.perception
+        ev = lambda w, t, s, d: base_ev(w, t, s, d, gt_grounding=mode)   # noqa: E731
+    axis_seeds = _parse_seeds(a.axis_seeds) if a.axis_seeds else None
+    fcs = [forecast_checkpoint(ev, w, tasks, _parse_seeds(a.seeds), axes, axis_seeds) for w in a.weights]
+    for f in fcs:
+        f["perception"] = a.perception
     best = choose(fcs)
     report = {"generated": time.strftime("%Y-%m-%d %H:%M:%S"), "candidates": fcs, "chosen": best["weights"]}
     out = runs_dir("forecasts") / f"forecast_{time.strftime('%Y%m%d_%H%M%S')}.json"

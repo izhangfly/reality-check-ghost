@@ -1,7 +1,7 @@
 """Data factory: roll the scripted oracle in MockCell (optionally with DART noise) and write the
 successful, gate-passing episodes as a LeRobot v3 dataset.
 
-    python -m rc.data.factory --tasks all --seeds 0-49 --dr default --out <name> [--dart 0.01] [--slip 0.3]
+    python -m rc.data.factory --tasks all --seeds 0-49 --dr default --out <name> [--dart 0.01] [--slip 0.3] [--workers 8]
 
 Output: $RC_STORE/lerobot/<name>, the same feature schema as rc/flywheel/sink.py (shared via
 LeRobotSink): observation.images.{overhead,left,right,wrist} (video 256x192), observation.state (20),
@@ -145,6 +145,72 @@ def build(tasks: list[str], seeds: list[int], dr_preset: str, out: str, dart: fl
     return stats
 
 
+def build_parallel(tasks: list[str], seeds: list[int], dr_preset: str, out: str, workers: int, dart: float = 0.0,
+                   slip: float = 0.0, transform: str | None = None) -> dict:
+    """Shard the seeds over `workers` processes (each a normal single-process build into its own dataset),
+    then aggregate into $RC_STORE/lerobot/<out> and merge the episodes_meta.jsonl / snapshot sidecars.
+    Episodes are bit-identical to a serial build: every episode's RNG depends only on (task, seed)."""
+    import os
+    import shutil
+    import subprocess
+    import sys
+
+    setup_env()
+    final = store() / "lerobot" / out
+    shard_root = store() / "lerobot" / "_shards" / out
+    for p in (final, shard_root):
+        if p.exists():
+            shutil.rmtree(p)
+    shard_root.mkdir(parents=True)
+    logs = Path(os.environ.get("RC_LOGS", str(store() / "logs")))
+    logs.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    procs = []
+    for i in range(workers):
+        sh = seeds[i::workers]
+        if not sh:
+            continue
+        cmd = [sys.executable, "-m", "rc.data.factory", "--tasks", ",".join(tasks), "--seeds",
+               ",".join(map(str, sh)), "--dr", dr_preset, "--out", f"{out}__s{i}", "--root",
+               str(shard_root / f"s{i}"), "--dart", str(dart), "--slip", str(slip)]
+        if transform:
+            cmd += ["--transform", transform]
+        fh = open(logs / f"factory_{out}_s{i}.log", "w")
+        procs.append((i, subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT), fh))
+    failed = []
+    for i, pr, fh in procs:
+        if pr.wait() != 0:
+            failed.append(i)
+        fh.close()
+    if failed:
+        raise RuntimeError(f"factory shards {failed} failed; logs in {logs}/factory_{out}_s*.log")
+    shards = [shard_root / f"s{i}" for i, _, _ in procs if (shard_root / f"s{i}" / "meta" / "info.json").exists()]
+    from lerobot.datasets.aggregate import aggregate_datasets
+    aggregate_datasets(repo_ids=[f"local/{out}__{p.name}" for p in shards], aggr_repo_id=f"local/{out}",
+                       roots=shards, aggr_root=final)
+    # sidecars: episode order after aggregation = shard order, so renumber with a running offset
+    (final / "snapshots").mkdir(parents=True, exist_ok=True)
+    stats = {"kept": 0, "rejected": 0, "frames": 0, "by_task": {}, "workers": len(procs)}
+    with open(final / "episodes_meta.jsonl", "w") as out_meta:
+        for p in shards:
+            for line in open(p / "episodes_meta.jsonl"):
+                m = json.loads(line)
+                snap = m.get("snapshot")
+                new = f"snapshots/ep_{stats['kept']:06d}.pkl"
+                if snap and (p / snap).exists():
+                    shutil.copyfile(p / snap, final / new)
+                    m["snapshot"] = new
+                out_meta.write(json.dumps(m) + "\n")
+                stats["kept"] += 1
+                stats["frames"] += int(m.get("steps", 0))
+                stats["by_task"][m["task_id"]] = stats["by_task"].get(m["task_id"], 0) + 1
+    stats["rejected"] = len(tasks) * len(seeds) - stats["kept"]
+    shutil.rmtree(shard_root)
+    stats["root"] = str(final)
+    stats["wall_s"] = round(time.time() - t0, 1)
+    return stats
+
+
 def load_transform(spec: str | None) -> FrameTransform | None:
     if not spec:
         return None
@@ -161,10 +227,16 @@ def main(argv=None) -> None:
     ap.add_argument("--dart", type=float, default=0.0, help="DART noise std on executed joint deltas (rad)")
     ap.add_argument("--slip", type=float, default=0.0, help="probability of an injected grasp slip")
     ap.add_argument("--transform", default=None, help="module:function frame_transform(obs, priv) -> {cam: img}")
+    ap.add_argument("--workers", type=int, default=1, help="parallel processes (seeds sharded, then aggregated)")
+    ap.add_argument("--root", default=None, help="dataset root (default $RC_STORE/lerobot/<out>)")
     a = ap.parse_args(argv)
     tasks = list(TASK_IDS) if a.tasks == "all" else a.tasks.split(",")
-    stats = build(tasks, parse_range(a.seeds), a.dr, a.out, dart=a.dart, slip=a.slip,
-                  frame_transform=load_transform(a.transform))
+    if a.workers > 1:
+        stats = build_parallel(tasks, parse_range(a.seeds), a.dr, a.out, a.workers, dart=a.dart, slip=a.slip,
+                               transform=a.transform)
+    else:
+        stats = build(tasks, parse_range(a.seeds), a.dr, a.out, dart=a.dart, slip=a.slip,
+                      frame_transform=load_transform(a.transform), root=Path(a.root) if a.root else None)
     print(json.dumps(stats, indent=1))
 
 

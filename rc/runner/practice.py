@@ -315,11 +315,13 @@ def gt_grounding_fn(env: Any, mode: str = "ghost") -> Callable[[dict, dict], Any
 
     mode "ghost" (default): the perception pipeline's GT backend with the goal image, i.e. exactly how the
     factory painted the training views (target, destination, robot AND the ghost), minus the mask noise.
+    mode "ghost_noisy": as "ghost", plus the mask noise calibrated from SAM 3's measured errors (the same
+    augmentation the factory applies): a laptop stand-in for SAM 3 when comparing painted vs raw policies.
     mode "masks": raw simulator masks only, no ghost (what evals before 26 Nov 12:40 used: a train/test
     mismatch for policies trained on ghost views)."""
     from rc.common.types import Grounding
 
-    if mode == "ghost" and not hasattr(env, "gt_grounding"):
+    if mode in ("ghost", "ghost_noisy") and not hasattr(env, "gt_grounding"):
         from rc.perception.api import GhostPerception, default_cfg
         cfg = default_cfg()
         cfg["backend"] = "gt"
@@ -328,8 +330,15 @@ def gt_grounding_fn(env: Any, mode: str = "ghost") -> Callable[[dict, dict], Any
         def ghost_fn(envelope: dict, images: dict) -> Any:
             obs = env.observe()
             goal = (getattr(obs, "goal_images", None) or {}).get("overhead") if envelope.get("goal") else None
-            return perc.ground(images, envelope.get("instruction", obs.instruction), goal, obs.proprio,
-                               int(envelope.get("step", obs.step)), privileged=env.privileged())
+            step = int(envelope.get("step", obs.step))
+            g = perc.ground(images, envelope.get("instruction", obs.instruction), goal, obs.proprio, step,
+                            privileged=env.privileged())
+            if mode == "ghost_noisy":
+                import zlib
+                from rc.perception.augment import augment_grounding
+                seed = zlib.crc32(f"{envelope.get('episode_id', '')}:{step}".encode())  # same noise on a retry
+                g = augment_grounding(g, seed=seed)
+            return g
         return ghost_fn
 
     def fn(envelope: dict, images: dict) -> Any:
@@ -371,7 +380,7 @@ def evaluate_weights(weights_dir: str, tasks: list[str], seeds: list[int],
                      dr_fn: Callable[[int], DRConfig | None], *, env: EnvAdapter | None = None,
                      env_spec: str = "rc.sim.mockcell:MockCell", hidden: bool = False,
                      budget_s: float = BUDGET_S, retry_prob: float = 0.0,
-                     gt_grounding: bool = False) -> list[dict[str, Any]]:
+                     gt_grounding: bool | str = False) -> list[dict[str, Any]]:
     """In-process evaluation for rc.robust.forecast: one dict per (task, seed) episode with at least
     task_id, seed, success, steps, latency_p50, latency_p95 (ms), violations. The RCPolicy is loaded
     once per weights_dir (RC_WEIGHTS_DIR=weights_dir) and cached; the env once per env_spec."""
@@ -380,7 +389,8 @@ def evaluate_weights(weights_dir: str, tasks: list[str], seeds: list[int],
         if env_spec not in _ENV:
             _ENV[env_spec] = make_env(env_spec)
         env = _ENV[env_spec]
-    policy.grounding_override = gt_grounding_fn(env) if gt_grounding else None
+    mode = gt_grounding if isinstance(gt_grounding, str) else "ghost"
+    policy.grounding_override = gt_grounding_fn(env, mode) if gt_grounding else None
     client = InProcessClient(policy, name=f"inprocess:{weights_dir}")
     out: list[dict[str, Any]] = []
     for task in tasks:
@@ -410,7 +420,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--budget", type=float, default=BUDGET_S, help="scenario wall-clock budget per episode (s)")
     ap.add_argument("--gt-grounding", action="store_true",
                     help="in-process only: feed sim-truth masks to the policy (measures the policy, not perception)")
-    ap.add_argument("--gt-mode", default="ghost", choices=["ghost", "masks"],
+    ap.add_argument("--gt-mode", default="ghost", choices=["ghost", "ghost_noisy", "masks"],
                     help="with --gt-grounding: 'ghost' paints like the training views (GT perception + goal "
                          "image, ghost drawn); 'masks' = raw sim masks, no ghost")
     ap.add_argument("--out", default="", help="report path (default $RC_STORE/runs/practice/...)")
