@@ -192,6 +192,15 @@ class RCPolicy(_PolicyBase):
                 log(f"load: kinematics unavailable ({exc!r}); workspace check off")
         self.safety = Safety(cfg.safety, self._kin)
         self.chunker = Chunker(cfg.chunk)
+        self._phase_head = None
+        ph_dir = Path(wdir) / "phase_head"
+        if (ph_dir / "phase_head.npz").is_file():
+            try:
+                from .phase_head import PhaseHead
+                self._phase_head = PhaseHead(ph_dir)
+                log(f"load: phase head from {ph_dir}")
+            except Exception as exc:  # noqa: BLE001
+                log(f"load: phase head unusable ({exc!r}); heuristic phases")
 
         self.backend = make_backend(cfg.backend)
         self.backend.load(wdir, cfg.device, cfg)
@@ -375,6 +384,8 @@ class RCPolicy(_PolicyBase):
                 raise ValueError(f"backend returned targets of shape {targets.shape}")
             targets = self.chunker.merge(ep, step, targets[:, :7])
             aux = pred.aux or {}
+            if self._phase_head is not None and "phase" not in aux and "phase_logits" not in aux and proprio is not None:
+                aux = dict(aux, phase_logits=self._phase_head.probs(proprio.vector()), phase_names=self._phase_head.stages)
             phase, src = self.chunker.phase(ep, proprio, aux, targets)
             if ep.slip and phase not in ("gripper_event",):
                 phase, src = "pre_grasp", "slip"

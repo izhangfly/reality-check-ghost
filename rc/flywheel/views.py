@@ -49,3 +49,29 @@ class GhostViewMaker:
         painted = paint({c: obs.images[c] for c in THIRD_PERSON if c in obs.images}, g, self.cfg)
         self.step += 1
         return {f"{c}_ghost": painted[c] for c in THIRD_PERSON if c in painted}
+
+
+_FACTORY_VM: GhostViewMaker | None = None
+
+
+class _PrivEnv:
+    """Minimal env stand-in so GhostViewMaker can read privileged state handed over by the factory."""
+
+    def __init__(self, priv):
+        self._priv = priv
+
+    def privileged(self, masks: bool = True):
+        return self._priv
+
+
+def factory_transform(obs: SimObs, priv) -> dict[str, np.ndarray]:
+    """rc.data.factory --transform rc.flywheel.views:factory_transform
+    Backend from RC_VIEWS_BACKEND (gt | sam3 | color), default gt with calibrated mask noise."""
+    import os
+    import uuid
+    global _FACTORY_VM
+    if _FACTORY_VM is None:
+        _FACTORY_VM = GhostViewMaker(backend=os.environ.get("RC_VIEWS_BACKEND", "gt"))
+    if obs.step == 0:
+        _FACTORY_VM.reset(f"fac-{uuid.uuid4().hex[:8]}")
+    return _FACTORY_VM(obs, _PrivEnv(priv))

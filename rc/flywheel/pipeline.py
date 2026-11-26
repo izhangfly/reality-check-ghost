@@ -39,8 +39,8 @@ def make_weights(student_dir: str, checkpoint: str, out: Path) -> str:
     """New weights dir = the previous one's config/perception assets + the new VLA checkpoint."""
     if out.exists():
         shutil.rmtree(out)
-    shutil.copytree(student_dir, out, ignore=shutil.ignore_patterns("vla"))
-    shutil.copytree(checkpoint, out / "vla")
+    shutil.copytree(student_dir, out, ignore=shutil.ignore_patterns("policy"))
+    shutil.copytree(checkpoint, out / "policy")
     return str(out)
 
 
@@ -63,7 +63,7 @@ def flywheel_loop(name: str, base: str, student_dir: str, rounds: int, tasks: li
         agg = aggregate(roots, f"{name}_r{r}_agg")
         out = runs_dir("flywheel", name, f"r{r}_train")
         res = run(TrainSpec(backbone=backbone, dataset_root=agg, dataset_repo_id=f"local/{name}_r{r}_agg",
-                            views="ghost", steps=train_steps, init_from=str(Path(student_dir) / "vla"),
+                            views="ghost", steps=train_steps, init_from=str(Path(student_dir) / "policy"),
                             output_dir=str(out)))
         if res.get("checkpoint"):
             student_dir = make_weights(student_dir, res["checkpoint"], runs_dir("flywheel", name) / f"weights_r{r}")

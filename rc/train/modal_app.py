@@ -64,7 +64,7 @@ def train_remote(spec: dict) -> dict:
         api = HfApi()
         api.create_repo(spec["push_to"], repo_type="model", private=False, exist_ok=True)
         info = api.upload_folder(folder_path=res["checkpoint"], repo_id=spec["push_to"], repo_type="model",
-                                 path_in_repo="vla", commit_message=f"GHOST {ts.backbone} {ts.views} step {ts.steps}")
+                                 path_in_repo="policy", commit_message=f"GHOST {ts.backbone} {ts.views} step {ts.steps}")
         res["hf_commit"] = getattr(info, "oid", None)
         res["hf_repo"] = spec["push_to"]
     return res

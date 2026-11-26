@@ -222,7 +222,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", default="fw")
     ap.add_argument("--base", required=True, help="base LeRobot dataset root (oracle demos)")
-    ap.add_argument("--student", required=True, help="weights dir of the current student (config.json + vla/)")
+    ap.add_argument("--student", required=True, help="weights dir of the current student (config.json + policy/)")
     ap.add_argument("--rounds", type=int, default=1)
     ap.add_argument("--tasks", default="all")
     ap.add_argument("--episodes", type=int, default=40, help="episodes per round across tasks")
