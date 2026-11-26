@@ -291,7 +291,7 @@ footer .src a{margin-right:14px}
      "https://huggingface.co/facebook/sam3"
     ]
    ],
-   "use": "Segments target, destination and robot in each third-person camera from text prompts. Runs at step 0 and on gripper events, tracked in between. Benched against simulator masks on 50 scenes at 640×480: when it finds the object, overlap is 0.93–0.98. It finds a visible target overhead in 26 of 39 scenes and in the side views 51 of 72 times. 9–12 s per full grounding on the Mac, about 15 ms per tracked step.",
+   "use": "Segments target, destination and robot in each third-person camera from text prompts. Runs at step 0 and on gripper events, tracked in between. Benched against simulator masks on 50 scenes at 640×480: when it finds the object, overlap is 0.93–0.98. It finds a visible target overhead in 26 of 39 scenes and in the side views 51 of 72 times. 9–12 s per full grounding on the Mac, about 15 ms per tracked step. Painting a trained policy's views live, it keeps 3 of 10 lifts against 4 of 10 with exact masks; a cheap colour segmenter keeps 0 of 20.",
    "s": "tested"
   },
   {
@@ -343,7 +343,7 @@ footer .src a{margin-right:14px}
      "https://arxiv.org/abs/2610.05994"
     ]
    ],
-   "use": "On a GPU, training views are painted by SAM 3 itself, so train and test see the same mask errors. On the laptop, where SAM 3 is too slow per step, views use simulator masks plus noise calibrated from SAM 3's measured errors.",
+   "use": "On a GPU, training views are painted by SAM 3 itself, so train and test see the same mask errors. On the laptop, where SAM 3 is too slow per step, views use simulator masks plus noise calibrated from SAM 3's measured errors. Tested with the colour segmenter standing in: training on its paintings didn't rescue it (1 of 20), so the segmenter has to be good, not just consistent.",
    "s": "built"
   },
   {

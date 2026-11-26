@@ -174,7 +174,9 @@ These numbers come from the stand-in simulator and a laptop, so they test the pl
 ## Risks and fallbacks
 
 - If SAM 3 is too slow on the judging machine, we run it once at the start and on gripper events and
-  track the masks in between. A cheap colour-based segmenter is the last resort.
+  track the masks in between (that's how it already runs). The cheap colour segmenter is not a real
+  fallback: it scored 0 of 20 in rehearsal. If SAM 3 can't run in the container at all, the fallback is
+  the scripted "find and move" policy (if allowed) or a model trained on raw views.
 - If π0.5 is too slow or too costly to train twice, SmolVLA becomes the final model.
 - If the real arm gets no goal image, we draw the ghost from the instruction instead, by moving the
   object's outline onto the destination. We train on both kinds.
