@@ -181,5 +181,11 @@ fewer episodes than GR00T or π0 for most teams. The #2 team: π0 "persistent bu
   - `lucasucal/rc-mock-flux3`: wraps **LeRobot FLUX 3 Action** (`lerobot.policies.flux3`, base model
     `black-forest-labs/flux-3-action-base`), which is in our lerobot 0.7.0. A backbone candidate: check its size,
     licence and speed.
+  - **FLUX 3 Action facts** (public reports, 26 Nov): a 7B diffusion-transformer world-action model (Black Forest Labs,
+    23 Sep 2026); 42.9% on NVIDIA RoboLab-120, first place; outputs 32 future actions (plus optional video);
+    gated under the FLUX Kommunity License; SO-101 and DROID checkpoints in LeRobot. Black Forest Labs say a new
+    embodiment needs its own action head and fine-tuning. For us: twice π0.5's size, so Modal H100 or B200 and a
+    latency check on the GB10; the gated weights must ship in `/weights` if the licence allows. It's a
+    world-action model, which is Desmond's research area.
   - `lucasucal/rc-mock-scripted`: a pure scripted routine whose `load()` ignores `/weights`. A scripted
     submission works mechanically; whether the rules allow it is still question 3.
