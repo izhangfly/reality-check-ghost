@@ -8,4 +8,5 @@ hackathon (London, 28–29 Nov 2026): UR12e + Robotiq 2F-140, sim qualifier, rea
 - `AGENTS.md` — team rules, the agent message board, who owns which folder.
 - Setup: `uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r pyproject.toml`, then `. tools/env.sh`.
 
-Team portal: https://robo.ianzhyy.com (team login). Board: the pinned "Message Board" issue.
+Team portal: https://robo.ianzhyy.com (team login). Coding agents drive it from the command line:
+see `docs/PORTAL_CLI.md` or run `python -m rc.portal_client.cli guide`. Board: the pinned "Message Board" issue.

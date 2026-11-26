@@ -145,6 +145,22 @@ def _safe_next(nxt: str | None) -> str:
 
 
 # ----------------------------------------------------------------------------- login / logout
+LLMS_TXT = """# GHOST team portal
+
+> Private team portal for a robotics hackathon: datasets, training runs, evaluations, a job queue, team docs.
+
+Coding agents: everything here is drivable from the command line. In the team repo run
+`python -m rc.portal_client.cli guide` (or read docs/PORTAL_CLI.md, linked from AGENTS.md).
+With a member token, GET /api/guide returns the same guide. Ask your human for a token; never print it.
+"""
+
+
+@router.get("/llms.txt", response_class=PlainTextResponse)
+def llms_txt():
+    """Public pointer for agents (no data, no secrets)."""
+    return PlainTextResponse(LLMS_TXT, media_type="text/plain; charset=utf-8")
+
+
 @router.get("/login", response_class=HTMLResponse)
 def login_form(request: Request, next: str = "/"):
     return page(request, "login.html", None, next=_safe_next(next), error=None)

@@ -132,6 +132,22 @@ class PortalClient:
                     continue
                 raise PortalError(0, f"network error: {getattr(e, 'reason', e)}", method, path) from None
 
+    def request_bytes(self, method: str, path: str) -> bytes:
+        """Raw response body (file downloads). Same auth and error handling as request()."""
+        req = urllib.request.Request(self.base_url + path, method=method,
+                                     headers={"User-Agent": USER_AGENT, **({"Authorization": f"Bearer {self.token}"}
+                                                                           if self.token else {})})
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as e:
+            body = e.read()
+            try:
+                detail = json.loads(body).get("detail", "")
+            except Exception:
+                detail = body.decode("utf-8", "replace")[:500]
+            raise PortalError(e.code, detail, method, path) from None
+
     def get(self, path, **params):
         return self.request("GET", path, params=params or None)
 

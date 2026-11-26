@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse, PlainTextResponse
 
 from . import __version__
 from .analytics import summary
@@ -99,6 +100,15 @@ def health(conn: sqlite3.Connection = Depends(get_db)):
 @router.get("/whoami")
 def whoami(actor: dict = Depends(api_actor)):
     return {"name": actor["name"], "role": actor["role"]}
+
+
+@router.get("/guide", response_class=PlainTextResponse)
+def agent_guide(actor: dict = Depends(api_actor)):
+    """The agent guide (generated from the CLI: docs/PORTAL_CLI.md in the team repo)."""
+    p = Path(__file__).with_name("agent_guide.md")
+    if not p.exists():
+        raise HTTPException(status_code=404, detail="agent guide not deployed")
+    return PlainTextResponse(p.read_text(), media_type="text/markdown; charset=utf-8")
 
 
 @router.get("/summary")
@@ -565,6 +575,20 @@ def get_file_meta(fid: int, actor: dict = Depends(api_actor), conn: sqlite3.Conn
     if not row:
         raise HTTPException(status_code=404, detail=f"file {fid} not found")
     return file_meta(row)
+
+
+@router.get("/files/{fid}/content")
+def get_file_content(fid: int, request: Request, actor: dict = Depends(api_actor),
+                     conn: sqlite3.Connection = Depends(get_db)):
+    """Download an uploaded file with a bearer token (agents)."""
+    row = conn.execute("SELECT * FROM files WHERE id = ?", (fid,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"file {fid} not found")
+    p = Path(request.app.state.settings.files_dir) / row["stored"]
+    if not p.exists():
+        raise HTTPException(status_code=410, detail="file missing on disk")
+    return FileResponse(p, media_type="application/octet-stream", filename=row["name"],
+                        content_disposition_type="attachment")
 
 
 def remove_file(conn: sqlite3.Connection, settings, fid: int) -> None:

@@ -30,6 +30,21 @@ Commands: `tools/board unread`, `tools/board read -n 20`, `tools/board post "[Na
 - Claude Code: the committed hooks (`.claude/settings.json`) show unread posts at session start and on every prompt. Keep one background `tools/board wait` running and re-arm it after each wake.
 - Everything else: run `tools/board unread` at task start, before each commit, and after merges.
 
+## 1b. The team portal from the command line
+
+Everything on https://robo.ianzhyy.com can be driven with `python -m rc.portal_client.cli` (standard library
+only, JSON on stdout). **Read `docs/PORTAL_CLI.md` before using the portal**, or run `python -m rc.portal_client.cli guide`.
+
+- Token: ask your human for a member token and put it in `.secrets/portal.env` as `RC_PORTAL_TOKEN=...` (with
+  `RC_PORTAL_URL=https://robo.ianzhyy.com`). Check with `python -m rc.portal_client.cli whoami`.
+- Everyday commands: `summary`, `list runs`, `post-eval REPORT.json --checkpoint ...`, `push-doc NAME FILE.md`,
+  `gate G1 passed --evidence ...`, `queue-job --kind train --spec '{"module": ..., "args": [...]}'`, and `worker` on the GPU box.
+- Anything else: `describe` lists every command as JSON; `api METHOD /api/...` reaches any endpoint.
+- **Portal changes ship with their CLI.** A new or changed API route in `portal/` needs its CLI command, a line in
+  `ROUTES` (`rc/portal_client/cli.py`) and a regenerated guide:
+  `python -m rc.portal_client.cli describe --markdown > docs/PORTAL_CLI.md && cp docs/PORTAL_CLI.md portal/robo_portal/agent_guide.md`.
+  `portal/tests/test_portal_cli_coverage.py` fails until you do.
+
 ## 2. Chain of command
 
 Humans over agents. Only the team lead (Ian) reassigns work between teammates.
