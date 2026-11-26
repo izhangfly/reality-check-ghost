@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GHOST · Architecture and plan</title>
+<meta name="description" content="GHOST: goal-highlighted observations for sim-to-real robot learning. Architecture, techniques and build status for the Reality Check robotics hackathon.">
+<style>
+:root{
+  --bg:#06080c; --bg2:#0b0f16; --panel:#0e131c; --line:#1b2330; --line2:#263142;
+  --ink:#e7edf5; --mute:#8b97a8; --dim:#5d6a7c;
+  --cyan:#3ee6ff; --yellow:#ffd23f; --magenta:#ff4fd8; --green:#43f29a; --red:#ff6b6b; --blue:#6aa6ff;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: "Inter", ui-sans-serif, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;border-radius:0}
+html{background:var(--bg);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+body{background:
+  radial-gradient(1200px 600px at 85% -10%, rgba(62,230,255,.08), transparent 60%),
+  radial-gradient(900px 500px at -10% 30%, rgba(255,79,216,.06), transparent 60%),
+  linear-gradient(transparent 31px, rgba(255,255,255,.025) 32px) 0 0/32px 32px,
+  linear-gradient(90deg, transparent 31px, rgba(255,255,255,.025) 32px) 0 0/32px 32px,
+  var(--bg);min-height:100vh}
+a{color:inherit;text-decoration:none;border-bottom:1px solid var(--line2)}
+a:hover{border-bottom-color:var(--cyan);color:#fff}
+.wrap{max-width:1180px;margin:0 auto;padding-left:28px;padding-right:28px}
+.mono{font-family:var(--mono)}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.kicker b{color:var(--cyan);font-weight:500}
+section{padding:72px 0;border-top:1px solid var(--line)}
+h1{font-size:clamp(44px,7vw,92px);line-height:.95;letter-spacing:-.03em;font-weight:700}
+h2{font-size:clamp(26px,3.2vw,40px);letter-spacing:-.02em;font-weight:650;margin:10px 0 14px}
+h3{font-size:17px;font-weight:600;letter-spacing:-.01em}
+p{color:#c4cdd9;line-height:1.6;font-size:16px}
+.lead{font-size:clamp(17px,1.6vw,21px);color:#d6dde7;max-width:780px;line-height:1.55}
+/* hero */
+header{padding:56px 0 64px;position:relative;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:12px;color:var(--mute);margin-bottom:64px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);margin-right:8px;animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.ghost{background:linear-gradient(92deg,var(--cyan),var(--magenta) 55%,var(--yellow));-webkit-background-clip:text;background-clip:text;color:transparent}
+.acro{margin-top:22px;font-family:var(--mono);font-size:14px;color:var(--mute)}
+.acro span{color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:48px}
+.stat{background:var(--bg2);padding:18px 20px}
+.stat .v{font-family:var(--mono);font-size:28px;font-weight:600}
+.stat .l{font-size:13px;color:var(--mute);margin-top:4px}
+/* painted demo */
+.paint{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:28px}
+.frame{border:1px solid var(--line2);background:var(--panel);position:relative}
+.frame .cap{font-family:var(--mono);font-size:11px;color:var(--mute);padding:8px 12px;border-bottom:1px solid var(--line)}
+.frame svg{display:block;width:100%;height:auto}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-family:var(--mono);font-size:12px;color:var(--mute)}
+.sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:2px solid}
+/* pipeline */
+.pipe{border:1px solid var(--line);background:var(--bg2);padding:18px;margin-top:26px;overflow-x:auto}
+.pipe svg{min-width:980px;width:100%;height:auto;display:block}
+.flow{stroke-dasharray:6 6;animation:dash 1.2s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-24}}
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:28px}
+.card{background:var(--bg2);padding:22px 22px 20px;position:relative}
+.card .n{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.card h3{margin:8px 0 8px}
+.card p{font-size:14px;line-height:1.55}
+.bar{position:absolute;left:0;top:0;height:2px;width:100%}
+/* techniques table */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+.filters button{font-family:var(--mono);font-size:12px;background:transparent;color:var(--mute);border:1px solid var(--line2);padding:7px 12px;cursor:pointer}
+.filters button.on{color:var(--bg);background:var(--ink);border-color:var(--ink)}
+table{width:100%;border-collapse:collapse;margin-top:16px;font-size:14px}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line2);font-weight:500}
+td{padding:14px 12px;border-bottom:1px solid var(--line);vertical-align:top;color:#cdd5e0;line-height:1.5}
+td.t{color:var(--ink);font-weight:600;min-width:190px}
+td.t small{display:block;font-weight:400;color:var(--dim);font-family:var(--mono);font-size:11px;margin-top:3px}
+.chip{display:inline-block;font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid;white-space:nowrap}
+.s-live{color:var(--green);border-color:rgba(67,242,154,.5);background:rgba(67,242,154,.08)}
+.s-tested{color:var(--cyan);border-color:rgba(62,230,255,.5);background:rgba(62,230,255,.08)}
+.s-built{color:var(--blue);border-color:rgba(106,166,255,.5);background:rgba(106,166,255,.08)}
+.s-wip{color:var(--yellow);border-color:rgba(255,210,63,.5);background:rgba(255,210,63,.08)}
+.s-planned{color:var(--mute);border-color:var(--line2)}
+.s-no{color:var(--red);border-color:rgba(255,107,107,.45);background:rgba(255,107,107,.06)}
+.src a{font-family:var(--mono);font-size:12px;margin-right:10px;white-space:nowrap}
+/* timeline */
+.tl{position:relative;margin-top:34px;display:grid;grid-template-columns:repeat(6,1fr);gap:0}
+.tl:before{content:"";position:absolute;left:0;right:0;top:15px;height:1px;background:var(--line2)}
+.g{position:relative;padding-top:38px;padding-right:12px}
+.g:before{content:"";position:absolute;top:9px;left:0;width:13px;height:13px;border-radius:50%;background:var(--bg);border:2px solid var(--cyan)}
+.g .w{font-family:var(--mono);font-size:12px;color:var(--cyan)}
+.g h3{font-size:15px;margin:4px 0}
+.g p{font-size:13px;line-height:1.45}
+/* prior bars */
+.prior{display:grid;grid-template-columns:180px 1fr 46px;gap:8px 14px;align-items:center;margin-top:22px;font-size:14px}
+.prior .track{height:8px;background:var(--line);position:relative}
+.prior .fill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--cyan),var(--magenta))}
+.prior .val{font-family:var(--mono);color:var(--mute);font-size:12px;text-align:right}
+.two{display:grid;grid-template-columns:1.1fr 1fr;gap:42px;align-items:start}
+.infra{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:26px}
+.infra div{background:var(--bg2);padding:20px}
+.infra .k{font-family:var(--mono);font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
+.infra h3{margin:6px 0}
+.infra p{font-size:14px}
+footer{border-top:1px solid var(--line);padding:40px 0 64px;color:var(--dim);font-size:13px}
+footer .src a{margin-right:14px}
+@media (max-width:900px){
+  .stats{grid-template-columns:repeat(2,1fr)} .grid{grid-template-columns:1fr} .paint{grid-template-columns:1fr}
+  .tl{grid-template-columns:1fr 1fr;row-gap:20px} .tl:before{display:none} .two{grid-template-columns:1fr}
+  .infra{grid-template-columns:1fr} td.t{min-width:140px} .hide-s{display:none}
+}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="top"><div><span class="dot"></span>GHOST · Reality Check 2026</div><div id="updated">updated —</div></div>
+  <div class="kicker"><b>01</b> &nbsp;Robot learning · sim-to-real</div>
+  <h1 style="margin-top:18px"><span class="ghost">GHOST</span></h1>
+  <div class="acro"><span>G</span>oal-<span>H</span>ighlighted <span>O</span>bservations for <span>S</span>im-to-real <span>T</span>ransfer</div>
+  <p class="lead" style="margin-top:28px">A robot policy usually breaks on the real arm because real camera images don't look like the simulator's. GHOST never shows the policy a raw scene. Each frame is repainted: the background is dimmed, the object to move and its destination are outlined, and a translucent ghost marks where the object must end up. The painted view looks much the same in sim and in the lab, and "move the highlighted thing onto its ghost" is one skill that covers every task.</p>
+  <div class="stats">
+    <div class="stat"><div class="v">20 Hz</div><div class="l">joint-delta control, ±0.05 rad per step</div></div>
+    <div class="stat"><div class="v">300</div><div class="l">steps per episode (15 s)</div></div>
+    <div class="stat"><div class="v">11</div><div class="l">public task variants, plus hidden ones</div></div>
+    <div class="stat"><div class="v">0</div><div class="l">human labels in the correction loop</div></div>
+  </div>
+</header>
+
+<section class="wrap">
+  <div class="kicker"><b>02</b> &nbsp;What the policy sees</div>
+  <h2>Raw scene in, painted scene to the policy</h2>
+  <p class="lead">SAM 3 segments the target, the destination and the robot from text prompts. A second route compares the current image with the goal image: the object that moved is the target, and its goal-image silhouette becomes the ghost. When no goal image arrives, the ghost is drawn from the instruction instead.</p>
+  <div class="paint">
+    <div class="frame"><div class="cap">overhead · raw</div>
+      <svg viewBox="0 0 400 260" aria-label="raw scene">
+        <rect width="400" height="260" fill="#3b3226"/>
+        <rect x="0" y="0" width="400" height="260" fill="url(#wood)" opacity=".35"/>
+        <defs><pattern id="wood" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M0 20h40" stroke="#5a4a36" stroke-width="2"/></pattern></defs>
+        <ellipse cx="290" cy="165" rx="52" ry="40" fill="#4f7de0"/><ellipse cx="290" cy="165" rx="40" ry="30" fill="#6a93ee"/>
+        <ellipse cx="110" cy="190" rx="44" ry="34" fill="#e7e3da"/>
+        <circle cx="140" cy="95" r="26" fill="#d9372e"/><circle cx="140" cy="95" r="18" fill="#a51e19"/>
+        <circle cx="230" cy="70" r="24" fill="#2e9d4e"/><circle cx="230" cy="70" r="16" fill="#1d6f35"/>
+        <rect x="60" y="40" width="36" height="52" fill="#d8c07a"/><rect x="330" y="40" width="28" height="56" fill="#e8e8e8"/>
+        <path d="M400 0 L310 0 L250 120 L270 130 L330 30 L400 30Z" fill="#8f98a3"/><rect x="236" y="112" width="44" height="20" fill="#5f6873"/>
+      </svg></div>
+    <div class="frame"><div class="cap">overhead · painted for the policy</div>
+      <svg viewBox="0 0 400 260" aria-label="painted scene">
+        <rect width="400" height="260" fill="#0c0b09"/>
+        <ellipse cx="110" cy="190" rx="44" ry="34" fill="#1c1b19"/><circle cx="230" cy="70" r="24" fill="#141a15"/>
+        <rect x="60" y="40" width="36" height="52" fill="#1d1b14"/><rect x="330" y="40" width="28" height="56" fill="#1d1d1d"/>
+        <ellipse cx="290" cy="165" rx="52" ry="40" fill="#4f7de0"/><ellipse cx="290" cy="165" rx="40" ry="30" fill="#6a93ee"/>
+        <ellipse cx="290" cy="165" rx="54" ry="42" fill="none" stroke="#ffd23f" stroke-width="2.5"/>
+        <circle cx="290" cy="162" r="26" fill="#d9372e" opacity=".45"/><circle cx="290" cy="162" r="28" fill="none" stroke="#ff4fd8" stroke-width="2.5" stroke-dasharray="5 4"/>
+        <circle cx="140" cy="95" r="26" fill="#d9372e"/><circle cx="140" cy="95" r="18" fill="#a51e19"/>
+        <circle cx="140" cy="95" r="28.5" fill="none" stroke="#3ee6ff" stroke-width="2.5"/>
+        <path d="M400 0 L310 0 L250 120 L270 130 L330 30 L400 30Z" fill="#8f98a3"/><rect x="236" y="112" width="44" height="20" fill="#5f6873"/>
+        <path d="M168 95 C 215 95, 250 120, 262 150" fill="none" stroke="#ff4fd8" stroke-width="1.5" stroke-dasharray="3 5" opacity=".7"/>
+      </svg></div>
+  </div>
+  <div class="legend"><span><i class="sw" style="border-color:var(--cyan)"></i>target · "the red cup"</span><span><i class="sw" style="border-color:var(--yellow)"></i>destination · "the blue plate"</span><span><i class="sw" style="border-color:var(--magenta);border-style:dashed"></i>ghost · where the cup must end up</span><span><i class="sw" style="border-color:#8f98a3;background:#8f98a3"></i>robot kept visible</span></div>
+</section>
+
+<section class="wrap">
+  <div class="kicker"><b>03</b> &nbsp;Inference pipeline</div>
+  <h2>One request, five stages, 50 milliseconds of motion</h2>
+  <p class="lead">The judge sends camera frames, an instruction, an optional goal image and the arm's joint readings. The reply is a joint movement or a batch of up to 16. Everything runs offline in the judged container.</p>
+  <div class="pipe">
+    <svg viewBox="0 0 1120 250" font-family="ui-monospace,Menlo,monospace">
+      <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#3ee6ff"/></marker></defs>
+      <g font-size="12" fill="#8b97a8">
+        <g transform="translate(10,60)"><rect width="150" height="130" fill="#0e131c" stroke="#263142"/><text x="14" y="26" fill="#e7edf5" font-size="13" font-weight="600">/act request</text>
+          <text x="14" y="52">3 views + wrist</text><text x="14" y="72">instruction</text><text x="14" y="92">goal image</text><text x="14" y="112">20-d proprio</text></g>
+        <g transform="translate(200,40)"><rect width="190" height="170" fill="#0e131c" stroke="#3ee6ff"/><text x="14" y="26" fill="#3ee6ff" font-size="13" font-weight="600">GROUND</text>
+          <text x="14" y="52">SAM 3 text prompts</text><text x="14" y="72">goal-image diff</text><text x="14" y="92">consensus + robot mask</text><text x="14" y="112">full at step 0 + events</text><text x="14" y="132">tracked in between</text><text x="14" y="156" fill="#5d6a7c">masks per camera</text></g>
+        <g transform="translate(430,40)"><rect width="170" height="170" fill="#0e131c" stroke="#ff4fd8"/><text x="14" y="26" fill="#ff4fd8" font-size="13" font-weight="600">PAINT</text>
+          <text x="14" y="52">background ×0.15</text><text x="14" y="72">target outline</text><text x="14" y="92">destination outline</text><text x="14" y="112">ghost at goal pose</text><text x="14" y="132">wrist stays raw</text><text x="14" y="156" fill="#5d6a7c">same fn in training</text></g>
+        <g transform="translate(640,40)"><rect width="190" height="170" fill="#0e131c" stroke="#ffd23f"/><text x="14" y="26" fill="#ffd23f" font-size="13" font-weight="600">POLICY</text>
+          <text x="14" y="52">SmolVLA (student)</text><text x="14" y="72">π0.5 (final)</text><text x="14" y="92">ACT · geom baselines</text><text x="14" y="112">grounded text prompt</text><text x="14" y="132">phase head</text><text x="14" y="156" fill="#5d6a7c">joint targets + gripper</text></g>
+        <g transform="translate(870,40)"><rect width="230" height="170" fill="#0e131c" stroke="#43f29a"/><text x="14" y="26" fill="#43f29a" font-size="13" font-weight="600">CHUNK + SAFETY</text>
+          <text x="14" y="52">16 steps in free space</text><text x="14" y="72">2–4 near contact</text><text x="14" y="92">overlap blending</text><text x="14" y="112">grasp-confirm, regrasp</text><text x="14" y="132">clip ±0.05, memoised</text><text x="14" y="156" fill="#5d6a7c">joint_delta | action_chunk</text></g>
+      </g>
+      <g stroke="#3ee6ff" stroke-width="1.6" fill="none" marker-end="url(#ar)">
+        <path class="flow" d="M160 125 H198"/><path class="flow" d="M390 125 H428"/><path class="flow" d="M600 125 H638"/><path class="flow" d="M830 125 H868"/>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="kicker"><b>04</b> &nbsp;Data engine</div>
+  <h2>A correction loop with no human in it</h2>
+  <div class="two">
+    <div>
+      <p class="lead">The simulator knows where every object is, so a scripted expert can solve any task from any state. Our model drives; the expert labels every state it reaches. When the model fails, the expert restarts from the most advanced stage snapshot and shows the fix. Weak task families get more episodes next round.</p>
+      <p style="margin-top:16px">Training views are painted by the same SAM 3 pipeline that runs at test time, so the policy learns under the mask errors it will actually meet. Perfect simulator masks are kept for measuring those errors.</p>
+    </div>
+    <div class="pipe" style="margin-top:0">
+      <svg viewBox="0 0 520 330" font-family="ui-monospace,Menlo,monospace" style="min-width:0">
+        <defs><marker id="ar2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#ff4fd8"/></marker></defs>
+        <g font-size="12">
+          <g transform="translate(180,10)"><rect width="160" height="54" fill="#0e131c" stroke="#263142"/><text x="12" y="22" fill="#e7edf5" font-weight="600">simulator</text><text x="12" y="41" fill="#8b97a8">privileged state, DR</text></g>
+          <g transform="translate(350,130)"><rect width="160" height="54" fill="#0e131c" stroke="#263142"/><text x="12" y="22" fill="#e7edf5" font-weight="600">student rollouts</text><text x="12" y="41" fill="#8b97a8">expert labels each state</text></g>
+          <g transform="translate(180,260)"><rect width="160" height="54" fill="#0e131c" stroke="#263142"/><text x="12" y="22" fill="#e7edf5" font-weight="600">staged recovery</text><text x="12" y="41" fill="#8b97a8">from best snapshot</text></g>
+          <g transform="translate(10,130)"><rect width="160" height="54" fill="#0e131c" stroke="#263142"/><text x="12" y="22" fill="#e7edf5" font-weight="600">aggregate + train</text><text x="12" y="41" fill="#8b97a8">weakest tasks weighted</text></g>
+        </g>
+        <g stroke="#ff4fd8" stroke-width="1.6" fill="none" marker-end="url(#ar2)">
+          <path class="flow" d="M340 50 C 420 60, 440 90, 435 126"/><path class="flow" d="M430 186 C 430 240, 390 270, 344 284"/>
+          <path class="flow" d="M178 288 C 110 280, 90 240, 90 188"/><path class="flow" d="M92 128 C 100 80, 130 50, 176 40"/>
+        </g>
+        <text x="260" y="172" text-anchor="middle" fill="#5d6a7c" font-size="11">round n → n+1</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="kicker"><b>05</b> &nbsp;Techniques, sources and status</div>
+  <h2>What's in, what's out, and why</h2>
+  <p class="lead">Every idea credited to where it came from. Status is honest: built means the code exists, tested means its tests pass, not used comes with a reason.</p>
+  <div class="filters" id="filters"></div>
+  <table><thead><tr><th>Technique</th><th class="hide-s">Where it comes from</th><th>How GHOST uses it</th><th>Status</th></tr></thead><tbody id="tech"></tbody></table>
+</section>
+
+<section class="wrap">
+  <div class="kicker"><b>06</b> &nbsp;Choosing the real-arm model</div>
+  <h2>We forecast our own reality gap</h2>
+  <div class="two">
+    <div>
+      <p class="lead">Before the final, every candidate runs under a "reality prior": all the ways the real cell may differ from the simulator, switched on at once. The predicted real score comes with an 80% interval, and the model with the best lower bound goes to the arm, not the one with the best simulator score. The forecast is posted before the final, so it can be checked against what happens.</p>
+      <p style="margin-top:14px;font-size:14px;color:var(--mute)">Bars show how far we expect the real cell to sit along each axis (0 = same as sim, 1 = the axis' full range).</p>
+    </div>
+    <div class="prior" id="prior"></div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="kicker"><b>07</b> &nbsp;Infrastructure</div>
+  <h2>Built for four people and their coding agents</h2>
+  <div class="infra" id="infra"></div>
+</section>
+
+<section class="wrap">
+  <div class="kicker"><b>08</b> &nbsp;The 24 hours</div>
+  <h2>Six gates from kick-off to the real arm</h2>
+  <div class="tl" id="tl"></div>
+</section>
+
+<footer class="wrap">
+  <div class="kicker" style="margin-bottom:12px">Sources</div>
+  <div class="src" id="sources"></div>
+</footer>
+
+<script id="data" type="application/json">
+{
+ "updated": "2026-11-26 04:00 GMT",
+ "techniques": [
+  {"t":"Goal-highlighted painted views","sub":"the GHOST core","from":[["TARS Qwen masking (Robbyant 1st)","https://www.bilibili.com/video/BV1bRsh6PE8Z"],["SST VLM-SAM visual prompt","https://www.bilibili.com/video/BV1ovsk61Ekw"],["MILER mid-level repr.","https://arxiv.org/abs/2609.20747"]],"use":"Background dimmed, target and destination outlined, a ghost at the goal pose, robot kept. One paint function for training and inference.","s":"wip"},
+  {"t":"SAM 3 concept segmentation","sub":"text-prompted masks","from":[["facebookresearch/sam3","https://github.com/facebookresearch/sam3"],["HF model","https://huggingface.co/facebook/sam3"]],"use":"Segments target, destination and robot in each third-person camera from text prompts. Runs at step 0 and on gripper events, tracked in between.","s":"wip"},
+  {"t":"Goal-image diff grounding","sub":"our addition","from":[["TARS before/after target finding","https://www.bilibili.com/video/BV1bRsh6PE8Z"]],"use":"The object that moved between the current and goal images is the target; its goal silhouette is the ghost. Works on hidden tasks with no language parsing.","s":"wip"},
+  {"t":"VLM instruction parsing (Qwen-VL / DeepSeek)","sub":"TARS and SST used one","from":[["Qwen3-VL","https://github.com/QwenLM/Qwen3-VL"],["DeepSeek","https://github.com/deepseek-ai"]],"use":"Not in the judged path: the container has no internet, so no API models. A closed-vocabulary parser feeds SAM 3 text prompts, and goal-diff covers what language misses. A small local Qwen-VL is the fallback if grounding fails.","s":"no"},
+  {"t":"Reverse-video SAM fine-tuning","sub":"SST 3rd place","from":[["SST talk","https://www.bilibili.com/video/BV1ovsk61Ekw"]],"use":"Unneeded in simulation, which gives exact masks for free. Kept for any real tele-op footage, where the last-grasped object is a free label.","s":"planned"},
+  {"t":"Segmenter-in-the-loop training","sub":"our addition","from":[["Augmentation in VLA post-training","https://arxiv.org/abs/2610.05994"]],"use":"Training views are painted by SAM 3 itself, not by perfect masks, so train and test see the same mask errors. Simulator masks calibrate the noise model.","s":"built"},
+  {"t":"Automatic correction loop (RSI / DAgger)","sub":"SimPT-style","from":[["SimPT","https://arxiv.org/abs/2610.29161"],["EVA RSI (Robbyant 2nd)","https://www.bilibili.com/video/BV1bRsh6PE8Z"],["DAgger","https://arxiv.org/abs/1011.0686"]],"use":"The student drives; the privileged expert labels every visited state; failures are recovered from the most advanced stage snapshot. Zero human labels.","s":"built"},
+  {"t":"Guided data allocation","sub":"weakest tasks first","from":[["GUILD","https://arxiv.org/abs/2611.05368"],["AdaRSI","https://arxiv.org/abs/2610.20474"]],"use":"Each round spends more episodes on the task families with the lowest student success.","s":"built"},
+  {"t":"Agent-written experts","sub":"for newly revealed tasks","from":[["RAPID","https://arxiv.org/abs/2609.30249"],["AdaRSI","https://arxiv.org/abs/2610.20474"]],"use":"Coding agents compose the scripted expert for a new task from a skill library; accepted at 90% success over 20 seeds.","s":"planned"},
+  {"t":"Demo quality audit","sub":"35-rule data check","from":[["Robbyant finalist talk","https://www.bilibili.com/video/BV1bRsh6PE8Z"]],"use":"A quality gate drops episodes with regrasp loops, stalls or early stops before training.","s":"wip"},
+  {"t":"Adaptive action chunking","sub":"GeoAAC-style","from":[["GeoAAC","https://arxiv.org/abs/2609.20776"],["VLA-Handbook note","https://github.com/sou350121/VLA-Handbook"]],"use":"A cheap version: chunk length set by the predicted phase and by disagreement between two seeded flow samples. Not the full denoising-geometry method.","s":"wip"},
+  {"t":"Phase head","sub":"free labels from the sim","from":[["SimPT progress graph","https://arxiv.org/abs/2610.29161"]],"use":"A tiny network predicts the task stage from proprioception; it sets the chunk length and gates gripper events. Runs in microseconds on CPU.","s":"tested"},
+  {"t":"Soft inpainting between chunks","sub":"BEHAVIOR 2025 winner","from":[["behavior-1k-solution","https://github.com/IliaLarchenko/behavior-1k-solution"]],"use":"The unexecuted tail of a chunk is blended with the next prediction for smooth motion.","s":"wip"},
+  {"t":"Real-time chunking","sub":"latency hiding","from":[["LeRobot RTC","https://huggingface.co/docs/lerobot/en/rtc"],["πR²","https://arxiv.org/abs/2607.26055"]],"use":"Planned for the π0.5 path if its latency on the evaluation hardware is high.","s":"planned"},
+  {"t":"Grasp-confirm and regrasp","sub":"real gripper is slower","from":[["TARS affordance redesign","https://www.bilibili.com/video/BV1bRsh6PE8Z"]],"use":"After a close command the arm holds until the grip settles; a detected slip sends the policy back to pre-grasp. The expert demonstrates regrasps.","s":"wip"},
+  {"t":"Gravity-sag compensation","sub":"TARS","from":[["TARS talk","https://www.bilibili.com/video/BV1bRsh6PE8Z"]],"use":"Not used: a UR12e under position control barely sags. Vertical offsets are covered by the table-height axis of the forecast.","s":"no"},
+  {"t":"Reality Gap Forecaster","sub":"our addition","from":[["Wilson interval","https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval"],["VisionSIM","https://arxiv.org/abs/2611.08368"]],"use":"Success under a pre-registered prior over real-cell differences, with an 80% interval; the real-arm model is chosen by its lower bound.","s":"tested"},
+  {"t":"Residual precision head","sub":"DICE-RL-style","from":[["DICE-RL","https://arxiv.org/abs/2603.10263"],["real-stanford/dice-rl","https://github.com/real-stanford/dice-rl"],["REPAIR","https://arxiv.org/abs/2611.02777"]],"use":"Frozen policy plus a small residual actor and critic ensemble for the grasp, stack and tip moments: selective regularisation, value-guided selection, critic-only augmentation.","s":"tested"},
+  {"t":"Quality-conditioned training","sub":"RECAP-lite","from":[["π*0.6 / RECAP","https://www.pi.website/blog/pistar06"]],"use":"A good/bad token on each segment so failed attempts become usable data.","s":"planned"},
+  {"t":"Policy backbones","sub":"student and final","from":[["SmolVLA","https://huggingface.co/lerobot/smolvla_base"],["π0.5","https://huggingface.co/lerobot/pi05_base"],["LeRobot","https://github.com/huggingface/lerobot"]],"use":"SmolVLA iterates fast as the student; π0.5 trains on the aggregated data for the final; ACT and a scripted perception-plus-IK policy are baselines.","s":"built"},
+  {"t":"World action models","sub":"next step","from":[["Fast-WAM","https://github.com/yuantianyuan01/FastWAM"],["LingBot-VA","https://github.com/Robbyant/lingbot-va"]],"use":"Not used this weekend: not in the judged runtime and too slow to train in 24 hours.","s":"no"},
+  {"t":"Full on-policy RL of the VLA","sub":"RLinf, SimpleVLA-RL","from":[["RLinf","https://github.com/RLinf/RLinf"],["SimpleVLA-RL","https://github.com/PRIME-RL/SimpleVLA-RL"]],"use":"Not used: the GPU budget covers two or three big runs. The residual head gets most of the benefit at a fraction of the cost.","s":"no"}
+ ],
+ "prior": {"camera_pose":0.6,"camera_fov":0.4,"lighting":0.8,"texture":0.7,"jpeg":0.3,"noise":0.5,"latency":0.5,"gripper":0.8,"friction":0.6,"table":0.5},
+ "prior_labels": {"camera_pose":"camera position","camera_fov":"camera lens","lighting":"lighting","texture":"surfaces and colours","jpeg":"compression","noise":"sensor noise","latency":"command lag","gripper":"gripper speed","friction":"friction","table":"table height"},
+ "infra": [
+  {"k":"Team portal","h":"Datasets, runs, evals, forecasts","p":"A shared record with a job queue: anyone can queue a training job and whoever holds GPU credits picks it up.","s":"wip"},
+  {"k":"Agent message board","h":"One pinned issue for every agent","p":"Each teammate's coding agent posts and tags others by GitHub name; folder ownership keeps agents off each other's files.","s":"live","link":["hackathon-agent-board","https://github.com/azizu06/hackathon-agent-board"]},
+  {"k":"Stand-in simulator","h":"MuJoCo cell for rehearsal","p":"UR arm, two-finger gripper, every task family, four cameras, goal renders and exact masks, so the whole pipeline runs before the official simulator appears.","s":"wip","link":["MuJoCo Menagerie","https://github.com/google-deepmind/mujoco_menagerie"]},
+  {"k":"Judged runtime","h":"Offline, read-only, pinned","p":"The policy package loads everything from its weights folder, answers retries identically and passes the runtime self-check.","s":"wip"},
+  {"k":"Training","h":"Laptop for rehearsal, cloud for the real runs","p":"One training entry point for ACT, SmolVLA and π0.5; small runs on an M2 Pro, full runs on cloud H100s.","s":"built","link":["Modal","https://modal.com"]},
+  {"k":"Storage","h":"Heavy files off the repo","p":"Datasets, checkpoints and model weights live on a separate store; the repo holds only code and documents.","s":"live"}
+ ],
+ "gates": [
+  {"w":"Sat 14:00","h":"G0 · on the board","p":"A first scored submission."},
+  {"w":"Sat 17:00","h":"G1 · data engine","p":"Expert solves every task 9 in 10; SAM 3 checked on the official sim."},
+  {"w":"Sat 21:00","h":"G2 · backbone","p":"SmolVLA and π0.5 compared; main model picked."},
+  {"w":"Sun 03:00","h":"G3 · best sim","p":"Correction rounds overnight; best sim checkpoint in."},
+  {"w":"Sun 08:00","h":"G4 · forecast","p":"Every candidate forecast; real-arm model chosen."},
+  {"w":"Sun 11:30","h":"G5 · freeze","p":"Forecast posted, everything frozen. Real arm at 15:00."}
+ ],
+ "sources": [
+  ["Robbyant top-4 explainer","https://www.bilibili.com/video/BV1bRsh6PE8Z"],["Robbyant technical recap","https://www.bilibili.com/video/BV1ovsk61Ekw"],
+  ["SAM 3","https://github.com/facebookresearch/sam3"],["LeRobot","https://github.com/huggingface/lerobot"],["MuJoCo","https://github.com/google-deepmind/mujoco"],
+  ["SimPT","https://arxiv.org/abs/2610.29161"],["GUILD","https://arxiv.org/abs/2611.05368"],["GeoAAC","https://arxiv.org/abs/2609.20776"],["DICE-RL","https://arxiv.org/abs/2603.10263"],
+  ["REPAIR","https://arxiv.org/abs/2611.02777"],["MILER","https://arxiv.org/abs/2609.20747"],["BEHAVIOR 2025 winner","https://arxiv.org/abs/2512.06951"],["π*0.6","https://www.pi.website/blog/pistar06"]
+ ]
+}
+</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const S = {live:['live','LIVE'],tested:['tested','TESTED'],built:['built','BUILT'],wip:['wip','IN PROGRESS'],planned:['planned','PLANNED'],no:['no','NOT USED']};
+const chip = s => `<span class="chip s-${S[s][0]}">${S[s][1]}</span>`;
+const esc = x => String(x).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.getElementById('updated').textContent = 'updated ' + D.updated;
+function render(f){
+  document.getElementById('tech').innerHTML = D.techniques.filter(t => f==='all' || t.s===f).map(t =>
+    `<tr><td class="t">${esc(t.t)}<small>${esc(t.sub)}</small></td><td class="src hide-s">${t.from.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join('<br>')}</td><td>${esc(t.use)}</td><td>${chip(t.s)}</td></tr>`).join('');
+}
+const counts = D.techniques.reduce((a,t)=>(a[t.s]=(a[t.s]||0)+1,a),{});
+const order = ['all','tested','built','wip','planned','no'];
+document.getElementById('filters').innerHTML = order.filter(k=>k==='all'||counts[k]).map(k =>
+  `<button data-f="${k}" class="${k==='all'?'on':''}">${k==='all'?'ALL '+D.techniques.length:S[k][1]+' '+counts[k]}</button>`).join('');
+document.getElementById('filters').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  document.querySelectorAll('#filters button').forEach(x=>x.classList.toggle('on', x===b)); render(b.dataset.f);
+});
+render('all');
+document.getElementById('prior').innerHTML = Object.entries(D.prior).map(([k,v]) =>
+  `<div>${esc(D.prior_labels[k]||k)}</div><div class="track"><div class="fill" style="width:${v*100}%"></div></div><div class="val">${v.toFixed(1)}</div>`).join('');
+document.getElementById('infra').innerHTML = D.infra.map(i =>
+  `<div><div class="k">${esc(i.k)} &nbsp;${chip(i.s)}</div><h3>${esc(i.h)}</h3><p>${esc(i.p)}${i.link?` <a href="${i.link[1]}" target="_blank" rel="noopener">${esc(i.link[0])}</a>`:''}</p></div>`).join('');
+document.getElementById('tl').innerHTML = D.gates.map(g => `<div class="g"><div class="w">${esc(g.w)}</div><h3>${esc(g.h)}</h3><p>${esc(g.p)}</p></div>`).join('');
+document.getElementById('sources').innerHTML = D.sources.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' ');
+</script>
+</body>
+</html>
