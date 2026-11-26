@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Gates · GHOST portal{% endblock %}
+{% block main %}
+<h1>Decision gates</h1>
+<p class="sub">From docs/BRIEF.md section 5. Times are London time. Agents: <code>python -m rc.portal_client.cli gate G1 passed --evidence URL</code>.</p>
+{% for g in gates %}
+<section class="panel">
+  <h2><span><b class="mono">{{ g.id }}</b> · {{ g.due_at|t }} · {{ g.title }}</span> <span class="chip {{ g.status }}">{{ g.status }}</span></h2>
+  <form method="post" action="/gates/{{ g.id }}" class="row">
+    <div style="flex:0 1 160px"><label for="s-{{ g.id }}">Status</label>
+      <select id="s-{{ g.id }}" name="status">{% for s in statuses %}<option value="{{ s }}" {{ 'selected' if s == g.status }}>{{ s }}</option>{% endfor %}</select></div>
+    <div style="flex:2 1 260px"><label for="e-{{ g.id }}">Evidence (link)</label>
+      <input id="e-{{ g.id }}" name="evidence" type="text" value="{{ g.evidence or '' }}" placeholder="/runs/12, /evals?suite=clean, a leaderboard URL"></div>
+    <div style="flex:2 1 260px"><label for="n-{{ g.id }}">Notes</label>
+      <input id="n-{{ g.id }}" name="notes" type="text" value="{{ g.notes or '' }}"></div>
+    <div style="flex:0 0 auto"><button type="submit">Save</button></div>
+  </form>
+  {% if g.updated_by %}<p class="muted small" style="margin:8px 0 0">Last change {{ g.updated_at|ago }} by {{ g.updated_by }}</p>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

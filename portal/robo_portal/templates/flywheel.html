@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Flywheel · GHOST portal{% endblock %}
+{% block main %}
+<h1>Flywheel</h1>
+<p class="sub">Oracle-DAgger rounds: the student rolls out, the privileged oracle labels every visited state, the student retrains.
+Human labels used: <b class="mono">{{ fw.human_labels }}</b>.</p>
+{% if fw.all_series|length > 1 %}
+<nav class="tabs">{% for s in fw.all_series %}<a href="/flywheel?series={{ s|urlencode }}" class="{{ 'on' if s == fw.series }}">{{ s }}</a>{% endfor %}</nav>
+{% endif %}
+<section class="panel">
+  <h2><span>Mean closed-loop success per round{% if fw.series %} · <span class="mono small">{{ fw.series }}</span>{% endif %}</span></h2>
+  {{ chart }}
+</section>
+<section class="panel">
+  <h2>Rounds</h2>
+  {% if fw.rounds %}
+  <div class="tablewrap"><table>
+    <tr><th>Round</th><th class="num">Before</th><th class="num">After</th><th class="num">Δ</th><th class="num">Human labels</th><th>Parent run</th><th>Run</th><th>Dataset delta</th><th>Notes</th></tr>
+    {% for r in fw.rounds %}
+    <tr><td class="mono">R{{ r.n }}</td><td class="num">{{ r.mean_before|pct }}</td><td class="num"><b>{{ r.mean_after|pct }}</b></td>
+      <td class="num">{% if r.mean_before is not none and r.mean_after is not none %}{{ '%+.0f'|format(100 * (r.mean_after - r.mean_before)) }} pt{% endif %}</td>
+      <td class="num">{{ r.human_labels }}</td>
+      <td>{% if r.parent_run_id %}<a href="/runs/{{ r.parent_run_id }}">#{{ r.parent_run_id }}</a>{% endif %}</td>
+      <td>{% if r.run_id %}<a href="/runs/{{ r.run_id }}">#{{ r.run_id }}</a>{% endif %}</td>
+      <td class="small">{{ r.dataset_delta|sj(60) }}</td><td class="small">{{ r.notes or '' }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<div class="empty">No rounds yet. <code>PortalClient.create_round(n, success_after={...})</code></div>{% endif %}
+</section>
+{% if fw.tasks %}
+<section class="panel">
+  <h2>Per task (after each round)</h2>
+  <div class="tablewrap"><table class="heat">
+    <tr><th>Task</th>{% for r in fw.rounds %}<th class="num">R{{ r.n }}</th>{% endfor %}</tr>
+    {% for t in fw.tasks %}<tr><td class="ck">{{ t }}</td>
+      {% for r in fw.rounds %}{% set v = (r.success_after or {}).get(t) %}
+        {% if v is not none %}{% set col = seq_color(v) %}<td class="cell" style="background: {{ col[0] }}; color: {{ col[1] }}" title="{{ t }} after R{{ r.n }}: {{ v|pct(1) }}">{{ v|pct }}</td>
+        {% else %}<td class="cell none">·</td>{% endif %}
+      {% endfor %}</tr>{% endfor %}
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

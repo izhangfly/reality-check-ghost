@@ -1,0 +1,18 @@
+{% if runs %}
+<div class="tablewrap"><table>
+  <tr><th>#</th><th>Run</th><th>Backbone</th><th>Status</th><th>GPU</th><th class="num">Cost</th><th>Time</th><th>Checkpoint</th><th>Metrics</th></tr>
+  {% for r in runs %}
+  <tr>
+    <td class="num"><a href="/runs/{{ r.id }}">{{ r.id }}</a></td>
+    <td><a href="/runs/{{ r.id }}">{{ r.name or ('run ' ~ r.id) }}</a><div class="muted small">{{ r.created_by }} · {{ r.created_at|t }}</div></td>
+    <td class="mono">{{ r.backbone }}</td>
+    <td><span class="chip {{ r.status }}">{{ r.status }}</span></td>
+    <td class="small">{{ r.gpu or '' }}</td>
+    <td class="num">{% if r.cost_usd is not none %}${{ '%.2f'|format(r.cost_usd) }}{% endif %}</td>
+    <td class="small mono">{% if r.started_at %}{{ dur(r.started_at, r.finished_at) }}{% endif %}</td>
+    <td class="trunc mono small" title="{{ r.checkpoint_uri or '' }}">{{ r.checkpoint_uri or '' }}</td>
+    <td class="trunc small" title="{{ r.metrics|sj(400) }}">{{ r.metrics|sj(60) }}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% else %}<div class="empty">No runs yet. Post one with <code>python -m rc.portal_client.cli post-run</code> or <code>PortalClient.create_run()</code>.</div>{% endif %}

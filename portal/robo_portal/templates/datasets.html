@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Datasets · GHOST portal{% endblock %}
+{% block main %}
+<h1>Datasets</h1>
+<p class="sub">{{ datasets|length }} dataset{{ 's' if datasets|length != 1 }} · <span class="mono">{{ '{:,}'.format(total_episodes) }}</span> episodes · <span class="mono">{{ '{:,}'.format(total_frames) }}</span> frames</p>
+<section class="panel">
+{% if datasets %}
+<div class="tablewrap"><table>
+  <tr><th>#</th><th>Name</th><th>Source</th><th class="num">Round</th><th class="num">Episodes</th><th class="num">Frames</th><th>View</th><th>Tasks</th><th>URI</th><th>Added</th></tr>
+  {% for d in datasets %}
+  <tr><td class="num">{{ d.id }}</td><td><b>{{ d.name }}</b>{% if d.notes %}<div class="muted small">{{ d.notes }}</div>{% endif %}</td>
+    <td>{{ d.source or '' }}</td><td class="num">{{ d.round if d.round is not none }}</td>
+    <td class="num">{{ '{:,}'.format(d.episodes) if d.episodes is not none }}</td><td class="num">{{ '{:,}'.format(d.frames) if d.frames is not none }}</td>
+    <td class="mono small">{{ d.view_mode or '' }}</td><td class="trunc small" title="{{ d.tasks|sj(500) }}">{{ d.tasks|sj(50) }}</td>
+    <td class="trunc mono small" title="{{ d.uri or '' }}">{{ d.uri or '' }}</td><td class="small">{{ d.created_by }}<br><span class="muted">{{ d.created_at|t }}</span></td></tr>
+  {% endfor %}
+</table></div>
+{% else %}<div class="empty">No datasets yet. <code>python -m rc.portal_client.cli post-dataset --name ... --uri hf://user/repo --source oracle</code></div>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Job {{ job.id }} · GHOST portal{% endblock %}
+{% block main %}
+<h1>Job #{{ job.id }} · {{ job.kind }} <span class="chip {{ job.status }}">{{ job.status }}</span></h1>
+<p class="sub"><a href="/jobs">Jobs</a> / #{{ job.id }} · queued {{ job.created_at|t(true) }} by {{ job.created_by }}</p>
+<div class="grid g2">
+  <section class="panel">
+    <h2>Status</h2>
+    <dl class="kv">
+      <dt>Status</dt><dd>{{ job.status }} (attempt {{ job.attempts }})</dd>
+      <dt>Priority</dt><dd>{{ job.priority }}</dd>
+      <dt>Worker</dt><dd class="mono">{{ job.worker or '–' }}{% if job.claimed_by %} <span class="muted">({{ job.claimed_by }})</span>{% endif %}</dd>
+      <dt>Claimed</dt><dd>{{ job.claimed_at|t(true) }}</dd>
+      <dt>Heartbeat</dt><dd>{{ job.heartbeat_at|ago }}</dd>
+      <dt>Finished</dt><dd>{{ job.finished_at|t(true) }}{% if job.started_at %} ({{ dur(job.started_at, job.finished_at) }}){% endif %}</dd>
+      <dt>Run</dt><dd>{% if job.run_id %}<a href="/runs/{{ job.run_id }}">#{{ job.run_id }}</a>{% else %}–{% endif %}</dd>
+      {% if job.notes %}<dt>Notes</dt><dd>{{ job.notes }}</dd>{% endif %}
+    </dl>
+    <div style="margin-top:14px">
+    {% if job.status in ('queued', 'claimed', 'running') %}
+      <form class="inline" method="post" action="/jobs/{{ job.id }}/cancel"><input type="hidden" name="back" value="/jobs/{{ job.id }}"><button class="danger" type="submit">Cancel job</button></form>
+    {% else %}
+      <form class="inline" method="post" action="/jobs/{{ job.id }}/requeue"><button class="ghost" type="submit">Queue again</button></form>
+    {% endif %}
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Spec</h2><pre>{{ job.spec|pj }}</pre>
+    <h2 style="margin-top:14px">Result</h2>{% if job.result %}<pre>{{ job.result|pj }}</pre>{% else %}<div class="empty">none yet</div>{% endif %}
+  </section>
+</div>
+<section class="panel"><h2>Log tail</h2>{% if job.log_tail %}<pre>{{ job.log_tail }}</pre>{% else %}<div class="empty">No log yet.</div>{% endif %}</section>
+{% endblock %}

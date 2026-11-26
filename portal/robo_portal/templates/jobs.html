@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Jobs · GHOST portal{% endblock %}
+{% block main %}
+<h1>Job queue</h1>
+<p class="sub">Anyone can queue a job; a GPU-holding worker picks it up:
+<code>python -m rc.portal_client.cli worker --kinds train,eval --cmd-template "..."</code>.
+A claimed job with no heartbeat for {{ (stale_s / 60)|int }} min goes back to the queue.</p>
+<div class="legend" style="margin-bottom:14px">
+  {% for st in ["queued", "claimed", "running", "done", "failed", "cancelled"] %}
+    <span><span class="chip {{ st }}">{{ st }}</span> <span class="mono">{{ queue.get(st, 0) }}</span></span>
+  {% endfor %}
+</div>
+<div class="grid g2" style="grid-template-columns: minmax(0, 2fr) minmax(0, 1fr)">
+<section class="panel">
+  <h2>Jobs</h2>
+  {% if jobs %}
+  <div class="tablewrap"><table>
+    <tr><th>#</th><th>Kind</th><th>Status</th><th>Spec</th><th>Worker</th><th>Heartbeat</th><th>By</th><th></th></tr>
+    {% for j in jobs %}
+    <tr><td class="num"><a href="/jobs/{{ j.id }}">{{ j.id }}</a></td><td>{{ j.kind }}{% if j.priority %} <span class="muted small">p{{ j.priority }}</span>{% endif %}</td>
+      <td><span class="chip {{ j.status }}">{{ j.status }}</span></td>
+      <td class="trunc small" title="{{ j.spec|sj(600) }}">{{ j.spec|sj(48) }}</td>
+      <td class="mono small">{{ j.worker or '' }}</td>
+      <td class="small">{% if j.status in ('claimed', 'running') %}{{ j.heartbeat_at|ago }}{% elif j.finished_at %}<span class="muted">ended {{ j.finished_at|t }}</span>{% endif %}</td>
+      <td class="small">{{ j.created_by }}</td>
+      <td>{% if j.status in ('queued', 'claimed', 'running') %}
+        <form class="inline" method="post" action="/jobs/{{ j.id }}/cancel"><input type="hidden" name="back" value="/jobs"><button class="danger" type="submit">cancel</button></form>{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<div class="empty">The queue is empty.</div>{% endif %}
+</section>
+<section class="panel">
+  <h2>Queue a job</h2>
+  <form method="post" action="/jobs/new">
+    <label for="job-template">Template</label>
+    <select id="job-template" name="template">
+      {% for k, t in templates_.items() %}<option value="{{ k }}" {{ 'selected' if k == tpl_name }}>{{ t.label }}</option>{% endfor %}
+    </select>
+    <label for="job-kind">Kind</label>
+    <select id="job-kind" name="kind">{% for k in kinds %}<option value="{{ k }}" {{ 'selected' if k == templates_[tpl_name].kind }}>{{ k }}</option>{% endfor %}</select>
+    <label for="job-spec">Spec (JSON, passed to the worker)</label>
+    <textarea id="job-spec" name="spec" spellcheck="false">{{ tpl_spec }}</textarea>
+    <div class="row">
+      <div><label for="job-priority">Priority</label><input id="job-priority" name="priority" type="number" value="0"></div>
+      <div><label for="job-notes">Notes</label><input id="job-notes" name="notes" type="text"></div>
+    </div>
+    <div style="margin-top:14px"><button type="submit">Queue job</button></div>
+    <p class="muted small">Without JavaScript, pick a template and open <a href="/jobs?template=eval-clean">/jobs?template=…</a> to load its spec.</p>
+  </form>
+  <script type="application/json" id="job-templates">{{ templates_json|safe }}</script>
+</section>
+</div>
+{% endblock %}

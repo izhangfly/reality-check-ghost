@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}GHOST portal{% endblock %}</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css?v={{ version }}">
+</head>
+<body>
+{% if actor %}
+<header class="top">
+  <a class="brand" href="/"><span class="mark"></span>GHOST</a>
+  <nav>
+    {% set links = [("/", "Dashboard"), ("/docs/plan", "Plan"), ("/runs", "Runs"), ("/datasets", "Datasets"), ("/evals", "Evals"), ("/flywheel", "Flywheel"), ("/forecast", "Forecast"), ("/jobs", "Jobs"), ("/files", "Files"), ("/docs", "Docs"), ("/gates", "Gates"), ("/architecture-plan/", "Architecture")] %}
+    {% for href, label in links %}
+      {% set on = (nav == href) or (href not in ("/", "/docs") and nav.startswith(href)) or (href == "/docs" and nav.startswith("/docs") and nav != "/docs/plan") %}
+      <a href="{{ href }}" class="{{ 'on' if on }}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% if actor.web %}
+  <form method="post" action="/logout"><button class="ghost" type="submit" title="Signed in as {{ actor.name }}">Log out</button></form>
+  {% else %}<span class="who">{{ actor.name }}</span>{% endif %}
+</header>
+{% endif %}
+<main>
+{% block main %}{% endblock %}
+</main>
+{% if actor %}<footer>GHOST team portal v{{ version }} · times are London time · API: <code>rc/portal_client</code></footer>{% endif %}
+<script src="/static/app.js?v={{ version }}" defer></script>
+</body>
+</html>

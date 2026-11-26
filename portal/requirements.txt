@@ -1,0 +1,6 @@
+# Server runtime (versions tested locally with the repo venv, Python 3.12)
+fastapi==0.165.0
+uvicorn==0.54.0
+jinja2==3.1.6
+python-multipart==0.0.34
+markdown-it-py==4.3.0

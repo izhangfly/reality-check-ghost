@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Forecast · GHOST portal{% endblock %}
+{% block main %}
+<h1>Reality-gap forecast</h1>
+<p class="sub">Per checkpoint: sim success (clean and under the perturbation battery), the forecast of real success with its 80% interval,
+and the real score once known. The real-final pick is the checkpoint with the best lower bound (bold).</p>
+<section class="panel">
+  <h2>Sim vs forecast real</h2>
+  {{ legend }}
+  {{ chart }}
+</section>
+<section class="panel">
+  <h2>Latest forecast per checkpoint</h2>
+  {% if rows %}
+  <div class="tablewrap"><table>
+    <tr><th>Checkpoint</th><th class="num">Sim clean</th><th class="num">Sim perturbed</th><th class="num">Forecast</th><th class="num">80% interval</th><th class="num">Actual real</th><th class="num">Δ forecast − real</th><th>Registered</th><th>Per axis</th></tr>
+    {% for r in rows %}
+    <tr><td class="mono small {{ 'strong' if r.best }}">{% if r.best %}<b>{{ r.checkpoint }}</b> <span class="chip passed">pick</span>{% else %}{{ r.checkpoint }}{% endif %}</td>
+      <td class="num">{{ r.sim_clean|pct }}</td><td class="num">{{ r.sim_perturbed|pct }}</td><td class="num"><b>{{ r.predicted_mean|pct }}</b></td>
+      <td class="num">{{ r.lo80|pct }} – {{ r.hi80|pct }}</td><td class="num">{{ r.actual_real|pct }}</td>
+      <td class="num">{% if r.actual_real is not none %}{{ '%+.0f'|format(100 * (r.predicted_mean - r.actual_real)) }} pt{% endif %}</td>
+      <td class="small">{% if r.registered %}<span class="chip passed">registered</span>{% else %}<span class="chip pending">draft</span>{% endif %}<br><span class="muted">{{ r.registered_at|t(true) }}</span></td>
+      <td class="small trunc" title="{{ r.per_axis|sj(800) }}">{{ r.per_axis|sj(70) }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<div class="empty">No forecasts yet. <code>PortalClient.create_forecast(checkpoint, predicted_mean, lo80, hi80, per_axis)</code></div>{% endif %}
+</section>
+{% if history|length > rows|length %}
+<section class="panel">
+  <h2>All forecasts</h2>
+  <div class="tablewrap"><table>
+    <tr><th>#</th><th>Checkpoint</th><th class="num">Forecast</th><th class="num">80%</th><th class="num">Actual</th><th>By</th><th>When</th></tr>
+    {% for r in history %}<tr><td class="num">{{ r.id }}</td><td class="mono small">{{ r.checkpoint }}</td><td class="num">{{ r.predicted_mean|pct }}</td>
+      <td class="num">{{ r.lo80|pct }} – {{ r.hi80|pct }}</td><td class="num">{{ r.actual_real|pct }}</td><td class="small">{{ r.created_by }}</td><td class="small">{{ r.registered_at|t(true) }}</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

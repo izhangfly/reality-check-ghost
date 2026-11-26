@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · GHOST portal{% endblock %}
+{% block main %}
+<h1>Dashboard</h1>
+<p class="sub">Now {{ now_label }} London.
+{% if next_gate %} Next gate <b class="mono">{{ next_gate.id }}</b> at {{ next_gate.due_at|t }} ({{ next_gate.due_at|ago }}): {{ next_gate.title }}.{% endif %}</p>
+
+<section class="panel">
+  <h2>Gates <a class="more" href="/gates">update</a></h2>
+  <div class="timeline" aria-label="Gate timeline">
+    <div class="rail"></div>
+    {% if now_pos is not none %}<div class="done-rail" style="width: {{ now_pos }}%"></div>{% endif %}
+    {% for tk in ticks %}<div class="tick" style="left: {{ tk.pos }}%">{{ tk.label }}</div>{% endfor %}
+    {% for g in gates %}
+    <div class="gate {{ g.status }}{{ ' edge-r' if g.pos > 94 }}{{ ' edge-l' if g.pos < 6 }}" style="left: {{ g.pos }}%" title="{{ g.id }} · {{ g.due_at|t }} · {{ g.status }} · {{ g.title }}">
+      <span class="id">{{ g.id }}</span><span class="t">{{ g.due_at|t }}</span><span class="sq"></span>
+    </div>
+    {% endfor %}
+    {% if now_pos is not none %}<div class="now" style="left: {{ now_pos }}%"><span>now</span></div>{% endif %}
+  </div>
+  <div class="gatelist">
+    {% for g in gates %}
+    <div class="g"><b>{{ g.id }}</b> <span class="muted mono">{{ g.due_at|t }}</span><br>
+      <span class="chip {{ g.status }}">{{ g.status }}</span>
+      <div class="title">{{ g.title }}</div>
+      {% if g.evidence %}<div class="small"><a href="{{ g.evidence }}" rel="noopener">evidence</a></div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="grid g4" style="margin-bottom:16px">
+  {% for key, label in [("clean", "Best clean sim"), ("perturbed", "Best perturbed sim")] %}
+  <div class="kpi">
+    <div class="label">{{ label }}</div>
+    {% if best[key] %}
+      <div class="value">{{ (best[key].mean * 100)|round|int }}<span class="unit">%</span></div>
+      <div class="detail mono" title="{{ best[key].checkpoint }}">{{ best[key].checkpoint }}</div>
+      <div class="detail muted">mean over {{ best[key].tasks }} task{{ 's' if best[key].tasks != 1 }}</div>
+    {% else %}<div class="value muted">–</div><div class="detail muted">no {{ key }} evals yet</div>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="kpi">
+    <div class="label">Forecast real (best lower bound)</div>
+    {% if best_fc %}
+      <div class="value">{{ (best_fc.predicted_mean * 100)|round|int }}<span class="unit">%</span></div>
+      <div class="detail">80%: {{ best_fc.lo80|pct }} – {{ best_fc.hi80|pct }}{% if best_fc.actual_real is not none %} · actual {{ best_fc.actual_real|pct }}{% endif %}</div>
+      <div class="detail mono" title="{{ best_fc.checkpoint }}">{{ best_fc.checkpoint }}</div>
+    {% else %}<div class="value muted">–</div><div class="detail muted">no forecast registered</div>{% endif %}
+  </div>
+  <div class="kpi">
+    <div class="label">Sim leaderboard</div>
+    {% if best.leaderboard %}
+      <div class="value">{{ (best.leaderboard.mean * 100)|round|int }}<span class="unit">%</span></div>
+      <div class="detail mono" title="{{ best.leaderboard.checkpoint }}">{{ best.leaderboard.checkpoint }}</div>
+    {% elif best.practice %}
+      <div class="value">{{ (best.practice.mean * 100)|round|int }}<span class="unit">%</span></div>
+      <div class="detail">practice runner (no leaderboard score yet)</div>
+      <div class="detail mono" title="{{ best.practice.checkpoint }}">{{ best.practice.checkpoint }}</div>
+    {% else %}<div class="value muted">–</div><div class="detail muted">no submission scored yet</div>{% endif %}
+  </div>
+</section>
+
+<section class="grid g2" style="margin-bottom:16px">
+  <div class="panel">
+    <h2><span>Flywheel{% if fw.series %} · <span class="mono small">{{ fw.series }}</span>{% endif %}</span> <a class="more" href="/flywheel">details</a></h2>
+    <p class="sub" style="margin-bottom:8px">Mean closed-loop success per round. Human labels used: <b class="mono">{{ fw.human_labels }}</b></p>
+    {{ fw_chart }}
+  </div>
+  <div class="panel">
+    <h2>Queue <a class="more" href="/jobs">jobs</a></h2>
+    <div class="legend">
+      {% for st in ["queued", "claimed", "running", "done", "failed", "cancelled"] %}
+        <span><span class="chip {{ st }}">{{ st }}</span> <span class="mono">{{ queue.get(st, 0) }}</span></span>
+      {% endfor %}
+    </div>
+    {% if active %}
+    <div class="tablewrap"><table>
+      <tr><th>Job</th><th>Kind</th><th>Worker</th><th>Heartbeat</th></tr>
+      {% for j in active %}
+      <tr><td><a href="/jobs/{{ j.id }}">#{{ j.id }}</a> <span class="chip {{ j.status }}">{{ j.status }}</span></td><td>{{ j.kind }}</td>
+          <td class="mono small">{{ j.worker or j.claimed_by }}</td><td class="small">{{ j.heartbeat_at|ago }}</td></tr>
+      {% endfor %}
+    </table></div>
+    {% else %}<div class="empty">No job is running.</div>{% endif %}
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Latest runs <a class="more" href="/runs">all runs</a></h2>
+  {% include "_runs_table.html" %}
+</section>
+{% endblock %}

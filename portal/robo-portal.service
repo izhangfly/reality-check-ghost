@@ -1,0 +1,30 @@
+[Unit]
+Description=GHOST team portal (robo.ianzhyy.com, behind Caddy)
+After=network.target
+
+[Service]
+Type=simple
+User=roboportal
+Group=roboportal
+WorkingDirectory=/opt/robo-portal
+Environment=ROBO_STATE_DIR=/var/lib/robo-portal
+Environment=PYTHONUNBUFFERED=1
+# non-secret settings, e.g. ARCH_PLAN_PUBLIC=1 (restart after editing)
+EnvironmentFile=-/etc/robo-portal/portal.env
+ExecStart=/opt/robo-portal/venv/bin/uvicorn robo_portal.main:app --host 127.0.0.1 --port 8970 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header --log-level warning
+Restart=always
+RestartSec=3
+MemoryMax=300M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/robo-portal
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

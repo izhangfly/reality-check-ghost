@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Sign in · GHOST portal{% endblock %}
+{% block main %}
+<div class="login">
+  <div class="panel">
+    <h1><span class="brand"><span class="mark"></span></span>GHOST portal</h1>
+    <p class="sub">Team Reality Check. Enter the team passcode.</p>
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    <form method="post" action="/login" autocomplete="on">
+      <input type="hidden" name="next" value="{{ next }}">
+      <label for="passcode">Team passcode</label>
+      <input id="passcode" name="passcode" type="password" autocomplete="current-password" required autofocus>
+      <label for="name">Your name <span class="muted">(optional, shown on what you add)</span></label>
+      <input id="name" name="name" type="text" maxlength="40" autocomplete="nickname">
+      <div style="margin-top:16px"><button type="submit">Sign in</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Evals · GHOST portal{% endblock %}
+{% block main %}
+<h1>Evaluations</h1>
+<p class="sub">Success rate per checkpoint and task (latest eval of each pair). Rows are sorted by the mean over tasks.</p>
+<nav class="tabs">
+  {% for s in suites %}<a href="/evals?suite={{ s }}" class="{{ 'on' if s == suite }}">{{ s }}{% if s in present %}<span class="n">●</span>{% endif %}</a>{% endfor %}
+</nav>
+<section class="panel">
+  <h2>Heatmap · {{ suite }}</h2>
+  {% if m.checkpoints %}
+  <div class="tablewrap"><table class="heat">
+    <tr><th>Checkpoint</th><th class="num">Mean</th>{% for t in m.tasks %}<th class="task" title="{{ t }}">{{ t }}</th>{% endfor %}</tr>
+    {% for ck in m.checkpoints %}
+    <tr>
+      <td class="ck" title="{{ ck }}">{{ ck }}</td>
+      {% set mb = seq_color(m.means[ck]) %}
+      <td class="cell" style="background: {{ mb[0] }}; color: {{ mb[1] }}"><b>{{ m.means[ck]|pct }}</b></td>
+      {% for t in m.tasks %}
+        {% set c = m.cells.get((ck, t)) %}
+        {% if c %}{% set col = seq_color(c.success) %}
+        <td class="cell" style="background: {{ col[0] }}; color: {{ col[1] }}" title="{{ ck }} · {{ t }}: {{ c.success|pct(1) }}{% if c.n %} over {{ c.n }} episodes{% endif %}{% if c.mean_steps is not none %} · {{ '%.0f'|format(c.mean_steps) }} steps{% endif %}">{{ c.success|pct }}</td>
+        {% else %}<td class="cell none" title="{{ ck }} · {{ t }}: not evaluated">·</td>{% endif %}
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table></div>
+  <div class="legend-ramp"><span>0%</span><span class="bar"></span><span>100%</span><span>· = not evaluated</span></div>
+  {% else %}<div class="empty">No {{ suite }} evals yet. Post a practice-runner report with <code>python -m rc.portal_client.cli post-eval report.json --checkpoint NAME --suite {{ suite }}</code>.</div>{% endif %}
+</section>
+<section class="panel">
+  <h2>Latest {{ suite }} evals</h2>
+  {% if rows %}
+  <div class="tablewrap"><table>
+    <tr><th>#</th><th>Checkpoint</th><th>Task</th><th class="num">Success</th><th class="num">n</th><th>Seeds</th><th class="num">Steps</th><th class="num">p50 ms</th><th class="num">p95 ms</th><th>By</th><th>When</th></tr>
+    {% for e in rows %}
+    <tr><td class="num">{{ e.id }}</td><td class="trunc mono small" title="{{ e.checkpoint }}">{% if e.run_id %}<a href="/runs/{{ e.run_id }}">{{ e.checkpoint }}</a>{% else %}{{ e.checkpoint }}{% endif %}</td>
+      <td class="mono small">{{ e.task_id }}</td><td class="num">{{ e.success|pct(1) }}</td><td class="num">{{ e.n or '' }}</td>
+      <td class="trunc small">{{ e.seeds|sj(30) }}</td>
+      <td class="num">{{ '%.0f'|format(e.mean_steps) if e.mean_steps is not none }}</td>
+      <td class="num">{{ '%.0f'|format(e.latency_p50) if e.latency_p50 is not none }}</td>
+      <td class="num">{{ '%.0f'|format(e.latency_p95) if e.latency_p95 is not none }}</td>
+      <td class="small">{{ e.created_by }}</td><td class="small">{{ e.created_at|t }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<div class="empty">Nothing yet.</div>{% endif %}
+</section>
+{% endblock %}

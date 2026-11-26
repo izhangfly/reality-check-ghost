@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ doc.title if doc else name }} · GHOST portal{% endblock %}
+{% block main %}
+{% if doc %}
+<p class="sub"><a href="/docs">Docs</a> / <span class="mono">{{ doc.name }}</span> · v{{ doc.version }} · updated {{ doc.updated_at|t(true) }} by {{ doc.updated_by }} · <a href="/docs/{{ doc.name }}/raw">raw</a></p>
+<div class="doc-layout">
+  <aside class="toc">{% for lvl, text, anchor in toc %}<a class="l{{ lvl }}" href="#{{ anchor }}">{{ text }}</a>{% endfor %}</aside>
+  <article class="md">{{ html|safe }}</article>
+</div>
+{% else %}
+<h1>{{ name }}</h1>
+<p class="sub">This doc has not been pushed yet.{% if name == 'plan' %} The lead pushes the human-readable plan with
+<code>python -m rc.portal_client.cli push-doc plan PLAN.md</code>.{% endif %}</p>
+<a href="/docs">All docs</a>
+{% endif %}
+{% endblock %}

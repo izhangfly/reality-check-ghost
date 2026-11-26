@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Files · GHOST portal{% endblock %}
+{% block main %}
+<h1>Files</h1>
+<p class="sub">Small artifacts: plots, rollout videos, JSON reports. Up to {{ max_file|hb }} each; {{ used|hb }} of {{ cap|hb }} used.</p>
+<div class="bar-meter" style="max-width:320px;margin:-8px 0 18px"><div style="width: {{ (100 * used / cap)|round(1) }}%"></div></div>
+<section class="panel">
+  <h2>Upload</h2>
+  <form method="post" action="/files/upload" enctype="multipart/form-data" class="row">
+    <div style="flex:2 1 240px"><label for="f-file">File</label><input id="f-file" name="file" type="file" accept="{{ accept }}" required></div>
+    <div style="flex:2 1 200px"><label for="f-caption">Caption</label><input id="f-caption" name="caption" type="text" maxlength="500"></div>
+    <div style="flex:1 1 120px"><label for="f-link">Link to</label><input id="f-link" name="link" type="text" placeholder="run:12"></div>
+    <div style="flex:0 0 auto"><button type="submit">Upload</button></div>
+  </form>
+</section>
+{% if files %}
+<div class="gallery">
+  {% for f in files %}
+  <div class="item">
+    <a class="media" href="{{ f.url }}" title="{{ f.name }}">
+      {% if f.mime.startswith('image/') %}<img src="{{ f.url }}" alt="{{ f.caption or f.name }}" loading="lazy">
+      {% elif f.mime.startswith('video/') %}<video src="{{ f.url }}" controls preload="metadata" muted></video>
+      {% else %}<span class="ext">{{ f.name.rsplit('.', 1)[-1]|upper }}</span>{% endif %}
+    </a>
+    <div class="meta">
+      <div class="name"><a href="{{ f.url }}">{{ f.name }}</a></div>
+      {% if f.caption %}<div>{{ f.caption }}</div>{% endif %}
+      <div class="muted">{{ f.size|hb }} · {{ f.created_by }} · {{ f.created_at|t }}{% if f.link %} · {% if f.link.startswith('run:') %}<a href="/runs/{{ f.link[4:] }}">{{ f.link }}</a>{% else %}{{ f.link }}{% endif %}{% endif %}</div>
+      <form class="inline" method="post" action="/files/{{ f.id }}/delete"><button class="danger" type="submit" style="margin-top:6px">delete</button></form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}<div class="empty">No files yet.</div>{% endif %}
+{% endblock %}
