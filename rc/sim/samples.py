@@ -39,7 +39,10 @@ def dump(env, out_dir) -> None:
     for c, img in obs.goal_images.items():
         Image.fromarray(img).save(out_dir / f"goal_{c}.png")
     priv = env.privileged(masks=True)
-    np.savez_compressed(out_dir / "masks.npz", **{f"{c}/{n}": m for c, cm in priv.masks.items() for n, m in cm.items()})
+    all_masks = dict(priv.masks)
+    if hasattr(env, "goal_masks"):
+        all_masks.update(env.goal_masks())            # "goal_<cam>/<name>", read by rc.perception.samples
+    np.savez_compressed(out_dir / "masks.npz", **{f"{c}/{n}": m for c, cm in all_masks.items() for n, m in cm.items()})
     meta = {
         "spec": asdict(priv.spec),
         "stage": priv.stage, "stage_index": priv.stage_index,

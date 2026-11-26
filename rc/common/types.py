@@ -138,7 +138,8 @@ class DRConfig:
     friction: float = 0.0
     table_height: float = 0.0      # 1.0 = +-1 cm
     image_noise: float = 0.0
-    slip: float = 0.0              # probability of an injected grasp slip during transport
+    slip: float | None = None      # probability of an injected grasp slip during transport; None = use the
+                                   # env's own setting (MockCell(slip_prob=...), i.e. factory --slip)
 
 
 # ----------------------------------------------------------------------------- action side

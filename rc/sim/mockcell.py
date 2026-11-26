@@ -413,6 +413,23 @@ class MockCell:
             out[c] = cm
         return out
 
+    def goal_masks(self, cams: tuple[str, ...] | None = None) -> dict[str, dict[str, np.ndarray]]:
+        """Masks of the goal scene (objects at their goal poses, robot where it is now), matching the goal
+        images. Keyed "goal_<cam>" per the perception convention (Privileged.masks["goal_overhead"])."""
+        cams = tuple(c for c in (cams or THIRD_PERSON) if c in self.cameras)
+        saved = self.data.qpos.copy()
+        try:
+            for n, (pos, quat) in self.ep.goal.items():
+                a = self.obj[n]["qadr"]
+                self.data.qpos[a:a + 3] = pos
+                self.data.qpos[a + 3:a + 7] = quat
+            mujoco.mj_forward(self.model, self.data)
+            m = self.masks(cams)
+        finally:
+            self.data.qpos[:] = saved
+            mujoco.mj_forward(self.model, self.data)
+        return {f"goal_{c}": v for c, v in m.items()}
+
     def _cached_masks(self) -> dict:
         key = (self._epoch, self.steps)
         if self._mask_cache is None or self._mask_cache[0] != key:
