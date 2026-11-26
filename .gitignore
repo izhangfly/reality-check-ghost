@@ -1,4 +1,4 @@
-.venv/
+.venv
 __pycache__/
 *.pyc
 /data/
@@ -11,4 +11,4 @@ __pycache__/
 /weights/
 .DS_Store
 .board/
-docs/papers/
+docs/papers

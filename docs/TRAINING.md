@@ -27,7 +27,7 @@ View sets: `--views ghost` (3 painted + raw wrist, the GHOST default), `--views 
 | Run | Speed | Peak process memory | Notes |
 |---|---|---|---|
 | ACT, batch 8, 4 views 256×192 | 3.5 steps/s after warm-up | — | loss 33 → 5.6 in 40 steps on toy data; first steps ~10 s (compile/warm-up) |
-| SmolVLA (450M), batch 2, 4 views | 1.2 s/step | 2.6 GB RSS | `HF_HUB_CACHE=~/.cache/huggingface/hub` reuses the cached base; ~20 min per 1,000 steps |
+| SmolVLA (450M), batch 2, 4 views | 1.2 s/step | 2.6 GB RSS | base model cached under `$RC_STORE/hf`; ~20 min per 1,000 steps |
 | Phase head (MLP) | seconds | small | CPU |
 | Dataset writing | ~0.16 s per frame for 7 video streams | — | serial encoding; parallel encoding of 7 streams crashed once on 6 episodes |
 
@@ -36,6 +36,10 @@ View sets: `--views ghost` (3 painted + raw wrist, the GHOST default), `--views 
 
 So on the laptop: ACT students and phase heads freely; SmolVLA only for short runs (≤ 2,000 steps overnight);
 π0.5 never (3.6B parameters, 14.5 GB in fp32).
+
+**Everything on the SD card.** `tools/env.sh` puts datasets, checkpoints, the HF/torch/uv/pip caches, temp files
+and logs (`$RC_LOGS`) under `RC_STORE`, and refuses to run if the card is missing. On Ian's Mac `.venv` is a
+symlink to `$RC_STORE/venv` (1.5 GB) and `docs/papers` to `$RC_STORE/papers`. Never write to `~/.cache` or `/tmp`.
 
 **One GPU job at a time on the laptop.** On 26 Nov, ACT training and a SAM 3 bench ran together: swap grew to
 7.7 GB on an internal disk that was 99% full, and training died at step 3,369 with exit 120 (stdout flush
