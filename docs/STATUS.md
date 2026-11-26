@@ -14,6 +14,7 @@ not the final model. Numbers are successes out of unseen layouts (seeds the mode
 | GHOST painting with SAM 3 | Works live in the policy; 62 perception tests |
 | Training (ACT, SmolVLA, π0.5 configs) | ACT trained end to end; SmolVLA only on toy data; π0.5 never (needs cloud GPUs and the gated tokenizer) |
 | Correction loop, forecaster, portal job queue | All run end to end |
+| Overnight runner (`tools/overnight.sh`) | Unattended loop of demos, correction round, train, eval, promote. Survived a forced crash, resuming at the failed step. Stops at a deadline, a STOP file or the disk floor. Live report on the portal |
 | Portal | Every function on the command line for agents: `docs/PORTAL_CLI.md` |
 
 ## What the rehearsal measured (cup lift, ACT, laptop)
