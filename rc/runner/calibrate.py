@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +40,12 @@ def calibrate_env(env: Any, task_id: str, seed: int = 0, n: int = 60) -> dict[st
     extra = getattr(pv, "extra", None) or {}
     table_z = float(extra.get("table_z", 0.0))
     target_z = float(tgt.pos[2]) if tgt is not None else table_z + 0.03
+    # ee_pos is the PALM (contract: 0.107 m from the flange); the fingers close further out. Heights below are palm
+    # heights, so they must include the palm-to-pinch distance, or the fingertips are driven into the object/table.
+    robot = extra.get("robot") or {}
+    pinch = robot.get("tcp_pos")
+    pinch_offset = float(np.linalg.norm(np.asarray(pinch) - np.asarray(obs.proprio.ee_pos))) if pinch is not None \
+        else float(os.environ.get("RC_PINCH_OFFSET", "0.06"))
     rng = np.random.default_rng(seed)
     qs, ps, qts = [obs.proprio.joint_pos], [obs.proprio.ee_pos], [obs.proprio.ee_quat]
     for _ in range(n):
@@ -57,7 +64,7 @@ def calibrate_env(env: Any, task_id: str, seed: int = 0, n: int = 60) -> dict[st
     i = int(np.argmax(np.abs(down)))
     axis[i] = float(np.sign(down[i]))                               # nearest TCP-frame unit axis
     return {"calibration": cams, "fit": fit, "approach_axis": axis.tolist(), "target_z": target_z,
-            "table_z": table_z}
+            "table_z": table_z, "pinch_offset": pinch_offset}
 
 
 def write_geom_weights_for_env(out: str | Path, env: Any, task_id: str, seed: int = 0, **overrides: Any) -> Path:
@@ -65,10 +72,11 @@ def write_geom_weights_for_env(out: str | Path, env: Any, task_id: str, seed: in
     c = calibrate_env(env, task_id, seed)
     f = c["fit"]
     t0 = c["table_z"]
-    tz = c["target_z"] - t0                                         # target centre above the table
+    plane = c["target_z"] - t0                                      # object centre above the table (for projection)
+    tz = plane + c["pinch_offset"]                                  # PALM height that puts the pinch at the centre
     kin = {"dh": f["dh"], "base_yaw": f["base_yaw"], "tcp_pos": f["tcp_pos"], "tcp_rot": f["tcp_rot"],
            "approach_axis": c["approach_axis"]}
-    geom = {"table_z": t0, "target_plane_dz": tz, "grasp_dz": tz, "hover_dz": tz + 0.12, "top_dz": tz + 0.22,
+    geom = {"table_z": t0, "target_plane_dz": plane, "grasp_dz": tz, "hover_dz": tz + 0.12, "top_dz": tz + 0.22,
             "lift_dz": tz + 0.15, "place_dz": tz + 0.03, "retreat_dz": tz + 0.18}
     safety = {"workspace_lo": [-1.3, -1.3, t0 + 0.005]}
     kw: dict[str, Any] = dict(calibration=c["calibration"], kin=kin, geom=geom, safety=safety)
@@ -79,6 +87,7 @@ def write_geom_weights_for_env(out: str | Path, env: Any, task_id: str, seed: in
             kw[k_] = v
     d = write_example_weights(out, "geom", **kw)
     (Path(d) / "calibration_fit.json").write_text(json.dumps({"residual_m": f["residual"], "table_z": t0, "target_dz": tz,
+                                                               "pinch_offset": c["pinch_offset"],
                                                                "task_id": task_id}, indent=2))
     return d
 

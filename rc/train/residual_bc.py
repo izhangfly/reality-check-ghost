@@ -40,8 +40,9 @@ def _seeds(s: str) -> list[int]:
 
 
 class Residual:
-    def __init__(self, path: str | None):
+    def __init__(self, path: str | None, clip: float = CLIP, grip: bool = True):
         self.net = None
+        self.clip, self.grip = clip, grip
         if path:
             import torch
             blob = torch.load(Path(path) / "residual_bc.pt", map_location="cpu", weights_only=False)
@@ -57,7 +58,9 @@ class Residual:
         with torch.no_grad():
             x = torch.tensor(((feat - self.mu) / self.sd)[None], dtype=torch.float32)
             r = self.net(x)[0].numpy()
-        r[:6] = np.clip(r[:6], -CLIP, CLIP)
+        r[:6] = np.clip(r[:6], -self.clip, self.clip)
+        if not self.grip:
+            r[6] = 0.0
         return r
 
 
@@ -176,7 +179,7 @@ def cmd_train(a) -> None:
 
 def cmd_eval(a) -> None:
     env, pol, perc = _setup(a.weights)
-    res = Residual(a.residual)
+    res = Residual(a.residual, clip=a.clip, grip=not a.no_grip)
     eps = [rollout(env, pol, perc, res, a.task, s) for s in _seeds(a.seeds)]
     k = sum(e["success"] for e in eps)
     rep = {"weights": a.weights, "residual": a.residual, "episodes": eps, "success": k, "n": len(eps)}
@@ -194,6 +197,8 @@ def main() -> None:
     p.add_argument("--epochs", type=int, default=60)
     p = sub.add_parser("eval"); p.add_argument("--weights", required=True); p.add_argument("--residual")
     p.add_argument("--seeds", required=True); p.add_argument("--task", default="cup_lift_v0"); p.add_argument("--out", required=True)
+    p.add_argument("--clip", type=float, default=CLIP, help="max correction per joint per step (rad)")
+    p.add_argument("--no-grip", action="store_true", help="leave the gripper command to the base policy")
     a = ap.parse_args()
     {"collect": cmd_collect, "train": cmd_train, "eval": cmd_eval}[a.cmd](a)
 
