@@ -192,3 +192,50 @@ fewer episodes than GR00T or π0 for most teams. The #2 team: π0 "persistent bu
     world-action model, which is Desmond's research area.
   - `lucasucal/rc-mock-scripted`: a pure scripted routine whose `load()` ignores `/weights`. A scripted
     submission works mechanically; whether the rules allow it is still question 3.
+
+## 9. The official contestant pack is out (added 27 Nov, 13:30) [pack]
+
+`lucasucal/reality-check-contestants`, published 26 Nov 16:17, last updated 27 Nov 11:57. It has the rules, the
+policy API, the starter, the **public simulator source (`rc_engine`)** and the practice tool. Local copy:
+`$RC_STORE/org/reality-check-contestants`. This replaces most of sections 3 and 6.
+
+**What changes for us:**
+
+| Topic | What we assumed | The pack says |
+|---|---|---|
+| Tasks | Cups (lift, place, tip) | **Fasteners.** Public: `bolt_to_tray` (even seeds the M30×100 bolt, odd seeds the M33 washer) and `bolt_and_nut_to_fixture` (smaller bolt head-up in its chamfered hole, nut flat in its hex pocket with flats aligned, either order). 4 hidden tasks (anonymous ids "1"–"4") from the same parts package; hidden carry 75% of the total |
+| Cameras | overhead, left, right, wrist | **`wrist`, `left`, `right` only**, 640×360 JPEG (Orbbec Gemini 336). No overhead. Tripods jitter ±1.5 cm / ±1.5°; wrist fixed |
+| Goal image | One per camera | **One 640×480 image from a separate "goal" camera** (pose in `engine/rc_engine/tasks/tabletop.py`). In the real final it's a photo of the finished real scene |
+| Episode | 300 steps | **1,200 steps (60 s at 20 Hz)**, 90 s cumulative `/act` budget, chunks of 1–16 |
+| Score | Success rate | Completed: 70 + precision × (5 + speed bonus); not completed: under 15 (partial credit for placements and distance). Precision = worst measurement over every part and the whole hold. Decoy in a seat scores 0 |
+| Judged run | ? | 6 tasks × 4 reps, fixed unpublished starts, some with a mid-episode **nudge** (part moved 3–6 cm, up to 45°). Policy restarts before each task |
+| Hardware | GB10 | **RTX PRO 6000, amd64**; one combined CPU+GPU memory limit (value TBD); 8 CPUs; `/scratch` 8 GB |
+| Weights | `/weights` | Our **own public, ungated HF repo**, everything inside it, even unchanged pretrained models. **Gated repos can't be submitted** (SAM 3 and FLUX 3 Action are gated: check their licences allow a public re-upload before relying on them) |
+| Code | ? | Public GitHub repo, Python only, `manifest.json` (`contract: v0`, class or program entry point) |
+| Approach | Scripted allowed? (question 3) | "One track, any approach … anything that works from the cameras." Pretrained models and any public data allowed |
+| Submissions | ? | 1 per team per hour, best score counts, 8 team-caused failures per hour; cutoff **Sunday 12:30** |
+| Final | ? | Top 3 by sim score run their best submission unchanged on the real arm, once per public task; real parts are 3D-printed copies |
+| Data | ? | Same demonstration data and parts package for every team at kick-off |
+| Parts | — | Bolts M16×50, M24×70, M30×100; nuts M24, M30, M36; M33 washer; M12–M20 clutter. Nylon, stainless, brass or aluminium per seed (15 g to 0.8 kg, different looks). Instructions may pick parts by material, size or position |
+
+**The simulator runs natively on macOS** (`cd engine && uv sync && MUJOCO_GL=cgl .venv/bin/python -m rc_engine`, port 8090,
+about 20–30 steps/s). Same seed and actions give identical pixels. The rehearsal cups tasks are still in the catalogue
+(non-default).
+
+## 10. An organiser's reference policy (added 27 Nov, 13:30) [org-ref]
+
+`w3joe/rc-qwen-visionik-policy` (Tan Wee Joe, one of the four organisers), one commit at 27 Nov 03:01. Its README
+says "private until submission" but the repo is public. Apache-2.0. Local copy: `$RC_STORE/org/rc-qwen-visionik-policy`.
+
+- **Stack:** Qwen3-VL-8B plans once per episode (instruction + goal image + candidate parts → ordered goals, with a
+  hard-coded parser as fallback). Then **classical colour/shape segmentation, multi-view triangulation and NumPy
+  damped-least-squares IK** do all the motion, with per-goal skills (tray, bolt → hole, nut → hex pocket), grasp
+  checks from proprioception, nudge recovery and a contact-guided insertion "finisher". Milliseconds per `/act`
+  after the plan.
+- **Judged-path result** (full plan with the 4 hidden tasks, H100, older 60 s budget): **16/24**, engine-v2 points
+  about 46–66 depending on precision. Per task: bolt_to_tray 4/4 (113 steps), bolt_and_nut 3/4, hidden_1 4/4,
+  hidden_2 2/4, hidden_3 3/4, **hidden_4 0/4**. Peak memory 19.6 GiB, load ~18 s.
+- **What it tells us:** the organisers themselves reach for a scripted vision-IK controller with a VLM only for
+  planning, which is close to our scripted geom policy plus GHOST grounding. That's the bar to beat. Precision and
+  speed decide the ranking among finishers.
+- **Etiquette:** it may have been made public by mistake. Learn from it; ask the organisers before reusing its code.
