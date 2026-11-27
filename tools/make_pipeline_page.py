@@ -82,7 +82,7 @@ def fig_end_to_end():
     b.append(box(S, rows["factory"], W, H, "Data factory", ["randomised scenes · noise · slips · parallel"]))
     b.append(box(R, rows["factory"], RW, H, "GHOST painter", ["SAM 3, or sim masks + SAM 3-like noise"], "box model"))
     b.append(box(S, rows["data"], W, H, "Datasets", ["demos + corrections, on the store"]))
-    b.append(box(S, rows["train"], W, H, "Training (GB10 · Modal)", ["SmolVLA / π0.5 / ACT", "augment · camera dropout · state noise"], "box model tall"))
+    b.append(box(S, rows["train"], W, H, "Training (GB10 · Modal)", ["SmolVLA / π0.5 / ACT", "painted views, no raw wrist camera"], "box model tall"))
     b.append(box(S, rows["pack"], W, H, "Package", ["weights: model + SAM 3 + settings"]))
     b.append(box(R, rows["pack"], RW, H, "Correction round", ["best model drives; expert labels", "every state and recovers failures"], "box loopbox"))
     b.append(box(S, rows["eval"], W, H, "Practice eval", ["held-out seeds, painted like training"]))
@@ -204,14 +204,15 @@ STRATS = [
         ("GHOST painting", "Real and simulated views look alike once painted", "measured", "7/20 painted vs 0/20 raw, same 199 demos"),
         ("SAM 3 grounding in every camera", "Finds the target even when the arm hides it overhead", "measured", "3/10 live vs 4/10 with exact masks"),
         ("Ghost drawn from the instruction", "Works when no goal image arrives", "built", "half the training views use it"),
-        ("Wrist camera raw, or dropped", "The wrist view differs most between sim and real", "testing", "a no-wrist model is training"),
+        ("Drop the raw wrist camera", "The one unpainted view; the model leaned on it", "measured", "11/20 vs 7/20; forecast 50% vs 30% under the reality prior"),
     ]),
     ("Training data and training", [
         ("Volume first", "More demos fixed the approach", "measured", "1/20 → 7/20 going from 60 to 199 demos"),
         ("Domain randomisation", "Lighting, textures, cameras, friction, latency, gripper speed", "built", "camera preset: suggestive, within noise"),
-        ("Image augmentation", "Colour jitter and ±5° / ±5% shifts", "testing", "retrain + camera/lighting forecast"),
-        ("Camera dropout", "A missing or frozen real camera looks familiar", "testing", "tested with a camera removed"),
-        ("Joint-reading noise", "Real velocity readings are noisy", "testing", "noise std verified"),
+        ("Image augmentation", "Colour jitter and ±5° / ±5% shifts", "dropped", "no gain: 5/20 clean, flat under camera and lighting changes"),
+        ("Camera dropout (10%)", "A missing or frozen real camera looks familiar", "dropped", "too weak: 1/20 with a camera removed (0/20 without)"),
+        ("Train on the real cell's exact cameras", "A missing camera drops any model to 0/20", "plan", "ask which cameras the real final has"),
+        ("Joint-reading noise", "Real velocity readings are noisy", "built", "noise verified; not measured on its own"),
         ("Disturbed demos and slips", "Teaches recovery and regrasping", "built", ""),
         ("Correction rounds", "States the model itself drives into, labelled by the expert", "built", "only after the model reaches the object"),
         ("Co-train with the tele-op set", "RL-Co: +20% real success on π0.5", "new", "mix it into every training run"),
@@ -220,8 +221,8 @@ STRATS = [
         ("Wait for the grip", "The real 2F-140 closes slowly", "built", ""),
         ("Search when the target is lost", "Re-ground after 4, 8, 16, 32 steps", "built", ""),
         ("Blend consecutive plans", "Smooth motion on hardware", "built", ""),
-        ("Re-plan every 4 steps", "More closed-loop", "measured", "5/20 vs 7/20: not adopted"),
-        ("Object-centric residual correction", "Small sim-trained fix on object poses: 42% → 76% real", "new", "poses from SAM 3 masks"),
+        ("Re-plan every 4 or 2 steps", "More closed-loop", "measured", "5/20 and 4/20 vs 7/20: not adopted"),
+        ("Object-centric residual correction", "Paper: 42% → 76% real with an RL-trained residual", "dropped", "our supervised shortcut: 0/20; needs RL"),
     ]),
     ("Choosing the real-arm model", [
         ("Reality-gap forecaster", "Pick by worst plausible score, not best sim score", "measured", "run end to end"),
@@ -231,7 +232,7 @@ STRATS = [
         ("Colour-segmenter fallback", "0/20 in MockCell, 1/20 even trained on it", "dropped", "back if SAM 3 cannot run and the official objects are flat-coloured"),
         ("Reverse-video SAM fine-tuning", "Sim gives exact masks already", "dropped", "back if the tele-op set is real footage, or SAM 3 misses official objects"),
         ("Instruction parsing by a language model", "No internet in the container", "dropped", "back as a small local model if hidden tasks use words SAM 3 cannot ground"),
-        ("Scripted find-and-move (Plan B)", "Height calibration bug in MockCell", "dropped", "back if the rules allow scripted parts"),
+        ("Scripted find-and-move (Plan B)", "Masks + calibration + inverse kinematics, no learning", "measured", "46/50 on 5 cup tasks (sim masks); needs the rules to allow it and real-cell calibration"),
         ("FLUX 3 Action backbone", "7B, gated licence", "dropped", "back if size limit, licence and GB10 speed allow"),
     ]),
 ]
@@ -386,7 +387,7 @@ def page():
 <h2>6. New from recent papers</h2>
 <ol class="papers">{papers()}</ol>
 
-<footer>Updated Thu 26 Nov, late evening. Rehearsal numbers come from our stand-in simulator; they test the pipeline, not the final model.</footer>
+<footer>Updated Fri 27 Nov, 02:00, after the night's experiments. Rehearsal numbers come from our stand-in simulator; they test the pipeline, not the final model.</footer>
 </div>
 """
 
