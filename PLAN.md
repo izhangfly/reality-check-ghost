@@ -1,6 +1,6 @@
 # GHOST: our plan for Reality Check
 
-*Last updated: Fri 27 Nov 2026, 13:00. This page changes whenever the architecture does.*
+*Last updated: Fri 27 Nov 2026, 14:45. This page changes whenever the architecture does.*
 
 ## The event in one paragraph
 
@@ -176,11 +176,12 @@ These numbers come from the stand-in simulator and a laptop, so they test the pl
   (26 of 40), which is the procedure we'll use. Most of our single-run comparisons (re-planning, augmentation,
   camera dropout) can't tell small effects from luck. On Saturday we train at least three seeds of anything we
   decide on and keep the best on a selection set.
-- **Train for about 6,000 steps, not 3,000 or 9,000.** At 6,000 steps (about 5 passes over 200 demos) both
-  seeds lifted the cup in 25 to 30 of 60 unseen layouts, where at 3,000 they gave 37 and 9. At 9,000 both fell
-  again (20 and 11) even though the training loss kept dropping: the model starts memorising the demos. So
-  training loss can't tell us when to stop; we save a checkpoint every 1,000 steps and pick by success on
-  held-out layouts. With more demos on the day the best step count will shift, so we re-check the curve.
+- **Score every checkpoint; no step count is safe.** We scored each 1,000-step checkpoint of two 9,000-step runs.
+  One seed went 37, 15, 12, 30, 20 of 60 at 3, 4, 5, 6 and 9 thousand steps; the other 9, 8, 13, 25, 11. The loss
+  fell the whole way, so it can't tell us when to stop. Both peaked at 6,000 here, but neighbouring checkpoints
+  differ by two or three times, so on Saturday we save every 1,000 steps, score every checkpoint (and every
+  seed) on a selection set, keep the best and confirm it on fresh layouts. Training is deterministic: the
+  3,000-step checkpoints reproduce the separate 3,000-step runs exactly, so one long run gives every shorter one.
 - **A missing camera is fatal.** Remove any camera at test time and the model scores 0 of 20. Blanking a random
   camera in 10% of training samples barely helps (1 of 20). On Saturday we train on exactly the cameras the
   real cell has.
