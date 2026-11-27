@@ -77,7 +77,9 @@ def write_geom_weights_for_env(out: str | Path, env: Any, task_id: str, seed: in
     kin = {"dh": f["dh"], "base_yaw": f["base_yaw"], "tcp_pos": f["tcp_pos"], "tcp_rot": f["tcp_rot"],
            "approach_axis": c["approach_axis"]}
     geom = {"table_z": t0, "target_plane_dz": plane, "grasp_dz": tz, "hover_dz": tz + 0.12, "top_dz": tz + 0.22,
-            "lift_dz": tz + 0.15, "place_dz": tz + 0.03, "retreat_dz": tz + 0.18}
+            "lift_dz": tz + 0.15, "place_dz": tz + 0.03, "retreat_dz": tz + 0.18,
+            # tip pushes are absolute heights above the table written for the pinch point: lift them to palm heights
+            "tip_start": [0.0, 0.10, 0.09 + c["pinch_offset"]], "tip_end": [0.0, -0.08, 0.07 + c["pinch_offset"]]}
     safety = {"workspace_lo": [-1.3, -1.3, t0 + 0.005]}
     kw: dict[str, Any] = dict(calibration=c["calibration"], kin=kin, geom=geom, safety=safety)
     for k_, v in overrides.items():
@@ -85,6 +87,20 @@ def write_geom_weights_for_env(out: str | Path, env: Any, task_id: str, seed: in
             kw[k_] = {**kw[k_], **v}
         else:
             kw[k_] = v
+    # destination heights per object kind, measured from tasks that have one (perspective: a thin plate projected
+    # at a cup's centre height lands several cm off)
+    by_noun = {}
+    for t in ("cup_place_v0", "cup_stack_v0", "cube_bin_v0"):
+        try:
+            env.reset(t, seed)
+            pv = env.privileged(masks=False) if "masks" in env.privileged.__code__.co_varnames else env.privileged()
+            dn = pv.spec.destination
+            if dn and dn in pv.objects:
+                by_noun[dn.split("_")[-1]] = float(pv.objects[dn].pos[2] - float((pv.extra or {}).get("table_z", t0)))
+        except Exception:  # noqa: BLE001
+            pass
+    if by_noun:
+        kw["geom"] = {**kw["geom"], "dest_plane_by_noun": by_noun}
     d = write_example_weights(out, "geom", **kw)
     (Path(d) / "calibration_fit.json").write_text(json.dumps({"residual_m": f["residual"], "table_z": t0, "target_dz": tz,
                                                                "pinch_offset": c["pinch_offset"],

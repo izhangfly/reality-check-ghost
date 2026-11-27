@@ -91,6 +91,8 @@ class GeomConfig:
     place_dz: float = 0.125
     release_dz: float = 0.01            # open this much above the place height
     stack_extra: float = 0.07
+    dest_plane_by_noun: dict = field(default_factory=dict)   # destination centre height above the table per kind
+                                                             # (plate, cup, bin); default target_plane_dz
     retreat_dz: float = 0.28
     tip_start: list[float] = field(default_factory=lambda: [0.0, 0.10, 0.09])   # dx, dy from target; z above table
     tip_end: list[float] = field(default_factory=lambda: [0.0, -0.08, 0.07])

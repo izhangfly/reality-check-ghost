@@ -107,6 +107,7 @@ class GeomBackend(Backend):
         if c is None:
             return None
         T_bw = calib.get("T_base_world")
+        self._last_area = c[1]                       # visible pixels: more = less occluded
         return pixel_to_plane(c[0], np.asarray(mask).shape[:2], calib, z_plane, T_bw)
 
     def _waypoints(self, kind: str, tgt: np.ndarray, dst: np.ndarray | None) -> list[tuple[str, np.ndarray, float, int]]:
@@ -154,15 +155,29 @@ class GeomBackend(Backend):
             t = self._locate(grounding, "target", g.table_z + g.target_plane_dz)
             if t is not None:
                 st["tgt"] = (st["tgt"] + [t.tolist()])[-5:]
-            d = self._locate(grounding, "destination", g.table_z + g.target_plane_dz)
+            noun = str(getattr(grounding, "destination_name", "") or "").lower().replace("_", " ").split()
+            dz = g.dest_plane_by_noun.get(noun[-1], g.target_plane_dz) if noun else g.target_plane_dz
+            d = self._locate(grounding, "destination", g.table_z + dz)   # a plate is far lower than a cup centre
             if d is not None:
-                st["dst"] = (st["dst"] + [d.tolist()])[-5:]
+                # keep the least-occluded views: the arm covers part of the destination before the grasp, which
+                # pulls the visible centroid away from it (seen in MockCell: 4.5 cm on cup_place)
+                st.setdefault("dst_area", [])
+                st["dst"] = st["dst"] + [d.tolist()]
+                st["dst_area"] = st["dst_area"] + [int(getattr(self, "_last_area", 0))]
+                if len(st["dst"]) > 12:
+                    keep = np.argsort(st["dst_area"])[-12:]
+                    st["dst"] = [st["dst"][i] for i in sorted(keep)]
+                    st["dst_area"] = [st["dst_area"][i] for i in sorted(keep)]
             if st["tgt"]:
                 kind = st["kind"]
                 if kind == "auto":
                     kind = "place" if st["dst"] else "lift"
                 tgt = np.median(np.asarray(st["tgt"]), axis=0)
-                dst = np.median(np.asarray(st["dst"]), axis=0) if st["dst"] else None
+                if st["dst"]:
+                    top = np.argsort(st.get("dst_area", [0] * len(st["dst"])))[-3:]    # the 3 most visible looks
+                    dst = np.median(np.asarray(st["dst"])[top], axis=0)
+                else:
+                    dst = None
                 i = st["i"]
                 st["wps"] = self._waypoints(kind, tgt, dst)
                 st["i"] = min(i, len(st["wps"]) - 1)
