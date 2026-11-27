@@ -104,8 +104,8 @@ scene builders (no real-cell access before the final).
 
 | Experiment | Result | Decision |
 |---|---|---|
-| Painted model without the raw wrist camera | Training seed 1000: **37/60 vs 16/60**. Seed 2026: **9/60 vs 6/60**. Pooled 46/120 vs 22/120 (80% intervals 33–44% vs 14–23%); reality-prior forecast 50% vs 30% | **Train without the raw wrist by default**; painted wrist being tested |
-| Same recipe, two training seeds (3,000 steps, about 2.5 epochs) | 37/60 vs 9/60, same data, same loss (0.706 vs 0.714) | **Seed variance swamps most single-run comparisons.** Saturday: ≥ 3 seeds per recipe, pick on held-out layouts, confirm on fresh ones, and train longer |
+| Wrist camera: none, raw, or painted (3,000 steps, held-out seeds 50–109, every model scored once) | No wrist: **37, 9, 6, 0** of 60 (four models). Raw wrist: **16, 6**. Painted wrist: **3, 11**. On the same dataset (`lift_v2w`), painted 3 and 11 vs none 6 and 0 | **No measured difference**: the spread between training runs is larger than any gap between the options. Default stays without the raw wrist (the one view painting can't make look real); painted wrist stays off (no gain, and SAM 3 would run on the wrist every call) |
+| Same recipe, six training runs (3,000 steps, about 2.5 epochs) | 37/60 for one model; the other five 0–11/60. Re-scoring the 37/60 model with today's code gives the same 11 seeds out of 50–69, so the evaluation is deterministic and nothing regressed | **One run in six was good.** Saturday: ≥ 3 seeds per recipe, pick on one set of layouts, confirm on another. The 37/60 model was picked on 50–69 (11/20) and held on 70–109 (26/40). Longer training (9,000 steps) is being tested |
 | Any camera missing at test time | 0/20 (10% camera dropout in training: 1/20) | Train on exactly the real cell's cameras (INTEL Q1) |
 | Re-plan every 4 / every 2 steps | 5/20, 4/20 vs 7/20 | Keep adaptive batch length |
 | Image augmentation (colour jitter + affine) | 5/20 clean; no gain under camera or lighting changes | Off by default |

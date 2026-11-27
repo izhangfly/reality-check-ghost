@@ -47,11 +47,12 @@ real-final checkpoint can differ from the best sim submission; whether code writ
   **Paint training views with the segmenter that runs at test time** (`RC_VIEWS_BACKEND=sam3` on a GPU worker).
   In rehearsal, a model trained on simulator-mask views scored 7/20 with those masks but 0/20 with a different
   segmenter at test time.
-  **Train on the painted views without the raw wrist camera** (`--image-keys` with the three `_ghost` views):
-  37/60 vs 16/60 in rehearsal, and more robust. A painted wrist view is being tested: add `--paint-wrist` to the
-  factory (adds `observation.images.wrist_ghost`) and train with the four `_ghost` keys; `rc.train.package`
-  switches wrist painting on in the policy by itself. **Match the real cell's cameras exactly**: a missing camera at
-  test time drops a model to 0/20.
+  **Train on the painted views without the raw wrist camera** (`--image-keys` with the three `_ghost` views). In
+  rehearsal the wrist made no measurable difference either way; dropping it removes the one unpainted view. A
+  painted wrist (`factory --paint-wrist`, four `_ghost` keys; `rc.train.package` switches it on in the policy)
+  showed no gain. **Train ≥ 3 seeds (`--seed`) and keep the best on a selection set of layouts**: six runs of
+  one recipe scored 0–37/60. **Match the real cell's cameras exactly**: a missing camera at test time drops a
+  model to 0/20.
   **Data volume is the first lever**: in rehearsal, 199 lift demos gave 7/20 vs 1/20 with 60. Aim for
   ≥ 200 demos per task before starting correction rounds.
 - Anyone can queue work for whichever machine has the GPU: `python -m rc.portal_client.cli queue-job --kind train

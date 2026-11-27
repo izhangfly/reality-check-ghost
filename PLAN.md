@@ -1,6 +1,6 @@
 # GHOST: our plan for Reality Check
 
-*Last updated: Fri 27 Nov 2026, 09:45. This page changes whenever the architecture does.*
+*Last updated: Fri 27 Nov 2026, 11:45. This page changes whenever the architecture does.*
 
 ## The event in one paragraph
 
@@ -165,15 +165,18 @@ These numbers come from the stand-in simulator and a laptop, so they test the pl
   forecast under the reality prior from 15% to 25% and the camera-shift score from 3/16 to 6/16, but
   field-of-view changes got worse (4/16 to 1/16). At these sample sizes that's within noise. The
   forecaster prefers it on the lower bound.
-- **Drop the raw wrist camera.** Without it the model won with both training seeds we tried: 37 against 16 of
-  60 unseen layouts, then 9 against 6. Pooled, that's 46 of 120 against 22 of 120. It also held up better under
-  every perturbation (50% against 30% under the reality prior). The wrist is the one view we don't paint, and the
-  model leans on it. A painted wrist view is now being tested.
-- **The training seed matters as much as anything we tested.** The same recipe on the same data, with the same
-  final loss, lifted the cup in 37 of 60 layouts with one seed and 9 of 60 with another. So most of our
-  single-run comparisons (re-planning, augmentation, camera dropout) can't tell small effects from luck. On
-  Saturday we train at least three seeds of anything we decide on, pick on one set of layouts and confirm on
-  another, and train for longer: 3,000 steps is only about 2.5 passes over the data.
+- **The wrist camera question is open, and probably doesn't matter much.** Eight models on held-out layouts:
+  without the wrist 37, 9, 6 and 0 of 60; raw wrist 16 and 6; painted wrist 3 and 11. The runs differ from
+  each other far more than the options do. We still train without the raw wrist by default, because it is the
+  one view painting can't make look real, but that's a sim-to-real prior, not a measured win. The painted wrist
+  stays off: no gain, and it would add a SAM 3 call on the wrist image to every request.
+- **Training runs are a lottery at this length, so we pick.** Six runs of the same recipe gave one model at
+  37 of 60 and five at 0 to 11. The good one isn't an evaluation fluke: re-scored with today's code it succeeds
+  on exactly the same 11 of 20 layouts. It was chosen on one set of layouts (11 of 20) and held on another
+  (26 of 40), which is the procedure we'll use. Most of our single-run comparisons (re-planning, augmentation,
+  camera dropout) can't tell small effects from luck. On Saturday we train at least three seeds of anything we
+  decide on and keep the best on a selection set. Whether longer training (9,000 steps, about 7.5 passes over
+  the data) raises the floor is being tested now.
 - **A missing camera is fatal.** Remove any camera at test time and the model scores 0 of 20. Blanking a random
   camera in 10% of training samples barely helps (1 of 20). On Saturday we train on exactly the cameras the
   real cell has.
@@ -202,6 +205,6 @@ These numbers come from the stand-in simulator and a laptop, so they test the pl
 - If the real arm gets no goal image, we draw the ghost from the instruction instead, by moving the
   object's outline onto the destination. We train on both kinds.
 - If the real cameras sit differently from the simulated ones, we're covered twice: camera shifts are
-  part of training and part of the forecast, and the wrist camera, which sees the object close up, stays
-  unpainted.
+  part of training and part of the forecast. If the real cell has a wrist camera, we can add it back: in
+  sim the model did no worse with it.
 - If scripted parts turn out to be allowed, our scripted "find and move" policy is ready as a backup.

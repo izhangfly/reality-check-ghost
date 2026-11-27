@@ -14,8 +14,8 @@ measured closed-loop. Numbers are successes on unseen layouts.
 | GHOST painting: background dimmed, target, destination and ghost outlined, robot kept | The real lab looks nothing like the sim render; painted views look similar in both | **Measured**: 7/20 painted vs 0/20 raw, same data |
 | SAM 3 grounding, in every camera | Works on real images without fine-tuning | **Measured**: 3/10 live vs 4/10 with exact masks |
 | Ghost drawn from the instruction when no goal image arrives | The real final may not send one | Built, half the training views use it |
-| Wrist camera dropped | The one unpainted view; the model leaned on it | **Measured**: better with both training seeds (37/60 vs 16/60, 9/60 vs 6/60); forecast under the reality prior 50% vs 30% |
-| Wrist camera painted like the others (target, destination, gripper; no ghost) | Keeps the close-up of the grasp without the raw render | Built 27 Nov (`factory --paint-wrist`); measuring with simulator masks first |
+| Wrist camera dropped | The one unpainted view, so the biggest render-vs-real gap | **Default, on a prior.** In sim, no difference beyond run-to-run spread: no wrist 37, 9, 6, 0 of 60; raw wrist 16, 6 |
+| Wrist camera painted like the others (target, destination, gripper; no ghost) | Keeps the close-up of the grasp without the raw render | **Measured: no gain**, 3 and 11 of 60 vs 6 and 0 without a wrist on the same data. Off; would add a SAM 3 call per request (`factory --paint-wrist` if revisited) |
 | Missing camera becomes a black frame | The real cell may have fewer cameras, or one may freeze | **Measured: not enough.** A missing camera drops the model to 0/20; train on exactly the real cell's cameras |
 
 ## 2. Training-time robustness (widens the distribution)
