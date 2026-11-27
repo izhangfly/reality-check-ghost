@@ -97,18 +97,31 @@ class GeomBackend(Backend):
 
     # ------------------------------------------------------------------ perception -> world
     def _locate(self, grounding: Any, which: str, z_plane: float) -> np.ndarray | None:
+        """Mask centroid projected onto the plane z = z_plane. The configured camera (overhead) first; when its
+        mask is missing (SAM 3 miss, or the arm hides the object), the median of the side cameras' projections."""
         g = self.cfg.geom
-        calib = self.cfg.calibration.get(g.camera)
-        if grounding is None or calib is None:
+        if grounding is None:
             return None
         masks = getattr(grounding, which, {}) or {}
-        mask = masks.get(g.camera)
-        c = mask_centroid(mask, g.min_pixels)
-        if c is None:
+        order = [g.camera] + [c for c in ("left", "right") if c != g.camera]
+        hits, areas = [], []
+        for cam in order:
+            calib = self.cfg.calibration.get(cam)
+            c = mask_centroid(masks.get(cam), g.min_pixels)
+            if calib is None or c is None:
+                continue
+            p = pixel_to_plane(c[0], np.asarray(masks[cam]).shape[:2], calib, z_plane, calib.get("T_base_world"))
+            if p is None:
+                continue
+            if cam == g.camera:                      # the main camera wins when it sees the object
+                self._last_area = c[1]
+                return p
+            hits.append(p)
+            areas.append(c[1])
+        if not hits:
             return None
-        T_bw = calib.get("T_base_world")
-        self._last_area = c[1]                       # visible pixels: more = less occluded
-        return pixel_to_plane(c[0], np.asarray(mask).shape[:2], calib, z_plane, T_bw)
+        self._last_area = int(min(areas))            # side views rank below a clear overhead view
+        return np.median(np.asarray(hits), axis=0)
 
     def _waypoints(self, kind: str, tgt: np.ndarray, dst: np.ndarray | None) -> list[tuple[str, np.ndarray, float, int]]:
         g = self.cfg.geom
