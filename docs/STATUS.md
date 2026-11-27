@@ -112,3 +112,4 @@ scene builders (no real-cell access before the final).
 | Augmentation + camera dropout + state noise together | 5/20; forecast lower | Off by default; state noise stays available |
 | Supervised object-centric residual | 0/20, even joints-only at 0.01 rad | Parked: needs RL or grasp-only gating |
 | Scripted find-and-move, after three calibration fixes | **46/50** on the 5 cup tasks with sim masks; 25/50 with the colour segmenter | Plan B / first submission if scripted parts are allowed |
+| Same, with SAM 3 and the side-camera fallback | **10/15**: lift 5/5 (was 3/5), tip 4/5, place 1/5; 42 s per episode on the laptop | Place is the gap; `tools/diag_geom_place.py` queued |

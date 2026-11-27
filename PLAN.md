@@ -1,6 +1,6 @@
 # GHOST: our plan for Reality Check
 
-*Last updated: Fri 27 Nov 2026, 09:20. This page changes whenever the architecture does.*
+*Last updated: Fri 27 Nov 2026, 09:45. This page changes whenever the architecture does.*
 
 ## The event in one paragraph
 
@@ -181,7 +181,9 @@ These numbers come from the stand-in simulator and a laptop, so they test the pl
   augmentation (no gain in sim or under camera and lighting changes), and a supervised object-centric residual
   (0 of 20). The residual failed because the expert's path fights the model's own; it would need RL.
 - **The scripted find-and-move works now.** After a palm-versus-fingertip height fix and two more calibration
-  fixes, it solves 46 of 50 cup tasks with simulator masks, and 25 of 50 with the cheap colour segmenter. If
+  fixes, it solves 46 of 50 cup tasks with simulator masks, and 25 of 50 with the cheap colour segmenter. With
+  SAM 3 finding the objects it solves 10 of 15: every lift (5 of 5, up from 3 once it locates from the side
+  cameras when the overhead view misses), 4 of 5 tips, but only 1 of 5 places, which we're diagnosing. If
   scripted parts are allowed, it's our first submission. It needs the real cell's camera calibration to
   transfer.
 - **Evaluation has to see what training saw.** Our first scores fed the policy views without the ghost

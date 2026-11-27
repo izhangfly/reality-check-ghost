@@ -234,7 +234,7 @@ STRATS = [
         ("Colour-segmenter fallback", "0/20 in MockCell, 1/20 even trained on it", "dropped", "back if SAM 3 cannot run and the official objects are flat-coloured"),
         ("Reverse-video SAM fine-tuning", "Sim gives exact masks already", "dropped", "back if the tele-op set is real footage, or SAM 3 misses official objects"),
         ("Instruction parsing by a language model", "No internet in the container", "dropped", "back as a small local model if hidden tasks use words SAM 3 cannot ground"),
-        ("Scripted find-and-move (Plan B)", "Masks + calibration + inverse kinematics, no learning", "measured", "46/50 on 5 cup tasks (sim masks); needs the rules to allow it and real-cell calibration"),
+        ("Scripted find-and-move (Plan B)", "Masks + calibration + inverse kinematics, no learning", "measured", "46/50 on 5 cup tasks (sim masks); 10/15 with SAM 3 (place 1/5); needs the rules to allow it and real-cell calibration"),
         ("FLUX 3 Action backbone", "7B, gated licence", "dropped", "back if size limit, licence and GB10 speed allow"),
     ]),
 ]
