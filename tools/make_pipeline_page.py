@@ -128,7 +128,7 @@ def fig_request():
     row1 = [("1 Request", ["4 camera images", "instruction, goal image", "joint readings, step"]),
             ("2 Seen this step?", ["retries must get the", "identical answer"]),
             ("3 Ground", ["SAM 3 text prompts +", "goal-image diff, every", "camera; track between"]),
-            ("4 Paint", ["dim background, outline", "target + destination,", "draw ghost; wrist raw"])]
+            ("4 Paint", ["dim background, outline", "target + destination,", "draw ghost; wrist unused"])]
     row2 = [("8 Reply", ["1–16 joint moves", "+ gripper, ≤ 0.05 rad"]),
             ("7 Safety", ["wait for the grip,", "clip, workspace bounds"]),
             ("6 Batch length", ["long in free space,", "short near contact;", "blend with last plan"]),
@@ -204,7 +204,7 @@ STRATS = [
         ("GHOST painting", "Real and simulated views look alike once painted", "measured", "7/20 painted vs 0/20 raw, same 199 demos"),
         ("SAM 3 grounding in every camera", "Finds the target even when the arm hides it overhead", "measured", "3/10 live vs 4/10 with exact masks"),
         ("Ghost drawn from the instruction", "Works when no goal image arrives", "built", "half the training views use it"),
-        ("Drop the raw wrist camera", "The one unpainted view; the model leaned on it", "measured", "11/20 vs 7/20; forecast 50% vs 30% under the reality prior"),
+        ("Drop the raw wrist camera", "The one unpainted view; the model leaned on it", "measured", "37/60 vs 16/60 over 60 unseen layouts; forecast 50% vs 30% under the reality prior"),
     ]),
     ("Training data and training", [
         ("Volume first", "More demos fixed the approach", "measured", "1/20 → 7/20 going from 60 to 199 demos"),

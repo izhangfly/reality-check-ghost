@@ -14,7 +14,7 @@ measured closed-loop. Numbers are successes on unseen layouts.
 | GHOST painting: background dimmed, target, destination and ghost outlined, robot kept | The real lab looks nothing like the sim render; painted views look similar in both | **Measured**: 7/20 painted vs 0/20 raw, same data |
 | SAM 3 grounding, in every camera | Works on real images without fine-tuning | **Measured**: 3/10 live vs 4/10 with exact masks |
 | Ghost drawn from the instruction when no goal image arrives | The real final may not send one | Built, half the training views use it |
-| Wrist camera dropped | The one unpainted view; the model leaned on it | **Measured**: 11/20 without it vs 7/20 with it; forecast under the reality prior 50% vs 30% |
+| Wrist camera dropped | The one unpainted view; the model leaned on it | **Measured**: 37/60 without it vs 16/60 with it; forecast under the reality prior 50% vs 30% |
 | Missing camera becomes a black frame | The real cell may have fewer cameras, or one may freeze | **Measured: not enough.** A missing camera drops the model to 0/20; train on exactly the real cell's cameras |
 
 ## 2. Training-time robustness (widens the distribution)
