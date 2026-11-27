@@ -14,16 +14,16 @@ measured closed-loop. Numbers are successes on unseen layouts.
 | GHOST painting: background dimmed, target, destination and ghost outlined, robot kept | The real lab looks nothing like the sim render; painted views look similar in both | **Measured**: 7/20 painted vs 0/20 raw, same data |
 | SAM 3 grounding, in every camera | Works on real images without fine-tuning | **Measured**: 3/10 live vs 4/10 with exact masks |
 | Ghost drawn from the instruction when no goal image arrives | The real final may not send one | Built, half the training views use it |
-| Wrist camera left raw | Close-up detail for grasping, but the biggest real-vs-sim look gap | Under test tonight: a model without the wrist camera |
-| Missing camera becomes a black frame | The real cell may have fewer cameras, or one may freeze | Built; view-dropout training (section 2) makes it familiar |
+| Wrist camera dropped | The one unpainted view; the model leaned on it | **Measured**: 11/20 without it vs 7/20 with it; forecast under the reality prior 50% vs 30% |
+| Missing camera becomes a black frame | The real cell may have fewer cameras, or one may freeze | **Measured: not enough.** A missing camera drops the model to 0/20; train on exactly the real cell's cameras |
 
 ## 2. Training-time robustness (widens the distribution)
 
 | Technique | Command | Status |
 |---|---|---|
 | Domain randomisation: lighting, textures, camera pose and field of view, friction, table height, image noise, distractors, JPEG quality, action latency, gripper speed | `factory --dr default` or `strong`, or `camera` (camera geometry pushed further) | Built. Camera preset: suggestive (camera shift 3/16 to 6/16, field of view 4/16 to 1/16) |
-| Image augmentation: colour jitter and ±5° / ±5% affine | `train --augment` | Measuring tonight |
-| View dropout: blank a random camera in 10% of samples | `train --view-dropout 0.1` | Built and verified; measuring tonight with a camera removed at test time |
+| Image augmentation: colour jitter and ±5° / ±5% affine | `train --augment` | Measured: no gain (5/20 vs 7/20; flat under camera and lighting changes). Off by default |
+| View dropout: blank a random camera in 10% of samples | `train --view-dropout 0.1` | Measured: 1/20 with a camera removed (0/20 without dropout). Too weak at 10% |
 | Proprio noise: real joint velocities are noisy, simulated ones aren't | `train --state-noise 1` | Built and verified (noise std matches design) |
 | Disturbed demos (DART) and injected slips with regrasps | `factory --dart 0.003 --slip 0.2` | Built (slips fixed 26 Nov) |
 | Mask errors like SAM 3's in training views | factory with `RC_VIEWS_BACKEND=gt` (calibrated noise), or `sam3` on a GPU | Built |
@@ -37,7 +37,7 @@ measured closed-loop. Numbers are successes on unseen layouts.
 | Joint-step clip (≤ 0.05 rad), workspace bounds, hold still on perception failure | Built |
 | Re-ground when the target is lost (after 4, 8, 16, 32 steps), not while grasped | Built |
 | Soft blending between consecutive action chunks (smooth on hardware) | Built |
-| Re-planning frequency: shorter chunks keep the policy closed-loop | Measuring tonight (every 4 and every 2 steps vs adaptive) |
+| Re-planning frequency: shorter chunks keep the policy closed-loop | Measured: worse for ACT (5/20 and 4/20 vs 7/20). Adaptive stays |
 | Retries answered identically (memoised by episode and step) | Built, part of the contract |
 
 ## 4. Choosing the real-arm model

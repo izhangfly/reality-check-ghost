@@ -99,3 +99,15 @@ quick experiments).
 
 Not worth it here: world-action models (latency), language-reasoning RL (too slow for 20 Hz), audio, real-to-sim
 scene builders (no real-cell access before the final).
+
+## Thursday night results (Mac, cup lift unless noted)
+
+| Experiment | Result | Decision |
+|---|---|---|
+| Painted model without the raw wrist camera | **11/20 vs 7/20**; reality-prior forecast 50% vs 30% | **Train without the wrist by default** |
+| Any camera missing at test time | 0/20 (10% camera dropout in training: 1/20) | Train on exactly the real cell's cameras (INTEL Q1) |
+| Re-plan every 4 / every 2 steps | 5/20, 4/20 vs 7/20 | Keep adaptive batch length |
+| Image augmentation (colour jitter + affine) | 5/20 clean; no gain under camera or lighting changes | Off by default |
+| Augmentation + camera dropout + state noise together | 5/20; forecast lower | Off by default; state noise stays available |
+| Supervised object-centric residual | 0/20, even joints-only at 0.01 rad | Parked: needs RL or grasp-only gating |
+| Scripted find-and-move, after three calibration fixes | **46/50** on the 5 cup tasks with sim masks; 25/50 with the colour segmenter | Plan B / first submission if scripted parts are allowed |

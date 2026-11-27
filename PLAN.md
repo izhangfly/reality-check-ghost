@@ -165,6 +165,19 @@ These numbers come from the stand-in simulator and a laptop, so they test the pl
   forecast under the reality prior from 15% to 25% and the camera-shift score from 3/16 to 6/16, but
   field-of-view changes got worse (4/16 to 1/16). At these sample sizes that's within noise. The
   forecaster prefers it on the lower bound.
+- **Drop the raw wrist camera.** Training on the three painted views only lifted cup lift from 7 to 11 of 20,
+  and the model held up better under every perturbation: 50% against 30% under the reality prior. The wrist is
+  the one view we don't paint, and the model seems to lean on it.
+- **A missing camera is fatal.** Remove any camera at test time and the model scores 0 of 20. Blanking a random
+  camera in 10% of training samples barely helps (1 of 20). On Saturday we train on exactly the cameras the
+  real cell has.
+- **Three ideas that didn't help at laptop scale:** re-planning more often (5 and 4 of 20, against 7), image
+  augmentation (no gain in sim or under camera and lighting changes), and a supervised object-centric residual
+  (0 of 20). The residual failed because the expert's path fights the model's own; it would need RL.
+- **The scripted find-and-move works now.** After a palm-versus-fingertip height fix and two more calibration
+  fixes, it solves 46 of 50 cup tasks with simulator masks, and 25 of 50 with the cheap colour segmenter. If
+  scripted parts are allowed, it's our first submission. It needs the real cell's camera calibration to
+  transfer.
 - **Evaluation has to see what training saw.** Our first scores fed the policy views without the ghost
   overlay it was trained on, and the first round's student used a different segmenter than the
   evaluation. Both are fixed, and the runner now paints exactly like the training data.
