@@ -51,7 +51,9 @@ real-final checkpoint can differ from the best sim submission; whether code writ
   rehearsal the wrist made no measurable difference either way; dropping it removes the one unpainted view. A
   painted wrist (`factory --paint-wrist`, four `_ghost` keys; `rc.train.package` switches it on in the policy)
   showed no gain. **Train ≥ 3 seeds (`--seed`) and keep the best on a selection set of layouts**: six runs of
-  one recipe scored 0–37/60. **Match the real cell's cameras exactly**: a missing camera at test time drops a
+  one recipe scored 0–37/60 at 3,000 steps. **Train about 5 passes over the data and pick the checkpoint by
+  success, not loss** (checkpoints save every 1,000 steps): on 200 demos 6,000 steps gave 30 and 25 of 60,
+  9,000 gave 20 and 11 while the loss kept falling. **Match the real cell's cameras exactly**: a missing camera at test time drops a
   model to 0/20.
   **Data volume is the first lever**: in rehearsal, 199 lift demos gave 7/20 vs 1/20 with 60. Aim for
   ≥ 200 demos per task before starting correction rounds.

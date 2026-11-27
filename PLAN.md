@@ -1,6 +1,6 @@
 # GHOST: our plan for Reality Check
 
-*Last updated: Fri 27 Nov 2026, 11:45. This page changes whenever the architecture does.*
+*Last updated: Fri 27 Nov 2026, 13:00. This page changes whenever the architecture does.*
 
 ## The event in one paragraph
 
@@ -175,8 +175,12 @@ These numbers come from the stand-in simulator and a laptop, so they test the pl
   on exactly the same 11 of 20 layouts. It was chosen on one set of layouts (11 of 20) and held on another
   (26 of 40), which is the procedure we'll use. Most of our single-run comparisons (re-planning, augmentation,
   camera dropout) can't tell small effects from luck. On Saturday we train at least three seeds of anything we
-  decide on and keep the best on a selection set. Whether longer training (9,000 steps, about 7.5 passes over
-  the data) raises the floor is being tested now.
+  decide on and keep the best on a selection set.
+- **Train for about 6,000 steps, not 3,000 or 9,000.** At 6,000 steps (about 5 passes over 200 demos) both
+  seeds lifted the cup in 25 to 30 of 60 unseen layouts, where at 3,000 they gave 37 and 9. At 9,000 both fell
+  again (20 and 11) even though the training loss kept dropping: the model starts memorising the demos. So
+  training loss can't tell us when to stop; we save a checkpoint every 1,000 steps and pick by success on
+  held-out layouts. With more demos on the day the best step count will shift, so we re-check the curve.
 - **A missing camera is fatal.** Remove any camera at test time and the model scores 0 of 20. Blanking a random
   camera in 10% of training samples barely helps (1 of 20). On Saturday we train on exactly the cameras the
   real cell has.

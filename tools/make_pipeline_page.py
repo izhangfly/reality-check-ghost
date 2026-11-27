@@ -209,7 +209,8 @@ STRATS = [
     ]),
     ("Training data and training", [
         ("Volume first", "More demos fixed the approach", "measured", "1/20 → 7/20 going from 60 to 199 demos"),
-        ("Several training seeds per recipe", "Six runs of one recipe: one at 37/60, five at 0–11/60", "plan", "≥ 3 seeds, pick on one set of layouts, confirm on another; 9,000-step runs testing now"),
+        ("Several training seeds per recipe", "Six runs of one recipe: one at 37/60, five at 0–11/60", "plan", "≥ 3 seeds, pick on one set of layouts, confirm on another"),
+        ("Train about 5 passes, pick the checkpoint by success", "Loss keeps falling after the model starts memorising", "measured", "6,000 steps: 30 and 25 of 60; 9,000: 20 and 11; 3,000: 37 and 9"),
         ("Domain randomisation", "Lighting, textures, cameras, friction, latency, gripper speed", "built", "camera preset: suggestive, within noise"),
         ("Image augmentation", "Colour jitter and ±5° / ±5% shifts", "dropped", "no gain: 5/20 clean, flat under camera and lighting changes"),
         ("Camera dropout (10%)", "A missing or frozen real camera looks familiar", "dropped", "too weak: 1/20 with a camera removed (0/20 without)"),
