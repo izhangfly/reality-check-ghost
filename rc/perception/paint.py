@@ -3,7 +3,7 @@
 Used verbatim for training data and at inference. Layer order (bottom to top):
   dimmed + desaturated background -> destination (original) -> ghost (goal pixels, alpha) ->
   target (original) -> robot (original) -> outlines: destination yellow, ghost magenta, target cyan.
-Wrist (cfg["paint_passthrough"]) is returned raw. Pure numpy/cv2, deterministic.
+Wrist (cfg["paint_passthrough"]) is returned raw unless cfg["paint_wrist"]. Pure numpy/cv2, deterministic.
 """
 from __future__ import annotations
 
@@ -59,6 +59,8 @@ def paint(images: dict[str, np.ndarray], grounding: Grounding, cfg: dict | None 
     """Return NEW painted images for every camera in `images` (passthrough cams copied raw)."""
     cfg = merge_cfg(cfg) if cfg is None or "bg_brightness" not in cfg else cfg
     passthrough = set(cfg.get("paint_passthrough", ("wrist",)))
+    if cfg.get("paint_wrist"):
+        passthrough.discard("wrist")
     out = {}
     for cam, img in images.items():
         if cam in passthrough:

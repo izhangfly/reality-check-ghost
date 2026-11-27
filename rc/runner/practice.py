@@ -310,7 +310,7 @@ def env_tasks(env: Any) -> list[str]:
     return list(TASK_IDS)
 
 
-def gt_grounding_fn(env: Any, mode: str = "ghost") -> Callable[[dict, dict], Any]:
+def gt_grounding_fn(env: Any, mode: str = "ghost", wrist: bool = False) -> Callable[[dict, dict], Any]:
     """Sim-truth grounding for in-process runs (RCPolicy.grounding_override). Measurement only.
 
     mode "ghost" (default): the perception pipeline's GT backend with the goal image, i.e. exactly how the
@@ -325,6 +325,7 @@ def gt_grounding_fn(env: Any, mode: str = "ghost") -> Callable[[dict, dict], Any
         from rc.perception.api import GhostPerception, default_cfg
         cfg = default_cfg()
         cfg["backend"] = "gt"
+        cfg["paint_wrist"] = bool(wrist)           # wrist masks for a policy trained on the painted wrist
         perc = GhostPerception(cfg)
 
         def ghost_fn(envelope: dict, images: dict) -> Any:
@@ -390,7 +391,8 @@ def evaluate_weights(weights_dir: str, tasks: list[str], seeds: list[int],
             _ENV[env_spec] = make_env(env_spec)
         env = _ENV[env_spec]
     mode = gt_grounding if isinstance(gt_grounding, str) else "ghost"
-    policy.grounding_override = gt_grounding_fn(env, mode) if gt_grounding else None
+    wrist = bool(getattr(policy, "_pcfg", {}).get("paint_wrist"))
+    policy.grounding_override = gt_grounding_fn(env, mode, wrist) if gt_grounding else None
     client = InProcessClient(policy, name=f"inprocess:{weights_dir}")
     out: list[dict[str, Any]] = []
     for task in tasks:
@@ -437,7 +439,8 @@ def main(argv: list[str] | None = None) -> int:
         client: Any = HTTPClient(a.policy)
     else:
         pol = load_policy(a.weights)
-        pol.grounding_override = gt_grounding_fn(env, a.gt_mode) if a.gt_grounding else None
+        wrist = bool(getattr(pol, "_pcfg", {}).get("paint_wrist"))
+        pol.grounding_override = gt_grounding_fn(env, a.gt_mode, wrist) if a.gt_grounding else None
         client = InProcessClient(pol, f"inprocess:{a.weights}" + (f" +gt-grounding:{a.gt_mode}" if a.gt_grounding else ""))
     try:
         report = run_practice(env, client, tasks, seeds, dr_from_arg(a.dr), hidden=a.hidden,

@@ -125,7 +125,9 @@ def build(tasks: list[str], seeds: list[int], dr_preset: str, out: str, dart: fl
     root = Path(root) if root else store() / "lerobot" / out
     env = make_env(env_spec, slip)
     oracle = ScriptedOracle()
-    sink = LeRobotSink(out, with_ghost=frame_transform is not None, root=root)
+    import os
+    sink = LeRobotSink(out, with_ghost=frame_transform is not None, root=root,
+                       wrist_ghost=os.environ.get("RC_PAINT_WRIST") == "1")
     snap_dir = sink.root / "snapshots"
     snap_dir.mkdir(parents=True, exist_ok=True)
     stats = {"kept": 0, "rejected": 0, "frames": 0, "by_task": {}}
@@ -186,7 +188,8 @@ def build_parallel(tasks: list[str], seeds: list[int], dr_preset: str, out: str,
         if not mk.exists():
             return False
         m = json.loads(mk.read_text())
-        return m.get("seeds") == plan[i] and m.get("tasks") == tasks and m.get("dr") == dr_preset
+        return (m.get("seeds") == plan[i] and m.get("tasks") == tasks and m.get("dr") == dr_preset
+                and m.get("wrist", False) == (os.environ.get("RC_PAINT_WRIST") == "1"))
 
     def launch(i: int):
         d = shard_root / f"s{i}"
@@ -274,7 +277,13 @@ def main(argv=None) -> None:
     ap.add_argument("--env", default=None, help="module:Factory of an EnvAdapter (default MockCell); "
                                                 "rc.sim.rc_engine_env:RcEngineEnv for the official engine")
     ap.add_argument("--root", default=None, help="dataset root (default $RC_STORE/lerobot/<out>)")
+    ap.add_argument("--paint-wrist", action="store_true",
+                    help="also paint the wrist view (adds observation.images.wrist_ghost; implies the ghost transform)")
     a = ap.parse_args(argv)
+    if a.paint_wrist:
+        import os
+        os.environ["RC_PAINT_WRIST"] = "1"         # read by the transform and the sink; workers inherit it
+        a.transform = a.transform or "rc.flywheel.views:factory_transform"
     tasks = list(TASK_IDS) if a.tasks == "all" else a.tasks.split(",")
     if a.workers > 1:
         stats = build_parallel(tasks, parse_range(a.seeds), a.dr, a.out, a.workers, dart=a.dart, slip=a.slip,
@@ -284,8 +293,10 @@ def main(argv=None) -> None:
                       frame_transform=load_transform(a.transform), root=Path(a.root) if a.root else None,
                       env_spec=a.env)
         if a.root:                                 # shard of a parallel build: mark it reusable
+            import os
             Path(a.root, "_complete.json").write_text(json.dumps(
-                {"seeds": parse_range(a.seeds), "tasks": tasks, "dr": a.dr, "kept": stats["kept"]}))
+                {"seeds": parse_range(a.seeds), "tasks": tasks, "dr": a.dr, "kept": stats["kept"],
+                 "wrist": os.environ.get("RC_PAINT_WRIST") == "1"}))
     print(json.dumps(stats, indent=1))
 
 

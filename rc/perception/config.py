@@ -84,6 +84,8 @@ _DEFAULT: dict[str, Any] = {
     "ghost_color": (255, 0, 255),      # magenta
     "ghost_alpha": 0.5,
     "paint_passthrough": ("wrist",),   # cameras returned raw
+    "paint_wrist": False,              # also ground + paint the wrist view (target, destination, gripper; no
+                                       # ghost: the goal can't be rendered from where the wrist is now)
 
     # ---- augmentation (training only; calibration json overrides these if present) ---------
     "aug_morph_px": 3,                 # erode/dilate uniformly in [-3, 3] px

@@ -18,11 +18,16 @@ from rc.common.types import CONTROL_HZ, JOINT_NAMES
 IMG_W, IMG_H = 256, 192
 RAW = ("overhead", "left", "right", "wrist")
 GHOST = ("overhead_ghost", "left_ghost", "right_ghost")
+WRIST_GHOST = ("wrist_ghost",)
 
 
-def features(with_ghost: bool) -> dict:
+def cams(with_ghost: bool, wrist_ghost: bool = False) -> tuple[str, ...]:
+    return RAW + (GHOST if with_ghost else ()) + (WRIST_GHOST if with_ghost and wrist_ghost else ())
+
+
+def features(with_ghost: bool, wrist_ghost: bool = False) -> dict:
     img = {"dtype": "video", "shape": (IMG_H, IMG_W, 3), "names": ["height", "width", "channels"]}
-    f = {f"observation.images.{c}": dict(img) for c in RAW + (GHOST if with_ghost else ())}
+    f = {f"observation.images.{c}": dict(img) for c in cams(with_ghost, wrist_ghost)}
     state_names = ([f"{j}.pos" for j in JOINT_NAMES] + [f"{j}.vel" for j in JOINT_NAMES] + ["gripper"]
                    + ["ee.x", "ee.y", "ee.z", "ee.qw", "ee.qx", "ee.qy", "ee.qz"])
     act_names = [f"{j}.cmd" for j in JOINT_NAMES] + ["gripper"]
@@ -41,7 +46,7 @@ def _fit(img: np.ndarray) -> np.ndarray:
 
 class LeRobotSink:
     def __init__(self, name: str, with_ghost: bool = True, root: Path | None = None, parallel_encoding: bool = False,
-                 grounded_text: bool = True, quality: str | None = None):
+                 grounded_text: bool = True, quality: str | None = None, wrist_ghost: bool = False):
         self.parallel_encoding = parallel_encoding
         self.grounded_text = grounded_text
         self.quality = quality          # RECAP-lite tag for every frame unless a frame carries its own
@@ -50,7 +55,8 @@ class LeRobotSink:
         if self.root.exists():
             shutil.rmtree(self.root)
         self.with_ghost = with_ghost
-        self.ds = LeRobotDataset.create(repo_id=f"local/{name}", fps=CONTROL_HZ, features=features(with_ghost),
+        self.wrist_ghost = wrist_ghost
+        self.ds = LeRobotDataset.create(repo_id=f"local/{name}", fps=CONTROL_HZ, features=features(with_ghost, wrist_ghost),
                                         root=self.root, robot_type="ur12e_2f140_ghost", use_videos=True)
         self.meta_path = self.root / "episodes_meta.jsonl"
         self.n = 0
@@ -58,9 +64,9 @@ class LeRobotSink:
     def add_episode(self, frames: list[dict], meta: dict) -> None:
         if not frames:
             return
-        cams = RAW + (GHOST if self.with_ghost else ())
+        keys = cams(self.with_ghost, self.wrist_ghost)
         for fr in frames:
-            row = {f"observation.images.{c}": _fit(fr["images"][c]) for c in cams}
+            row = {f"observation.images.{c}": _fit(fr["images"][c]) for c in keys}
             row["observation.state"] = np.asarray(fr["state"], dtype=np.float32)
             row["action"] = np.asarray(fr["action"], dtype=np.float32)
             row["action_delta"] = np.asarray(fr["action_delta"], dtype=np.float32)

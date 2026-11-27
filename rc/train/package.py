@@ -17,7 +17,8 @@ from pathlib import Path
 
 VIEW_MAPS = {
     "ghost": {"observation.images.overhead_ghost": "overhead", "observation.images.left_ghost": "left",
-              "observation.images.right_ghost": "right", "observation.images.wrist": "wrist"},
+              "observation.images.right_ghost": "right", "observation.images.wrist": "wrist",
+              "observation.images.wrist_ghost": "wrist_ghost"},
     "raw": {"observation.images.overhead": "overhead", "observation.images.left": "left",
             "observation.images.right": "right", "observation.images.wrist": "wrist"},
 }
@@ -39,6 +40,12 @@ def make_weights_dir(checkpoint: str, out: str, backbone: str = "act", views: st
         "perception": {"backend": perception_backend},
         "model": {"camera_map": VIEW_MAPS[views], "action_mode": action_mode},
     }
+    try:                                            # a policy trained on the painted wrist needs it painted
+        feats = json.loads((Path(checkpoint) / "config.json").read_text()).get("input_features", {})
+    except (OSError, ValueError):
+        feats = {}
+    if "observation.images.wrist_ghost" in feats:
+        cfg["perception"]["paint_wrist"] = True
     if phase_head:
         shutil.copytree(phase_head, out_p / "phase_head")
         cfg["phase_head"] = "phase_head"

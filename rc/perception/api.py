@@ -26,7 +26,7 @@ from rc.common.types import THIRD_PERSON, Grounding, Privileged, Proprio
 from .augment import augment_grounding  # noqa: F401  (re-export for convenience)
 from .backends import make_backend
 from .config import default_cfg, merge_cfg
-from .ground import CamPropagator, full_ground, target_touches_robot
+from .ground import CamPropagator, full_ground, robot_mask, target_touches_robot
 from .paint import paint
 from .parse import Parsed, grounded_text as _grounded_text, parse_instruction
 
@@ -172,6 +172,8 @@ class GhostPerception:
             g = self._propagate(ep, imgs, step)
         ep.last_step = step
         ep.grounding = g
+        if self.cfg.get("paint_wrist") and images.get("wrist") is not None:
+            g = self._wrist(ep, g, np.asarray(images["wrist"]), privileged)
         ep.memo[key] = g
         while len(ep.memo) > self.cfg["memo_size"]:
             ep.memo.popitem(last=False)
@@ -216,6 +218,30 @@ class GhostPerception:
         timing = getattr(self.backend, "last_timing", {})
         self.last_full_info = dict(res.info, reason=reason, backend_timing=timing)
         return g
+
+    def _wrist(self, ep: _Episode, g: Grounding, img: np.ndarray, privileged) -> Grounding:
+        """Wrist masks for cfg["paint_wrist"]: the target and destination the third-person grounding resolved,
+        plus the gripper, segmented in the wrist image every call (the camera moves with the arm, so nothing
+        is propagated). No ghost here. Returns a copy; the episode's own grounding stays third-person only."""
+        hw = img.shape[:2]
+        t = g.target_name or (ep.parsed.target.text if ep.parsed else "")
+        d = g.destination_name or (ep.parsed.destination.text if ep.parsed and ep.parsed.destination else "")
+        prompts = [p for p in dict.fromkeys([t, d, *self.cfg["robot_prompts"]]) if p]
+        try:
+            seg = self.backend.segment({"wrist": img}, prompts, privileged).get("wrist", {})
+        except Exception:  # noqa: BLE001  (a failed wrist call must not cost the third-person views)
+            seg = {}
+
+        def top(p: str) -> np.ndarray:
+            insts = [i for i in seg.get(p, []) if i.score >= self.cfg["text_min_score"]] if p else []
+            return max(insts, key=lambda i: (i.score, i.area)).mask if insts else np.zeros(hw, bool)
+
+        out = replace(g, target=dict(g.target), destination=dict(g.destination), robot=dict(g.robot))
+        out.target["wrist"] = top(t)
+        if d:
+            out.destination["wrist"] = top(d)
+        out.robot["wrist"] = robot_mask(seg, hw, self.cfg) if seg else np.zeros(hw, bool)
+        return out
 
     def _propagate(self, ep: _Episode, imgs, step) -> Grounding:
         prev = ep.grounding

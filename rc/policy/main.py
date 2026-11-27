@@ -374,6 +374,8 @@ class RCPolicy(_PolicyBase):
                         for c in THIRD_PERSON:
                             if c in painted and painted[c] is not None:
                                 views[c] = painted[c]
+                        if self._pcfg.get("paint_wrist") and painted.get("wrist") is not None:
+                            views["wrist_ghost"] = painted["wrist"]      # raw "wrist" stays available too
                     except Exception as exc:  # noqa: BLE001
                         log(f"act: paint failed ({type(exc).__name__}: {exc}); raw views", key="paint", every=2.0)
             batch = {

@@ -17,11 +17,14 @@ from rc.common.types import THIRD_PERSON, SimObs
 
 
 class GhostViewMaker:
-    def __init__(self, backend: str = "gt", p_goal: float = 0.7, noise: bool = True, seed: int = 0):
+    def __init__(self, backend: str = "gt", p_goal: float = 0.7, noise: bool = True, seed: int = 0,
+                 paint_wrist: bool = False):
         from rc.perception.api import GhostPerception, default_cfg
         cfg = default_cfg()
         cfg["backend"] = backend
+        cfg["paint_wrist"] = bool(paint_wrist)
         self.cfg = cfg
+        self.cams = THIRD_PERSON + (("wrist",) if paint_wrist else ())
         self.perc = GhostPerception(cfg)
         self.backend = backend
         self.p_goal = p_goal
@@ -46,9 +49,9 @@ class GhostViewMaker:
                 g = augment_grounding(g, seed=int(self.rng.integers(1 << 31)))
             except ImportError:
                 pass
-        painted = paint({c: obs.images[c] for c in THIRD_PERSON if c in obs.images}, g, self.cfg)
+        painted = paint({c: obs.images[c] for c in self.cams if c in obs.images}, g, self.cfg)
         self.step += 1
-        return {f"{c}_ghost": painted[c] for c in THIRD_PERSON if c in painted}
+        return {f"{c}_ghost": painted[c] for c in self.cams if c in painted}
 
 
 _FACTORY_VM: GhostViewMaker | None = None
@@ -66,12 +69,14 @@ class _PrivEnv:
 
 def factory_transform(obs: SimObs, priv) -> dict[str, np.ndarray]:
     """rc.data.factory --transform rc.flywheel.views:factory_transform
-    Backend from RC_VIEWS_BACKEND (gt | sam3 | color), default gt with calibrated mask noise."""
+    Backend from RC_VIEWS_BACKEND (gt | sam3 | color), default gt with calibrated mask noise.
+    RC_PAINT_WRIST=1 (factory --paint-wrist) adds a painted wrist view, "wrist_ghost"."""
     import os
     import uuid
     global _FACTORY_VM
     if _FACTORY_VM is None:
-        _FACTORY_VM = GhostViewMaker(backend=os.environ.get("RC_VIEWS_BACKEND", "gt"))
+        _FACTORY_VM = GhostViewMaker(backend=os.environ.get("RC_VIEWS_BACKEND", "gt"),
+                                     paint_wrist=os.environ.get("RC_PAINT_WRIST") == "1")
     if obs.step == 0:
         _FACTORY_VM.reset(f"fac-{uuid.uuid4().hex[:8]}")
     return _FACTORY_VM(obs, _PrivEnv(priv))
