@@ -210,6 +210,7 @@ def main() -> None:
     ap.add_argument("--augment", action="store_true", help="image augmentation (colour jitter + small affine)")
     ap.add_argument("--view-dropout", type=float, default=0.0, help="blank one random camera in this fraction of samples")
     ap.add_argument("--state-noise", type=float, default=0.0, help="proprio noise scale (1.0 = encoder-level, see rc.train.augment)")
+    ap.add_argument("--seed", type=int, default=1000, help="training seed (data order, init); change it for replicates")
     ap.add_argument("--no-portal", action="store_true")
     a = ap.parse_args()
     if a.profile:                         # preset values fill in only what the command line left at default
@@ -221,7 +222,7 @@ def main() -> None:
                 setattr(a, attr, prof[key])
     spec = TrainSpec(backbone=a.backbone, dataset_root=a.dataset, dataset_repo_id=a.repo_id, views=a.views,
                      steps=a.steps, batch_size=a.batch_size, chunk_size=a.chunk_size, init_from=a.init_from,
-                     output_dir=a.out, device=a.device, use_peft=a.peft, augment=a.augment, view_dropout=a.view_dropout, state_noise=a.state_noise,
+                     output_dir=a.out, device=a.device, use_peft=a.peft, augment=a.augment, view_dropout=a.view_dropout, state_noise=a.state_noise, seed=a.seed,
                      image_keys=[k for k in a.image_keys.split(",") if k] or None)
     print(json.dumps(run(spec, portal=not a.no_portal), indent=2))
 
