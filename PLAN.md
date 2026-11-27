@@ -1,6 +1,6 @@
 # GHOST: our plan for Reality Check
 
-*Last updated: Fri 27 Nov 2026, 08:30. This page changes whenever the architecture does.*
+*Last updated: Fri 27 Nov 2026, 09:20. This page changes whenever the architecture does.*
 
 ## The event in one paragraph
 
@@ -165,10 +165,15 @@ These numbers come from the stand-in simulator and a laptop, so they test the pl
   forecast under the reality prior from 15% to 25% and the camera-shift score from 3/16 to 6/16, but
   field-of-view changes got worse (4/16 to 1/16). At these sample sizes that's within noise. The
   forecaster prefers it on the lower bound.
-- **Drop the raw wrist camera.** Training on the three painted views only lifts the cup in 37 of 60 unseen
-  layouts, against 16 of 60 with the wrist (80% intervals 53–69% and 20–35%). On 40 layouts neither model had
-  been scored on before, it was 26 against 9. It also held up better under every perturbation: 50% against 30%
-  under the reality prior. The wrist is the one view we don't paint, and the model leans on it.
+- **Drop the raw wrist camera.** Without it the model won with both training seeds we tried: 37 against 16 of
+  60 unseen layouts, then 9 against 6. Pooled, that's 46 of 120 against 22 of 120. It also held up better under
+  every perturbation (50% against 30% under the reality prior). The wrist is the one view we don't paint, and the
+  model leans on it. A painted wrist view is now being tested.
+- **The training seed matters as much as anything we tested.** The same recipe on the same data, with the same
+  final loss, lifted the cup in 37 of 60 layouts with one seed and 9 of 60 with another. So most of our
+  single-run comparisons (re-planning, augmentation, camera dropout) can't tell small effects from luck. On
+  Saturday we train at least three seeds of anything we decide on, pick on one set of layouts and confirm on
+  another, and train for longer: 3,000 steps is only about 2.5 passes over the data.
 - **A missing camera is fatal.** Remove any camera at test time and the model scores 0 of 20. Blanking a random
   camera in 10% of training samples barely helps (1 of 20). On Saturday we train on exactly the cameras the
   real cell has.

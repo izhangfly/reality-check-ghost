@@ -104,7 +104,8 @@ scene builders (no real-cell access before the final).
 
 | Experiment | Result | Decision |
 |---|---|---|
-| Painted model without the raw wrist camera | **37/60 vs 16/60** over seeds 50–109 (80% intervals 53–69% vs 20–35%); 26/40 vs 9/40 on 40 fresh seeds; reality-prior forecast 50% vs 30% | **Train without the wrist by default** (replicate training seed running) |
+| Painted model without the raw wrist camera | Training seed 1000: **37/60 vs 16/60**. Seed 2026: **9/60 vs 6/60**. Pooled 46/120 vs 22/120 (80% intervals 33–44% vs 14–23%); reality-prior forecast 50% vs 30% | **Train without the raw wrist by default**; painted wrist being tested |
+| Same recipe, two training seeds (3,000 steps, about 2.5 epochs) | 37/60 vs 9/60, same data, same loss (0.706 vs 0.714) | **Seed variance swamps most single-run comparisons.** Saturday: ≥ 3 seeds per recipe, pick on held-out layouts, confirm on fresh ones, and train longer |
 | Any camera missing at test time | 0/20 (10% camera dropout in training: 1/20) | Train on exactly the real cell's cameras (INTEL Q1) |
 | Re-plan every 4 / every 2 steps | 5/20, 4/20 vs 7/20 | Keep adaptive batch length |
 | Image augmentation (colour jitter + affine) | 5/20 clean; no gain under camera or lighting changes | Off by default |

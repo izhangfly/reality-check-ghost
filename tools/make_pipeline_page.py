@@ -204,10 +204,12 @@ STRATS = [
         ("GHOST painting", "Real and simulated views look alike once painted", "measured", "7/20 painted vs 0/20 raw, same 199 demos"),
         ("SAM 3 grounding in every camera", "Finds the target even when the arm hides it overhead", "measured", "3/10 live vs 4/10 with exact masks"),
         ("Ghost drawn from the instruction", "Works when no goal image arrives", "built", "half the training views use it"),
-        ("Drop the raw wrist camera", "The one unpainted view; the model leaned on it", "measured", "37/60 vs 16/60 over 60 unseen layouts; forecast 50% vs 30% under the reality prior"),
+        ("Drop the raw wrist camera", "The one unpainted view; the model leaned on it", "measured", "better with both training seeds: 37/60 vs 16/60 and 9/60 vs 6/60; forecast 50% vs 30% under the reality prior"),
+        ("Paint the wrist view too", "Keeps the grasp close-up without the raw render", "testing", "two training seeds against 37/60 and 9/60"),
     ]),
     ("Training data and training", [
         ("Volume first", "More demos fixed the approach", "measured", "1/20 → 7/20 going from 60 to 199 demos"),
+        ("Several training seeds per recipe", "One seed scored 37/60, another 9/60, same data and loss", "plan", "≥ 3 seeds, pick on one set of layouts, confirm on another; train longer"),
         ("Domain randomisation", "Lighting, textures, cameras, friction, latency, gripper speed", "built", "camera preset: suggestive, within noise"),
         ("Image augmentation", "Colour jitter and ±5° / ±5% shifts", "dropped", "no gain: 5/20 clean, flat under camera and lighting changes"),
         ("Camera dropout (10%)", "A missing or frozen real camera looks familiar", "dropped", "too weak: 1/20 with a camera removed (0/20 without)"),
