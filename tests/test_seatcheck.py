@@ -108,6 +108,18 @@ def test_through_washer_seats_get_no_verdict():
     assert f() is False
 
 
+def test_mouth_washer_rejects_are_ignored():
+    """seatcheck_mouth=False (default): 'not seated' on an M20 washer over the M16 bore (20 mm + 2 x 8 mm chamfer)
+    is ignored, an M33 washer's is kept; accepts are always kept."""
+    from rc.oracle.fastener_state import KIT as KITS
+    from rc.oracle.fastener_teacher import HOLE
+    for kit, want in (("washer_m20", None), ("washer_m33", False)):
+        f, t = _teacher_stub({"p": [0.01, 0.0, 0.99], "step": 120, "part": "nut"})
+        t.s.parts = {"nut": SimpleNamespace(kit=KITS[kit])}
+        t.s.seats = {"hex_m30": SimpleNamespace(kind=HOLE, diameter=0.020, chamfer=0.008)}
+        assert f() is want, kit
+
+
 def test_teacher_no_entry_and_truth_source():
     f, t = _teacher_stub(None)
     assert f() is None
