@@ -92,18 +92,30 @@ Held-out confirm, t3 look 1 (n=608: public 128, held-out stand-ins 480):
 | default (governor on) | 71.14 | 95.07 (1.000) | 63.17 (0.706) | 317 / 315 |
 | candidate a1bf1237352d | 70.57 | 93.60 (0.977) | 62.90 (0.704) | 306 / 314 |
 
-What this says:
+## Verdict: a null result. The tuner stays as infrastructure.
+
+**On a4979fc with the safety governor (41e0cad), the default TeacherConfig is near a local optimum.** No tuned
+config beats it on held-out tasks. The remaining loss is **success rate (~71 % on held-out stand-ins)**, not speed
+or finish params. Points have to come from skills and perception (bore/hole/washer placements), not from
+TeacherConfig values.
 
 1. **Before the governor, protective stops dominate.** On main 2b9c4a6 + a4979fc, 37 % of confirm episodes ended in
    a protective stop (t1: 94/256; 71 speed:tcp, 12 plane:front, 11 plane:left), averaging 2 points each. No
-   precision parameter moves that. The governor (PR #42) brings it to 0/608 on held-out tasks (t3).
-2. **The default config is close to a local optimum for these params.** In-sample gains (t1 +6.0) vanish on held-out
-   tasks (+1.65, CI across 0). With per-generation resampling the best-of-20 advantage per generation is +0.2 to +5,
-   which is what noise alone gives. t3's first look is flat (-0.57 [-1.59, 0.42]).
-3. On the public tasks the default governor teacher is already 95 pts per episode (128 held-out-seed episodes,
-   100 % success). The remaining stand-in losses are success (0.706), not speed. The speed bonus is not where the
-   points are on these stand-ins.
+   parameter moves that. The governor (PR #42) brings it to 0/608 on held-out tasks (t3).
+2. **In-sample gains are selection noise.** t1's +6.0 on its fixed tune set falls to +1.65 [-0.63, 4.00] on
+   held-out tasks. With per-generation resampling, the best-of-20 advantage per generation is +0.2 to +5, which is
+   what noise alone gives. t3's held-out look is flat: -0.57 [-1.59, +0.42], n=608.
+3. **The speed bonus is not where the points are here.** The default governor teacher already scores 95.1 per
+   episode on the public tasks (128 held-out-seed episodes, 100 % success, ~317 steps). Stand-ins lose on success
+   (0.706), not on steps.
 
-t3 is being extended to 12 generations (`/home/deploy/team/results/tune/a4979fc_t3`, log `a4979fc_t3_ext.log`). Its
-final confirm is look 2 on the same held-out set. `python tools/tune_teacher.py report --out <dir>` prints the
-result. The override JSON is written to `configs/teacher_tuned/a4979fc_a4979fc_t3.json` only if it passes.
+The t3 extension to 12 generations was stopped in generation 2: its confirm would have been a second look at the
+same held-out set, and the evidence above already says params are not the lever. No override JSON was written.
+
+**Total Modal spend for this work: ~$8.80** (Modal billing for app rc-tune-teacher: $8.29 in complete hourly
+buckets, plus the unbilled tail of the stopped extension; logged in the ops ledger).
+
+Run dirs (state.json, per-cfg rows, logs): `/home/deploy/team/results/tune/a4979fc_t{1,2,3}`.
+
+**When to rerun:** after a skill or perception change that moves success, or on a new engine. Start with
+`--space finish` or `robust` plus `--resample`, and use a fresh `--salt` so the confirm set is unseen.
