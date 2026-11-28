@@ -57,7 +57,14 @@ _VOCAB = ("bolt", "bolts", "washer", "washers", "tray", "hole", "holes", "pocket
 _REAL_WORDS = {"hold", "home", "whole", "role", "pole", "gray", "grey", "boat", "boot", "bold", "hose", "hope", "holy",
                "washed", "rocket", "locket", "stray", "pray", "both", "lower", "onto", "into", "oven", "ever", "over",
                "cover", "lover", "tree", "trap", "holds", "poles", "roles", "toward", "towards", "other", "closet",
-               "fathers", "father", "nearly", "hold", "dolt", "thorough", "trough", "wider", "matching", "marching"}
+               "fathers", "father", "nearly", "hold", "dolt", "thorough", "trough", "wider", "matching", "marching",
+               # common English words one edit from a key word: never "corrected" ("even though the washer ..."
+               # must not become "through the washer")
+               "though", "thought", "tough", "although", "throughout", "dearest", "dearer", "closed", "closes",
+               "close", "lager", "stranding", "muddle", "riddle", "fiddle", "meddle", "watching", "patching",
+               "batching", "catching", "socket", "washes", "masher", "basher", "longed", "shorted", "digger",
+               "wisest", "holed", "boll", "trey", "unto", "hole", "tray", "bolt", "nuts", "bolted", "holds",
+               "sorter", "lighter", "tighter", "packet", "rocked"}
 
 
 def _edit1(a: str, b: str) -> bool:

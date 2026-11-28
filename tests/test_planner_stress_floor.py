@@ -27,3 +27,23 @@ def test_stress_floor():
     cases = _cases()
     ok = sum(judge(c, plan)[0] for c in cases)
     assert ok / len(cases) >= 0.98, f"{ok}/{len(cases)}"
+
+
+def _p(kit, x, y, pose="lying"):
+    return {"kit": kit, "shape": kit.split("_")[0], "pos": (x, y, 0.01), "material": None, "confidence": 0.9,
+            "pose": pose}
+
+
+SEATS = {"tray": (0.594, 0.0825, 0.022), "bore_m16": (0.5975, 0.0018, 0.115), "bore_m24": (0.68, 0.0018, 0.115),
+         "bore_m30": (0.5115, 0.0018, 0.115), "hex_m24": (0.5115, -0.068, 0.115), "hex_m30": (0.6715, -0.068, 0.115),
+         "hex_m36": (0.589, -0.068, 0.115)}
+
+
+def test_though_is_not_through():
+    """Review on #40: the typo fixer must not turn 'though' into 'through' (a false bolt-through-washer stack)."""
+    from rc.planner.fastener_planner import _normalize
+    for w in ("though", "although", "thought", "tough"):
+        assert w in _normalize(f"Insert the bolt even {w} the washer is near.").split()
+    parts = [_p("bolt_m30x100", 0.7, -0.2), _p("washer_m33", 0.85, -0.3)]
+    p = plan("Insert the bolt into its hole, even though the washer is upside down.", parts, SEATS)
+    assert [(g.part, g.dest) for g in p.goals] == [(0, "bore_m30")]
