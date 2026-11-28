@@ -131,8 +131,6 @@ class TeacherConfig:
     wd_budget_main: bool = False    # the same budget in the first rounds (before any park)
     wd_search: float = 0.03     # m: re-look viewpoint offset for a part whose grasps missed (0 = off)
     wd_sanity: bool = True      # camera sources: drop part estimates below the table (keep the last plausible one)
-    wd_pin: float = 0.06        # m: a placed washer/nut re-read further than this from where the hand let it go is a
-                                # phantom (re-assigned detection): pin it to the release pose and re-place from there
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -1750,8 +1748,8 @@ class Teacher:
         return sorted(goals, key=key)
 
     def actions(self) -> Iterator[Action]:
-        if self.cfg.watchdog and not self.inhand_reliable:
-            self.src = _PlausibleParts(self.src, self.trace, sanity=self.cfg.wd_sanity)
+        if self.cfg.watchdog and self.cfg.wd_sanity and not self.inhand_reliable:
+            self.src = _PlausibleParts(self.src, self.trace)
             self.s = self._observe(self.step)
         goals = self.order_goals()
         self._goals_at_start = bool(goals)     # the judge-time wrapper restarts a controller that began with none
@@ -1829,11 +1827,8 @@ class Teacher:
                         any(" attempt " in e for e in new):
                     self.trace.events.append(f"{self.step}: wd {goal.part} budget {budget} spent, next goal")
                     return
-                if self.held == goal.part:
-                    if self._wd_force == goal.part:
-                        self._wd_force = None      # forced re-place: grasped, the seat test counts again
-                    if isinstance(self.src, _PlausibleParts):
-                        self.src.unpin(goal.part)  # in the hand: the pin has done its job
+                if self.held == goal.part and self._wd_force == goal.part:
+                    self._wd_force = None          # forced re-place: grasped, the seat test counts again
                 yield a
         finally:
             gen.close()
@@ -1892,25 +1887,6 @@ class Teacher:
                 self.trace.events.append(f"{self.step}: wd {name} search look moved the estimate")
                 return
 
-    def _wd_pin_phantoms(self, goals) -> set[str]:
-        out: set[str] = set()
-        if self.cfg.wd_pin <= 0 or not isinstance(self.src, _PlausibleParts):
-            return out
-        for g in goals:
-            cur = self.s.parts.get(g.part)
-            if cur is None or cur.shape == "bolt" or g.part not in self.placed:
-                continue
-            step, pp, Rp = self.placed[g.part]
-            d = float(np.linalg.norm(cur.pos[:2] - pp[:2]))
-            if d > self.cfg.wd_pin and int(getattr(cur, "stamp", 0) or 0) > step:
-                self.src.pin(g.part, _dc_replace(cur, pos=np.array(pp, float), R=np.array(Rp, float), stamp=step))
-                out.add(g.part)
-                self.trace.events.append(f"{self.step}: wd {g.part} re-read {1000 * d:.0f} mm from its release "
-                                         f"(z {1000 * (float(cur.pos[2]) - float(pp[2])):+.0f} mm): pinned there")
-        if out:
-            self.s = self._observe(self.step)
-        return out
-
     def watchdog(self, goals) -> Iterator[Action]:
         """Parked, and still being stepped: some goal is not met (see TeacherConfig.watchdog)."""
         cfg = self.cfg
@@ -1933,13 +1909,10 @@ class Teacher:
                         pass
                     if self._left() < cfg.wd_min_left:
                         return
-            # a placed washer / nut the look re-reads far from where the hand let it go (a phantom: seen at table
-            # height 0.27-0.37 m away while it sits over its bore) is pinned to the release pose, then re-placed
-            pinned = self._wd_pin_phantoms(goals)
             # own placements are no longer trusted: the episode says otherwise
             for g in goals:
                 self.placed.pop(g.part, None)
-            reopen = [g for g in goals if g.part in self.s.parts and (g.part in pinned or not self._goal_done(g))]
+            reopen = [g for g in goals if g.part in self.s.parts and not self._goal_done(g)]
             if not reopen:
                 # every goal looks seated, yet not met: a near miss. Re-place one, tightest band first, rotating
                 cands = sorted((g for g in goals if g.part in self.s.parts),
@@ -1976,8 +1949,6 @@ class Teacher:
                         self.head_missed.discard(name)
                 if self._wd_force is not None and self._wd_force != name:
                     self._wd_force = None
-                if name in pinned:
-                    self._wd_force = name          # the pinned pose may read as seated: re-place it anyway
                 try:
                     yield from self._goal_budgeted(g, cfg.wd_goal_budget)
                 except Exception as exc:  # noqa: BLE001  (as in the rounds: never end the generator)
@@ -1985,8 +1956,6 @@ class Teacher:
                     self.held, self.T_sp = None, None
                     self._wd_force = None
                     yield from self.hold(5)
-                if name in pinned and isinstance(self.src, _PlausibleParts):
-                    self.src.unpin(name)           # missed at the pin: perception's estimate counts again
                 if self.s.ordered and not self._goal_done(g):
                     break                          # ordered: never place a later goal before this one
             yield from self._park()
@@ -1998,17 +1967,10 @@ class _PlausibleParts:
     teacher then chases that phantom for the rest of the episode). Such an estimate is replaced by the part's last
     plausible one, stamp included, so the teacher treats it as stale (own-placement logic, watchdog re-look)."""
 
-    def __init__(self, src, trace: Trace, below: float = 0.015, sanity: bool = True):
-        self.src, self.trace, self.below, self.sanity = src, trace, below, sanity
+    def __init__(self, src, trace: Trace, below: float = 0.015):
+        self.src, self.trace, self.below = src, trace, below
         self.last: dict = {}
         self.flagged: set[str] = set()
-        self.pins: dict = {}          # part -> PartState override (watchdog: a phantom pinned to its release pose)
-
-    def pin(self, name: str, ps) -> None:
-        self.pins[name] = ps
-
-    def unpin(self, name: str) -> None:
-        self.pins.pop(name, None)
 
     def __getattr__(self, k):
         return getattr(self.src, k)
@@ -2022,12 +1984,7 @@ class _PlausibleParts:
             return s
         parts = None
         for n, p in s.parts.items():
-            if n in self.pins:
-                if parts is None:
-                    parts = dict(s.parts)
-                parts[n] = self.pins[n]
-                continue
-            if not self.sanity or float(p.pos[2]) >= s.table_z - self.below:
+            if float(p.pos[2]) >= s.table_z - self.below:
                 self.last[n] = p
                 continue
             if n not in self.flagged:
