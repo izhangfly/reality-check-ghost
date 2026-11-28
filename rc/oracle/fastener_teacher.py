@@ -255,6 +255,7 @@ class TeacherConfig:
     bore_probe_v2: bool = False
     bore_probe_v2_kits: str = ""       # comma list of bolt kit ids v2 applies to ("" = every bolt); others keep v1
     bore_probe_v2_rounds: int = 5      # probe rounds at most (each ~20-30 steps)
+    bore_probe_v2_through_only: bool = False   # v2 only for a bolt going through a washer laid over its bore
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     goal_step_cap: int = 450      # (flag, default off; steps, e.g. 450) a goal whose first two attempts took longer than
@@ -1961,7 +1962,9 @@ class Teacher:
                 and float(np.hypot(*offsets[k])) > 0.003 and offsets[k] not in line:
             self._learn_seat_offset(name, seat)          # (a line offset is the hand's tilt, not the fixture)
         v2 = self.cfg.bore_probe_v2 and (not self.cfg.bore_probe_v2_kits
-                                         or g.kit_id in self.cfg.bore_probe_v2_kits.split(","))
+                                         or g.kit_id in self.cfg.bore_probe_v2_kits.split(",")) \
+            and (not self.cfg.bore_probe_v2_through_only
+                 or (bool(on) and on in self.s.parts and self.s.parts[on].kit.shape == WASHER))
         through_w = v2 and bool(on) and on in self.s.parts and self.s.parts[on].kit.shape == WASHER
         if self.cfg.bore_probe and (not on or through_w) and ((v2 and tip_z < top - 0.002) or
                                                (not v2 and not self.inhand_reliable and tip_z < top - 0.02)):
