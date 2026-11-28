@@ -11,10 +11,13 @@ Setup once: `uv pip install modal` (in .venv) and `modal token new` (browser log
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import tarfile
 import time
+import uuid
 from pathlib import Path
 
 import modal
@@ -28,6 +31,19 @@ image = (
     .env({"YOLO_OFFLINE": "1"})
 )
 GPU = os.environ.get("RC_MODAL_GPU", "H100")
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(8 * 1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _artifact_part(value: str, limit: int = 56) -> str:
+    part = re.sub(r"[^A-Za-z0-9_.-]+", "-", value).strip("-.")[:limit]
+    return part or "artifact"
 
 
 @app.function(image=image, gpu=GPU, volumes={"/vol": vol}, timeout=4 * 3600, cpu=8, memory=32768)
@@ -81,35 +97,47 @@ def _pack(data: Path, tar_path: Path) -> list[str]:
 
 
 @app.local_entrypoint()
-def main(data: str, init: str, out: str, epochs: int = 12, batch: int = 64, imgsz: int = 640, lr0: float = 0.0005):
+def main(data: str, init: str, out: str, epochs: int = 12, batch: int = 64, imgsz: int = 640, lr0: float = 0.0005,
+         remote_run_key: str = ""):
     data_p, out_p = Path(data), Path(out)
     store = Path(os.environ.get("RC_STORE", "/Volumes/YES/rc"))
     (store / "tmp").mkdir(parents=True, exist_ok=True)
-    tar_name = f"{data_p.name}.tar"
-    tar_path = store / "tmp" / tar_name
+    run_key = _artifact_part(remote_run_key or
+                             f"manual-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{uuid.uuid4().hex[:8]}", 72)
+    data_part = _artifact_part(data_p.name, 40)
+    local_tar_name = f"{data_part}.{run_key}.tar"
+    tar_path = store / "tmp" / local_tar_name
     t0 = time.time()
     folders = _pack(data_p, tar_path)
-    print(f"packed {folders} -> {tar_path} ({tar_path.stat().st_size / 1e6:.0f} MB) in {time.time() - t0:.0f}s", flush=True)
-    init_name = f"{Path(init).parent.parent.name}_{Path(init).name}"
-    have = {}
-    for d in ("datasets", "init"):
-        try:
-            have.update({f"/{e.path.lstrip('/')}": e.size for e in vol.listdir(d)})
-        except Exception:  # noqa: BLE001  first run: the folder doesn't exist yet
-            pass
-    todo = [(str(tar_path), f"/datasets/{tar_name}"), (init, f"/init/{init_name}")]
-    todo = [(src, dst) for src, dst in todo if have.get(dst) != Path(src).stat().st_size]   # same size: already there
-    if todo:
-        with vol.batch_upload(force=True) as b:
-            for src, dst in todo:
-                b.put_file(src, dst)
+    tar_name = f"{data_part}.sha256-{_sha256(tar_path)[:16]}.tar"
+    print(f"packed {folders} -> {tar_path} ({tar_path.stat().st_size / 1e6:.0f} MB) in {time.time() - t0:.0f}s; "
+          f"run_key {run_key}", flush=True)
+    init_path = Path(init)
+    init_name = (f"{_artifact_part(init_path.parent.parent.name + '_' + init_path.name, 48)}"
+                 f".sha256-{_sha256(init_path)[:16]}")
+    try:
+        have = {}
+        for d in ("datasets", "init"):
+            try:
+                have.update({f"/{e.path.lstrip('/')}": e.size for e in vol.listdir(d)})
+            except Exception:  # noqa: BLE001  first run: the folder doesn't exist yet
+                pass
+        todo = [(str(tar_path), f"/datasets/{tar_name}"), (init, f"/init/{init_name}")]
+        todo = [(src, dst) for src, dst in todo if have.get(dst) != Path(src).stat().st_size]   # same object already there
+        if todo:
+            with vol.batch_upload(force=True) as b:
+                for src, dst in todo:
+                    b.put_file(src, dst)
+    finally:
+        tar_path.unlink(missing_ok=True)
     print(f"uploaded {[d for _s, d in todo] or 'nothing (already on the volume)'} in {time.time() - t0:.0f}s; "
           f"training on {GPU}", flush=True)
-    info = train.remote(tar_name, init_name, out_p.name, epochs, batch, imgsz, lr0)
+    out_key = f"{_artifact_part(out_p.name, 48)}__{run_key}"
+    info = train.remote(tar_name, init_name, out_key, epochs, batch, imgsz, lr0)
     dst = out_p / "perception"
     dst.mkdir(parents=True, exist_ok=True)
-    for remote, local in ((f"out/{out_p.name}/detector.pt", dst / "detector.pt"),
-                          (f"out/{out_p.name}/results.csv", out_p / "results.csv")):
+    for remote, local in ((f"out/{out_key}/detector.pt", dst / "detector.pt"),
+                          (f"out/{out_key}/results.csv", out_p / "results.csv")):
         try:
             with open(local, "wb") as fh:
                 for chunk in vol.read_file(remote):
@@ -117,6 +145,8 @@ def main(data: str, init: str, out: str, epochs: int = 12, batch: int = 64, imgs
         except Exception as exc:  # noqa: BLE001
             print(f"could not fetch {remote}: {exc}")
     (dst / "classes.json").write_bytes((data_p / "classes.json").read_bytes())
-    info.update({"data": str(data_p), "init": init, "weights": str(dst / "detector.pt")})
+    info.update({"data": str(data_p), "init": init, "weights": str(dst / "detector.pt"),
+                 "modal_run_key": run_key, "modal_volume_dataset": f"datasets/{tar_name}",
+                 "modal_volume_init": f"init/{init_name}", "modal_volume_out": f"out/{out_key}"})
     (out_p / "train_info.json").write_text(json.dumps(info, indent=2))
     print(json.dumps(info, indent=1))
