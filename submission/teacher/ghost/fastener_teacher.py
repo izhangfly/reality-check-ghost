@@ -108,8 +108,8 @@ class TeacherConfig:
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
-    # a4979fc safety box (contestants/SAFETY.md, fastener_safety.py): every step is governed before it is sent
-    safety: bool = True         # off: the pre-a4979fc behaviour (protective stops on the new engine)
+    # real-arm safety box (contestants/SAFETY.md, fastener_safety.py): every step is governed before it is sent
+    safety: bool = True         # off: the behaviour before the safety box (protective stops on the new engine)
     flange_vmax: float = 0.50   # m/s predicted flange speed cap (the engine stops at 0.6; servo tracks within ~3 %)
     box_margin: float = 0.01    # m, joint origins kept this far inside the safety-box planes
     joint_margin_deg: float = 2.0   # J1 / J3 kept this far inside their ranges
@@ -431,7 +431,7 @@ class Teacher:
         return best[0], best[1]
 
     def _box_ok(self, q: np.ndarray) -> bool:
-        """Arm pose q inside the safety box and the J1 / J3 ranges with the governor's margins (a4979fc)."""
+        """Arm pose q inside the safety box and the J1 / J3 ranges with the governor's margins."""
         return not self.cfg.safety or violation(q, self.cfg.box_margin, math.radians(self.cfg.joint_margin_deg)) is None
 
     def move_joint(self, q_goal: np.ndarray, frac: float = 0.6, grip: float | None = None,
@@ -1104,7 +1104,7 @@ class Teacher:
         else:
             yield from self.align_part_xy(name, c_xy, tgt[2], Rp, steps=4)
         # back off straight up (the pads are open around the head): backing off along the horizontal site z swung
-        # wrist 2 past the real arm's y = 0.45 m safety plane (a4979fc protective stop, b&n seeds 301 / 313)
+        # wrist 2 past the real arm's y = 0.45 m safety plane (protective stop, b&n seeds 301 / 313)
         yield from self.release(g.across_flats if self.grasp_kind == "head" else g.diameter, back=0.06 * UP,
                                 n_wait=self.cfg.release_wait + 2)
 
@@ -1436,7 +1436,7 @@ class Teacher:
 
     def _lean_face(self, ps) -> np.ndarray | None:
         """Outward (world, horizontal) normal of the raised block's face a 'standing' bolt estimate sits just
-        outside of, or None. f864e36 spawns the M16 leaning ~33 deg on the block's +x face (centre ~23 mm out);
+        outside of, or None. The engine spawns the M16 leaning ~33 deg on the block's +x face (centre ~23 mm out);
         the old engine leaned it on the -y face. Not the -x side (tray walls there)."""
         fx = self.s.fixture
         c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
