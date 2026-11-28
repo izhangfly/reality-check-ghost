@@ -81,7 +81,7 @@ class TeacherConfig:
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait
     # camera sources, stale/phantom tracks (issue #50): after a release the part's track is reset (perception re-finds
     # it around its seat, hint "track_reset") and a still-stale estimate gets one more look before 'placed (own
-    # estimate)'; a FRESH estimate away from the seat (< 25 cm) is believed (the part fell) instead of taken for a phantom
+    # estimate)'; a FRESH estimate away from the seat is believed once (the part fell) instead of taken for a phantom
     track_reset: bool = False
     miss_relook: bool = False   # ... a forced wrist look (and track reset) after every missed grasp, before the retry
     seat_phantoms: bool = False # ... non-goal tracks first seen inside a seat after the teacher filled it are dropped
@@ -1469,12 +1469,12 @@ class Teacher:
         return True
 
     def _fresh_off_seat(self, cur, seat, step: int) -> bool:
-        """track_reset: a confident estimate newer than the release puts the part off its seat, but no further than a
-        dropped part lands (hl1 camera: 3-17 cm): it fell, so it is not taken for a phantom / re-assigned track.
-        Believed once only: if a grasp at it then misses, it was a misread of the seated part (public bolt_and_nut:
-        the M16 seated in its bore re-read as a lying bolt next to it, then grasped at 4-6 times)."""
+        """track_reset: a confident estimate newer than the release puts the part off its seat: believe it (the part
+        fell or was dropped in the carry; truth repros c_thru_st_b16w20 s1/s7, c_thru_ly_b30w33 s5, c_tray_ly_w20 s1/s3
+        were 'placed' 6-25 cm off) instead of taking it for a phantom. Believed once only: if a grasp at it then misses,
+        it was a misread of the seated part (public bolt_and_nut: the seated M16 read as lying next to its bore; the
+        washer on the block re-read 27-37 cm away at table height) and trust_own_placement accepts the release."""
         return (self.cfg.track_reset and cur.stamp > step + 2 and cur.confidence >= 0.5
-                and float(np.linalg.norm(cur.pos[:2] - seat.xy)) < 0.25
                 and self._missed_after.get(cur.name) != step)
 
     def _confirm_look(self, goal, seat) -> Iterator[Action]:
