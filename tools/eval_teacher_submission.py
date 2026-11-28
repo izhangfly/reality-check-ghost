@@ -161,14 +161,16 @@ def run_one(job: tuple) -> dict:
             tp.start()
             pol._perception = tp
         eid = f"{task}-{seed}-{'n' if nudge else 'p'}"
-        step, res, act_s = 0, None, 0.0
+        step, res, act_s, act_max = 0, None, 0.0, 0.0
         phase_err, last_phase = [], None
         cams = ("wrist", "left", "right") if cell.render else ()
         while step < cell.episode_length:
             env_d = obs_to_envelope(obs, eid, cameras=cams, goal_camera="goal" if cell.render else None)
             t1 = time.perf_counter()
             acts = _actions(pol.act(env_d))
-            act_s += time.perf_counter() - t1
+            dt = time.perf_counter() - t1
+            act_s += dt
+            act_max = max(act_max, dt)
             if _W.get("phase_errors") and pol.ctrl is not None and pol.ctrl.teacher.phase != last_phase:
                 last_phase = pol.ctrl.teacher.phase
                 e = _phase_error(cell, pol.ctrl.teacher, last_phase, step)
@@ -186,6 +188,17 @@ def run_one(job: tuple) -> dict:
         goals = [{"part": g.goal.part, "seat": g.goal.seat or f"on:{g.goal.on}", "met": bool(g.met),
                   "distance": round(float(g.distance), 4)} for g in ev.goals]
         ctrl = pol.ctrl
+        measures = _goal_measures(cell, ev)
+        seat_err = {}
+        try:            # the policy's seat estimates (fixture pose from cameras) vs the engine's seats, xy mm
+            for g in ev.goals:
+                sn = g.goal.seat
+                if sn and pol.state is not None and sn in pol.state.seats and sn in cell.env.seats:
+                    import numpy as np
+                    d = np.asarray(pol.state.seats[sn].xy, float) - np.asarray(cell.env.seats[sn].xy, float)
+                    seat_err[sn] = [round(1000 * float(d[0]), 2), round(1000 * float(d[1]), 2)]
+        except Exception as exc:  # noqa: BLE001
+            seat_err["error"] = repr(exc)
         stop = info.get("protective_stop")
         if stop is not None:
             end_reason = "protective_stop"
@@ -196,13 +209,34 @@ def run_one(job: tuple) -> dict:
         return {"task": task, "end_reason": end_reason, "protective_stop": stop,
                 "peak_flange_mps": round(float(getattr(cell, "peak_flange", 0.0)), 3), "seed": seed, "nudge": nudge, "success": bool(res.success) if res else False,
                 "points": round(float(info.get("score", 0.0)), 3), "quality": info.get("quality"),
+                "quality_limit": info.get("quality_limit"), "measures": measures, "seat_err_mm": seat_err,
+                "act_ms_max": round(1000 * act_max, 1), "act_s_total": round(act_s, 2),
                 "steps": step, "act_ms_mean": round(1000 * act_s / max(step, 1), 2), "goals": goals,
                 "policy_errors": pol.errors, "wall_s": round(time.time() - t0, 1), "plan_notes": pol.plan_notes,
                 "planned": [(g.part, g.seat, g.on) for g in (pol._goals or [])],
-                "events": (ctrl.teacher.trace.events[-6:] if ctrl is not None else []), "phase_errors": phase_err}
+                "events": (ctrl.teacher.trace.events[-30:] if ctrl is not None else []), "phase_errors": phase_err}
     except Exception as exc:  # noqa: BLE001
         return {"task": task, "seed": seed, "nudge": nudge, "error": f"{type(exc).__name__}: {exc}",
                 "trace": traceback.format_exc()[-1500:], "points": 0.0, "success": False, "steps": 0}
+
+
+def _goal_measures(cell, ev) -> list:
+    """Every scored measurement of every goal at the end (engine `goal_measures`): label, error, pass tolerance and
+    its `measurement_quality` (1 inside 25% of the tolerance, 0 at it). The judged quality is the minimum of these
+    over the success hold; the lowest one here is normally the reported `quality_limit`."""
+    out = []
+    try:
+        from rc_engine.score import measurement_quality
+        task = cell.env
+        for g in ev.goals:
+            ms = task.goal_measures(g.goal) if hasattr(task, "goal_measures") else None
+            for m in ms or []:
+                out.append({"label": m.label, "err_mm": round(1000 * m.err, 2) if m.tol < 0.1 else round(m.err, 4),
+                            "tol": round(1000 * m.tol, 2) if m.tol < 0.1 else round(m.tol, 4),
+                            "q": round(measurement_quality(m.err, m.tol), 3)})
+    except Exception as exc:  # noqa: BLE001
+        out.append({"error": repr(exc)})
+    return out
 
 
 def phase_error_table(rows: list[dict]) -> dict:
@@ -258,7 +292,8 @@ def main() -> None:
             rows.append(r)
             g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else x['distance']}" for x in r.get("goals", []))
             print(f"[teacher-sub] {r['task']:26s} s{r['seed']:<3d} {'OK ' if r['success'] else 'no '} {r['points']:6.1f} pts "
-                  f"{r.get('steps', 0):4d} st {r.get('act_ms_mean', 0)} ms/act err {r.get('policy_errors', 0)} | {g} "
+                  f"{r.get('steps', 0):4d} st {r.get('act_ms_mean', 0)}/{r.get('act_ms_max', 0)} ms/act q {r.get('quality')} "
+                  f"[{r.get('quality_limit')}] err {r.get('policy_errors', 0)} {'STOP ' + str(r['protective_stop']) if r.get('protective_stop') else ''}| {g} "
                   f"{r.get('error', '')}", flush=True)
     for r in rows:
         r.setdefault("quality", None)
