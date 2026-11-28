@@ -1712,6 +1712,14 @@ def warmup_detector() -> bool:
         return False
     dummy = np.full((GEMINI_336_SIZE[1], GEMINI_336_SIZE[0], 3), 90, dtype=np.uint8)
     det.predict_views({"left": dummy, "right": dummy, "wrist": dummy})
+    if _sh_on():                                  # first CUDA call of the state head costs ~0.35 s: pay it at load
+        try:
+            from . import statehead as SH
+            h = SH.get()
+            if h is not None:
+                h.predict([("left", dummy, (300.0, 150.0, 340.0, 190.0))] * 4)
+        except Exception:  # noqa: BLE001
+            pass
     return True
 
 
