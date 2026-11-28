@@ -1,0 +1,46 @@
+{
+ "weights": {
+  "v2": "/home/deploy/team/weights-kestrel-eb4a01b",
+  "v3": "/home/deploy/team/weights-det-real-v3/det_real_v3",
+  "alex1": "/home/deploy/team/weights-det-alex/det_alex_v1"
+ },
+ "arms": [
+  {
+   "name": "S6A_SUB5B",
+   "base": "b73ce616",
+   "merge": [],
+   "weights": "v3",
+   "env": {
+    "RC_ONEDGE_FIX": "1"
+   },
+   "parent": null,
+   "note": "A = SUB5B b73ce61 (submitted sub5 candidate), det_real_v3"
+  },
+  {
+   "name": "S6B_SUB6",
+   "base": "d69c0305",
+   "merge": [],
+   "weights": "v3",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1"
+   },
+   "cfg": "lying_rest_tilt=true",
+   "parent": "S6A_SUB5B",
+   "note": "B = SUB6 d69c030 = sub5b + #91 goal views + #109 lying_rest_tilt; det_real_v3"
+  },
+  {
+   "name": "S6C_alex",
+   "base": "d69c0305",
+   "merge": [],
+   "weights": "alex1",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1"
+   },
+   "cfg": "lying_rest_tilt=true",
+   "parent": "S6B_SUB6",
+   "note": "C = SUB6 + det_alex_v1 weights"
+  }
+ ]
+}

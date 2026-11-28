@@ -99,6 +99,25 @@
    "cfg": "soft_hold_check=true,descend_z_comp=0.002",
    "parent": "SUB5B",
    "note": "SUB5-BUILD + 77c-soft-hold (soft_hold_check, descend_z_comp=0.002)"
+  },
+  {
+   "name": "TIP_cddca4a",
+   "base": "cddca4a",
+   "merge": [],
+   "weights": "v3",
+   "parent": "A_S4F",
+   "note": "published sub5 candidate tip cddca4a (kestrel fe8f39a): sub4-final + #45 + G1 r2 (only tray_spread on) + #101 + probes + #105 + 77c"
+  },
+  {
+   "name": "SUB5R",
+   "base": "b73ce616",
+   "merge": [],
+   "weights": "v3",
+   "env": {
+    "RC_ONEDGE_FIX": "1"
+   },
+   "parent": "A_S4F",
+   "note": "REVISED sub5 build-sub5b b73ce61: sub4-final + #45 + #101 + #105 (RC_ONEDGE_FIX=1) + soft_hold_check + bore/pocket probes; no G1 r2, no descend_z_comp"
   }
  ]
 }
