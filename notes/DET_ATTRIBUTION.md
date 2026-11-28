@@ -133,20 +133,23 @@ Unseen-task checks (task layouts never in the training renders):
   (biased toward the fast episodes; inconclusive).
 - **Sub4-final teacher (938d9cb), engine a4979fc, BOTH detectors in the same container** (`--plan` with arm `pair`,
   order alternating by seed): jl1 pack (PR #89, 46 tasks) x fresh seeds 4100-4103, 3 public : 1 eval rep (eval
-  variant w20 / c35 as in judged_like.plan_round), plus public b&n x32 and tray x16 (seeds 4100+). Interim at
-  120 complete pairs (run continuing):
+  variant w20 / c35 as in judged_like.plan_round), plus public b&n x32 and tray x16 (seeds 4100+). 227 of 232 pairs:
 
-| slice | n | det_real_v3 | det_alex_v1 | paired delta (raw pts) |
+| slice | n | det_real_v3 | det_alex_v1 | paired delta (raw pts, 95 % CI) |
 |---|---|---|---|---|
-| jl1, eval profile | 26 | 10/26, 33.3 | 19/26, 60.4 | **+27.1 [+12.3, +41.9]** |
-| jl1, public profile | 76 | 48/76, 53.9 | 57/76, 61.2 | +7.3 [+0.5, +14.2] |
-| jl1, all | 102 | | | **+12.4 [+5.8, +19.0]** |
-| public b&n (so far) | 12 | 9/12 | 10/12 | +3.7 (n too small) |
-| public tray (so far) | 6 | 6/6 | 6/6 | 0.0 |
-| HLS (jl-score, task-cluster weighted) | 102 reps / 42 tasks | 53.6 | 54.9 | dHLS +1.3 90% [-13.1, +15.9] |
-| projected total (P1 + P2 + 6 HLS) / 8 | | 61.2 | 62.6 | dTotal +1.4 90% [-9.4, +12.5] |
+| jl1, eval profile | 45 | 19/45, 37.0 | 32/45, 58.7 | **+21.7 [+10.6, +32.8]** |
+| jl1, public profile | 135 | 79/135, 50.0 | 97/135, 59.6 | **+9.6 [+3.9, +15.3]** |
+| jl1, all (46 tasks) | 180 | 98/180, 46.8 | 129/180, 59.4 | **+12.6 [+7.5, +17.8]** |
+| public b&n (23 public + 8 eval + 1) | 32 | 24/32, 61.6 | 25/32, 61.7 | +0.1 [-9.5, +9.7] |
+| public tray | 16 | 16/16, 106.4 | 16/16, 106.3 | 0.0 |
+| protective stops (flushed rows) | | 0 | 0 | |
+| HLS (jl-score) | 180 reps / 46 tasks | 54.0 | 64.2 | **dHLS +10.2, 90 % [+3.5, +17.3]** |
+| P1 / P2 (judged-like) | 16 / 31 | 106.3 / 63.1 | 106.3 / 63.3 | dP2 +0.1, 90 % [-8.6, +8.1] |
+| projected total (P1 + P2 + 6 HLS) / 8 | | 61.7 | 69.4 | **dTotal +7.6, 90 % [+2.6, +13.1]** |
 
-"planner (no plan)" failures (the detector found no goal part): 47 -> 28.
+jl-score decision: dHLS_lo > 0 yes, dP2 > -5 yes; promote is pending only the final (real-cell light) slice,
+which this run did not include. Mean /act on the CPU containers 28.0 vs 28.6 ms (same architecture).
+"planner (no plan)" failures (the detector found no goal part): 89 -> 57.
 
 ## 5b. det_alex_v1 and the narrow follow-up
 
