@@ -44,7 +44,9 @@ image = (
 )
 app = modal.App(os.environ.get("RC_AB_APP", "alex-statehead-ab"), image=image)
 _READY: dict = {}
-ARM_KEYS = ("RC_STATEHEAD", "RC_STATEHEAD_KIT", "RC_STATEHEAD_CLS_MIN", "RC_STATEHEAD_KIT_MIN")
+ARM_KEYS = ("RC_STATEHEAD", "RC_STATEHEAD_KIT", "RC_STATEHEAD_CLS_MIN", "RC_STATEHEAD_KIT_MIN", "RC_STATEHEAD_V2",
+            "RC_STATEHEAD_PATH", "RC_STATEHEAD_LYING_GATE_M", "RC_STATEHEAD_CTR_MIN_VIEWS", "RC_STATEHEAD_CTR_MAX_M", "RC_STATEHEAD_KIT_ONEDGE",
+            "RC_STATEHEAD_KIT_WASHER", "RC_STATEHEAD_V2_RELOOK")
 
 
 def parse_arms(text: str) -> list[tuple[str, dict]]:
@@ -137,6 +139,25 @@ def _episode(task: str, seed: int, profile: str, pack: str) -> dict:
     return r
 
 
+def _install_cfg_hook() -> None:
+    """Per-arm TeacherConfig overrides: arm keys 'cfg.<field>=value' (applied at every TeacherConfig() while the
+    arm runs; nothing leaks into the next arm)."""
+    import dataclasses
+    import ghost.fastener_teacher as ft
+    if getattr(ft.TeacherConfig, "_sh_hooked", False):
+        return
+    kinds = {f.name: type(f.default) for f in dataclasses.fields(ft.TeacherConfig)}
+    orig = ft.TeacherConfig.__init__
+
+    def init(self, *a, **k):
+        orig(self, *a, **k)
+        for name, val in (_READY.get("cfg_over") or {}).items():
+            t = kinds[name]
+            setattr(self, name, val.lower() in ("1", "true", "yes") if t is bool else t(val))
+    ft.TeacherConfig.__init__ = init
+    ft.TeacherConfig._sh_hooked = True
+
+
 def _run_item(item):
     task, seed, profile, pack, extra, arms = item
     out = []
@@ -144,7 +165,13 @@ def _run_item(item):
     for name, env in arms[k:] + arms[:k]:
         for key in ARM_KEYS:
             os.environ.pop(key, None)
-        os.environ.update(env)
+        os.environ.update({k: v for k, v in env.items() if not k.startswith("cfg.")})
+        _READY["cfg_over"] = {k[4:]: v for k, v in env.items() if k.startswith("cfg.")}
+        if _READY["cfg_over"]:
+            for p in ("/repo", "/repo/tools", "/repo/submission/teacher"):
+                if p not in sys.path:
+                    sys.path.insert(0, p)
+            _install_cfg_hook()
         r = _episode(task, seed, profile, pack)
         r["arm"] = name
         r["arm_env"] = env

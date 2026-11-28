@@ -122,17 +122,23 @@ _HEAD: dict[str, Any] = {}
 
 
 def get(weights_root: str | Path | None = None) -> StateHead | None:
-    if "m" in _HEAD:
-        return _HEAD["m"]
-    _HEAD["m"] = None
+    """The head for the current weights path (cached per path, so A/B arms with different RC_STATEHEAD_PATH share a
+    process); None if the file is missing or does not load (the classical path stays in charge)."""
     try:
         root = Path(weights_root or os.environ.get("RC_WEIGHTS_DIR") or "/weights")
         p = Path(os.environ.get("RC_STATEHEAD_PATH", "") or root / "perception" / "statehead.ts")
+    except Exception:  # noqa: BLE001
+        return None
+    key = str(p)
+    if key in _HEAD:
+        return _HEAD[key]
+    _HEAD[key] = None
+    try:
         if p.exists():
-            _HEAD["m"] = StateHead(p)
+            _HEAD[key] = StateHead(p)
     except Exception:  # noqa: BLE001  the classical path stays in charge when the head cannot load
-        _HEAD["m"] = None
-    return _HEAD["m"]
+        _HEAD[key] = None
+    return _HEAD[key]
 
 
 # ----------------------------------------------------------------------------------------------- fusion
@@ -158,28 +164,34 @@ def _ray_res(p, o, d) -> float:
     return float(np.linalg.norm(q - (q @ d) * d))
 
 
-def fuse_point(rays: list[tuple[np.ndarray, np.ndarray, float]], cut: float = 0.006) -> tuple[np.ndarray | None, int]:
-    """rays: (origin, dir, weight). Centre vote: every pair of rays gives a candidate point; the candidate with the
-    most rays within `cut` (ties: smallest weighted residual) wins and is re-triangulated from those rays."""
+def fuse_point_ex(rays: list, cut: float = 0.006):
+    """(point | None, n inliers, inlier indices, max inlier residual m). rays: (origin, dir, weight, ...). Centre vote:
+    every pair of rays gives a candidate point; the candidate with the most rays within `cut` (ties: smallest
+    weighted residual) wins and is re-triangulated from those rays."""
     if len(rays) < 2:
-        return None, 0
+        return None, 0, [], None
     best = None
     for i in range(len(rays)):
         for j in range(i + 1, len(rays)):
             p, res = _tri([rays[i][0], rays[j][0]], [rays[i][1], rays[j][1]])
             if res > 2.5 * cut:
                 continue
-            inl = [k for k, (o, d, _w) in enumerate(rays) if _ray_res(p, o, d) <= cut]
+            inl = [k for k, r in enumerate(rays) if _ray_res(p, r[0], r[1]) <= cut]
             if len(inl) < 2:
                 continue
             score = (len(inl), -sum(rays[k][2] * _ray_res(p, rays[k][0], rays[k][1]) for k in inl))
             if best is None or score > best[0]:
                 best = (score, inl)
     if best is None:
-        return None, 0
+        return None, 0, [], None
     inl = best[1]
-    p, _ = _tri([rays[k][0] for k in inl], [rays[k][1] for k in inl], [rays[k][2] for k in inl])
-    return p, len(inl)
+    p, res = _tri([rays[k][0] for k in inl], [rays[k][1] for k in inl], [rays[k][2] for k in inl])
+    return p, len(inl), inl, res
+
+
+def fuse_point(rays: list, cut: float = 0.006) -> tuple[np.ndarray | None, int]:
+    p, n, _inl, _res = fuse_point_ex(rays, cut)
+    return p, n
 
 
 def axis_from_lines(planes: list[tuple[np.ndarray, float]]) -> np.ndarray | None:

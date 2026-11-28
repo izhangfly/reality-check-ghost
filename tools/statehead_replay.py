@@ -32,12 +32,13 @@ image = (
     .pip_install("mujoco==4.0.1", "numpy==2.5.5", "opencv-python-headless==5.1.0.95", "pillow==13.0.0",
                  "scipy==1.18.1", "pyyaml==6.0.4", "ultralytics==8.4.216")
     .env({"RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
-          "MUJOCO_GL": "egl", "PYOPENGL_PLATFORM": "egl", "YOLO_OFFLINE": "1"})
+          "MUJOCO_GL": "egl", "PYOPENGL_PLATFORM": "egl", "YOLO_OFFLINE": "1",
+          "RC_REPLAY_ARMS": os.environ.get("RC_REPLAY_ARMS", "base=0,sh=1")})
     .add_local_dir(str(ENGINE), "/engine", ignore=IGNORE)
     .add_local_dir(str(WEIGHTS), "/weights", ignore=IGNORE)
     .add_local_dir(str(ROOT), "/repo", ignore=IGNORE)
 )
-app = modal.App("alex-statehead-replay", image=image)
+app = modal.App(os.environ.get("RC_REPLAY_APP", "alex-statehead-replay"), image=image)
 _W: dict = {}
 
 
@@ -78,12 +79,25 @@ def _scene(item) -> list:
                               jpeg_quality=90)
         obs["step"] = 0
         truth = TruthSource(cell).observe(0).parts
-        for arm, flag in (("base", "0"), ("sh", "1")):
-            os.environ["RC_STATEHEAD"] = flag
+        arms = [a.split("=", 1) for a in os.environ.get("RC_REPLAY_ARMS", "base=0,sh=1").split(",")]
+        for arm, flag in arms:                 # flag: 0 | 1 | 1v2, optionally @<statehead.ts path>, +K=V extra env
+            flag, *extra = flag.split("+")
+            for k in ("RC_STATEHEAD_KIT_ONEDGE", "RC_STATEHEAD_KIT_WASHER"):
+                os.environ.pop(k, None)
+            for kv in extra:
+                k, _, v = kv.partition("=")
+                os.environ[k] = v
+            core, _, path = flag.partition("@")
+            os.environ["RC_STATEHEAD"] = core[0]
+            os.environ["RC_STATEHEAD_V2"] = "1" if core.endswith("v2") else "0"
+            if path:
+                os.environ["RC_STATEHEAD_PATH"] = path
+            else:
+                os.environ.pop("RC_STATEHEAD_PATH", None)
             raw = est.V.estimate_scene(obs)
             for p in raw.get("parts", []):
                 shape = p.get("shape")
-                if shape not in ("bolt", "nut"):
+                if shape not in ("bolt", "nut", "washer"):
                     continue
                 pos = np.asarray(p["position"], float)
                 best, bd = None, 0.06
@@ -94,7 +108,8 @@ def _scene(item) -> list:
                             best, bd = t, d
                 row = {"task": task, "seed": seed, "profile": profile, "arm": arm, "shape": shape, "kit": p["kind"],
                        "pose": p.get("pose"), "views": p.get("views"), "conf": round(float(p["confidence"]), 3),
-                       "sh": {k: v for k, v in (p.get("sh") or {}).items() if not k.startswith("c_")}}
+                       "sh": {k: v for k, v in (p.get("sh") or {}).items() if not k.startswith("c_")},
+                       "shd": p.get("shd"), "pos": [round(float(v), 4) for v in pos]}
                 if shape == "bolt":
                     a = -np.asarray(p.get("axis_head_to_tip"), float)
                 else:
@@ -102,6 +117,7 @@ def _scene(item) -> list:
                 if best is not None:
                     ta = best.axis
                     row.update(true_kit=best.kit_id, true_cls=best.cls(), xy=round(1000 * bd, 1),
+                               true_xy=[round(float(best.pos[0]), 4), round(float(best.pos[1]), 4)],
                                z=round(1000 * float(pos[2] - best.pos[2]), 1),
                                ang=round(math.degrees(math.acos(min(1.0, abs(float(a @ ta)) /
                                                                    max(1e-9, float(np.linalg.norm(a)))))), 1))
@@ -111,6 +127,7 @@ def _scene(item) -> list:
                         row["c_pose"] = p["sh"].get("c_pose")
                 out.append(row)
         os.environ["RC_STATEHEAD"] = "0"
+        os.environ["RC_STATEHEAD_V2"] = "0"
     except Exception as exc:  # noqa: BLE001
         out.append({"task": task, "seed": seed, "error": repr(exc)[:200]})
     return out

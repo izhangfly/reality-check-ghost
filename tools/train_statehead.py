@@ -208,7 +208,7 @@ def _weights(rows):
 
 @app.function(image=image, gpu=GPU, cpu=32.0, memory=98304, timeout=4 * 3600, volumes={"/vol": VOL})
 def train_remote(data: str, out: str, epochs: int = 8, batch: int = 512, lr: float = 2e-3,
-                 samples_per_epoch: int = 0) -> dict:
+                 samples_per_epoch: int = 0, init: str = "") -> dict:
     import numpy as np
     import torch
     import torch.nn.functional as F
@@ -218,7 +218,10 @@ def train_remote(data: str, out: str, epochs: int = 8, batch: int = 512, lr: flo
     va = [r for r in rows if r["split"] == "val"]
     print(f"[train] {len(tr)} train / {len(va)} val crops, extract {time.time() - t0:.0f}s", flush=True)
     dev = torch.device("cuda")
-    model = build_model().to(dev).to(memory_format=torch.channels_last)
+    model = build_model(pretrained=not init)
+    if init:                                  # fine-tune from an earlier head (same architecture)
+        model.load_state_dict(torch.load(f"/vol/weights/{init}/statehead_state.pt", map_location="cpu"))
+    model = model.to(dev).to(memory_format=torch.channels_last)
     n_ep = samples_per_epoch or len(tr)
     sampler = torch.utils.data.WeightedRandomSampler(_weights(tr), n_ep, replacement=True)
     dl = torch.utils.data.DataLoader(DS(tr, True), batch_size=batch, sampler=sampler, num_workers=30,
@@ -265,7 +268,7 @@ def train_remote(data: str, out: str, epochs: int = 8, batch: int = 512, lr: flo
     ts = torch.jit.trace(model, ex)
     ts = ts.cpu()
     ts.save(str(dst / "statehead.ts"))
-    meta = {"data": data, "epochs": epochs, "batch": batch, "lr": lr, "train": len(tr), "val": len(va),
+    meta = {"data": data, "init": init, "epochs": epochs, "batch": batch, "lr": lr, "train": len(tr), "val": len(va),
             "in": 128, "kits": list(__import__("statehead").KITS) if "/sh" in sys.path else None,
             "seconds": round(time.time() - t0), "val_quick": q}
     (dst / "statehead.json").write_text(json.dumps(meta, indent=1))
@@ -306,8 +309,8 @@ def _quick_val(model, va, dev) -> dict:
 
 @app.local_entrypoint()
 def train(data: str = "sh_v1", out: str = "sh_v1a", epochs: int = 8, batch: int = 512, lr: float = 2e-3,
-          samples_per_epoch: int = 0):
-    print(json.dumps(train_remote.remote(data, out, epochs, batch, lr, samples_per_epoch), indent=1))
+          samples_per_epoch: int = 0, init: str = ""):
+    print(json.dumps(train_remote.remote(data, out, epochs, batch, lr, samples_per_epoch, init), indent=1))
 
 
 # ------------------------------------------------------------------------------------------- offline gate

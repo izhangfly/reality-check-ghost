@@ -112,3 +112,21 @@ def test_standing_bolt_single_views_use_tip_plane():
     pos, axis, hint, info = D._statehead_bolt("bolt_m30x100", dims, {"left": d}, CAMS, origin + [0.12, 0, 0.05], a,
                                               "lying")
     assert hint == "standing" and info["plane"] and np.linalg.norm(pos - origin) < 1e-6
+
+
+def test_v2_lying_bolt_tripods_only_keeps_classical_xy(monkeypatch):
+    dims = D._part_dims("bolt_m24x70", "bolt")
+    a = np.array([1.0, 0.0, 0.0])
+    origin = np.array([0.7, 0.05, 0.5 * dims["across_flats"]])
+    head, tip = origin + dims["head_local_x"] * a, origin + dims["tip_x"] * a
+    cmap = {v: _det(v, [0.97, 0.01, 0.01, 0.01], head, tip) for v in ("left", "right")}
+    classical = origin + [0.004, -0.003, 0.0]
+    monkeypatch.setenv("RC_STATEHEAD_V2", "0")
+    pos1, *_ = D._statehead_bolt("bolt_m24x70", dims, cmap, CAMS, classical, a, "lying")
+    assert np.linalg.norm(pos1[:2] - origin[:2]) < 1e-6
+    monkeypatch.setenv("RC_STATEHEAD_V2", "1")
+    pos2, axis2, hint2, info2 = D._statehead_bolt("bolt_m24x70", dims, cmap, CAMS, classical, a, "lying")
+    assert hint2 == "lying" and info2.get("v2_kept_classical_xy") and np.allclose(pos2[:2], classical[:2])
+    cmap["wrist"] = _det("wrist", [0.97, 0.01, 0.01, 0.01], head, tip)
+    pos3, *_ = D._statehead_bolt("bolt_m24x70", dims, cmap, CAMS, classical, a, "lying")
+    assert np.linalg.norm(pos3[:2] - origin[:2]) < 1e-6
