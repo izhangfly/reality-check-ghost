@@ -1678,7 +1678,8 @@ class Teacher:
                 break
             low = float(self.pose(name)[0][2]) - 0.5 * g.thickness < seat.floor_z + 0.003
             r_off = float(math.hypot(ox, oy))
-            if low and search and r_off > 0.001 and not guided:
+            if low and search and r_off > 0.001 and not guided and not self.cfg.pocket_probe:
+                # (with pocket_probe the low stall is handled by the wall probe, which centres a nut that is in)
                 # insert_search: low but stalled at a search offset = the nut tipped into the lead-in on that side:
                 # the pocket lies further out that way. Step out along it instead of letting a tilted nut go.
                 guided = True
