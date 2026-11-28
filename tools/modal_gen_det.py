@@ -1,17 +1,19 @@
-"""Detector training data on Modal GPUs: `tools/gen_det_data.py --fast` in a 16-process pool per L40S container,
+"""Detector training data on Modal GPUs: `tools/gen_det_data.py --fast` in a 12-process pool per L40S container,
 each scene batch written as ONE uncompressed tar shard (+ a small JSON index) on a Modal Volume.
 
-Why: one engine process uses ~10% of an L40S. Sixteen processes in one container reach the ~118 img/s plateau
-(the engine reset is then >90% of the time), and one tar per batch instead of ~2k small files keeps Volume commits
-and cold reads cheap. `--fast` writes the same bytes as the original path (`--mode verify` proves it on Modal).
+Why: one engine process uses ~5% of an L40S. 8-12 processes in one container reach the plateau (measured on
+L40S cpu=20, 384 scenes: --fast 297 img/s vs the original path 222 img/s; more processes or cpu=32 do not help,
+the engine reset is the bottleneck), and one tar per batch instead of thousands of small files makes the cold read
+of a batch ~100x faster (0.8 s vs 96 s for 872 files). `--fast` writes the same bytes as the original path
+(`--mode verify` proves it on Modal: sha256 of every JPEG and label file, base vs fast, k=1 vs k=N).
 
     export MODAL_PROFILE=naturefiaqueduct            # or jellyfishbound; never the gate-only workspace
     export RC_ENGINE=/path/to/reality-check-practice/engine
     export RC_DET_CLASSES=/path/to/perception/classes.json
     M=/path/to/modal    # client >= 1.6
-    $M run tools/modal_gen_det.py --run det_v5 --scenes 400 --pack configs/fastener_tasks_v3 --batch 48
+    $M run tools/modal_gen_det.py --run det_v5 --scenes 400 --pack configs/fastener_tasks_v3
     $M run tools/modal_gen_det.py --mode verify --run verify_1 --seeds 100001-100008 --pack configs/fastener_tasks_v3 \\
-        --tasks bolt_to_tray,bolt_and_nut_to_fixture,cov2_stand_m16_tray,cov2_sort_three_bolts --ks 1,16
+        --tasks bolt_to_tray,bolt_and_nut_to_fixture,cov2_stand_m16_tray,cov2_sort_three_bolts --ks 1,12
     $M run tools/modal_gen_det.py --mode coldread --run verify_1          # loose files vs tar, fresh containers
 
 Shards land at <volume>:/<run>/shards/b00000.tar (+ /<run>/index/b00000.json: jobs, counts, errors, the sha256 of
@@ -25,7 +27,8 @@ training box's local disk (NVMe), never train from the Volume mount:
 Env knobs (read at launch): RC_GEN_GPU (L40S), RC_GEN_CPU (20), RC_GEN_MEM_MB (49152), RC_GEN_MAX (max GPU
 containers, 8), RC_GEN_APP (app name, rc-gen-det), RC_GEN_VOLUME (rc-det-shards). One app per launch, `.map` over
 batches inside it, so a 100k-image run is ONE app create (the per-workspace app-create limit is the bottleneck).
-Cost on L40S cpu=20 48 GiB is about $3.3 per container-hour (the PR has the measured $/100k images).
+Cost: L40S cpu=20 48 GiB is about $3.3 per container-hour, so ~$0.31 per 100k images with --fast at the plateau.
+Keep batches big (--batch 256 scenes = ~20 scenes per process): each process pays ~1-2 s of spawn + engine build.
 """
 from __future__ import annotations
 
@@ -294,7 +297,7 @@ if modal is not None:
     _VOLUME = modal.Volume.from_name(os.environ.get("RC_GEN_VOLUME", "rc-det-shards"), create_if_missing=True)
 
     @app.function(gpu=GPU, cpu=CPU, memory=MEM, timeout=3600, max_containers=MAX, volumes={VOL: _VOLUME})
-    def gen_batch(batch: str, run: str, jobs: list, workers: int = 16, fast: bool = True) -> dict:
+    def gen_batch(batch: str, run: str, jobs: list, workers: int = 12, fast: bool = True) -> dict:
         return _gen_batch(batch, run, jobs, workers, fast)
 
     @app.function(gpu=GPU, cpu=CPU, memory=MEM, timeout=3600, volumes={VOL: _VOLUME})
@@ -326,8 +329,8 @@ if modal is not None:
 
     @app.local_entrypoint()
     def main(mode: str = "gen", run: str = "", scenes: int = 300, seed0: int = 100000, seeds: str = "",
-             tasks: str = "", pack: str = "", close: int = 4, rand: int = 2, batch: int = 48, workers: int = 16,
-             ks: str = "1,16", cpu: float = 0.0, base: bool = False, out: str = ""):
+             tasks: str = "", pack: str = "", close: int = 4, rand: int = 2, batch: int = 256, workers: int = 12,
+             ks: str = "1,12", cpu: float = 0.0, base: bool = False, out: str = ""):
         """mode gen: generate --scenes per task from --seed0 (or --seeds) in batches of --batch scenes.
         mode verify: base vs fast at each k in --ks in one container (+ cpu override). mode coldread: --run."""
         assert run, "--run NAME is required (folder on the volume)"
