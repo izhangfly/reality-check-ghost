@@ -116,7 +116,8 @@ def main(jobs_file: str, packs: str = "", eval_pack: str = "", arms: str = "", o
     t0 = time.time()
     q: queue.Queue = queue.Queue()
     order = sorted(todo, key=lambda j: (j[2] != "eval", j[0], j[1]))
-    chunks = [order[i::GPUS] for i in range(GPUS)]
+    nch = GPUS * int(os.environ.get("RC_SB_CHUNKS_PER_GPU", "4"))     # more calls than containers: the tail balances
+    chunks = [order[i::nch] for i in range(nch)]
 
     def pump(chunk):
         try:
