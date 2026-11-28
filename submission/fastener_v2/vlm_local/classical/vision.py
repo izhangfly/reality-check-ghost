@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import io
 import math
+import os
 import re
 from collections import deque
 from dataclasses import dataclass
@@ -2083,19 +2084,38 @@ def _assign_roles(
 def estimate_scene(obs: dict[str, Any]) -> dict[str, Any]:
     """Estimate 3D poses of tabletop parts and fixture seats from a wire observation.
 
-    Uses the learned YOLO-pose detector (`$RC_WEIGHTS_DIR/perception/detector.pt`) when enabled
-    (`RC_DETECTOR != '0'`) and confident; otherwise falls back to the classical perception pipeline.
+    GHOST hybrid: the classical pipeline runs first (self-calibrated side cameras, fixture pose to ~1-2 mm). When the
+    learned YOLO-pose detector is available (`$RC_WEIGHTS_DIR/perception/detector.pt`, `RC_DETECTOR != '0'`), it then
+    identifies parts and sizes, triangulating with the classical cameras and placing parts against the classical
+    fixture. `RC_HYBRID=0` restores the organiser behaviour (detector geometry when confident).
     """
+    classical = _estimate_scene_classical(obs)
     if isinstance(obs, dict):
         try:
             from . import detector as _det
 
             if _det.detector_enabled() and _det.detector_weights_path().is_file():
-                det_res = _det.estimate_scene_from_detector(obs)
+                hybrid = os.environ.get("RC_HYBRID", "1") != "0"
+                if hybrid:
+                    _det.CAMERA_OVERRIDE = dict(classical.get("cameras") or {}) or None
+                    _det.FIXTURE_OVERRIDE = {k: classical[k] for k in ("seats", "seat_meta", "fixture_position",
+                                                                       "fixture_yaw", "fixture_confidence")}
+                try:
+                    det_res = _det.estimate_scene_from_detector(obs)
+                finally:
+                    _det.CAMERA_OVERRIDE = None
+                    _det.FIXTURE_OVERRIDE = None
                 if det_res is not None:
+                    if hybrid:
+                        det_res["camera_calibration"] = classical.get("camera_calibration", {})
+                        det_res["perception_source"] = "hybrid"
                     return det_res
         except Exception:  # noqa: BLE001
             pass
+    return classical
+
+
+def _estimate_scene_classical(obs: dict[str, Any]) -> dict[str, Any]:
 
     raw_images = obs.get("images") or {}
     img_left = _decode_image(raw_images.get("left"))

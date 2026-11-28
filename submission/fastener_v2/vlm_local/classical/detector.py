@@ -1249,9 +1249,16 @@ def reconstruct_scene_3d(
     kmap = fixture_kpt_seats or {i: sid for i, sid in enumerate(DEFAULT_FIXTURE_KPTS)}
     layout = {sid: tuple(SEAT_LOCAL_GEOM[sid]["local_xy"]) for sid in kmap.values() if sid in SEAT_LOCAL_GEOM}
     tops = {sid: float(SEAT_LOCAL_GEOM[sid].get("top_z", FIXTURE_BLOCK_TOP_Z)) for sid in layout}
-    selfcal = calibrate_side_cameras(fixture_dets, cams, kmap, layout, tops)
+    if CAMERA_OVERRIDE:
+        selfcal = {"source": "classical"}
+    else:
+        selfcal = calibrate_side_cameras(fixture_dets, cams, kmap, layout, tops)
 
-    fix_info = reconstruct_fixture(fixture_dets, cams, fixture_kpt_seats, fixture_seat_spec)
+    if FIXTURE_OVERRIDE:
+        fix_info = dict(FIXTURE_OVERRIDE)
+        fix_info.setdefault("detected", True)
+    else:
+        fix_info = reconstruct_fixture(fixture_dets, cams, fixture_kpt_seats, fixture_seat_spec)
     parts = reconstruct_parts(part_dets, cams, imgs, fix_info)
 
     return {
@@ -1418,6 +1425,13 @@ def warmup_detector() -> bool:
     return True
 
 
+# GHOST hybrid: the classical pipeline calibrates the side cameras and locates the fixture to ~1-2 mm, the
+# detector identifies parts and sizes. When these are set (by vision.estimate_scene), the detector triangulates
+# with the calibrated cameras and builds parts against the classical fixture instead of its own estimates.
+CAMERA_OVERRIDE: dict[str, Any] | None = None
+FIXTURE_OVERRIDE: dict[str, Any] | None = None
+
+
 def detect_scene(obs: dict[str, Any]) -> dict[str, Any] | None:
     """Run YOLO-pose on `obs['images']` (`left`, `right`, `wrist`) and reconstruct 3D parts + seats."""
     from .vision import _decode_image
@@ -1435,6 +1449,8 @@ def detect_scene(obs: dict[str, Any]) -> dict[str, Any] | None:
         return None
 
     cams = build_nominal_cameras(obs, imgs_rgb)
+    if CAMERA_OVERRIDE:
+        cams.update({k: v for k, v in CAMERA_OVERRIDE.items() if k in ("left", "right")})
     dets_2d = det.predict_views(imgs_rgb)
     return reconstruct_scene_3d(dets_2d, cams, imgs_rgb, det.fixture_kpt_seats, det.fixture_seat_spec)
 
