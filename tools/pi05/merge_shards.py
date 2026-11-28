@@ -12,6 +12,8 @@ from pathlib import Path
 import numpy as np
 from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
+CAMS = ("observation.images.wrist", "observation.images.left", "observation.images.right")
+
 
 def main() -> None:
     ap = argparse.ArgumentParser()
@@ -30,30 +32,28 @@ def main() -> None:
         repo_id="ghost-pi05-corpus", fps=first.fps, root=out,
         robot_type="ur12e", features=features, use_videos=True)
 
+    def hwc_uint8(img):
+        a = img.permute(1, 2, 0).numpy() if hasattr(img, "permute") else np.asarray(img)
+        if a.dtype != np.uint8:
+            a = (a * 255).round().astype(np.uint8)
+        return a
+
     n_eps = 0
     for shard in args.inputs:
         ds = LeRobotDataset(repo_id="shard", root=shard)
-        tasks_meta = ds.meta.tasks
-        for ep in range(ds.meta.total_episodes):
-            hf = ds.episode_data_index["from"][ep].item()
-            ht = ds.episode_data_index["to"][ep].item()
-            for i in range(hf, ht):
+        for ep_row in ds.meta.episodes:
+            lo, hi = int(ep_row["dataset_from_index"]), int(ep_row["dataset_to_index"])
+            for i in range(lo, hi):
                 item = ds[i]
-                frame = {
-                    "observation.images.wrist": item["observation.images.wrist"].permute(1, 2, 0).numpy()
-                    if hasattr(item["observation.images.wrist"], "permute") else item["observation.images.wrist"],
-                    "observation.images.left": item["observation.images.left"].permute(1, 2, 0).numpy()
-                    if hasattr(item["observation.images.left"], "permute") else item["observation.images.left"],
-                    "observation.images.right": item["observation.images.right"].permute(1, 2, 0).numpy()
-                    if hasattr(item["observation.images.right"], "permute") else item["observation.images.right"],
+                merged.add_frame({
+                    **{c: hwc_uint8(item[c]) for c in CAMS},
                     "observation.state": np.asarray(item["observation.state"], dtype=np.float32),
                     "action": np.asarray(item["action"], dtype=np.float32),
                     "task": item["task"],
-                }
-                merged.add_frame(frame)
+                })
             merged.save_episode()
             n_eps += 1
-            print(f"merged episode {n_eps} ({shard} ep {ep})")
+            print(f"merged episode {n_eps} ({shard} ep {ep_row['episode_index']})", flush=True)
     merged.finalize()
     print(f"done: {n_eps} episodes -> {out}")
 
