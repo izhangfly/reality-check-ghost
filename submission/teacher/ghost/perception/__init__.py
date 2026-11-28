@@ -117,8 +117,29 @@ SURVEY_CONF = 0.60
 SURVEY_TRUNC_PX = 3.0
 
 
+_COUNT_WORDS = {"both": 2, "two": 2, "three": 3, "four": 4, "2": 2, "3": 3, "4": 4}
+SEARCH_LOOKS = ((0.82, -0.40), (0.82, -0.10), (0.82, 0.20))   # far table end first (world xy of the site)
+
+
+def instruction_counts(text: str) -> dict:
+    """{'bolt': 3} from 'the largest of the three bolts', 'both nuts', 'two washers' (the count the instruction
+    names for a family of parts)."""
+    import re
+    out = {}
+    for m in re.finditer(r"\b(both|two|three|four|2|3|4)\s+(?:[a-z0-9-]+\s+){0,2}?(bolts|nuts|washers)\b", text.lower()):
+        fam = m.group(2)[:-1]
+        out[fam] = max(out.get(fam, 0), _COUNT_WORDS[m.group(1)])
+    return out
+
+
+def survey_mode() -> str:
+    """RC_WRIST_SURVEY: '1' = uncertain-part survey + instruction-count search; 'search' = the search only; else off."""
+    v = os.environ.get("RC_WRIST_SURVEY", "0")
+    return v if v in ("1", "search") else ""
+
+
 def survey_enabled() -> bool:
-    return os.environ.get("RC_WRIST_SURVEY", "0") == "1"
+    return bool(survey_mode())
 
 
 def _ray_gap_mid(o1, v1, o2, v2):
@@ -223,6 +244,11 @@ class Estimator:
                 # second look a few steps into the descent: the arm has re-aimed on the first correction, so the
                 # part sits nearer the image centre and larger in it
                 self.followup = (part, step + self.followup_steps)
+            elif ev == "search" and getattr(self, "_search", None) is not None:
+                try:
+                    self._search_look(obs, step)
+                except Exception as exc:  # noqa: BLE001
+                    self.log.append({"step": step, "kind": "survey_error", "error": "search " + repr(exc)[:200]})
             elif ev == "survey":
                 if part in self.state.parts and part != self.held:
                     try:
@@ -852,7 +878,8 @@ class Estimator:
                         seg, rad = (a0 + lo * u, a0 + hi * u), 0.05
             look = np.array([p.pos[0], p.pos[1], z0 + 0.03])
             self._sv[nm] = {"seg": seg, "rad": rad, "est": p.pos.copy(), "views": [], "why": why, "fixed": False}
-            items.append({"part": nm, "look": [float(x) for x in look - b], "why": why})
+            if survey_mode() == "1":
+                items.append({"part": nm, "look": [float(x) for x in look - b], "why": why})
         cam0 = None
         try:
             img = _decode((obs.get("images") or {}).get("wrist"))
@@ -862,10 +889,77 @@ class Estimator:
         except Exception as exc:  # noqa: BLE001
             self.log.append({"step": 0, "kind": "survey_error", "error": "wrist cam " + repr(exc)[:160]})
         extra = dict(getattr(self.state, "extra", None) or {})
+        # instruction-count mismatch: 'the largest of the three bolts' with two bolts tracked -> search the table
+        self._search = None
+        need = instruction_counts(str(obs.get("instruction") or ""))
+        for fam, n in need.items():
+            have = sum(1 for q in named.values() if q.shape == fam)
+            if have < n:
+                self._search = {"shape": fam, "need": n, "have": have}
+                extra["search"] = [[float(x - b[0]), float(y - b[1])] for x, y in SEARCH_LOOKS]
+                extra["search_found"] = False
+                self.log.append({"step": 0, "kind": "survey_search_plan", "shape": fam, "need": n, "have": have})
+                break
         extra["survey"] = items if cam0 is not None else []
         extra["wrist_cam0"] = cam0
         self.state = replace(self.state, extra=extra)
         self.log.append({"step": 0, "kind": "survey_plan", "items": [(i["part"], i["why"]) for i in items]})
+
+    def _search_look(self, obs: dict, step: int) -> None:
+        """A wrist view of the table region during an instruction-count search: detections of the missing family that
+        no tracked part explains become new parts, and the plan is made again with them."""
+        info = self._search
+        FS = self.FS
+        img = _decode((obs.get("images") or {}).get("wrist"))
+        det = self.D.get_detector()
+        if img is None or det is None:
+            return
+        h, w = img.shape[:2]
+        cam = self.D.make_wrist_camera(proprio=obs.get("proprio") or {}, width=w, height=h)
+        dets = [d for d in det.predict_views({"wrist": img}).get("wrist", []) if d.kind == info["shape"]]
+        parts = dict(self.state.parts)
+        z0 = self.state.table_z
+        added = []
+        for d in sorted(dets, key=lambda d: -float(d.conf)):
+            kit = FS.KIT.get(d.class_name)
+            if kit is None or float(d.conf) < 0.4:
+                continue
+            cls0 = FS.LYING if info["shape"] == "bolt" else FS.FLAT
+            hyps = self._survey_hyp(d, cam, w, h, kit, info["shape"], cls0)
+            if not hyps:
+                continue
+            c, xy, pts = hyps[0]
+            if not (0.30 <= float(xy[0]) <= 0.98 and -0.65 <= float(xy[1]) <= 0.50):
+                continue
+            if any(q.shape == info["shape"] and float(np.linalg.norm(q.pos[:2] - xy)) < 0.06 for q in parts.values()):
+                continue                 # a part we already track
+            if info["shape"] == "bolt":
+                full = kit.length + kit.head_height
+                if c == FS.STANDING:
+                    pos, R = np.array([xy[0], xy[1], z0 + 0.5 * full]), self._rot("bolt", np.array([0.0, 0.0, -1.0]))
+                else:
+                    H, T = pts.get(1), pts.get(2)
+                    ax = np.array([H[0] - T[0], H[1] - T[1], 0.0]) if H is not None and T is not None else np.array([1.0, 0, 0])
+                    ax = ax / (np.linalg.norm(ax) or 1.0)
+                    pos, R = np.array([xy[0], xy[1], z0 + kit.lying_radius]), self._rot("bolt", ax)
+            else:
+                pos, R = np.array([xy[0], xy[1], z0 + 0.5 * kit.thickness]), self._rot(info["shape"], np.array([0.0, 0.0, 1.0]))
+            n_new = max([int(k[1:]) for k in parts if k[1:].isdigit()] + [-1]) + 1
+            nm = f"p{n_new}"
+            parts[nm] = FS.PartState(nm, kit.kit_id, pos, R, c, 0.9 * float(d.conf), step, "")
+            added.append((nm, kit.kit_id, [round(float(v), 3) for v in pos]))
+            info["have"] += 1
+            if info["have"] >= info["need"]:
+                break
+        extra = dict(getattr(self.state, "extra", None) or {})
+        if added:
+            goals, ordered = self._plan(obs, parts, self.state.seats)
+            self.state = replace(self.state, parts=parts, goals=goals, ordered=ordered)
+        if info["have"] >= info["need"]:
+            extra["search_found"] = True
+        self.state = replace(self.state, extra=extra)
+        self.log.append({"step": step, "kind": "survey_search", "n_dets": len(dets), "added": added,
+                         "goals": [(g.part, g.seat, g.on) for g in self.state.goals]})
 
     def _survey_hyp(self, d, cam, w: int, h: int, kit, shape: str, cls: str) -> list[tuple[str, np.ndarray, dict]]:
         """Single-view hypotheses for one wrist detection: (pose class, origin xy-ish point, keypoint hits)."""
