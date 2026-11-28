@@ -104,6 +104,17 @@ RELEASE_CLAIM = os.environ.get("RC_RELEASE_CLAIM", "1") != "0"
 RELEASE_CLAIM_M = 0.03
 RAISED_PLANES = os.environ.get("RC_RAISED_PLANES", "1") != "0"
 LYING_ALONG_MOVE_M = 0.025
+# Tall-bolt fix (issue #73, default off): the multi-view keypoint axis of a bolt leaning on the block reads 30-35 deg
+# from vertical, but the detector's pose rule calls anything steeper than 35 deg 'standing' (134/174 leaning bolts
+# at step 0 in the perception atlas), so it never reaches the lean model below. A 'standing' bolt whose axis is
+# more than LEAN_MIN_TILT_DEG off vertical AND that sits in the lean-face band is leaning: classify it TILTED and
+# let _snap_lean put it on the engine's lean pose. Standing bolts read 0-10 deg (p90; max 25.5 over 161, none in the
+# band), leaning ones 30-35 deg (cap_v1 replay, 456 step-0 scenes). Read per call so A/B arms can share a process.
+LEAN_MIN_TILT_DEG = 20.0
+
+
+def tall_bolt_fix() -> bool:
+    return os.environ.get("RC_TALL_BOLT_FIX", "0") != "0"
 # Size re-measurement in the wrist look. Lying-bolt length (M30 measured 118.0 vs 118.7 mm) and, since 28 Nov
 # afternoon, flat-nut across-flats from the outline with the calibration below. Uncalibrated (reading compared with
 # the raw AF) it moved correctly-sized M30 nuts to hex_m24. Keypoint spacing echoes the detector's belief: unused.
@@ -553,6 +564,26 @@ class Estimator:
         edge = face - out * n + LEAN_GAP * up
         return edge - 0.5 * full * x - 0.5 * kit.across_flats * z, np.column_stack([x, np.cross(z, x), z])
 
+    def _in_lean_band(self, p, fixture) -> bool:
+        """The part's origin is in front of the block's lean face (the band _snap_lean accepts)."""
+        c, s = math.cos(fixture.yaw), math.sin(fixture.yaw)
+        dx, dy = p.pos[0] - fixture.x, p.pos[1] - fixture.y
+        loc = np.array([c * dx + s * dy, -s * dx + c * dy])
+        out, depth, span = self._lean_face()
+        a, d = float(loc @ np.abs(out[::-1])), float(loc @ out) - depth
+        return span[0] - 0.02 <= a <= span[1] + 0.02 and -0.01 <= d <= 0.10
+
+    def _lean_from_tilt(self, p, fixture):
+        """A bolt read 'standing' with its axis well off vertical, in front of the lean face, is leaning on it."""
+        if p.shape != "bolt" or p.cls() != self.FS.STANDING or fixture is None:
+            return p
+        tilt = math.degrees(math.acos(max(-1.0, min(1.0, -float(p.R[2, 0])))))
+        if tilt < LEAN_MIN_TILT_DEG or not self._in_lean_band(p, fixture):
+            return p
+        self.log.append({"kind": "lean_from_tilt", "kit": p.kit_id, "tilt_deg": round(tilt, 1),
+                         "pos": [round(float(v), 3) for v in p.pos]})
+        return replace(p, pose_class=self.FS.TILTED)
+
     def _snap_lean(self, p, fixture):
         """A tilted bolt next to the block's -y face is leaning on it: put it on the engine's lean model."""
         if p.shape != "bolt" or p.cls() != self.FS.TILTED or fixture is None:
@@ -674,6 +705,8 @@ class Estimator:
         parts = [p for p in (self._part(r, f"n{i}", step) for i, r in enumerate(self._drop_single_view(raw.get("parts", []))))
                  if p is not None]
         parts = self._clean(parts)
+        if tall_bolt_fix():
+            parts = [self._lean_from_tilt(p, fix) for p in parts]
         parts = [self._snap_lean(p, fix) for p in parts]
         if not first:
             parts = [p for p in parts if p.pos[2] < 0.25 + self.state.table_z]          # nothing floats
