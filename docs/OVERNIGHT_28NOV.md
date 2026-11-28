@@ -144,3 +144,7 @@ det_fast_v1`) is no better than the organiser's on this engine (3D test), so the
    with `RC_WEIGHTS_DIR=$RC_STORE/weights/det_kickoff` and keep whichever is better.
 5. Re-measure the camera-frame bias (`--random-yaw` output, `cam_dx/dy`) and update `WRIST_BIAS_M`.
 6. Schema v3 sends `goal` as a dict of three images; the vision code already accepts both forms.
+7. **Frames:** the teacher reads `FastenerState` in the observation frame (`fastener_geom.TABLE_Z = -0.187` on the
+   real cell). Perception converts its output automatically from the cell profile, so the only switch is the cell:
+   ship `/weights/perception/cell.json` containing `{"extends": "real"}` (or the measured values from the new
+   engine's `assets/cell/cell.json`), and set `TABLE_Z` in `rc/oracle/fastener_geom.py` to the same table height.

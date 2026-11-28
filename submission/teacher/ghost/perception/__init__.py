@@ -140,7 +140,25 @@ class Estimator:
             self._full(obs, step, first=False)
         if self.state is not None and self.state.step != step:
             self.state = replace(self.state, step=step)
-        return self.state
+        return self._out(self.state)
+
+    def _out(self, st):
+        """The state the teacher reads is in the OBSERVATION frame (the engine's robot-base frame on the real cell,
+        table at z = -0.187; the teacher's fastener_geom.TABLE_Z). Perception works internally in the cell's world
+        frame (table top z = 0), so shift everything by the cell's base offset on the way out. Identity on the
+        contestant-pack engine, where the two frames coincide."""
+        if st is None:
+            return st
+        b = self._base_world()
+        if not np.any(b):
+            return st
+        bxy = b[:2]
+        parts = {k: replace(v, pos=v.pos - b) for k, v in st.parts.items()}
+        seats = {k: replace(s, xy=np.asarray(s.xy, float) - bxy, top_z=s.top_z - b[2], floor_z=s.floor_z - b[2])
+                 for k, s in st.seats.items()}
+        fx = st.fixture
+        fixture = replace(fx, x=fx.x - b[0], y=fx.y - b[1], block_top_z=fx.block_top_z - b[2])
+        return replace(st, parts=parts, seats=seats, fixture=fixture, table_z=st.table_z - b[2])
 
     def _measure_kit(self, cur, cls, pts) -> str | None:
         """Kit size from keypoint spacing in the wrist view (centre-to-flat = AF/2 for nuts, centre-to-rim = OD/2
