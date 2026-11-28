@@ -112,3 +112,29 @@ def test_while_you_is_the_task_not_an_aside():
     assert _goals("Avoid touching the washers while you seat the nut in its hex pocket.", parts) == [(2, "hex_m30")]
     assert _goals("Seat the nut in its hex pocket while avoiding the M24 bolt.", parts) == [(2, "hex_m30")]
     assert _goals("While the nut is on its edge, seat the nut in its hex pocket.", parts) == [(2, "hex_m30")]
+
+
+def test_g2_stress_repros():
+    """Tejas's G2 stress search (truth-planner, board 17:47): (a) washer over an mm-named hole, (b) 'of middle
+    length', (c) 'the smallest nut' in its own pocket with an M12 clutter nut present, (d) washer position refs."""
+    w = [_p("washer_m33", 0.7, -0.2)]
+    assert _goals("Put the M33 washer flat on top of the 20 mm hole.", w) == [(0, "over:bore_m16")]
+    b = [_p("bolt_m16x50", 0.64, -0.3), _p("bolt_m24x70", 0.8, -0.25), _p("bolt_m30x100", 0.7, -0.45)]
+    assert _goals("Insert the bolt of middle length into its hole.", b) == [(1, "bore_m24")]
+    n = [_p("nut_m24", 0.74, -0.34), _p("nut_m30", 0.77, -0.26), _p("nut_m36", 0.86, -0.25), _p("nut_m12", 0.48, -0.19)]
+    got = _goals("Put the smallest nut in the hex pocket that matches its size, then place the M30 nut flat in the hex "
+                 "pocket that fits it, then seat the largest nut in the hex pocket that matches its size.", n)
+    assert sorted(got) == [(0, "hex_m24"), (1, "hex_m30"), (2, "hex_m36")]
+    ws = [_p("washer_m33", 0.45, -0.15), _p("washer_m20", 0.9, -0.4)]     # the M33 is nearer the robot and the tray
+    assert _goals("Put the washer closest to the robot in the tray.", ws) == [(0, "tray")]
+    assert _goals("Move the washer nearer the tray to the tray.", ws) == [(0, "tray")]
+
+
+def test_duplicate_detection_is_planned_once():
+    """One nut perceived twice (same kit 1 cm apart, the copy less confident) gets one goal, never two."""
+    n = [_p("nut_m24", 0.64, -0.29), _p("nut_m36", 0.80, -0.21), dict(_p("nut_m36", 0.81, -0.215), confidence=0.45)]
+    assert sorted(_goals("Put all the nuts in the tray.", n)) == [(0, "tray"), (1, "tray")]
+    assert sorted(_goals("Seat the M36 nut in its hex pocket and put the other nut in the tray.", n)) == \
+        [(0, "tray"), (1, "hex_m36")]
+    far = [_p("nut_m36", 0.6, -0.2), _p("nut_m36", 0.8, -0.35)]             # two real M36 nuts: both stay
+    assert len(_goals("Put both nuts in the tray.", far)) == 2

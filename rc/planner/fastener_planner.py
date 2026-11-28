@@ -520,6 +520,10 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
     mentions = _attach_destinations(text, raw)
     out = Plan(ordered=any(w in low for w in ORDER_WORDS))
     used: set[int] = set()
+    copies = _duplicate_detections(parts)
+    if copies:
+        used |= copies                           # a second detection of one physical part is never planned
+        out.notes.append(f"duplicate detections ignored: {sorted(copies)}")
     chosen: list[tuple[_Mention, int]] = []
     # decoy tails first: the part they name is never a goal part ("the other bolt" names whatever is left over)
     for m in raw:
@@ -560,7 +564,14 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
                 used.add(i)
                 chosen.append((m, i))
             continue
-        i = _pick(parts, _candidates(parts, m, used), m, seats)
+        cands = _candidates(parts, m, used)
+        if m.rel_size and m.dest in ("hole", "pocket") and not m.dest_size and not m.dest_rel:
+            # "the smallest nut in the hex pocket that matches its size": only parts that have such a seat can be
+            # meant (an M12 clutter nut has no pocket); the tray takes any part, so ranks there stay as they are
+            pre = "bore_m" if m.dest == "hole" else "hex_m"
+            fit = [j for j in cands if f"{pre}{_size(parts[j].get('kit', ''))}" in seats]
+            cands = fit or cands
+        i = _pick(parts, cands, m, seats)
         if i is None:
             out.notes.append(f"no {m.kind} for '{m.text}'")
             continue
@@ -622,6 +633,12 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
             out.goals.append(Goal(i, f"through:{seat}:{washer}", m.text))
             out.notes = [n for n in out.notes if "'" + m.text + "'" not in n]
     _pair_washer_bolt(out, parts, seats)
+    seen_parts: set[int] = set()
+    for g in list(out.goals):                    # a part has at most one goal (engine rule): keep the first
+        if g.part in seen_parts:
+            out.goals.remove(g)
+            out.notes.append(f"dropped a second goal for part {g.part}")
+        seen_parts.add(g.part)
     _one_per_seat(out, parts)
     lead = low.strip()
     if len(out.goals) == 2 and " then " not in low and not any(g.dest.startswith("through:") for g in out.goals):
@@ -672,6 +689,26 @@ def _pair_washer_bolt(out: Plan, parts: list[dict], seats: dict) -> None:
         if sitting:
             out.goals[out.goals.index(gb)] = Goal(gb.part, f"through:{seat}:{sitting[0]}", gb.mention)
             out.notes.append(f"bolt {gb.part} through the washer {sitting[0]} already on {seat}")
+
+
+_FOOTPRINT = {"nut": 1.5, "washer": 1.8, "bolt": 1.0}   # across flats / outer diameter / shank, per mm of M size
+
+
+def _duplicate_detections(parts: list[dict]) -> set[int]:
+    """Two detections of one kit closer than the part's own width can't be two physical parts (a nut's across-flats,
+    a washer's outer diameter, a bolt's shank): the less confident one is a copy (duplicate perceived kits gave one
+    nut two goals on the cameras)."""
+    out: set[int] = set()
+    for i, a in enumerate(parts):
+        for j in range(i + 1, len(parts)):
+            b = parts[j]
+            if a.get("kit") != b.get("kit") or i in out or j in out:
+                continue
+            width = 0.9 * _FOOTPRINT.get(_kind(a), 1.0) * _size(a.get("kit", "")) / 1000.0
+            if math.dist(a["pos"][:2], b["pos"][:2]) < width:
+                ca, cb = float(a.get("confidence", 1.0)), float(b.get("confidence", 1.0))
+                out.add(j if cb <= ca else i)
+    return out
 
 
 def _one_per_seat(out: Plan, parts: list[dict]) -> None:
