@@ -990,6 +990,10 @@ def _pose_and_axes_from_keypoints(
     return pos, axis, axis, 0.0, "lying"
 
 
+def _template_on() -> bool:
+    return os.environ.get("RC_TEMPLATE_STATE", "0").strip() in ("1", "shadow")
+
+
 def reconstruct_parts(
     part_dets_by_view: dict[str, list[Detection2D]],
     cams: dict[str, Any],
@@ -1107,6 +1111,9 @@ def reconstruct_parts(
 
     # Reconstruct 3D pose & material for each cluster
     parts_raw: list[dict[str, Any]] = []
+    if _template_on():
+        from . import template_state as _TS
+        _TS.begin_call()
     for cmap, anchor_3d in clusters:
         sample_det = next(iter(cmap.values()))
         cls_name = sample_det.class_name
@@ -1188,6 +1195,12 @@ def reconstruct_parts(
         if kind == "nut":
             axis_t2h, yaw, pose_hint = _estimate_nut_pose_and_yaw(cls_name, pos, cmap, cams, imgs_rgb, fyaw)
             axis_h2t = axis_t2h
+        if _template_on() and kind in ("bolt", "nut"):
+            # template-lookup pose state (template_state.py, RC_TEMPLATE_STATE: 0 off / shadow record / 1 act)
+            from . import template_state as _TS
+            _ts = _TS.step0_decide(cls_name, kind, pos, axis_t2h, pose_hint, cmap, cams, imgs_rgb, fixture_info)
+            if _ts is not None:
+                pos, axis_t2h, axis_h2t, yaw, pose_hint = _ts
 
         if not (0.25 <= float(pos[0]) <= 1.20 and -0.52 + _cell.LAYOUT_SHIFT[1] <= float(pos[1]) <= 0.50 and -0.04 <= float(pos[2]) <= 0.30):
             continue
