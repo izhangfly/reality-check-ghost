@@ -191,6 +191,10 @@ class TeacherConfig:
     lean_face_reach: float = 0.045  # ... centre at most this far out from the face
     plan_soft_s: float = 0.6    # orient_part search: keep the best pose found once past this (s, per call)
     plan_hard_s: float = 2.0    # ... and stop searching past this, found or not
+    # orient_steps_w (flag, 0 = off): orient_part also pays for the joint move's duration, i.e. the largest joint
+    # travel (rad) to the candidate pose; joint moves take max|dq| / step steps, and the old weighted-sum term priced
+    # a wrist-3 half turn (~60 steps) at ~0.09, so the heading preference always won (leader idea: least wrist-3 turn).
+    orient_steps_w: float = 0.0
     # End-game release (regression hunt sub2 -> sub4): a part still in the hand when the episode's step budget runs
     # out scores 0 (not at rest), while the same part let go on the rim of its seat earns its doneness point. When the
     # next insertion retry could not finish before the budget, let go where it is instead.
@@ -846,6 +850,8 @@ class Teacher:
                     if not ok:
                         continue
                     cost = 3.0 * zc + 0.15 * float(np.sum(w * np.abs(q - q_cur))) + 2.0 * max(0.0, abs(q[2]) - 2.4)
+                    if self.cfg.orient_steps_w:
+                        cost += self.cfg.orient_steps_w * float(np.max(np.abs(q - q_cur)))
                     if cost >= best_cost:
                         continue
                     if not self._box_ok(q) or self.r.collisions(q, self.held):
