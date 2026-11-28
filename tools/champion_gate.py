@@ -410,7 +410,7 @@ def run_replica(pack: Path, tree: Path, weights: Path, image: str, work: Path, a
                 lf.write(line)
                 lf.flush()
                 if line.startswith("[gate]") or "Error" in line:
-                    say(line.rstrip()[:300])
+                    print(line.rstrip()[:300], file=sys.stderr, flush=True)
             rc = p.wait()
         if out_json.exists() or "rate limit" not in log.read_text(errors="replace").lower():
             break
@@ -490,12 +490,12 @@ def evaluate_replica(rep: dict, *, reps_expected: int, min_success: float, act_b
 
 
 def render_table(rows: list[dict]) -> str:
-    lines = [f"  {'task':<26} {'seed':>5} {'class':<26} {'steps':>5} {'score':>7} {'prec':>5} {'act_s':>6} "
+    lines = [f"  {'task':<26} {'seed':>5} {'class':<28} {'steps':>5} {'score':>7} {'prec':>5} {'act_s':>6} "
              f"{'p95ms':>6} {'maxms':>6}  limit"]
     for r in rows:
         a = r.get("act") or {}
         sc, q = r.get("score"), r.get("quality")
-        lines.append(f"  {str(r.get('task'))[:26]:<26} {r.get('seed', ''):>5} {r.get('end_class', end_class(r))[:26]:<26} "
+        lines.append(f"  {str(r.get('task'))[:26]:<26} {r.get('seed', ''):>5} {r.get('end_class', end_class(r))[:28]:<28} "
                      f"{r.get('steps') or 0:>5} {(f'{sc:.2f}' if isinstance(sc, (int, float)) else '-'):>7} "
                      f"{(f'{q:.2f}' if isinstance(q, (int, float)) else '-'):>5} {a.get('total_s') or 0:>6.1f} "
                      f"{a.get('p95_ms') or 0:>6} {a.get('max_ms') or 0:>6}  {r.get('quality_limit') or ''}")
@@ -516,7 +516,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--min-success", type=float, default=0.5)
     ap.add_argument("--expect-digest", default=None, help="judged image manifest digest shown on the dashboard")
     ap.add_argument("--gpu", default="RTX-PRO-6000", help="Modal GPU (the judging GPU is an RTX PRO 6000)")
-    ap.add_argument("--fallback-gpu", default="L40S")
+    ap.add_argument("--fallback-gpu", default="L40S,H100,A100-80GB,A10,L4",
+                    help="comma list tried after --gpu when Modal has no capacity (the physics is the same on any GPU)")
     ap.add_argument("--modal-bin", default=default_modal_bin())
     ap.add_argument("--modal-retries", type=int, default=4, help="retries when Modal rate-limits app creation")
     ap.add_argument("--allow", action="append", default=[], help="substring: sanitiser skips lines containing it")
