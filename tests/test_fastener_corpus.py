@@ -127,6 +127,38 @@ def test_resume_requires_matching_batch_fingerprint(tmp_path):
     assert summary["batches"][0]["status"] == "dry_run"
 
 
+def test_complete_skip_still_retires_interrupted_rerun_failures(tmp_path):
+    recipe = {
+        "schema": 1,
+        "name": "tiny_corpus",
+        "engine": "f864e36",
+        "label_action_source": "teacher",
+        "variants": [{"name": "clean", "noise_std": 0.0, "noise_prob": 0.0, "seed_base": 10000}],
+        "groups": [{"name": "public", "tasks": ["bolt_to_tray"], "seed_offset": 0,
+                    "episodes_per_task": {"clean": 1}}],
+    }
+    recipe_path = tmp_path / "tiny.json"
+    recipe_path.write_text(json.dumps(recipe))
+    plan = corpus.build_plan(recipe_path, tmp_path)
+    batch = plan["batches"][0]
+    archive = tmp_path / "episodes" / "bolt_to_tray" / "10000.tar"
+    archive.parent.mkdir(parents=True)
+    archive.write_bytes(b"stale")
+    log = Path(batch["log"])
+    log.parent.mkdir(parents=True)
+    log.write_text("[1/1] bolt_to_tray seed 10000: FAIL 0.0 pts 20 steps {'bolt': 'tilted'} \n")
+    corpus.write_batch_fingerprint(batch)
+
+    rc = corpus.main(["generate", "--config", str(recipe_path), "--root", str(tmp_path), "--dry-run"])
+
+    assert rc == 0
+    assert not archive.exists()
+    assert (tmp_path / "superseded" / batch["id"] / "bolt_to_tray" / "10000.tar").exists()
+    summary = json.loads((tmp_path / "generation_summary.json").read_text())
+    assert summary["batches"][0]["status"] == "skipped_reported_complete"
+    assert summary["batches"][0]["retired_archives"] == 1
+
+
 def test_generate_dry_run_needs_no_engine(tmp_path):
     rc = corpus.main(["generate", "--root", str(tmp_path), "--dry-run", "--only", "public__clean"])
     assert rc == 0

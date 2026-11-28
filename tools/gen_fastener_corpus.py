@@ -519,15 +519,18 @@ def generate(args: argparse.Namespace) -> int:
         print(f"[corpus] {batch['id']}: {before}/{expected} archives present; "
               f"{reported_before}/{expected} reported in log", flush=True)
         if reported_before == expected and log_errors_before == 0 and inputs_match and not args.force:
-            entry.update(status="skipped_reported_complete", archives_after=before,
+            retired = retire_failed_archives(batch, episodes_root)
+            after, _ = existing_expected(batch, episodes_root)
+            entry.update(status="skipped_reported_complete", archives_after=after,
                          reported_after=reported_before, reported_failures_after=log_fail_before,
-                         missing_archives_after=expected - before, returncode=0)
+                         retired_archives=len(retired), missing_archives_after=expected - after, returncode=0)
         elif args.dry_run:
             print("[corpus] dry-run:", batch["command_shell"])
             entry.update(status="dry_run", archives_after=before, reported_after=reported_before,
                          reported_failures_after=log_fail_before, missing_archives_after=expected - before)
         else:
             start = time.time()
+            batch_spec_path(batch).unlink(missing_ok=True)
             code = stream_command(batch["command"], Path(batch["log"]), env)
             reported_after, log_success_after, log_fail_after, log_errors_after = reported_expected(batch)
             retired = retire_failed_archives(batch, episodes_root)
