@@ -184,7 +184,7 @@ class TeacherConfig:
     bore_probe: bool = True     # (sub4 candidate) camera sources: centre a bolt in its bore by touch before letting go
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
-    probe_gate: float = 0.0     # (flag, default off; m, e.g. 0.005) camera sources: a bolt whose bore probe finds no wall,
+    probe_gate: float = 0.005    # (flag, default off; m, e.g. 0.005) camera sources: a bolt whose bore probe finds no wall,
                                 # or a bore centre further than this from the camera's, is not in its bore (64+16 b&n
                                 # reps: every seated bolt probed <= 2.8 mm; the two beside the bore: no wall, 11.2 mm):
                                 # not let go there and counted as placed, but laid down and grasped again from a fresh look
