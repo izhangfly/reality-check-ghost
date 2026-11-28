@@ -96,7 +96,7 @@ class TeacherConfig:
     lean_face_reach: float = 0.045  # ... centre at most this far out from the face
     plan_soft_s: float = 0.6    # orient_part search: keep the best pose found once past this (s, per call)
     plan_hard_s: float = 2.0    # ... and stop searching past this, found or not
-    pocket_probe: bool = True   # camera sources: centre the nut in its pocket by touching three walls (probe_pocket)
+    pocket_probe: bool = False  # camera sources: centre the nut in its pocket by touching three walls (probe_pocket)
     probe_v: float = 0.02       # probe slide speed (m/s)
     probe_lag: float = 0.003    # live wrist this far behind the command along the probe = wall contact (m)
     probe_stall_frac: float = 0.3   # ... or its per-step advance under this fraction of the commanded, twice
@@ -104,7 +104,7 @@ class TeacherConfig:
     probe_reach_extra: float = 0.004  # probe travel beyond the nominal clearance (m)
     probe_lift: float = 0.001   # part lifted this far while probing (m)
     probe_debug: bool = False   # log every probe's (command, live) travel in the trace
-    bore_probe: bool = True     # camera sources: centre a bolt in its bore by touch before letting go
+    bore_probe: bool = False    # camera sources: centre a bolt in its bore by touch before letting go
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
@@ -1350,7 +1350,7 @@ class Teacher:
             if seated:
                 break
             if float(self.pose(name)[0][2]) - 0.5 * g.thickness < seat.floor_z + 0.003:
-                seated = True                # down on the floor already (the stall was the last mm): let go
+                seated = self.cfg.pocket_probe   # down on the floor already (the last mm stalled): let go
                 break
             self.trace.events.append(f"{self.step}: {name} stalled on the pocket, try {k + 1}")
             if k >= 10 and self.inhand_reliable:
