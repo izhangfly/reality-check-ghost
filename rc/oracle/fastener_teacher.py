@@ -98,7 +98,7 @@ class TeacherConfig:
     # seatcheck_accept = placed, no re-attempt; below seatcheck_retry = not placed, whatever the estimate says
     seatcheck: bool = False
     seatcheck_accept: float = 0.9
-    seatcheck_retry: float = 0.1
+    seatcheck_retry: float = 0.03   # PR #104 had 0.1: false rejects at p 0.06-0.09 on sub10
     # seatcheck_through=False: no verdict on a seat that a bolt-through-washer goal uses (the washer over the bore and
     # the bolt through it): that layout was held out of seatcheck_v1's training families and reads as empty
     seatcheck_through: bool = False
