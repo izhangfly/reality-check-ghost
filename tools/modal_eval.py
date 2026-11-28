@@ -29,7 +29,7 @@ ENGINE = Path(os.environ.get("RC_ENGINE", str(STORE / "org" / "reality-check-pra
 WEIGHTS = Path(os.environ.get("RC_WEIGHTS_DIR", str(STORE / "weights" / "det_real_v2" / "det_real_v2")))
 GPU = os.environ.get("RC_MODAL_GPU", "") or None
 
-IGNORE = [".git", "**/__pycache__", "**/*.pyc", ".venv", "results", "**/.DS_Store", "**/*.mp4"]
+IGNORE = [".git", ".board", ".secrets", "**/__pycache__", "**/*.pyc", ".venv", "results", "**/.DS_Store", "**/*.mp4"]
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
