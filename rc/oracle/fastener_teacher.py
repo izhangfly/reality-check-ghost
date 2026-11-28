@@ -290,10 +290,11 @@ class TeacherConfig:
                                      # it onto its edge between the pads); 0 = close fully. #166: 0.002 holds the
                                      # ring across its diameter instead of on its edge (fewer carry slips; camera
                                      # A/B on sub10 in the PR); 0.001 squeezes it out, 0.003-0.004 still pinch the edge
-    soft_final_depth: float = 0.0   # (flag, default 0 = off; m, e.g. 0.002) a thin washer caught by the soft close:
-                                    # centre it (one 90-deg squeeze), then settle the pads to this far under the OD
-                                    # for the lift and the carry (the catch keeps the 8 mm close's tolerance to an
-                                    # off-centre estimate)
+    soft_final_depth: float = 0.0   # (flag, default 0 = off; m, e.g. 0.002) a thin washer caught by the soft close
+                                    # and passed by the touch-size check (both at the calibrated soft_close_depth
+                                    # readings): re-grip to this far under the OD for the lift and the carry, across
+                                    # the diameter instead of on the edge (the 8 mm pinch slips out in the carry)
+    soft_final_centre: bool = False  # ... first centre it with one 90-deg squeeze (on the table)
     soft_close_nut: float = 0.006     # nuts under 20 mm across (M12): the same partial close; a full close
                                       # squeezes the M12 nut out of the pads (sim: gap reads 0, 0/6 grasps)
     thin_washer_lift: float = 0.0068  # how far a thin washer rides up the pads when they close (in-hand frame)
@@ -1018,21 +1019,6 @@ class Teacher:
         self._centre_plan = (0, 0.0)
         if n_sq and not self.inhand_reliable and self.grasped(name):
             yield from self.centre_squeeze(name, g_open, n_sq, step_deg)
-        if cfg.soft_final_depth > 0 and self._soft_gap is not None and k.shape == "washer" and self.grasped(name):
-            # soft_final_depth: the soft close (soft_close_depth under the OD) tolerates an off-centre estimate but
-            # holds the ring on its edge; once it is caught, centre it (one 90-deg squeeze) and settle the pads to
-            # just under the OD, across the diameter, for the lift and the carry
-            if not self._centred and not self.inhand_reliable:
-                yield from self.centre_squeeze(name, g_open, 1, 90.0)
-                if not self.grasped(name):
-                    return
-            gap0 = float(self.r.gap())
-            self._soft_gap = max(0.0, width - cfg.soft_final_depth)
-            self._soft_close = self.r.grip_for_gap(self._soft_gap)
-            yield from self.gripper(0.0, max_steps=15)
-            yield from self.hold(2, 0.0)
-            self.trace.events.append(f"{self.step}: {name} held across the diameter ({1000 * gap0:.1f} -> "
-                                     f"{1000 * float(self.r.gap()):.1f} mm)")
 
     def _onedge_abort_now(self, name: str) -> bool:
         """(onedge_abort) A flat-nut grasp of `name` whose hover look now reads the nut on edge, within the cap."""
@@ -2748,6 +2734,24 @@ class Teacher:
                 if depth < 2:                          # fresh attempts for the other part
                     yield from self.do_goal(_replace(goal, part=sub), want=want, depth=depth + 1)
                 return
+            if self.cfg.soft_final_depth > 0 and g.shape == "washer" and getattr(self, "_soft_gap", None) is not None \
+                    and getattr(self, "_soft_close", None) is not None:
+                # soft_final_depth: the catch and the touch / hold checks ran at the calibrated soft close; now hold
+                # the ring across its diameter for the lift and the carry
+                if self.cfg.soft_final_centre and not self._centred and not self.inhand_reliable:
+                    yield from self.centre_squeeze(name, self.preshape(g.width), 1, 90.0)
+                gap0 = float(self.r.gap())
+                self._soft_gap = max(0.0, g.width - self.cfg.soft_final_depth)
+                self._soft_close = self.r.grip_for_gap(self._soft_gap)
+                yield from self.gripper(0.0, max_steps=15)
+                yield from self.hold(2, 0.0)
+                self.trace.events.append(f"{self.step}: {name} re-gripped across the diameter "
+                                         f"({1000 * gap0:.1f} -> {1000 * float(self.r.gap()):.1f} mm)")
+                if not self.grasped(name):
+                    self.trace.events.append(f"{self.step}: {name} lost when the pads re-gripped: grasp again")
+                    yield from self.gripper(self.preshape(g.width), max_steps=16)
+                    yield from self.lift(0.08)
+                    continue
             self.held, self.T_sp = None, None
             self.measure_hold(name)                    # grasp frame from the estimate right after the re-look
             self._set_phase(f"lift:{name}")
