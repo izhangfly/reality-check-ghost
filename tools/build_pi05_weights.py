@@ -193,12 +193,15 @@ def write_root_config(out: Path, dtype: str, chunk_len: int, action_mode: str, o
     }
     # If the checkpoint was trained directly on Reality Check camera names, identity mappings are also
     # accepted by rc/policy's automatic mapper. These explicit pi05 defaults preserve the base checkpoint's slots.
+    policy_cfg = json.loads((out / "policy" / "config.json").read_text())
+    if "observation.images.wrist_ghost" in (policy_cfg.get("input_features") or {}):
+        camera_map["observation.images.wrist_ghost"] = "wrist_ghost"
     cfg = {
         "backend": "pi05",
         "checkpoint": "policy",
         "observation": observation,
-        "text": "raw",
-        "perception": {"backend": "color"},
+        "text": "grounded" if observation == "painted" else "raw",
+        "perception": {"backend": "color", "paint_wrist": checkpoint_uses_ghost_views(out) and any("wrist_ghost" in k for k in (json.loads((out / "policy" / "config.json").read_text()).get("input_features") or {}))},
         "chunk": {"mode": "fixed", "fixed_len": chunk_len, "min_len": 1, "max_len": 16, "overlap": "none"},
         "model": {
             "camera_map": camera_map,
