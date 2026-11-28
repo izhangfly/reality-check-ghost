@@ -101,6 +101,10 @@ class TeacherConfig:
     stand_grasp_frac: float = 0.45
     relook_push: bool = True    # camera sources: wrist re-look at a part before pushing it over (a far estimate)
     relook_h: float = 0.14      # site height above the part for that look (m)
+    onedge_reacquire: bool = False    # camera sources (#121): after an on-edge nut push, wrist-look at the predicted
+                                      # landing spot (pivot + (t + af) / 2 along the push), then further along the push;
+                                      # not found at either: skip the goal this round (no grasps at the stale spot)
+    onedge_reacq_far: float = 0.03    # second look this far past the predicted landing spot, along the push (m)
     centre_nut: int = 2         # camera sources, nut to a pocket: extra squeezes, wrist turned 60 deg each (each
                                 # halves the in-hand error along the pad width, which one squeeze leaves unknown)
     centre_washer: int = 1      # washer over a hole / onto a bolt: one extra squeeze at 90 deg (exact)
@@ -1247,14 +1251,16 @@ class Teacher:
                 best, best_cost = d, cost
         return best
 
-    def relook(self, name: str, force: bool = False) -> Iterator[Action]:
-        """Camera sources: bring the wrist camera above the part's estimate and hint HOVER, so the source re-looks
-        at it from close before a skill that has no grasp hover of its own (a push)."""
+    def relook(self, name: str, force: bool = False, at: np.ndarray | None = None) -> Iterator[Action]:
+        """Camera sources: bring the wrist camera above the part's estimate (or above the point `at`) and hint
+        HOVER, so the source re-looks at it from close before a skill that has no grasp hover of its own (a push)."""
         if self.inhand_reliable or not (self.cfg.relook_push or force) or name not in self.s.parts:
             return
         self._set_phase(f"relook:{name}")
         p, _R = self.pose(name)
         k = self.s.parts[name].kit
+        if at is not None:
+            p = np.array([float(at[0]), float(at[1]), float(at[2])])
         _p, Rn = self.site_cmd()
         Rs = self._topdown_R(Rn[:, 1])
         # the pad tips stay well above the part's top (an open hand over a standing bolt would close around it)
@@ -1287,6 +1293,37 @@ class Teacher:
         top = float(p[2]) + 0.5 * g.across_flats
         yield from self._push(name, p, d, top - self.cfg.push_nut_depth, 0.5 * g.thickness + 0.03,
                               0.5 * g.thickness + self.cfg.push_nut_fwd)
+        if self.cfg.onedge_reacquire and not self.inhand_reliable:
+            yield from self._reacquire_pushed(name, np.array(p, float), d)
+
+    def _reacquire_pushed(self, name: str, p: np.ndarray, d: np.ndarray) -> Iterator[Action]:
+        """After an on-edge nut push (#121): the cameras' track of it still sits where it stood (the tripods often
+        lose a nut that just fell flat, and an unseen part keeps its last pose), so the next grasps go to the stale
+        spot. Look with the wrist where it should have landed (tipping about its far bottom edge moves the centre
+        (t + af) / 2 along the push), then further along the push (it slides), telling the source to match the nut
+        near that spot. Found (the source re-stamped it): carry on. Not found at either: the goal is skipped this
+        round (self._reacq_lost), instead of grasping at the stale spot."""
+        g = self.s.parts[name].kit
+        shift = 0.5 * (g.thickness + g.across_flats)
+        z = self.s.table_z + 0.5 * g.thickness
+        looks = [p[:2] + shift * d[:2], p[:2] + (shift + self.cfg.onedge_reacq_far) * d[:2]]
+        for i, xy in enumerate(looks):
+            if name not in self.s.parts:
+                return
+            s0 = self.step
+            self.src.hint(f"expect:{xy[0]:.4f},{xy[1]:.4f}", name, self.step)
+            yield from self.relook(name, force=True, at=np.array([xy[0], xy[1], z]))
+            ps = self.s.parts.get(name)
+            if ps is not None and int(ps.stamp) > s0:
+                # the measured spot replaces the predicted one in pose(): a push that passed above a nut already
+                # lying flat leaves it at the pre-push spot, where the look now finds it
+                self.pushed[name] = (self.pushed[name][0], np.array(ps.pos[:2], float))
+                off = 1000 * float(np.linalg.norm(ps.pos[:2] - looks[0]))
+                self.trace.events.append(f"{self.step}: {name} found after the push (look {i + 1}, "
+                                         f"{off:.0f} mm from the predicted spot, {ps.cls()})")
+                return
+        self._reacq_lost = name
+        self.trace.events.append(f"{self.step}: {name} not found after the push (2 looks)")
 
     def push_over_bolt(self, name: str) -> Iterator[Action]:
         """A bolt standing on its head: push the top of the shank so it falls over (then grasp it lying)."""
@@ -2184,6 +2221,16 @@ class Teacher:
         self._stuck[goal.part] = (n, spot.copy())
         return n
 
+    def _reacq_skip(self, name: str) -> bool:
+        """#121: the pushed nut was not found at its landing spot: skip this goal for the round (as a suspect
+        estimate: the next round tries again if the estimate is unchanged)."""
+        if getattr(self, "_reacq_lost", None) != name or name not in self.s.parts:
+            return False
+        self._reacq_lost = None
+        self.suspect[name] = np.array(self.pose(name)[0][:2], float)
+        self.trace.events.append(f"{self.step}: {name} lost after the push: next goal")
+        return True
+
     def do_goal(self, goal, want: str = "", depth: int = 0) -> Iterator[Action]:
         from dataclasses import replace as _replace
         if not want:
@@ -2233,7 +2280,10 @@ class Teacher:
                     self.force_flat.add(name)      # pose() then aims at a flat nut, not the on-edge reading
             if g.shape == "nut" and st == "on_edge":
                 hist.append(st)
+                self._reacq_lost = None
                 yield from self.push_over_nut(name)
+                if self._reacq_skip(name):
+                    return
                 continue
             tilted_push = 0 if (self.cfg.tilted_to_hole == "push" and seat is not None and seat.kind == HOLE) else 2
             if (g.shape == "bolt" and st == "standing" and seat is not None and seat.kind == HOLE) or \
@@ -2328,7 +2378,10 @@ class Teacher:
                     # passes above it if it really is flat
                     yield from self.gripper(self.preshape(g.width), max_steps=16)
                     yield from self.lift(0.08)
+                    self._reacq_lost = None
                     yield from self.push_over_nut(name, fallback=True)
+                    if self._reacq_skip(name):
+                        return
                     continue
                 yield from self.gripper(self.preshape(g.width), max_steps=16)
                 yield from self.lift(0.08)
