@@ -10,7 +10,7 @@ i.e. the same layout `rc.data.import_episodes --src` reads.
     modal run tools/modal_corpus.py --batches public__clean   # one batch id from corpus_plan.json
 
 Existing tars are skipped, so a rerun resumes. Env: RC_PACK (a4979fc default, or f864e36) or RC_ENGINE (engine
-folder baked into the image); the default root is teacher/fastener_corpus_v1_<pack>, RC_CORPUS_VOLUME (default ghost-store), RC_MODAL_MAX (parallel containers, default 32; the workspace allows 250 across all apps).
+folder baked into the image); the default root is teacher/fastener_corpus_v1_<pack>, RC_CORPUS_VOLUME (default ghost-store), RC_MODAL_MAX (up to 200; each launch takes 2/3 of what the 250-container workspace leaves free).
 Spend: https://modal.com/settings/usage.
 """
 from __future__ import annotations
@@ -41,12 +41,37 @@ image = (
     .add_local_dir(str(ENGINE), "/engine", ignore=IGNORE)
     .add_local_dir(str(ROOT), "/repo", ignore=IGNORE)
 )
+WORKSPACE_LIMIT = 250        # Modal containers across ALL running apps in the workspace
+HEADROOM = 6
+
+
+def fit_containers(want: int) -> int:
+    """Containers this launch may use without the workspace going over its limit: two thirds of what other running
+    apps leave free (so a launch right after still fits), capped at `want`. Only evaluated on the launching machine; containers keep the default."""
+    if not modal.is_local():
+        return want
+    import json as _json
+    import subprocess as _sp
+    try:
+        import shutil as _sh
+        cli = _sh.which("modal") or os.path.expanduser("~/.local/bin/modal")
+        apps = _json.loads(_sp.run([cli, "app", "list", "--json"], capture_output=True, text=True,
+                                   timeout=60).stdout)
+        used = sum(int(a.get("tasks") or 0) for a in apps if a.get("state") != "stopped")
+    except Exception:  # noqa: BLE001  (no CLI or no network: fall back to a conservative share)
+        return min(want, 32)
+    free = WORKSPACE_LIMIT - HEADROOM - used
+    n = max(8, min(want, free * 2 // 3))    # leave a third of the free room for whoever launches next
+    print(f"[modal] workspace containers in use {used}/{WORKSPACE_LIMIT}; this launch uses up to {n}", flush=True)
+    return n
+
+
 vol = modal.Volume.from_name(VOLUME, create_if_missing=True)
 app = modal.App("rc-fastener-corpus", image=image)
 
 
 @app.function(cpu=1.0, memory=4096, timeout=1800, volumes={"/vol": vol},
-              max_containers=int(os.environ.get("RC_MODAL_MAX", "32")))
+              max_containers=fit_containers(int(os.environ.get("RC_MODAL_MAX", "200"))))
 def record(job: dict) -> dict:
     out = Path("/vol") / job["root"] / "episodes"
     tar = out / job["task"] / f"{job['seed']}.tar"
