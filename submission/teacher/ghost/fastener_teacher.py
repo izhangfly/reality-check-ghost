@@ -37,7 +37,7 @@ from typing import Any, Callable, Iterator
 import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
-from .fastener_safety import contact_excess, govern, path_safe
+from .fastener_safety import contact_excess, govern, path_safe, violation
 from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
@@ -354,6 +354,11 @@ class Teacher:
         cands.sort(key=lambda t: t[0])
         if not check_ik:
             self.plan_q = None
+            if self.cfg.safety:     # unchecked for collisions, but never a pose outside the safety box
+                for _zc, Rp, Rs in cands[:24]:
+                    q, ok = self.arm.solve(self.q, self.site_for_part(p_part, Rp)[0], Rs, iters=100)
+                    if ok and self._box_ok(q):
+                        return Rp, Rs
             return cands[0][1], cands[0][2]
         best, best_cost = None, 1e9
         w = np.array([1.0, 1.0, 1.0, 0.4, 0.4, 0.2])
@@ -371,15 +376,15 @@ class Teacher:
                     cost = 3.0 * zc + 0.15 * float(np.sum(w * np.abs(q - q_cur))) + 2.0 * max(0.0, abs(q[2]) - 2.4)
                     if cost >= best_cost:
                         continue
-                    if self.r.collisions(q, self.held):
+                    if not self._box_ok(q) or self.r.collisions(q, self.held):
                         continue
                     q_up, ok_up = self.arm.solve(q, ps + np.array([0, 0, 0.05]), Rs, iters=80)
-                    if ok_up and self.r.collisions(q_up, self.held):
+                    if ok_up and (not self._box_ok(q_up) or self.r.collisions(q_up, self.held)):
                         continue
                     dn = check_down(ps, Rs) if callable(check_down) else check_down
                     if dn > 0:      # the pose it is let go at (wrist and camera clear of the block)
                         q_dn, ok_dn = self.arm.solve(q, ps - np.array([0, 0, dn]), Rs, iters=80)
-                        if not ok_dn or self.r.collisions(q_dn, self.held):
+                        if not ok_dn or not self._box_ok(q_dn) or self.r.collisions(q_dn, self.held):
                             continue
                     best, best_cost = (Rp, Rs, q), cost
             if best is not None:
@@ -388,6 +393,10 @@ class Teacher:
             return None
         self.plan_q = best[2]
         return best[0], best[1]
+
+    def _box_ok(self, q: np.ndarray) -> bool:
+        """Arm pose q inside the safety box and the J1 / J3 ranges with the governor's margins (a4979fc)."""
+        return not self.cfg.safety or violation(q, self.cfg.box_margin, math.radians(self.cfg.joint_margin_deg)) is None
 
     def move_joint(self, q_goal: np.ndarray, frac: float = 0.6, grip: float | None = None,
                    max_steps: int = 200) -> Iterator[Action]:
@@ -896,6 +905,9 @@ class Teacher:
             p, R = self.site_cmd()
             for extra in (0.08, 0.16, 0.24):
                 q_hi, ok_hi = self.arm.solve(self.q, np.array([p[0], p[1], self.transit_z + extra]), R, iters=150)
+                if ok_hi and not (self._box_ok(q_hi) and (not self.cfg.safety or path_safe(
+                        self.q, q_hi, 10, self.cfg.box_margin, self.cfg.joint_margin_deg))):
+                    continue        # that detour leaves the safety box: try higher, or carry straight
                 if ok_hi and (self.joint_path_clear(q_hi, q_mid, n=8) or extra >= 0.24):
                     self.trace.events.append(f"{self.step}: carry path blocked, turning {extra:.2f} m higher")
                     yield from self.move_joint(q_hi, frac=self.cfg.carry_frac, grip=0.0)
