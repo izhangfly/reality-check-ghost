@@ -990,6 +990,103 @@ def _pose_and_axes_from_keypoints(
     return pos, axis, axis, 0.0, "lying"
 
 
+_TALL_OFF = False     # set by the Estimator for an episode carved out of the fix (RC_TALL_BOLT_CARVE)
+
+
+def tall_bolt_fix() -> bool:
+    """Issue #73 standing / leaning bolt reconstruction (default off; read per call so A/B arms share a process)."""
+    return os.environ.get("RC_TALL_BOLT_FIX", "0") != "0" and not _TALL_OFF
+
+
+def _cut_by_border(det: Detection2D, cam: Any, margin: float = 2.0) -> bool:
+    """The detection's box touches an image border (the part runs out of the frame)."""
+    x0, y0, x1, y1 = (float(v) for v in det.xyxy)
+    return x0 <= margin or y0 <= margin or x1 >= cam.width - margin or y1 >= cam.height - margin
+
+
+def _pair_cross_size_bolts(clusters: list, cams: dict[str, Any], max_epi: float = 0.02) -> list:
+    """Stereo-pair single-view bolt detections that the per-class matching left alone because the two tripods sized
+    the bolt differently (a standing M24 read M30 by the left tripod and M24 by the right: two single-view parts,
+    both reconstructed 'lying' 1.5-2 cm off). Pairs left/right singles whose anchor rays meet within `max_epi`;
+    the size whose full length matches the triangulated head-to-tip distance names the bolt."""
+    if "left" not in cams or "right" not in cams:
+        return clusters
+    singles = {v: [i for i, (cm, _a) in enumerate(clusters) if len(cm) == 1 and v in cm and cm[v].kind == "bolt"]
+               for v in ("left", "right")}
+    cand = []
+    for il in singles["left"]:
+        dl = clusters[il][0]["left"]
+        ol, rl = cams["left"].unproject_ray(*dl.anchor_uv(cams["left"].width, cams["left"].height))
+        for ir in singles["right"]:
+            dr = clusters[ir][0]["right"]
+            if dr.class_name == dl.class_name:
+                continue
+            or_, rr = cams["right"].unproject_ray(*dr.anchor_uv(cams["right"].width, cams["right"].height))
+            pt3, epi = triangulate_rays([ol, or_], [rl, rr])
+            if epi > max_epi or float(np.dot(pt3 - ol, rl)) <= 0.08 or float(np.dot(pt3 - or_, rr)) <= 0.08:
+                continue
+            if not (0.25 <= float(pt3[0]) <= 1.22 and -0.55 + _cell.LAYOUT_SHIFT[1] <= float(pt3[1]) <= 0.55
+                    and -0.05 <= float(pt3[2]) <= 0.35):
+                continue
+            cand.append((epi, il, ir, pt3))
+    used: set[int] = set()
+    merged = []
+    for _epi, il, ir, pt3 in sorted(cand, key=lambda t: t[0]):
+        if il in used or ir in used:
+            continue
+        used.update((il, ir))
+        dl, dr = clusters[il][0]["left"], clusters[ir][0]["right"]
+        # the size whose head-to-tip length matches the triangulated ends names the bolt (else the more confident)
+        first_left = dl.conf >= dr.conf
+        ends = []
+        for k in (1, 2):
+            if dl.usable_kpt(k, cams["left"].width, cams["left"].height, 0.3) and \
+                    dr.usable_kpt(k, cams["right"].width, cams["right"].height, 0.3):
+                o1, r1 = cams["left"].unproject_ray(float(dl.kpts_xy[k, 0]), float(dl.kpts_xy[k, 1]))
+                o2, r2 = cams["right"].unproject_ray(float(dr.kpts_xy[k, 0]), float(dr.kpts_xy[k, 1]))
+                p, e = triangulate_rays([o1, o2], [r1, r2])
+                ends.append(p if e <= 0.03 else None)
+        if len(ends) == 2 and all(e is not None for e in ends):
+            L = float(np.linalg.norm(ends[0] - ends[1]))
+            full = lambda d: float(_part_dims(d.class_name, "bolt").get("length", 0.05)) + \
+                float(_part_dims(d.class_name, "bolt").get("head_height", 0.01))  # noqa: E731
+            first_left = abs(full(dl) - L) <= abs(full(dr) - L)
+        cmap = {"left": dl, "right": dr} if first_left else {"right": dr, "left": dl}
+        merged.append((cmap, pt3))
+    if not merged:
+        return clusters
+    return [c for i, c in enumerate(clusters) if i not in used] + merged
+
+
+TALL_K0_Z = 0.035    # a bolt's shank keypoint above this is not lying (lying axis height <= 23 mm + noise)
+
+
+def _fill_bolt_end(det: Detection2D, cam: Any, ki: int, kpts_3d: list, dims: dict[str, float]) -> np.ndarray | None:
+    """A bolt end keypoint seen by one view only, with the other end triangulated: put it where the bolt's length
+    says, on its own ray. The old fill put a missing head at the height of the shank keypoint (a standing bolt's
+    mid-height), which lands it far along a low tripod's ray and reads a standing bolt as a lying one 10-13 cm off
+    at z 0.10. Candidates: the end on the table (a bolt on its head: head bottom; standing or leaning) and the lying
+    heights; the one whose head-to-tip distance is closest to the bolt's full length wins, if within 25%."""
+    other = kpts_3d[2 if ki == 1 else 1]
+    if other is None:
+        return None
+    full = float(dims.get("length", 0.050)) + float(dims.get("head_height", 0.010))
+    u, v = float(det.kpts_xy[ki, 0]), float(det.kpts_xy[ki, 1])
+    if ki == 1:     # head: on the table (bolt on its head) or the lying head-axis height
+        zs = [0.001, 0.5 * float(dims.get("across_flats", 0.024))]
+    else:           # tip: up at the full length (standing), or the lying shank-axis height
+        zs = [full, 0.5 * float(dims.get("diameter", 0.016))]
+    best, berr = None, 0.25 * full
+    for z in zs:
+        p = cam.intersect_z(u, v, z)
+        if p is None:
+            continue
+        err = abs(float(np.linalg.norm(p - other)) - full)
+        if err < berr:
+            best, berr = p, err
+    return best
+
+
 def reconstruct_parts(
     part_dets_by_view: dict[str, list[Detection2D]],
     cams: dict[str, Any],
@@ -1107,6 +1204,12 @@ def reconstruct_parts(
 
     # Reconstruct 3D pose & material for each cluster
     parts_raw: list[dict[str, Any]] = []
+    fill_fix = tall_bolt_fix()
+    # sub-switch for the coarsest part (a standing bolt stood up through its shank point: 5-13 mm, enough to grasp
+    # it, maybe not to drop a washer over it); RC_TALL_BOLT_VERTICAL=0 keeps the rest of the fix without it
+    stand_fill = os.environ.get("RC_TALL_BOLT_VERTICAL", "1") != "0"
+    if fill_fix:
+        clusters = _pair_cross_size_bolts(clusters, cams)
     for cmap, anchor_3d in clusters:
         sample_det = next(iter(cmap.values()))
         cls_name = sample_det.class_name
@@ -1114,6 +1217,7 @@ def reconstruct_parts(
         dims = _part_dims(cls_name, kind)
 
         kpts_3d: list[np.ndarray | None] = [None, None, None]
+        tri = [False, False, False]
         if len(cmap) >= 2:
             for ki in range(3):
                 origins, dirs, rws = [], [], []
@@ -1129,9 +1233,13 @@ def reconstruct_parts(
                     pt_k, epi_k = triangulate_rays(origins, dirs, rws)
                     if epi_k <= 0.060 and all(float(np.dot(pt_k - o, d)) > 0.05 for o, d in zip(origins, dirs)):
                         kpts_3d[ki] = pt_k
+                        tri[ki] = True
 
+            tri0 = tri[0]
             if kpts_3d[0] is None and anchor_3d is not None:
                 kpts_3d[0] = anchor_3d.copy()
+                # the stereo anchor is a two-ray point too, unless a box is cut by the frame (its centre is not the part's)
+                tri0 = not any(_cut_by_border(d, cams[v]) for v, d in cmap.items())
 
             # Fill any single-view keypoint in a multi-view cluster via height prior relative to k0/anchor
             z_ref = float(kpts_3d[0][2]) if kpts_3d[0] is not None else 0.012
@@ -1149,7 +1257,21 @@ def reconstruct_parts(
                         else:
                             zk = z_ref
                         kpts_3d[ki] = cam.intersect_z(float(det.kpts_xy[ki, 0]), float(det.kpts_xy[ki, 1]), zk)
+                        if fill_fix and kind == "bolt":
+                            alt = _fill_bolt_end(det, cam, ki, kpts_3d, dims)
+                            if alt is not None:
+                                kpts_3d[ki] = alt
                         break
+            full = float(dims.get("length", 0.050)) + float(dims.get("head_height", 0.010))
+            if fill_fix and stand_fill and kind == "bolt" and tri0 and kpts_3d[0] is not None and not (tri[1] and tri[2]) \
+                    and TALL_K0_Z < float(kpts_3d[0][2]) < 0.8 * full:
+                # the shank keypoint triangulates well above any lying bolt (axis height <= 23 mm) and below one lying
+                # on the block (z > 0.115): the bolt stands. With an end seen by one view only, its height is
+                # unknown and the old fill laid it flat at the shank height (a standing M30 read 'lying' at
+                # z 0.07, 10-13 cm off): stand it on its head through the shank point.
+                c0 = kpts_3d[0]
+                kpts_3d[1] = np.array([c0[0], c0[1], 0.001])
+                kpts_3d[2] = np.array([c0[0], c0[1], full])
         else:
             vname, det = next(iter(cmap.items()))
             cam = cams[vname]
