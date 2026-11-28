@@ -234,19 +234,21 @@ def cross_check(goals: list, ordered: bool, parts: dict, seats: dict, gv: dict, 
                 targeted.add(cands[0])
                 g.seat = cands[0]
                 touched.add(g.part)
-    # 3. a nut/bolt swapped in by (1) or moved to another seat by (2) takes that seat's size. Only then: on its own a
-    #    seat's size is no proof (tasks put an M24 bolt in the M30 hole on purpose; two nuts in two filled pockets can
-    #    be the other way round), and offline it was right 3 times, wrong 3 times (tr019 M24 bolt -> M30 hole: 89 -> 0)
+    # 3. a nut/bolt going to a hex/bore seat the goal views show filled takes that seat's size when the part was
+    #    swapped in by (1) or moved there by (2), or when it is a nut (a nut only seats in its own pocket), or when
+    #    it is a bolt read bigger than its bore (it could not go in). A bolt read smaller than its bore keeps its
+    #    size: tasks put an M24 bolt in the M30 hole on purpose (hl1 tr019: 89 -> 0 when resized).
     if "kit" in RULES:
         for g in out:
-            if g.part not in touched:
-                continue
             want = SEAT_KIT.get(g.seat)
             p = parts.get(g.part)
             if want is None or p is None or p.shape != SEAT_SHAPE[_seat_type(g.seat)] or p.kit_id == want:
                 continue
             if not gs.get(g.seat, {}).get("filled") or gp.get(g.part, {}).get("still"):
                 continue                                 # an unmoved part is not what fills the seat (undetected goal part)
+            bigger = p.kit.diameter > FS.KIT[want].diameter + 1e-6
+            if not (g.part in touched or p.shape == "nut" or bigger):
+                continue
             kits[g.part] = want
             notes.append(f"kit {g.part}: {p.kit_id} -> {want} (fills {g.seat} in goal)")
     # 4. no goals from the planner: filled seats <- moved parts of that shape (closest size first)
