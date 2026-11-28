@@ -54,6 +54,10 @@ PROFILES: dict[str, dict] = {
         # printed fixture rgba (0.27, 0.79, 0.95): bright cyan on a dark wood table (new engine 8eda78f renders:
         # fixture B-R +130..+165, lum 150-190; table B-R -10..-15, lum 50-70; grey parts B-R ~0, lum 105-130)
         "fixture_colour": "cyan",
+        # event pack f864e36: bracket, wrist camera and 2F-140 clocked Rz(7*pi/8) about tool0 +z (embodiment.py
+        # TOOL_MOUNT_YAW), and the engine's START_POSE
+        "tool_mount_yaw_deg": 157.5,
+        "home_q": [-2.932028, -1.278959, -2.076159, -1.365526, 1.570474, 0.615173307],
         # step-0 palm position in the observation frame at the engine's START_POSE (pack 8eda78f), and the seat-rim
         # biases of that wrist view (world xy, metres; tools/diag_seat_refine.py --calib-out, seeds 0-14): the
         # strongest rim edge is partly an inner wall or floor, so it sits toward the robot (-x) in this view
@@ -93,6 +97,8 @@ FIXTURE_NOMINAL_XY = (float(CELL["fixture_nominal"][0]), float(CELL["fixture_nom
 FIXTURE_NOMINAL_YAW = math.radians(float(CELL["fixture_nominal"][2]))
 FIXTURE_COLOUR = str(CELL.get("fixture_colour", "pack"))
 HOME_EE_OBS = tuple(CELL["home_ee_obs"]) if "home_ee_obs" in CELL else None
+TOOL_MOUNT_YAW = math.radians(float(CELL.get("tool_mount_yaw_deg", 0.0)))
+HOME_Q_CELL = tuple(CELL["home_q"]) if "home_q" in CELL else None
 SEAT_RIM_BIAS = {k: tuple(v) for k, v in (CELL.get("seat_rim_bias") or {}).items()}   # "pack": light fixture on a blue table; "cyan": real cell
 
 REFERENCE_ORIGIN = tuple(CELL["reference_origin"])
