@@ -77,10 +77,15 @@ def _episode(task: str, seed: int, profile: str, pack: str) -> dict:
     m._W["profile"] = None
     m._W["cell"]._get(task).profile = profile
     t0 = time.time()
+    dmod = sys.modules.get("vlm_local.classical.detector")
+    if dmod is not None:
+        dmod.SH_STATS.clear()
     try:
         r = m.run_one((task, int(seed), False))
     except Exception as exc:  # noqa: BLE001
         r = {"task": task, "seed": seed, "error": repr(exc), "points": 0.0, "success": False, "steps": 0}
+    dmod = sys.modules.get("vlm_local.classical.detector")
+    r["sh_stats"] = {k: round(v, 1) for k, v in getattr(dmod, "SH_STATS", {}).items()}
     r["profile"] = profile
     r["wall_s"] = round(time.time() - t0, 1)
     return r
