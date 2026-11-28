@@ -260,3 +260,27 @@ HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15
 |---|---|---|---|---|
 | S7C_SUB7B | 74.0 | 78.6 | - | - |
 | S8_SUB8 | 74.3 | 79.4 | +0.3 [+0.1, +0.5] | - |
+
+## SUB8 (6f606e7) vs SUB8+statehead (e7003d8) vs SUB9 (bdd9413), all on HF kestrel-loop@2b16b2e weights, suite v8s, judge timing, 198/201
+State head: loaded in 198/198 rows of both state-head arms (2,298 calls), never in SUB8. SUB9 == SUB8+statehead on every pair (onedge_abort never changed an episode here). b&n s2179 extra rep: 82.9 / 82.2 / 82.2, all succeed.
+Guard-fired pairs dropped: 0. Common reps (every arm has them): 201/201 (hl1 152, b&n 33, tray 16).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S8w | 87.6 | 84.9 | 83.4 | 108.0 | 191/201 | 0 | 10 | 0 | - | - | - | - | - |
+| S8SH | 89.4 | 87.6 | 81.8 | 108.0 | 196/201 | 0 | 5 | 0 | +1.8 [+0.1, +3.8] | +2.7 [+0.5, +5.2] | -1.6 [-6.4, +1.2] | - | - |
+| S9 | 89.4 | 87.6 | 81.8 | 108.0 | 196/201 | 0 | 5 | 0 | +1.8 [+0.1, +3.8] | +2.7 [+0.5, +5.2] | -1.6 [-6.4, +1.2] | S8SH: +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- S8w: 86.7 (n=150) / 85.8 (n=51)
+- S8SH: 88.4 (n=150) / 87.9 (n=51)
+- S9: 88.4 (n=150) / 87.9 (n=51)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| S8w | 83.9 | 86.8 | - | - |
+| S8SH | 86.6 | 88.7 | +2.8 [+0.5, +5.3] | - |
+| S9 | 86.6 | 88.7 | +2.8 [+0.5, +5.3] | S8SH: +0.0 [+0.0, +0.0] |
