@@ -117,6 +117,19 @@ def test_rename_maps_seatcheck_parts():
     assert out.extra["seat_filled"]["hex_m30"]["part"] == "nut_a" and out.goals[0].part == "nut_a"
 
 
+def test_missing_weights_fall_back_to_no_verdict(tmp_path, monkeypatch):
+    """No perception/seatcheck.pt in the weights dir: the loader returns None (no verdict ever, the flag-off path)."""
+    import rc.perception.fastener_source as FS
+    monkeypatch.setattr(FS, "_SC", None)
+    monkeypatch.delenv("RC_SEATCHECK_PATH", raising=False)
+    monkeypatch.setenv("RC_WEIGHTS_DIR", str(tmp_path))
+    assert FS._seatchecker() is None
+    (tmp_path / "perception").mkdir()
+    (tmp_path / "perception" / "seatcheck.pt").write_bytes(b"not a checkpoint")     # corrupt file: also None
+    monkeypatch.setattr(FS, "_SC", None)
+    assert FS._seatchecker() is None
+
+
 @pytest.mark.skipif(not os.environ.get("RC_SEATCHECK_SIM_TEST"), reason="engine rollout (~20 s): set RC_SEATCHECK_SIM_TEST=1")
 def test_capture_on_a_real_rollout():
     from rc.oracle.fastener_sim import run_episode
