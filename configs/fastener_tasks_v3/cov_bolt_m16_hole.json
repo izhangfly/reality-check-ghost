@@ -1,0 +1,79 @@
+{
+ "task_id": "cov_bolt_m16_hole",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Stand-in: the M16X50 bolt head-up in its hole; a M24X70 bolt is a decoy (no hole).",
+ "instructions": [
+  "Insert the smaller bolt into the hole that matches its size.",
+  "Put the smaller bolt head-up in its matching hole.",
+  "Seat the smaller of the two bolts in its hole."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.15
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30,
+    "pose": {
+     "lying": 5,
+     "leaning": 3,
+     "standing": 2
+    }
+   }
+  },
+  {
+   "id": "other_bolt",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.34
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m16"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "other_bolt",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  }
+ ],
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m16"
+  },
+  {
+   "part": "washer_m20"
+  }
+ ],
+ "spawn_swap": true,
+ "notes": "Stand-in hidden task (not organiser content), ported to the real-cell engine (grey PLA, fixture at -90 deg) by tools/port_pack_v3.py from the public parts package and engine schema."
+}

@@ -1,0 +1,60 @@
+{
+ "task_id": "cov2_through_washer_m24",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Stand-in: the washer over the M24 hole, then the M24 bolt through it.",
+ "instructions": [
+  "Lay the washer over the M24 hole, then insert the M24 bolt through it.",
+  "Put the washer on the M24 hole and then seat the bolt in that hole through the washer."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.15
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  },
+  {
+   "id": "bolt",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.88,
+     -0.27
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30,
+    "pose": {
+     "lying": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "bore_m24"
+  },
+  {
+   "part": "bolt",
+   "seat": "bore_m24",
+   "on": "washer"
+  }
+ ],
+ "ordered": true,
+ "notes": "Stand-in hidden task (not organiser content), ported to the real-cell engine (grey PLA, fixture at -90 deg) by tools/port_pack_v3.py from the public parts package and engine schema."
+}

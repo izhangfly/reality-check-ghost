@@ -72,6 +72,18 @@ WRIST_BIAS_M = {"nut": (0.0039, 0.0024), "washer": (0.0038, 0.0)}
 # tip_over_angle + U(3, 8) deg from vertical. With the fixture known, only the position along the face is free.
 TIP_OVER_DEG = {"bolt_m16x50": 26.66, "bolt_m24x70": 28.21, "bolt_m30x100": 25.99}
 LEAN_EXTRA_DEG, LEAN_GAP, BLOCK_Y0 = 5.5, 0.0005, -0.115
+BLOCK_Y = (-0.115, 0.115)
+
+
+def lean_face(nominal_yaw: float) -> tuple[np.ndarray, float, tuple[float, float]]:
+    """The block face a bolt can lean on: the one facing world -y at the cell's nominal fixture yaw (the engine's
+    LEAN_FACE). Returns its outward normal in fixture-local xy, its distance from the origin along that normal and
+    its extent along the face. Pack cell (yaw 0): the -y face at y = -0.115. Real cell (-90 deg): the +x face."""
+    k = round((-math.pi / 2 - nominal_yaw) / (math.pi / 2)) % 4
+    out = np.array([(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)][k])
+    depth = (BLOCK_X[1], BLOCK_Y[1], -BLOCK_X[0], -BLOCK_Y[0])[k]
+    span = BLOCK_Y if k % 2 == 0 else BLOCK_X
+    return out, depth, span
 LYING_BOLT_ALONG_BIAS = 0.045
 # Size re-measurement in the wrist look. Lying-bolt length (M30 measured 118.0 vs 118.7 mm) and, since 28 Nov
 # afternoon, flat-nut across-flats from the outline with the calibration below. Uncalibrated (reading compared with
@@ -356,17 +368,24 @@ class Estimator:
         return FS.PartState(name, kit, pos, R, cls, float(raw.get("confidence", 0.5)), step,
                             str(raw.get("material") or ""))
 
+    def _lean_face(self):
+        return lean_face(float(getattr(getattr(self.V, "_cell", None), "FIXTURE_NOMINAL_YAW", 0.0)))
+
     def _lean_pose(self, kit, u: float, fixture) -> tuple[np.ndarray, np.ndarray]:
-        """(origin, R) of a bolt leaning against the block's -y face at fixture-local x `u` (the engine's lean_pose)."""
+        """(origin, R) of a bolt leaning against the block's lean face at coordinate `u` along it (the engine's
+        lean_pose; the -y face in the pack cell, the +x face in the real cell)."""
         yaw = fixture.yaw
-        n = np.array([-math.sin(yaw), math.cos(yaw), 0.0])                 # horizontal, into the face
+        out, depth, _span = self._lean_face()
+        c0, s0 = math.cos(yaw), math.sin(yaw)
+        n = -np.array([c0 * out[0] - s0 * out[1], s0 * out[0] + c0 * out[1], 0.0])   # horizontal, into the face
         up = np.array([0.0, 0.0, 1.0])
         th = math.radians(TIP_OVER_DEG.get(kit.kit_id, 26.5) + LEAN_EXTRA_DEG)
         c, s = math.cos(th), math.sin(th)
         x = -c * up - s * n                                                # body +x (toward the head): down, away
         z = (n + s * x) / c
         full = kit.length + kit.head_height
-        fw = fixture.to_world(u, BLOCK_Y0)
+        along = np.abs(out[::-1])
+        fw = fixture.to_world(*(depth * out + u * along))
         face = np.array([fw[0], fw[1], self.state.table_z if self.state is not None else 0.0])
         out = s * full - c * 0.5 * (kit.across_flats - kit.diameter) + LEAN_GAP
         edge = face - out * n + LEAN_GAP * up
@@ -378,10 +397,12 @@ class Estimator:
             return p
         c, s = math.cos(fixture.yaw), math.sin(fixture.yaw)
         dx, dy = p.pos[0] - fixture.x, p.pos[1] - fixture.y
-        lx, ly = c * dx + s * dy, -s * dx + c * dy                         # fixture-local
-        if not (BLOCK_X[0] - 0.02 <= lx <= BLOCK_X[1] + 0.02 and BLOCK_Y0 - 0.10 <= ly <= BLOCK_Y0 + 0.01):
+        loc = np.array([c * dx + s * dy, -s * dx + c * dy])               # fixture-local
+        out, depth, span = self._lean_face()
+        a, d = float(loc @ np.abs(out[::-1])), float(loc @ out) - depth    # along the face; outward distance
+        if not (span[0] - 0.02 <= a <= span[1] + 0.02 and -0.01 <= d <= 0.10):
             return p
-        u = float(np.clip(lx, BLOCK_X[0], BLOCK_X[1]))
+        u = float(np.clip(a, span[0], span[1]))
         pos, R = self._lean_pose(p.kit, u, fixture)
         return replace(p, pos=pos, R=R, pose_class=self.FS.TILTED)
 
