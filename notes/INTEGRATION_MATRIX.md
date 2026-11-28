@@ -78,3 +78,76 @@ Note: in this harness b&n does NOT drop with #36 (+5.7 [-1.4, +13.1] with det_v2
   - Compiles; tests/test_teacher_submission.py passes (4 passed, 3 skipped).
   - **The owners should redo this resolution on the real sub5-build.**
 - **#45 @2d01b76 vs sub4-final: planner conflict**. #45's `_ASIDE`/`_SEATREF` regex block is missing in HEAD, but #45's auto-merged code uses it, so I took #45's block. tools/test_planner_paraphrase.py: 61/61.
+
+
+## Sub5 selection results, PARTIAL at 18:42 UTC (suite v3s: fresh seeds; judged-image pins #102 for runs4/runs5; CPU with 5x guards)
+
+### Headline: SUB4-FINAL (938d9cb) vs SUB5-BUILD (1168f24), with A + #101 alone (F_A101), same container
+Common reps (every arm has them): 152/200 (hl1 123, b&n 13, tray 16).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| A_S4F | 72.3 | 67.1 | 68.0 | 107.9 | 120/152 | 0 | 32 | 0 | - | - | - | - | - |
+| SUB5B | 70.2 | 63.3 | 73.6 | 107.9 | 115/152 | 0 | 37 | 0 | -2.1 [-4.4, +0.1] | -3.8 [-6.5, -1.4] | +5.7 [-0.5, +16.7] | - | - |
+| F_A101 | 72.4 | 67.2 | 68.0 | 107.9 | 120/152 | 0 | 32 | 0 | +0.1 [+0.0, +0.2] | +0.1 [+0.0, +0.3] | +0.0 [+0.0, +0.0] | - | - |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- A_S4F: 75.5 (n=110) / 61.0 (n=42)
+- SUB5B: 73.6 (n=110) / 56.6 (n=42)
+- F_A101: 75.6 (n=110) / 61.0 (n=42)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| A_S4F | 63.3 | 69.5 | - | - |
+| SUB5B | 60.0 | 67.7 | -3.3 [-5.9, -1.2] | - |
+| F_A101 | 63.4 | 69.5 | +0.1 [+0.0, +0.2] | - |
+
+### SUB5-BUILD vs SUB5-BUILD + #105 (RC_ONEDGE_FIX=1), same container
+Common reps (every arm has them): 188/200 (hl1 147, b&n 25, tray 16).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| SUB5B | 62.9 | 54.2 | 69.9 | 107.9 | 127/188 | 0 | 61 | 0 | - | - | - | - | - |
+| SUB5_105 | 63.9 | 55.5 | 69.9 | 107.9 | 130/188 | 0 | 58 | 0 | +1.0 [+0.1, +2.1] | +1.3 [+0.2, +2.7] | +0.1 [-0.2, +0.3] | - | - |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- SUB5B: 63.5 (n=143) / 52.6 (n=45)
+- SUB5_105: 64.8 (n=143) / 52.6 (n=45)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| SUB5B | 49.4 | 59.3 | - | - |
+| SUB5_105 | 51.3 | 60.7 | +1.8 [+0.1, +4.0] | - |
+
+### Legacy-pin batch (stopped early, superseded): A vs B probes vs C eval-g2 (hand merge) vs D +#45
+Common reps (every arm has them): 53/200 (hl1 43, b&n 2, tray 8).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| A_S4F | 80.5 | 75.7 | 80.2 | 109.8 | 47/53 | 0 | 6 | 0 | - | - | - | - | - |
+| B_probe | 81.1 | 76.7 | 78.7 | 109.8 | 47/53 | 0 | 6 | 0 | +0.5 [-0.4, +1.5] | +1.0 [-0.3, +2.2] | -1.5 [-2.3, -0.7] | - | - |
+| C_g2 | 77.2 | 71.3 | 79.8 | 109.8 | 44/53 | 0 | 9 | 0 | -3.3 [-7.5, +0.4] | -4.4 [-9.9, +0.5] | -0.4 [-1.2, +0.4] | B_probe: -3.9 [-7.9, -0.4] | +1.1 [+1.1, +1.1] |
+| D_45 | 77.2 | 71.3 | 79.8 | 109.8 | 44/53 | 0 | 9 | 0 | -3.3 [-7.5, +0.4] | -4.4 [-9.9, +0.5] | -0.4 [-1.2, +0.4] | C_g2: +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- A_S4F: 84.4 (n=36) / 74.0 (n=17)
+- B_probe: 85.0 (n=36) / 74.9 (n=17)
+- C_g2: 79.1 (n=36) / 74.1 (n=17)
+- D_45: 79.1 (n=36) / 74.1 (n=17)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| A_S4F | 73.7 | 79.0 | - | - |
+| B_probe | 73.6 | 78.8 | -0.1 [-1.4, +1.1] | - |
+| C_g2 | 68.7 | 75.3 | -5.0 [-9.7, -0.8] | B_probe: -4.8 [-9.4, -1.0] |
+| D_45 | 68.7 | 75.3 | -5.0 [-9.7, -0.8] | C_g2: +0.0 [+0.0, +0.0] |
+

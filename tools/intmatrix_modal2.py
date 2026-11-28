@@ -31,13 +31,22 @@ IGNORE = [".git", "**/__pycache__", "**/*.pyc", ".venv", "results", "**/.DS_Stor
           "**/.cache", "notes", "submission", "portal", "configs/planner_stress", "configs/fastener_corpus_v1.json"]
 
 _by = {a["name"]: a for a in ARMS_CFG["arms"]}
+# IM_PINS=judged (default): policy-side versions of the judged image (rc-policy v13 lock, as PR #102); legacy = the
+# earlier torch 2.15.0 / numpy 2.5.5 / opencv-python-headless 5.1.0.95 image
+_PINS = {"judged": dict(torch="2.14.1", torchvision="0.29.1", numpy="2.2.6",
+                        cv="opencv-contrib-python-headless==4.13.0.92"),
+         "legacy": dict(torch="2.15.0", torchvision="0.29.2", numpy="2.5.5", cv="opencv-python-headless==5.1.0.95")}
+_pin = _PINS[os.environ.get("IM_PINS", "judged")]
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("libgl1", "libegl1", "libosmesa6", "libglib2.0-0", "libgomp1")
-    .pip_install("torch==2.15.0", "torchvision==0.29.2",
+    .pip_install(f"torch=={_pin['torch']}", f"torchvision=={_pin['torchvision']}",
                  index_url="https://download.pytorch.org/whl/cpu" if GPU is None else None)
-    .pip_install("mujoco==4.0.1", "numpy==2.5.5", "opencv-python-headless==5.1.0.95", "pillow==13.0.0",
+    .pip_install("mujoco==4.0.1", f"numpy=={_pin['numpy']}", _pin["cv"], "pillow==13.0.0",
                  "scipy==1.18.1", "pyyaml==6.0.4", "ultralytics==8.4.216")
+    .run_commands("pip uninstall -y opencv-python opencv-python-headless opencv-contrib-python "
+                  "opencv-contrib-python-headless", f"pip install --no-deps {_pin['cv']}",
+                  "python -c \"import cv2, numpy, torch; print('pins', cv2.__version__, numpy.__version__, torch.__version__)\"")
     .env({"RC_ENGINE": "/engine", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
           "MUJOCO_GL": "egl" if GPU else "osmesa", "PYOPENGL_PLATFORM": "egl" if GPU else "osmesa",
           "YOLO_OFFLINE": "1", "RC_TEACHER_LEAN_S": str(35 * ACT_SCALE), "RC_TEACHER_HOLD_S": str(50 * ACT_SCALE)})
@@ -53,7 +62,7 @@ image = image.add_local_dir(str(ROOT), "/harness", ignore=IGNORE)
 app = modal.App(os.environ.get("IM_APP", "alex-intmatrix2"), image=image)
 
 
-def _worker(arm: str, weights: str, cfg: str, job: list, q) -> None:
+def _worker(arm: str, weights: str, cfg: str, job: list, q, env: dict | None = None) -> None:
     """One process: the harness cell + this arm's package, one episode, the row on q."""
     import traceback
     t0 = time.time()
@@ -61,6 +70,7 @@ def _worker(arm: str, weights: str, cfg: str, job: list, q) -> None:
     base = {"task": task, "seed": seed, "profile": profile, "arm": arm, "weights": weights, "cfg": cfg,
             "host": os.uname().nodename}
     try:
+        os.environ.update(env or {})        # per-arm policy env flags (e.g. RC_ONEDGE_FIX=1)
         os.environ["RC_WEIGHTS_DIR"] = f"/weights/{weights}"
         os.chdir("/harness")
         for p in ("/harness", "/harness/tools"):
@@ -103,7 +113,7 @@ def multi(arms: list, job: list) -> list:
     from multiprocessing import get_context
     ctx = get_context("spawn")
     q = ctx.Queue()
-    procs = [ctx.Process(target=_worker, args=(a, w, c, job, q)) for a, w, c in arms]
+    procs = [ctx.Process(target=_worker, args=(x[0], x[1], x[2], job, q, x[3] if len(x) > 3 else None)) for x in arms]
     for p in procs:
         p.start()
     rows = []
@@ -115,7 +125,8 @@ def multi(arms: list, job: list) -> list:
     for p in procs:
         p.join(timeout=30)
     got = {r["arm"] for r in rows}
-    for a, w, c in arms:
+    for x in arms:
+        a = x[0]
         if a not in got:
             rows.append({"task": job[0], "seed": int(job[1]), "profile": job[2], "arm": a, "points": 0.0,
                          "success": False, "steps": 0, "error": "worker died", "end_reason": "exception"})
@@ -129,7 +140,7 @@ def multi(arms: list, job: list) -> list:
 def main(limit: int = 0):
     suite = json.loads((ROOT / "configs" / os.environ.get("IM_SUITE", "integration_suite_v2.json")).read_text())
     jobs = suite["jobs"][:limit] if limit else suite["jobs"]
-    out = IM / "runs2"
+    out = IM / os.environ.get("IM_RUNS", "runs2")
     out.mkdir(parents=True, exist_ok=True)
     have = {}
     for a in ARMS:
@@ -146,7 +157,7 @@ def main(limit: int = 0):
     if shard:                         # "k/n": this launch takes every n-th job (several accounts in parallel)
         k, nsh = (int(x) for x in shard.split("/"))
         todo = todo[k::nsh]
-    arms = [(a, _by[a]["weights"], _by[a].get("cfg", "")) for a in ARMS]
+    arms = [(a, _by[a]["weights"], _by[a].get("cfg", ""), _by[a].get("env", {})) for a in ARMS]
     suffix = f".{shard.replace('/', 'of')}" if shard else ""
     print(f"[im2] {len(jobs)} jobs, {len(todo)} to run x {len(arms)} arms: {ARMS}", flush=True)
     fh = {a: (out / f"{a}.jsonl{suffix}").open("a") for a in ARMS}

@@ -355,7 +355,7 @@ def notes(names: list[str], base: str, extra: str = "") -> Path:
 
 def _rows2(name: str) -> dict:
     out = {}
-    for p in sorted((IM / "runs2").glob(f"{name}.jsonl*")):
+    for p in sorted((IM / os.environ.get("IM_RUNS", "runs2")).glob(f"{name}.jsonl*")):
         for line in p.read_text().splitlines():
             r = json.loads(line)
             out[(r["task"], int(r["seed"]))] = r
@@ -394,6 +394,51 @@ def _paired_total(da: dict, db: dict, keys_by: dict, n_boot: int = 4000) -> dict
     return ci
 
 
+HLS_MASS = {"T1": 0.10, "S1": 0.25, "W1": 0.10, "M2": 0.28, "O2": 0.12, "K2": 0.15}   # PR #89 cell masses
+
+
+def hl1_cells() -> dict:
+    """hl1 task -> PR #89 cell from its factor vector (no phrasing exclusions: hl1 uses material words in 142/156)."""
+    raw = subprocess.run(GIT + ["show", "6542750:configs/fastener_tasks_hl1/meta/index.json"], capture_output=True,
+                         check=True).stdout
+    out = {}
+    for tid, v in json.loads(raw)["tasks"].items():
+        f = v["factors"]
+        forms, n = set(f["forms"]), f["n_goals"]
+        washer = bool(forms & {"washer_hole", "washer_on_bolt", "bolt_through"})
+        if n == 1:
+            out[tid] = "W1" if washer else "T1" if forms <= {"tray", "tray_standing"} else "S1"
+        elif n == 2:
+            out[tid] = "K2" if washer else "O2" if f.get("ordered") else "M2"
+    return out
+
+
+def _hls(d: dict, keys: list, cells: dict) -> float:
+    by: dict = {}
+    for k in keys:
+        if k in d and k[0] in cells:
+            by.setdefault(cells[k[0]], []).append(float(d[k].get("points") or 0))
+    tot = sum(HLS_MASS[c] for c in by)
+    return sum(HLS_MASS[c] * sum(v) / len(v) for c, v in by.items()) / tot if tot else float("nan")
+
+
+def _paired_hls(da, db, keys, cells, n_boot=4000):
+    ks = [k for k in keys if k in da and k in db and k[0] in cells]
+    est = _hls(da, ks, cells) - _hls(db, ks, cells)
+    rng = random.Random(1)
+    bs = []
+    for _ in range(n_boot):
+        s = [rng.choice(ks) for _ in ks]
+        # duplicate keys -> weight by multiplicity through a list-based mean
+        by: dict = {}
+        for k in s:
+            by.setdefault(cells[k[0]], []).append(float(da[k].get("points") or 0) - float(db[k].get("points") or 0))
+        tot = sum(HLS_MASS[c] for c in by)
+        bs.append(sum(HLS_MASS[c] * sum(v) / len(v) for c, v in by.items()) / tot)
+    bs.sort()
+    return est, bs[int(0.05 * n_boot)], bs[int(0.95 * n_boot) - 1]
+
+
 def report2(names: list[str], base: str) -> str:
     suite = json.loads((ROOT / "configs" / os.environ.get("IM_SUITE", "integration_suite_v2.json")).read_text())
     keys = [(j[0], int(j[1])) for j in suite["jobs"]]
@@ -409,7 +454,7 @@ def report2(names: list[str], base: str) -> str:
     L = [f"Common reps (every arm has them): {len(common)}/{len(keys)} "
          f"(hl1 {len(kb['hl1'])}, b&n {len(kb['bn'])}, tray {len(kb['tray'])}).", "",
          "| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | "
-         "d total vs SUB3 [90% CI] | d hl1 vs SUB3 | d b&n vs SUB3 | d total vs parent [90% CI] | d b&n vs parent |",
+         "d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |",
          "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for n in names:
         d = {k: data[n][k] for k in common}
@@ -440,6 +485,21 @@ def report2(names: list[str], base: str) -> str:
         pv = [float(d[k].get("points") or 0) for k in d if prof[k] == "public"]
         ev = [float(d[k].get("points") or 0) for k in d if prof[k] == "eval"]
         L.append(f"- {n}: {sum(pv) / max(len(pv), 1):.1f} (n={len(pv)}) / {sum(ev) / max(len(ev), 1):.1f} (n={len(ev)})")
+    cells = hl1_cells()
+    L += ["", "HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing "
+          "exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:", "",
+          "| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |", "|---|---|---|---|---|"]
+    for n in names:
+        d = {k: data[n][k] for k in common}
+        if not d:
+            continue
+        h = _hls(d, kb["hl1"], cells)
+        m = _total(d, kb)
+        tot = (m["tray"] + m["bn"] + 6 * h) / 8
+        vb = _paired_hls(d, data[base], kb["hl1"], cells) if n != base else None
+        par = (cfg.get(n) or {}).get("parent")
+        vp = _paired_hls(d, data[par], kb["hl1"], cells) if par and par in data and par != base else None
+        L.append(f"| {n} | {h:.1f} | {tot:.1f} | {f(vb) if vb else '-'} | {(par + ': ' + f(vp)) if vp else '-'} |")
     return "\n".join(L)
 
 

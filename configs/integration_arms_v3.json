@@ -43,6 +43,62 @@
    "cfg": "bore_probe=true,pocket_probe=true,washer_recentre_tol=0.003,tray_spread=true,vertical_reapproach=true",
    "parent": "C_g2",
    "note": "C + #45 planner @2d01b76"
+  },
+  {
+   "name": "F_A101",
+   "base": "938d9cb",
+   "merge": [
+    "e6e385a"
+   ],
+   "weights": "v3",
+   "cfg": "endgame_release=true,step_budget=1200,endgame_steps=170",
+   "parent": "A_S4F",
+   "note": "A + #101 endgame_release (on, step_budget 1200, endgame_steps 170)"
+  },
+  {
+   "name": "F_D101",
+   "base": "938d9cb",
+   "merge": [
+    "64e79c6",
+    "2d01b76",
+    "e6e385a"
+   ],
+   "weights": "v3",
+   "cfg": "bore_probe=true,pocket_probe=true,washer_recentre_tol=0.003,tray_spread=true,vertical_reapproach=true,endgame_release=true,step_budget=1200,endgame_steps=170",
+   "parent": "D_45",
+   "note": "D + #101 endgame_release"
+  },
+  {
+   "name": "SUB5B",
+   "base": "1168f24",
+   "merge": [],
+   "weights": "v3",
+   "parent": "A_S4F",
+   "note": "SUB5-BUILD 1168f24: sub4-final + #45@2d01b76 + G1 r2 (teacher-generalise-2 @b864ff1 incl #71) + #101 endgame_release ON + bore/pocket probes ON + vertical_reapproach ON; det_real_v3"
+  },
+  {
+   "name": "SUB5_105",
+   "base": "1168f24",
+   "merge": [
+    "origin/74-onedge-nut-perception"
+   ],
+   "weights": "v3",
+   "env": {
+    "RC_ONEDGE_FIX": "1"
+   },
+   "parent": "SUB5B",
+   "note": "SUB5-BUILD + PR #105 on-edge nut perception (55ce376), RC_ONEDGE_FIX=1"
+  },
+  {
+   "name": "SUB5_77c",
+   "base": "1168f24",
+   "merge": [
+    "origin/77c-soft-hold"
+   ],
+   "weights": "v3",
+   "cfg": "soft_hold_check=true,descend_z_comp=0.002",
+   "parent": "SUB5B",
+   "note": "SUB5-BUILD + 77c-soft-hold (soft_hold_check, descend_z_comp=0.002)"
   }
  ]
 }
