@@ -227,9 +227,9 @@ class TeacherConfig:
     bore_probe: bool = True     # (sub4 candidate) camera sources: centre a bolt in its bore by touch before letting go
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
-    goal_step_cap: int = 0      # (flag, default off; steps, e.g. 450) a goal whose first two attempts took longer than
+    goal_step_cap: int = 450      # (flag, default off; steps, e.g. 450) a goal whose first two attempts took longer than
                                 # this returns once, so the other goals are tried before its later attempts
-    lean_topdown: bool = False  # (flag, default off) a leaning bolt whose side-grasp pose the arm cannot reach is gripped
+    lean_topdown: bool = True   # (flag, default off) a leaning bolt whose side-grasp pose the arm cannot reach is gripped
                                 # from straight above instead (then laid down / carried as any side-held bolt)
     probe_gate: float = 0.005    # (flag, default off; m, e.g. 0.005) camera sources: a bolt whose bore probe finds no wall,
                                 # or a bore centre further than this from the camera's, is not in its bore (64+16 b&n
