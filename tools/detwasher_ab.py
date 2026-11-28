@@ -135,7 +135,7 @@ def _episode(task: str, seed: int, profile: str, pack: str) -> dict:
             from rc_engine.tasks import variation
             variation.load_eval_profile(pack)
         _READY["pack"] = pack
-    m._W["profile"] = None
+    m._W["profile"] = profile                 # sub10 run_one re-applies _W["profile"] to the task at reset
     m._W["cell"]._get(task).profile = profile
     _READY["cell"] = m._W["cell"]
     _READY["plog"] = []
