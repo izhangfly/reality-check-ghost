@@ -270,7 +270,7 @@ class TeacherConfig:
                                 # the three #137 stops read 0.81-1.14 one step before, free motion at 0.5 m/s 0.46-0.51
     servo_floor: float = 0.0    # m/s: the servo-model guard never slows a step under this commanded flange speed
     small_grasp_min_gap: float = 0.003  # washers and nuts under 20 mm across: any reading above this is a hold
-    soft_close_depth: float = 0.008  # thin washers: close to a gap this far under the OD (a full squeeze flips
+    soft_close_depth: float = 0.002  # thin washers: close to a gap this far under the OD (a full squeeze flips
                                      # it onto its edge between the pads); 0 = close fully
     soft_close_nut: float = 0.006     # nuts under 20 mm across (M12): the same partial close; a full close
                                       # squeezes the M12 nut out of the pads (sim: gap reads 0, 0/6 grasps)
