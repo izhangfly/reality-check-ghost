@@ -22,7 +22,6 @@ ENGINE = Path(os.environ.get("RC_ENGINE", "/Volumes/YES/rc/org/reality-check-con
 IGNORE = [".git", ".board", ".secrets", "**/__pycache__", "**/*.pyc", ".venv", "results", "_plan", "**/.DS_Store",
           "**/*.mp4", "docs", "portal"]
 MAX_DELTA = 0.05
-TCP_STEP = 0.40 * 0.05     # speed governor: at most 0.40 m/s at the tool per 50 ms step (engine stop at 0.6)
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
@@ -53,7 +52,7 @@ def episode(job: dict) -> dict:
     sys.path[:0] = ["/repo", "/repo/tools", "/repo/submission/teacher"]
     import numpy as np
     import torch
-    from ghost.arm import NumpyArm
+    from ghost.fastener_safety import govern
     from PIL import Image
 
     torch.set_num_threads(8)
@@ -73,14 +72,14 @@ def episode(job: dict) -> dict:
                                              preprocessor_overrides={"device_processor": {"device": "cpu"}})
         keys = [k for k in policy.config.input_features if k.startswith("observation.images.")]
         hw = tuple(policy.config.input_features[keys[0]].shape[1:])
-        _CTX = (TabletopCell(render=True), policy, pre, post, keys, hw, str(path), NumpyArm())
-    cell, policy, pre, post, keys, (h, w), path, arm = _CTX
+        _CTX = (TabletopCell(render=True), policy, pre, post, keys, hw, str(path))
+    cell, policy, pre, post, keys, (h, w), path = _CTX
 
     t0 = time.time()
     obs = cell.reset(job["task"], job["seed"])
     policy.reset()
     cmd = np.asarray(obs.proprio.joint_pos, float).copy()
-    res, steps, infer_s, governed = None, 0, 0.0, 0
+    res, steps, infer_s, governed, prev = None, 0, 0.0, 0, np.zeros(6)
     for _ in range(cell.episode_length):
         batch = {k: torch.from_numpy(np.asarray(Image.fromarray(obs.images[k.rsplit(".", 1)[1]]).resize((w, h), Image.BILINEAR),
                                                 np.float32).transpose(2, 0, 1) / 255.0) for k in keys}
@@ -92,10 +91,9 @@ def episode(job: dict) -> dict:
         infer_s += time.time() - ti
         a = torch.as_tensor(a).float().reshape(-1).numpy()
         delta = np.clip(a[:6] - cmd, -MAX_DELTA, MAX_DELTA)
-        move = float(np.linalg.norm(arm.fk(cmd + delta)[0] - arm.fk(cmd)[0]))
-        if move > TCP_STEP:
-            delta = delta * (TCP_STEP / move)
-            governed += 1
+        safe = govern(cmd, delta, q_live=np.asarray(obs.proprio.joint_pos, float), dq_prev=prev)
+        governed += int(np.abs(safe - delta).max() > 1e-6)
+        delta = prev = safe
         grip = float(np.clip(a[6], 0.0, 1.0))
         res = cell.step(JointDelta([float(v) for v in delta], grip))
         cmd = cell.joint_command() if hasattr(cell, "joint_command") else cmd + delta
