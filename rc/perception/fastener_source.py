@@ -104,6 +104,9 @@ USE_KITNET = os.environ.get("RC_KITNET", "0").strip().lower() in ("1", "true", "
 KITNET_P = 0.9
 
 
+NO_OPINION = "no-opinion"   # KitNet is loaded but abstains (nothing centred, crop off the image, seated part)
+
+
 def _kitnet():
     """The kitnet module (vendored: ghost/perception/kitnet.py; dev: rc/perception/kitnet.py), or None."""
     try:
@@ -140,6 +143,9 @@ class Estimator:
         self._geo_best: str | None = None       # kit the last outline measurement clearly favoured (or None)
         self._kn_votes: dict[str, str | None] = {}   # part -> kit KitNet gave with p > KITNET_P on the last look
         self.kit_revised: dict[str, str] = {}   # part -> size confirmed by KitNet re-looks (published in state.extra)
+        self._kn_touched: set[str] = set()      # parts the hand has grasped (their track may since have jumped)
+        self._kn_confirmed: set[str] = set()    # parts KitNet confirmed at their current size (p > KITNET_P)
+        self._kn_xy0: dict[str, np.ndarray] = {}   # where KitNet first looked at each part
         self.goal_epoch = 0                     # bumped whenever goals are re-bound between parts
         self.followup: tuple[str, int] | None = None
         self.followup_steps = 8
@@ -151,6 +157,7 @@ class Estimator:
         self.pending.append((event, part, step))
         if event == "grasped":
             self.held = part
+            self._kn_touched.add(part)           # KitNet: never resize a part once the hand has had it
         elif event == "released" or (event == "hover" and part == self.held):
             self.held = None                     # re-approaching a part means the last grasp didn't hold it
 
@@ -159,6 +166,7 @@ class Estimator:
         if new_episode:
             self._size_votes = {}
             self._kn_votes, self.kit_revised, self.goal_epoch = {}, {}, 0
+            self._kn_touched, self._kn_xy0, self._kn_confirmed = set(), {}, set()
             self._full(obs, step, first=True)
         elif self.pending:
             ev, part, _ = self.pending.pop(0)
@@ -583,33 +591,42 @@ class Estimator:
 
     def _kitnet_kit(self, img, cam, cur, pos, step: int) -> str | None:
         """KitNet's verdict on a re-looked part: the kit to use (the current one = keep / veto an outline resize),
-        or None when KitNet has no opinion (no weights, crop off the image, nothing centred in the crop)."""
+        NO_OPINION when it cannot see the part (crop off the image, nothing centred, seated), None without weights."""
         KN = _kitnet()
         net = KN.load() if KN is not None else None
         if net is None:
-            return None
+            return None                      # no weights: the outline measurement decides, as without the flag
         z0 = self.state.table_z
         if cur.pos[2] - z0 > 0.03 and any(s.kind != "tray" and float(np.linalg.norm(np.asarray(s.xy, float) - pos[:2])) < 0.03
                                           for s in (self.state.seats or {}).values()):
-            return None                      # seated (a verify look): the table-top model does not apply
+            return NO_OPINION                # seated (a verify look): the table-top model does not apply
         zpl = z0
         try:
             crop, sc, ok = KN.rectify(img, cam.project, np.asarray(cam.pos, float),
                                       np.array([pos[0], pos[1], cur.pos[2]]), zpl)
             if ok < 0.45:
-                return None
+                return NO_OPINION
             pr = net.kit_probs(crop, sc)
         except Exception as exc:  # noqa: BLE001
             self.log.append({"step": step, "kind": "kitnet_error", "part": cur.name, "error": repr(exc)})
-            return None
+            return NO_OPINION
         k, p = KN.best_of_shape(pr, cur.shape)
         name, prev = cur.name, self._kn_votes.get(cur.name)
         self.log.append({"step": step, "kind": "kitnet", "part": name, "cur": cur.kit_id, "top": k, "p": round(p, 3),
                          "p_cur": round(pr["kits"].get(cur.kit_id, 0.0), 3), "none": round(pr["none"], 3),
                          "geo": self._geo_best, "xy": [round(float(pos[0]), 4), round(float(pos[1]), 4)]})
         if pr["none"] > 0.5:
-            return None
+            return NO_OPINION
+        self._kn_xy0.setdefault(name, np.asarray(pos[:2], float).copy())
         if k == cur.kit_id:
+            self._kn_votes.pop(name, None)
+            if p > KITNET_P:
+                self._kn_confirmed.add(name)
+            return cur.kit_id
+        xy0 = self._kn_xy0.setdefault(name, np.asarray(pos[:2], float).copy())
+        if name in self._kn_touched or float(np.linalg.norm(np.asarray(pos[:2], float) - xy0)) > 0.03:
+            # the hand has had this part, or its track jumped since KitNet first saw it: what is under the camera may
+            # be another part (a stale track re-matched to a neighbour). Veto any resize, never make one.
             self._kn_votes.pop(name, None)
             return cur.kit_id
         self._kn_votes[name] = k if p > KITNET_P else None
@@ -621,11 +638,11 @@ class Estimator:
 
     def _swap_partner(self, name: str, cur, new_kit: str) -> str | None:
         """The part that was read as `new_kit` when `name` (now measured as new_kit) was read as cur.kit_id: the only
-        other part of that shape labelled new_kit, not itself confirmed by KitNet, with no part left labelled with
-        cur's old size."""
+        other part of that shape labelled new_kit, never grasped and not itself confirmed by KitNet, with no other part
+        labelled with cur's old size."""
         others = {n: p for n, p in self.state.parts.items() if n != name and n != self.held}
         cands = [n for n, p in others.items() if p.shape == cur.shape and p.kit_id == new_kit
-                 and self.kit_revised.get(n) != new_kit]
+                 and self.kit_revised.get(n) != new_kit and n not in self._kn_touched and n not in self._kn_confirmed]
         if len(cands) != 1 or any(p.kit_id == cur.kit_id for p in others.values()):
             return None
         return cands[0]
@@ -765,7 +782,9 @@ class Estimator:
         swap = None
         if USE_KITNET:
             kn = self._kitnet_kit(img, cam, cur, pos, step)
-            if kn is not None:
+            if kn is NO_OPINION:
+                new_kit = cur.kit_id         # KitNet loaded but cannot see the part: no resize on the outline alone
+            elif kn is not None:
                 new_kit = kn
                 swap = self._swap_partner(name, cur, kn) if kn != cur.kit_id else None
         parts[name] = replace(cur, pos=pos, R=R, kit_id=new_kit, stamp=step, confidence=max(cur.confidence, float(d.conf)))
@@ -789,7 +808,8 @@ class Estimator:
             self.log.append({"step": step, "kind": "resized", "part": name, "from": cur.kit_id, "to": new_kit,
                              "goals": [(g.part, g.seat) for g in goals],
                              "xy": [round(float(pos[0]), 4), round(float(pos[1]), 4)]})
-            if USE_KITNET and [g.seat for g in goals] != [g.seat for g in self.state.goals]:
+            if USE_KITNET and self.kit_revised.get(name) == new_kit and \
+                    [g.seat for g in goals] != [g.seat for g in self.state.goals]:
                 self.goal_epoch += 1                       # the teacher re-reads its goals (seat follows the size)
         self.state = replace(self.state, parts=parts, goals=goals)
         if USE_KITNET:

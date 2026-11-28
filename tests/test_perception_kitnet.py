@@ -123,6 +123,7 @@ def _estimator(monkeypatch, parts, net):
     est.state = _S(parts)
     est.held, est.log = None, []
     est._geo_best, est._kn_votes, est.kit_revised, est._size_votes = None, {}, {}, {}
+    est._kn_touched, est._kn_xy0, est._kn_confirmed = set(), {}, set()
     monkeypatch.setattr(KN, "load", lambda: net)
     return est
 
@@ -144,13 +145,14 @@ def test_kitnet_needs_two_confident_looks_or_geometry(monkeypatch):
 
 
 def test_kitnet_vetoes_and_abstains(monkeypatch):
+    from rc.perception import fastener_source as FSRC
     img = np.zeros((360, 640, 3), np.uint8)
     est = _estimator(monkeypatch, {"p0": _P("p0", "nut_m24")}, _Net({"nut_m24": 0.97}))
     cur = est.state.parts["p0"]
     est._geo_best = "nut_m30"                                                 # outline says M30, KitNet says M24
     assert est._kitnet_kit(img, _Cam(), cur, cur.pos, 10) == "nut_m24"
     est_none = _estimator(monkeypatch, {"p0": _P("p0", "nut_m24")}, _Net({"nut_m24": 0.1}, none=0.9))
-    assert est_none._kitnet_kit(img, _Cam(), cur, cur.pos, 10) is None        # nothing centred: no opinion
+    assert est_none._kitnet_kit(img, _Cam(), cur, cur.pos, 10) == FSRC.NO_OPINION   # nothing centred: abstain
     est_off = _estimator(monkeypatch, {"p0": _P("p0", "nut_m24")}, None)
     assert est_off._kitnet_kit(img, _Cam(), cur, cur.pos, 10) is None         # no weights: old path
 
@@ -161,4 +163,29 @@ def test_swap_partner(monkeypatch):
     assert est._swap_partner("p0", parts["p0"], "nut_m30") == "p1"
     # another part still carries the old size: not a swap (two M24 + one M30 read correctly elsewhere)
     parts["p2"] = _P("p2", "nut_m24")
+    assert est._swap_partner("p0", parts["p0"], "nut_m30") is None
+
+
+def test_no_resize_after_grasp_or_track_jump(monkeypatch):
+    img = np.zeros((360, 640, 3), np.uint8)
+    parts = {"p0": _P("p0", "nut_m24")}
+    est = _estimator(monkeypatch, parts, _Net({"nut_m30": 0.95}))
+    cur = parts["p0"]
+    est._kn_touched.add("p0")                                                # the hand has had it
+    assert est._kitnet_kit(img, _Cam(), cur, cur.pos, 10) == "nut_m24"
+    assert est._kitnet_kit(img, _Cam(), cur, cur.pos, 18) == "nut_m24"
+    est2 = _estimator(monkeypatch, {"p0": _P("p0", "nut_m24")}, _Net({"nut_m30": 0.95}))
+    c2 = est2.state.parts["p0"]
+    est2._kn_xy0["p0"] = np.array([0.30, 0.20])                              # first seen 30+ cm away
+    assert est2._kitnet_kit(img, _Cam(), c2, c2.pos, 10) == "nut_m24"
+    assert est2._kitnet_kit(img, _Cam(), c2, c2.pos, 18) == "nut_m24"
+
+
+def test_swap_partner_skips_confirmed_and_touched(monkeypatch):
+    parts = {"p0": _P("p0", "nut_m24"), "p1": _P("p1", "nut_m30")}
+    est = _estimator(monkeypatch, parts, None)
+    est._kn_confirmed.add("p1")
+    assert est._swap_partner("p0", parts["p0"], "nut_m30") is None
+    est._kn_confirmed.clear()
+    est._kn_touched.add("p1")
     assert est._swap_partner("p0", parts["p0"], "nut_m30") is None
