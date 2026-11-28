@@ -55,7 +55,7 @@ def test_seat_retarget_and_fallback():
     parts = {"p0": _part("p0", "bolt_m24x70", 0.0), "p1": _part("p1", "washer_m33", 0.1)}
     gv = _gv(moved=("p0",), filled=("bore_m30",), empty=("bore_m24", "bore_m16"))
     out, kits, _ = GV.cross_check([FS.GoalState("p0", "bore_m24")], False, parts, {}, gv, FS)
-    assert [(g.part, g.seat) for g in out] == [("p0", "bore_m30")] and kits == {"p0": "bolt_m30x100"}
+    assert [(g.part, g.seat) for g in out] == [("p0", "bore_m30")] and not kits   # a bolt is never upsized
     # no goals from the planner: filled seat <- moved part of that shape, other moved parts -> tray
     gv = _gv(moved=("p0", "p1"), filled=("bore_m24",))
     out, kits, _ = GV.cross_check([], False, parts, {}, gv, FS)
@@ -83,3 +83,11 @@ def test_seat_size_resizes_nuts_and_too_big_bolts():
     goals = [FS.GoalState("p0", "hex_m36"), FS.GoalState("p1", "bore_m24")]
     out, kits, _ = GV.cross_check(goals, False, parts, {}, _gv(moved=("p0", "p1"), filled=("hex_m36", "bore_m24")), FS)
     assert kits == {"p0": "nut_m36", "p1": "bolt_m24x70"}
+
+
+def test_tray_swap_takes_the_planners_label():
+    # "Stand the M16 bolt in the tray": the plan took the unmoved bolt read as M16; the moving one was read as M24
+    parts = {"p3": _part("p3", "bolt_m16x50", 0.0), "p2": _part("p2", "bolt_m24x70", 0.1)}
+    out, kits, _ = GV.cross_check([FS.GoalState("p3", "tray", pose="standing")], False, parts, {},
+                                  _gv(moved=("p2",), still=("p3",)), FS)
+    assert [(g.part, g.seat, g.pose) for g in out] == [("p2", "tray", "standing")] and kits == {"p2": "bolt_m16x50"}
