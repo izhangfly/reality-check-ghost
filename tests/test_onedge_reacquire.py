@@ -8,7 +8,7 @@ from rc.oracle.fastener_teacher import Teacher, TeacherConfig
 
 def test_flag_default_off():
     c = TeacherConfig()
-    assert c.onedge_reacquire is False and c.onedge_reacq_far > 0
+    assert c.onedge_reacquire is True and c.onedge_reacq_far > 0   # on since the sub9.5 build
 
 
 def test_skip_only_for_the_lost_nut():

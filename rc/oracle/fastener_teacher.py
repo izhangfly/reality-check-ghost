@@ -96,7 +96,7 @@ class TeacherConfig:
     # seatcheck_v1 (camera sources, default off): the VERIFY look also asks perception for its learned seated /
     # near-miss / empty verdict on the wrist view (hint "verify_sc"; state.extra["seat_filled"][seat]). p_seated above
     # seatcheck_accept = placed, no re-attempt; below seatcheck_retry = not placed, whatever the estimate says
-    seatcheck: bool = False
+    seatcheck: bool = True  # sub11n: on (#172);
     seatcheck_accept: float = 0.9
     seatcheck_retry: float = 0.03   # PR #104 had 0.1: false rejects at p 0.06-0.09 on sub10
     # seatcheck_through=False: no verdict on a seat that a bolt-through-washer goal uses (the washer over the bore and
