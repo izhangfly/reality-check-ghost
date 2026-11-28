@@ -67,7 +67,7 @@ SEAT_SPEC = {
 }
 BLOCK_TOP_Z, BLOCK_X, HALF_FOOTPRINT = 0.115, (-0.026, 0.125), (0.125, 0.115)
 # (camera-right, camera-up) correction in metres added to wrist re-look positions, per shape (see _wrist_relook)
-# Recalibrated 28 Nov 15:50 for the 157.5 deg tool mount (engine 60b22ac, det_real_v3, 26 stand-ins x seeds 0-3):
+# Recalibrated 28 Nov 15:50 for the 157.5 deg tool mount (current engine, det_real_v3, 26 stand-ins x seeds 0-3):
 # the old values (nut 3.9/2.4, washer 3.8/0 mm) were fitted to the unrotated wrist view and added 5-6 mm.
 WRIST_BIAS_M = {"nut": (-0.0018, -0.0003), "washer": (-0.0009, -0.0042)}
 # A wrist re-look moves a part only when it disagrees with the current estimate by more than this: since the step-0
@@ -94,7 +94,7 @@ LYING_BOLT_ALONG_BIAS = -0.077   # was 0.045 on the unrotated wrist view; residu
 # Per kit (fraction of the full length), from the same 26-stand-in run: the re-look's along-axis residual differs a
 # lot by size (M16 -0.040, M24 -0.117, M30 -0.156 of the full length), so the pooled value mis-corrects both ends.
 LYING_BOLT_ALONG_BIAS_KIT = {"bolt_m16x50": 0.005, "bolt_m24x70": -0.072, "bolt_m30x100": -0.111}
-# Step-0 (tripod) along-axis bias of lying bolts, est - truth toward the head, metres (calib_60b22ac_norims.json,
+# Step-0 (tripod) along-axis bias of lying bolts, est - truth toward the head, metres (calib_norims.json,
 # det_real_v3, seeds 0-19; Alex's audit): the estimate sits toward the tip, worst on the M30 (rim fails, lay-down loop).
 STEP0_LYING_ALONG_M = {"bolt_m16x50": -0.0016, "bolt_m24x70": -0.0045, "bolt_m30x100": -0.0055}
 BOLT_ALONG_FIX = os.environ.get("RC_BOLT_ALONG_FIX", "1") != "0"
