@@ -10,7 +10,7 @@ i.e. the same layout `rc.data.import_episodes --src` reads.
     modal run tools/modal_corpus.py --batches public__clean   # one batch id from corpus_plan.json
 
 Existing tars are skipped, so a rerun resumes. Env: RC_PACK (a4979fc default, or f864e36) or RC_ENGINE (engine
-folder baked into the image); the default root is teacher/fastener_corpus_v1_<pack>, RC_CORPUS_VOLUME (default ghost-store), RC_MODAL_MAX (parallel containers, default 64).
+folder baked into the image); the default root is teacher/fastener_corpus_v1_<pack>, RC_CORPUS_VOLUME (default ghost-store), RC_MODAL_MAX (parallel containers, default 32; the workspace allows 250 across all apps).
 Spend: https://modal.com/settings/usage.
 """
 from __future__ import annotations
@@ -46,7 +46,7 @@ app = modal.App("rc-fastener-corpus", image=image)
 
 
 @app.function(cpu=1.0, memory=4096, timeout=1800, volumes={"/vol": vol},
-              max_containers=int(os.environ.get("RC_MODAL_MAX", "64")))
+              max_containers=int(os.environ.get("RC_MODAL_MAX", "32")))
 def record(job: dict) -> dict:
     out = Path("/vol") / job["root"] / "episodes"
     tar = out / job["task"] / f"{job['seed']}.tar"
