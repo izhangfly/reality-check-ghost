@@ -79,6 +79,9 @@ class TeacherConfig:
     track_reset: bool = False
     miss_relook: bool = False   # ... a forced wrist look (and track reset) after every missed grasp, before the retry
     seat_phantoms: bool = False # ... non-goal tracks first seen inside a seat after the teacher filled it are dropped
+    kit_check: bool = False     # ... size identity from the grip at lift: a part whose grip width reads another kit
+                                # than its goal wants is put back and the goal re-opened (size misread -> wrong part)
+    grip_offset: float = 0.010  # the pad gap reads this much under the true width while squeezing (grasped())
     tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
                                     # grasp), or "side" (side grasp, turned head-up in the air)
     push_nut_depth: float = 0.004   # on-edge nut: pad tips this far below its top edge while pushing
@@ -156,6 +159,8 @@ class Teacher:
         self._occupied: dict[str, tuple[str, int]] = {}     # seat -> (part, step) the teacher filled it (seat_phantoms)
         self._looked: dict[str, int] = {}                   # part -> release step of its last confirm look (track_reset)
         self._missed_after: dict[str, int] = {}             # part -> release step a later grasp at it missed after
+        self.alias: dict[str, str] = {}                     # goal part -> track that replaces it (kit_check)
+        self.not_goal: dict[str, str] = {}                  # track -> kit its grip read (kit_check: wrong part)
 
     # ================================================================ low level
     @property
@@ -1341,6 +1346,11 @@ class Teacher:
             # the hand let it go at the seat and the look sees a part of this size there, or the contrary estimate
             # is further than a dropped part can go (a phantom / re-assigned detection): it is placed
             return True
+        if self.cfg.track_reset and seat0 is not None and self._missed_after.get(goal.part) == step and \
+                self._released_at_seat(goal, pp):
+            # let go at the seat, and a grasp at the later (re-associated) estimate found nothing: that estimate is
+            # the seated part misread (public bolt_and_nut: the M16 in its bore read as lying 3 cm away)
+            return True
         if cur is not None and cur.stamp > step + 2 and cur.confidence >= 0.5:
             # fresh look: believe it only if it puts the part clearly away from its seat (fell, bounced out)
             seat = self.s.seats.get(goal.seat) if goal.seat else None
@@ -1476,6 +1486,79 @@ class Teacher:
         found = self.s.parts[name].stamp > step + 2
         self.trace.events.append(f"{self.step}: {name} confirm look {'found it' if found else 'stale (not found)'}")
 
+    def _grip_kit(self, name: str) -> tuple[str, float] | None:
+        """Kit of this part's shape the closed pads fit best (gap + grip_offset vs each kit's grasp width), and the
+        residual (m). None when no other kit of this shape exists."""
+        cur = self.s.parts[name].kit
+        head = getattr(self, "grasp_kind", "") == "head"
+        meas = float(self.r.gap()) + self.cfg.grip_offset
+        best = None
+        for kid, k in KIT.items():
+            if k.shape != cur.shape:
+                continue
+            w = k.across_flats * 2 / math.sqrt(3) if (head and k.shape == "bolt") else k.width
+            r = abs(meas - w)
+            if best is None or r < best[1]:
+                best = (kid, r)
+        return best
+
+    def _goal_kit(self, name: str, goal, seat) -> str:
+        """The kit the goal needs: the seat's own size for a bolt->bore / nut->pocket goal, else the part's kit when
+        the goals were planned (its first confident reading)."""
+        cur = self.s.parts[name]
+        if seat is not None and seat.intended and (seat.kind, cur.shape) in ((HOLE, "bolt"), (POCKET, "nut")):
+            size = seat.intended.split()[0].split("x")[0].lower()        # "M30 nut" -> m30, "M16x50" -> m16
+            for kid, k in KIT.items():
+                if k.shape == cur.shape and kid.split("_")[1].split("x")[0] == size:
+                    return kid
+        return self._kit0.get(name, cur.kit_id)
+
+    def _kit_ok(self, name: str, goal, seat) -> bool:
+        """kit_check, camera sources, right after the lift: does the grip width say this is the goal's part?"""
+        gk = self._grip_kit(name)
+        want = self._goal_kit(name, goal, seat)
+        self.trace.events.append(f"{self.step}: {name} grip {self.r.gap() * 1000:.1f} mm reads {gk[0] if gk else '?'}"
+                                 f" (track {self.s.parts[name].kit_id}, goal wants {want}, {self.grasp_kind or 'body'})")
+        if gk is None or self.inhand_reliable:          # truth sources: logged only (grip_offset calibration)
+            return True
+        kid, res = gk
+        w = lambda k: KIT[k].width                                              # noqa: E731
+        decisive = res < 0.4 * abs(w(kid) - w(want)) and abs(w(kid) - w(want)) >= 0.005
+        if kid == want or not decisive:
+            if kid == want and self.s.parts[name].kit_id != want:
+                self._kit0[name] = want          # lock_kit then relabels the track (a lone M30 nut read as M24)
+            return True
+        # a different size than the goal needs: another track of this shape (best: one read as the wanted kit, and
+        # not a part already placed) is the goal's part. Re-open once per goal; with no candidate, carry on as is.
+        orig = next((g.part for g in self.s.goals if self.alias.get(g.part) == name), goal.part)
+        done = {n for n in self.placed if any(g.part == n and self.seat_ok(g) for g in self.s.goals)}
+        cands = [(self.s.parts[n].kit_id != want, float(np.linalg.norm(p.pos[:2] - self.s.parts[name].pos[:2])), n)
+                 for n, p in self.s.parts.items()
+                 if n != name and n not in self.not_goal and n not in done and p.shape == self.s.parts[name].shape]
+        if not cands or orig in self.alias:
+            self.trace.events.append(f"{self.step}: {name} kit check: grip reads {kid}, goal wants {want}; "
+                                     f"{'no other candidate' if not cands else 'already re-opened'}, kept")
+            return True
+        pick = min(cands)[2]
+        self.not_goal[name] = kid
+        self._kit0[name] = kid
+        self.alias[orig] = pick
+        self._kit0[pick] = want
+        self.trace.events.append(f"{self.step}: {name} kit check: wrong part (grip {kid}, goal wants {want}); "
+                                 f"goal re-opened on {pick}")
+        return False
+
+    def _put_back(self, name: str, g) -> Iterator[Action]:
+        """kit_check: set a wrongly grasped part back down where it was picked up (it was lifted ~6 cm)."""
+        self._set_phase(f"putback:{name}")
+        p, R = self.site_cmd()
+        yield from self.move((p - np.array([0.0, 0.0, 0.045]), R), self.cfg.v_near, grip=self.grip, tol_p=0.005,
+                             tol_r=0.05, max_steps=40)
+        yield from self.gripper(self.preshape(g.width), max_steps=12)
+        self.src.hint(Hint.RELEASED, name, self.step)
+        self.held, self.T_sp = None, None
+        yield from self.lift(0.08)
+
     def _occupy(self, goal) -> None:
         if goal.seat and not self.inhand_reliable:
             self._occupied[goal.seat] = (goal.part, self.step)
@@ -1500,6 +1583,8 @@ class Teacher:
         return _dc_replace(s, parts={n: p for n, p in s.parts.items() if n not in drop})
 
     def do_goal(self, goal) -> Iterator[Action]:
+        if self.alias.get(goal.part):                  # kit_check re-targeted this goal to another track
+            goal = type(goal)(**{**goal.__dict__, "part": self.alias[goal.part]})
         name = goal.part
         seat = self.s.seats[goal.seat] if goal.seat else None
         g = self.s.parts[name].kit
@@ -1616,6 +1701,9 @@ class Teacher:
                 self.trace.events.append(f"{self.step}: {name} dropped on lift")
                 yield from self.hold(8)
                 continue
+            if self.cfg.kit_check and not self._kit_ok(name, goal, seat):
+                yield from self._put_back(name, g)
+                return                                 # re-opened: the round loop retries with the re-targeted part
             # -------- place
             if seat is None:
                 if g.shape != "washer" or not goal.on:
