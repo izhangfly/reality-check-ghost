@@ -96,6 +96,7 @@ class Teacher:
         self._noise_left = 0
         self._noise_vec = np.zeros(6)
         self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
+        self.pushed: dict[str, tuple[np.ndarray, np.ndarray]] = {}   # part -> (pose before the push, predicted xy)
 
     # ================================================================ low level
     @property
@@ -373,8 +374,13 @@ class Teacher:
                 rest = self.s.table_z + ps.kit.lying_radius
             elif cls == "on_edge":
                 rest = self.s.table_z + 0.5 * ps.kit.across_flats
-            if rest is not None and abs(float(ps.pos[2]) - rest) < 0.03 and float(ps.pos[2]) < self.s.table_z + 0.06:
-                return np.array([ps.pos[0], ps.pos[1], rest]), ps.R
+            pos = ps.pos
+            if name in self.pushed and cls == "flat":
+                before, pred = self.pushed[name]
+                if float(np.linalg.norm(pos[:2] - before[:2])) < 0.01:   # estimate still at the pre-push spot
+                    pos = np.array([pred[0], pred[1], pos[2]])
+            if rest is not None and abs(float(pos[2]) - rest) < 0.03 and float(pos[2]) < self.s.table_z + 0.06:
+                return np.array([pos[0], pos[1], rest]), ps.R
         return ps.pos, ps.R
 
     def _topdown_R(self, closing: np.ndarray) -> np.ndarray:
@@ -551,8 +557,14 @@ class Teacher:
         p, R = self.pose(name)
         ax = R[:, 2].copy()
         ax[2] = 0
-        ax /= np.linalg.norm(ax)
-        d = self._free_dir(name, 0.03, [ax, -ax])
+        if float(np.linalg.norm(ax)) < 0.3:      # reported flat (a fallback push): its axis is unknown
+            p = np.array([p[0], p[1], self.s.table_z + 0.5 * g.across_flats])
+            d = self._free_dir(name, 0.03)
+        else:
+            ax /= np.linalg.norm(ax)
+            d = self._free_dir(name, 0.03, [ax, -ax])
+        # where it should land: tipping about its far bottom edge moves the centre (t + af) / 2 along d
+        self.pushed[name] = (np.array(p, float), np.array(p[:2] + 0.5 * (g.thickness + g.across_flats) * d[:2]))
         top = float(p[2]) + 0.5 * g.across_flats
         yield from self._push(name, p, d, top - 0.010, 0.5 * g.thickness + 0.03, 0.5 * g.thickness + 0.02)
 
@@ -1062,6 +1074,13 @@ class Teacher:
                 yield from self.pick_washer(name)
             if not self.grasped(name):
                 self.trace.events.append(f"{self.step}: {name} grasp missed")
+                if g.shape == "nut" and not self.inhand_reliable and name not in self.pushed:
+                    # cameras confuse a nut on edge with a flat one: a push at on-edge height tips it if so, and
+                    # passes above it if it really is flat
+                    yield from self.gripper(self.preshape(g.width), max_steps=10)
+                    yield from self.lift(0.08)
+                    yield from self.push_over_nut(name)
+                    continue
                 yield from self.gripper(self.preshape(g.width), max_steps=10)
                 yield from self.lift(0.08)
                 continue
