@@ -1231,6 +1231,7 @@ def reconstruct_parts(
                 "occluded": len(cmap) == 1,
                 "views": sorted(cmap.keys()),
                 "uv_by_view": uv_by_view,
+                "xyxy_by_view": {vn: [float(x) for x in dd.xyxy] for vn, dd in cmap.items()},
             }
         )
 
@@ -1529,6 +1530,7 @@ def estimate_scene_from_detector(obs: dict[str, Any]) -> dict[str, Any] | None:
                 "occluded": bool(p.get("occluded", False)),
                 "views": list(p.get("views", [])),
                 "uv_by_view": dict(p.get("uv_by_view") or {}),
+                "xyxy_by_view": dict(p.get("xyxy_by_view") or {}),
             }
         )
 

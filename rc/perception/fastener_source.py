@@ -103,6 +103,62 @@ RELEASE_CLAIM = os.environ.get("RC_RELEASE_CLAIM", "1") != "0"
 RELEASE_CLAIM_M = 0.03
 RAISED_PLANES = os.environ.get("RC_RAISED_PLANES", "1") != "0"
 LYING_ALONG_MOVE_M = 0.025
+
+# Active wrist survey (#117, RC_WRIST_SURVEY=1, default off; read per episode so A/B arms can share a process).
+# At step 0, a GOAL part (or its partner) that no wrist view saw is "uncertain" when it was seen by one tripod only, its
+# box touches a tripod image edge, it lies beyond SURVEY_FAR_M from the base, or its confidence is low. On step-0
+# attribution rows (v4 eval/public, tools/step0_attrib.py) that rule flags 60-88% of the planned goal parts >= 40 mm
+# off. The teacher then moves the wrist camera to 2 poses that look at the part's uncertainty region from different
+# sides (`state.extra['survey']`); each look is matched by shape (and size) near the tripod ray / the estimate, not
+# within 8 cm of the old estimate, and the views are triangulated with the exact FK camera poses.
+SURVEY_FAR_M = 0.80
+SURVEY_CONF = 0.60
+SURVEY_TRUNC_PX = 3.0
+
+
+_COUNT_WORDS = {"both": 2, "two": 2, "three": 3, "four": 4, "2": 2, "3": 3, "4": 4}
+SEARCH_LOOKS = ((0.82, -0.40), (0.82, -0.10), (0.82, 0.20))   # far table end first (world xy of the site)
+
+
+def instruction_counts(text: str) -> dict:
+    """{'bolt': 3} from 'the largest of the three bolts', 'both nuts', 'two washers' (the count the instruction
+    names for a family of parts)."""
+    import re
+    out = {}
+    for m in re.finditer(r"\b(both|two|three|four|2|3|4)\s+(?:[a-z0-9-]+\s+){0,2}?(bolts|nuts|washers)\b", text.lower()):
+        fam = m.group(2)[:-1]
+        out[fam] = max(out.get(fam, 0), _COUNT_WORDS[m.group(1)])
+    return out
+
+
+def survey_mode() -> str:
+    """RC_WRIST_SURVEY: '1' = uncertain-part survey + instruction-count search; 'search' = the search only; else off."""
+    v = os.environ.get("RC_WRIST_SURVEY", "0")
+    return v if v in ("1", "search") else ""
+
+
+def survey_enabled() -> bool:
+    return bool(survey_mode())
+
+
+def _ray_gap_mid(o1, v1, o2, v2):
+    """Closest points of two rays: (midpoint, gap, s1, s2); None when (nearly) parallel."""
+    w0 = o1 - o2
+    a, b, c = float(v1 @ v1), float(v1 @ v2), float(v2 @ v2)
+    d, e = float(v1 @ w0), float(v2 @ w0)
+    den = a * c - b * b
+    if den < 1e-9:
+        return None
+    s1, s2 = (b * e - c * d) / den, (a * e - b * d) / den
+    p1, p2 = o1 + s1 * v1, o2 + s2 * v2
+    return 0.5 * (p1 + p2), float(np.linalg.norm(p1 - p2)), s1, s2
+
+
+def _seg_dist(xy, seg) -> float:
+    a, b = seg
+    ab = b - a
+    t = float(np.clip(((xy - a) @ ab) / max(float(ab @ ab), 1e-12), 0.0, 1.0))
+    return float(np.linalg.norm(xy - (a + t * ab)))
 # Size re-measurement in the wrist look. Lying-bolt length (M30 measured 118.0 vs 118.7 mm) and, since 28 Nov
 # afternoon, flat-nut across-flats from the outline with the calibration below. Uncalibrated (reading compared with
 # the raw AF) it moved correctly-sized M30 nuts to hex_m24. Keypoint spacing echoes the detector's belief: unused.
@@ -161,6 +217,8 @@ class Estimator:
     # ----------------------------------------------------------------- public
     def hint(self, event: str, part: str, step: int) -> None:
         self.pending.append((event, part, step))
+        if event in ("grasped", "released"):
+            getattr(self, "_sv_lock", set()).discard(part)    # the part moves now: tripods may track it again
         if event == "grasped":
             self.held = part
         elif event == "released" or (event == "hover" and part == self.held):
@@ -185,6 +243,17 @@ class Estimator:
                 # second look a few steps into the descent: the arm has re-aimed on the first correction, so the
                 # part sits nearer the image centre and larger in it
                 self.followup = (part, step + self.followup_steps)
+            elif ev == "search" and getattr(self, "_search", None) is not None:
+                try:
+                    self._search_look(obs, step)
+                except Exception as exc:  # noqa: BLE001
+                    self.log.append({"step": step, "kind": "survey_error", "error": "search " + repr(exc)[:200]})
+            elif ev == "survey":
+                if part in self.state.parts and part != self.held:
+                    try:
+                        self._survey_look(obs, step, part)
+                    except Exception as exc:  # noqa: BLE001  a survey hiccup must never stop perception
+                        self.log.append({"step": step, "kind": "survey_error", "part": part, "error": repr(exc)[:200]})
             elif ev == "verify":
                 self._full(obs, step, first=False)              # re-classify (a seated bolt now stands in its hole)
                 if part in self.state.parts and part != self.held:
@@ -685,10 +754,24 @@ class Estimator:
             named = {f"p{i}": replace(p, name=f"p{i}") for i, p in enumerate(parts)}
             goals, ordered = self._plan(obs, named, seats)
             self.state = self.FS.FastenerState(step, str(obs.get("task_id") or ""), named, seats, fix, goals, ordered)
+            self._sv = {}
+            self._sv_lock = set()
+            if survey_enabled():
+                try:
+                    self._survey_setup(obs, raw, named, goals)
+                except Exception as exc:  # noqa: BLE001
+                    self.log.append({"step": step, "kind": "survey_error", "error": repr(exc)[:200]})
         else:
             named = self._match(parts, self.state.parts)
             keep = dict(self.state.parts)
+            lock = getattr(self, "_sv_lock", set())
             for k, v in named.items():
+                if k in lock and k in self.state.parts and k != self.held \
+                        and float(np.linalg.norm(v.pos[:2] - self.state.parts[k].pos[:2])) > 0.04:
+                    # surveyed by the wrist (exact camera): the tripods' different (repeated) guess does not move it
+                    self.log.append({"step": step, "kind": "survey_lock_keep", "part": k,
+                                     "tripod_off_m": round(float(np.linalg.norm(v.pos[:2] - self.state.parts[k].pos[:2])), 3)})
+                    continue
                 if k != self.held:
                     if ONEDGE_FIX and k in self._edge_axis and v.shape == "nut" and v.cls() == self.FS.ON_EDGE:
                         ax, xy = self._edge_axis[k]
@@ -721,6 +804,407 @@ class Estimator:
                 goals.append(FS.GoalState(names[g.part], g.dest, pose=getattr(g, "pose", "")))
         self.log.append({"step": 0, "kind": "plan", "goals": [(g.part, g.seat, g.on) for g in goals], "notes": p.notes})
         return goals, bool(p.ordered)
+
+    # ----------------------------------------------------------------- active wrist survey (#117)
+    def _survey_setup(self, obs: dict, raw: dict, named: dict, goals: list) -> None:
+        """Step 0: pick the uncertain goal parts and their uncertainty regions; publish look targets in state.extra."""
+        cams = raw.get("cameras") or {}
+        b = self._base_world()
+        z0 = self.state.table_z
+        order = []
+        for g in goals:
+            for nm in (g.part, g.on):
+                if nm and nm in named and nm not in order:
+                    order.append(nm)
+        raws = [r for r in (raw.get("parts") or []) if r.get("position") is not None]
+        items = []
+        for nm in order:
+            p = named[nm]
+            cands = [(float(np.linalg.norm(np.asarray(r["position"], float)[:2] - p.pos[:2])), i) for i, r in enumerate(raws)
+                     if str(r.get("kind")) == p.kit_id]
+            if not cands or min(cands)[0] > 0.08:
+                continue
+            r = raws[min(cands)[1]]
+            views = list(r.get("views") or [])
+            if "wrist" in views:
+                continue
+            k_ = p.kit
+            rest = (k_.lying_radius if p.cls() == self.FS.LYING else 0.5 * (k_.length + k_.head_height)) \
+                if p.shape == "bolt" else 0.5 * (k_.across_flats if p.cls() == self.FS.ON_EDGE else k_.thickness)
+            if float(p.pos[2]) - self.state.table_z > rest + 0.02:
+                continue                 # resting on the block / in a seat (a partner bolt in its bore): not a table part
+            side = [v for v in views if v in ("left", "right")]
+            boxes = r.get("xyxy_by_view") or {}
+            edge = {}
+            for v in side:
+                bb, cam = boxes.get(v), cams.get(v)
+                if bb is not None and cam is not None:
+                    edge[v] = min(bb[0], bb[1], cam.width - bb[2], cam.height - bb[3])
+            dist = float(np.linalg.norm(p.pos[:2] - b[:2]))
+            conf = float(r.get("confidence", p.confidence))
+            why = []
+            if len(side) < 2:
+                why.append("single_view")
+            if any(e < SURVEY_TRUNC_PX for e in edge.values()):
+                why.append("truncated")
+            if dist > SURVEY_FAR_M:
+                why.append("far")
+            if conf < SURVEY_CONF:
+                why.append("low_conf")
+            if not why:
+                continue
+            # uncertainty region: the ray of the one (or the one untruncated) tripod view, between table height and
+            # the top of a standing bolt; else a disc around the estimate
+            good = [v for v in side if edge.get(v, 99.0) >= SURVEY_TRUNC_PX]
+            seg, rad = None, 0.15
+            if len(good) == 1 and (len(side) == 1 or len(good) < len(side)) and good[0] in cams \
+                    and good[0] in (r.get("uv_by_view") or {}):
+                cam = cams[good[0]]
+                o, v = cam.unproject_ray(*[float(x) for x in r["uv_by_view"][good[0]]])
+                o, v = np.asarray(o, float), np.asarray(v, float)
+                if v[2] < -1e-3:
+                    ends = []
+                    for zz in (z0 + 0.15, z0 - 0.005):
+                        t = (zz - o[2]) / v[2]
+                        ends.append((o + max(t, 0.0) * v)[:2])
+                    a0, a1 = ends
+                    u = a1 - a0
+                    L = float(np.linalg.norm(u))
+                    if L > 1e-6:
+                        u = u / L
+                        t0 = float((p.pos[:2] - a0) @ u)
+                        lo, hi = max(0.0, t0 - 0.15), min(L, t0 + 0.15)    # the view covers ~+-0.2 m around the look
+                        seg, rad = (a0 + lo * u, a0 + hi * u), 0.05
+            look = np.array([p.pos[0], p.pos[1], z0 + 0.03])
+            self._sv[nm] = {"seg": seg, "rad": rad, "est": p.pos.copy(), "views": [], "why": why, "fixed": False}
+            if survey_mode() == "1":
+                items.append({"part": nm, "look": [float(x) for x in look - b], "why": why})
+        cam0 = None
+        try:
+            img = _decode((obs.get("images") or {}).get("wrist"))
+            h, w = (img.shape[:2] if img is not None else (360, 640))
+            c0 = self.D.make_wrist_camera(proprio=obs.get("proprio") or {}, width=w, height=h)
+            cam0 = ([float(x) for x in np.asarray(c0.pos, float) - b], np.asarray(c0.mat, float).reshape(3, 3).tolist())
+        except Exception as exc:  # noqa: BLE001
+            self.log.append({"step": 0, "kind": "survey_error", "error": "wrist cam " + repr(exc)[:160]})
+        extra = dict(getattr(self.state, "extra", None) or {})
+        # instruction-count mismatch: 'the largest of the three bolts' with two bolts tracked -> search the table
+        self._search = None
+        need = instruction_counts(str(obs.get("instruction") or ""))
+        for fam, n in need.items():
+            have = sum(1 for q in named.values() if q.shape == fam)
+            if have < n:
+                self._search = {"shape": fam, "need": n, "have": have}
+                extra["search"] = [[float(x - b[0]), float(y - b[1])] for x, y in SEARCH_LOOKS]
+                extra["search_found"] = False
+                self.log.append({"step": 0, "kind": "survey_search_plan", "shape": fam, "need": n, "have": have})
+                break
+        extra["survey"] = items if cam0 is not None else []
+        extra["wrist_cam0"] = cam0
+        self.state = replace(self.state, extra=extra)
+        self.log.append({"step": 0, "kind": "survey_plan", "items": [(i["part"], i["why"]) for i in items]})
+
+    def _search_look(self, obs: dict, step: int) -> None:
+        """A wrist view of the table region during an instruction-count search: detections of the missing family that
+        no tracked part explains become new parts, and the plan is made again with them."""
+        info = self._search
+        FS = self.FS
+        img = _decode((obs.get("images") or {}).get("wrist"))
+        det = self.D.get_detector()
+        if img is None or det is None:
+            return
+        h, w = img.shape[:2]
+        cam = self.D.make_wrist_camera(proprio=obs.get("proprio") or {}, width=w, height=h)
+        dets = [d for d in det.predict_views({"wrist": img}).get("wrist", []) if d.kind == info["shape"]]
+        parts = dict(self.state.parts)
+        z0 = self.state.table_z
+        added = []
+        for d in sorted(dets, key=lambda d: -float(d.conf)):
+            kit = FS.KIT.get(d.class_name)
+            if kit is None or float(d.conf) < 0.4:
+                continue
+            cls0 = FS.LYING if info["shape"] == "bolt" else FS.FLAT
+            hyps = self._survey_hyp(d, cam, w, h, kit, info["shape"], cls0)
+            if not hyps:
+                continue
+            c, xy, pts = hyps[0]
+            if not (0.30 <= float(xy[0]) <= 0.98 and -0.65 <= float(xy[1]) <= 0.50):
+                continue
+            if any(q.shape == info["shape"] and float(np.linalg.norm(q.pos[:2] - xy)) < 0.06 for q in parts.values()):
+                continue                 # a part we already track
+            if info["shape"] == "bolt":
+                full = kit.length + kit.head_height
+                if c == FS.STANDING:
+                    pos, R = np.array([xy[0], xy[1], z0 + 0.5 * full]), self._rot("bolt", np.array([0.0, 0.0, -1.0]))
+                else:
+                    H, T = pts.get(1), pts.get(2)
+                    ax = np.array([H[0] - T[0], H[1] - T[1], 0.0]) if H is not None and T is not None else np.array([1.0, 0, 0])
+                    ax = ax / (np.linalg.norm(ax) or 1.0)
+                    pos, R = np.array([xy[0], xy[1], z0 + kit.lying_radius]), self._rot("bolt", ax)
+            else:
+                pos, R = np.array([xy[0], xy[1], z0 + 0.5 * kit.thickness]), self._rot(info["shape"], np.array([0.0, 0.0, 1.0]))
+            n_new = max([int(k[1:]) for k in parts if k[1:].isdigit()] + [-1]) + 1
+            nm = f"p{n_new}"
+            parts[nm] = FS.PartState(nm, kit.kit_id, pos, R, c, 0.9 * float(d.conf), step, "")
+            added.append((nm, kit.kit_id, [round(float(v), 3) for v in pos]))
+            info["have"] += 1
+            if info["have"] >= info["need"]:
+                break
+        extra = dict(getattr(self.state, "extra", None) or {})
+        if added:
+            goals, ordered = self._plan(obs, parts, self.state.seats)
+            self.state = replace(self.state, parts=parts, goals=goals, ordered=ordered)
+        if info["have"] >= info["need"]:
+            extra["search_found"] = True
+        self.state = replace(self.state, extra=extra)
+        self.log.append({"step": step, "kind": "survey_search", "n_dets": len(dets), "added": added,
+                         "goals": [(g.part, g.seat, g.on) for g in self.state.goals]})
+
+    def _survey_hyp(self, d, cam, w: int, h: int, kit, shape: str, cls: str) -> list[tuple[str, np.ndarray, dict]]:
+        """Single-view hypotheses for one wrist detection: (pose class, origin xy-ish point, keypoint hits)."""
+        FS = self.FS
+        z0 = self.state.table_z
+        out = []
+
+        def cast(k, z):
+            if not d.usable_kpt(k, w, h, 0.3):
+                return None
+            o, v = cam.unproject_ray(float(d.kpts_xy[k, 0]), float(d.kpts_xy[k, 1]))
+            o, v = np.asarray(o, float), np.asarray(v, float)
+            if abs(v[2]) < 1e-6:
+                return None
+            t = (z - o[2]) / v[2]
+            return o + t * v if t > 0 else None
+        if shape == "bolt":
+            full = kit.length + kit.head_height
+            hy = {FS.LYING: [kit.lying_radius] * 3, FS.STANDING: [kit.head_height + 0.5 * kit.length, 0.0, full]}
+            for c, zs in hy.items():
+                pts = {k: cast(k, z0 + zs[k]) for k in (0, 1, 2)}
+                H, T = pts[1], pts[2]
+                if c == FS.LYING:
+                    if H is not None and T is not None:
+                        L = float(np.linalg.norm(H[:2] - T[:2]))
+                        if not (0.45 * full <= L <= 1.4 * full):
+                            continue
+                        xy = 0.5 * (H[:2] + T[:2])
+                    elif pts[0] is not None:
+                        xy = pts[0][:2]
+                    else:
+                        continue
+                else:
+                    if H is not None and T is not None:
+                        if float(np.linalg.norm(H[:2] - T[:2])) > 0.35 * full:
+                            continue
+                        xy = 0.5 * (H[:2] + T[:2])
+                    else:
+                        q = next((x for x in (T, pts[0], H) if x is not None), None)
+                        if q is None:
+                            continue
+                        xy = q[:2]
+                out.append((c, xy, pts))
+        else:
+            if shape == "nut" and cls == FS.ON_EDGE:
+                zc = 0.5 * kit.across_flats
+            else:
+                zc = 0.5 * kit.thickness
+            q = cast(0, z0 + zc)
+            if q is None:
+                q = next((x for x in (cast(1, z0 + zc), cast(2, z0 + zc)) if x is not None), None)
+            if q is not None:
+                out.append((cls, q[:2], {0: q}))
+        return out
+
+    def _survey_region(self, sv: dict, xy: np.ndarray) -> float:
+        return _seg_dist(xy, sv["seg"]) if sv["seg"] is not None else float(np.linalg.norm(xy - sv["est"][:2]))
+
+    def _survey_claimed(self, name: str, shape: str, xy: np.ndarray, det_kit: str | None = None) -> bool:
+        """A detection that sits on another part of the same shape belongs to that part -- unless that part is a
+        second (tripod) estimate of this one: same kit as this part and as the detection, and in no goal. Then it is
+        a duplicate (one part, two clusters; the plan picked the misplaced one), noted in self._sv_dup."""
+        goal_parts = {g.part for g in self.state.goals} | {g.on for g in self.state.goals if g.on}
+        cur = self.state.parts[name]
+        for k, q in self.state.parts.items():
+            if k == name or q.shape != shape:
+                continue
+            if float(np.linalg.norm(q.pos[:2] - xy)) < 0.03:
+                if det_kit is not None and det_kit == cur.kit_id == q.kit_id and k not in goal_parts and k != self.held:
+                    self._sv_dup = k
+                    continue
+                return True
+        return False
+
+    def _survey_look(self, obs: dict, step: int, name: str) -> None:
+        """One survey view: detect in the wrist image, keep it, and re-solve the part from all views so far."""
+        sv = getattr(self, "_sv", {}).get(name)
+        if sv is None:
+            return
+        img = _decode((obs.get("images") or {}).get("wrist"))
+        det = self.D.get_detector()
+        if img is None or det is None:
+            return
+        h, w = img.shape[:2]
+        cur = self.state.parts[name]
+        cam = self.D.make_wrist_camera(proprio=obs.get("proprio") or {}, width=w, height=h)
+        dets = [d for d in det.predict_views({"wrist": img}).get("wrist", []) if d.kind == cur.shape]
+        sv["views"].append((cam, dets, w, h))
+        kit, cls0 = cur.kit, cur.cls()
+        FS = self.FS
+        # candidates of this view: (score, pose class, xy, det, hits)
+        cand, support = [], None
+        for d in dets:
+            hyps = self._survey_hyp(d, cam, w, h, kit, cur.shape, cls0)
+            # support: any keypoint of this detection cast at the estimate's own height lands near it, or any pose
+            # hypothesis does (a standing bolt seen from above has nearly coincident head/tip keypoints)
+            near = [float(np.linalg.norm(xy - cur.pos[:2])) for _c, xy, _p in hyps]
+            for k in (0, 1, 2):
+                if d.usable_kpt(k, w, h, 0.3):
+                    o, v = cam.unproject_ray(float(d.kpts_xy[k, 0]), float(d.kpts_xy[k, 1]))
+                    o, v = np.asarray(o, float), np.asarray(v, float)
+                    if abs(v[2]) > 1e-6:
+                        t = (float(cur.pos[2]) - o[2]) / v[2]
+                        if t > 0:
+                            near.append(float(np.linalg.norm((o + t * v)[:2] - cur.pos[:2])))
+            dn = min(near, default=9.0)
+            if dn < 0.05 and (support is None or dn < support):
+                support = dn
+            for c, xy, pts in hyps:
+                r = self._survey_region(sv, xy)
+                self._sv_dup = None
+                if r > sv["rad"] or self._survey_claimed(name, cur.shape, xy, d.class_name):
+                    continue
+                if self._sv_dup is not None:
+                    pts = dict(pts)
+                    pts["dup"] = self._sv_dup
+                if d.class_name != cur.kit_id and float(np.linalg.norm(xy - cur.pos[:2])) > 0.05:
+                    continue             # a far jump needs a detection of the part's own size
+                cand.append((r - (0.01 if d.class_name == cur.kit_id else 0.0), c, xy, d, pts))
+        if support is not None and not sv.get("moved"):
+            # verify first: the wrist sees the part where the tripods put it, in that pose class -> keep the estimate
+            # (the grasp hover re-look refines it). Only an unsupported estimate is replaced.
+            sv["supported"] = True
+            self.log.append({"step": step, "kind": "survey_look", "part": name, "n_dets": len(dets), "match": "supported",
+                             "d_mm": round(1000 * support, 1), "view": len(sv["views"])})
+            return
+        best = None          # (score, cls, origin xy, z, axis or None, how)
+        dup = None
+        # multi-view: triangulate this view's candidates with every earlier view's detections
+        if len(sv["views"]) >= 2 and cand:
+            for c_, (cam2, dets2, w2, h2) in [(None, v) for v in sv["views"][:-1]]:
+                for _s, _c, _xy, d, _pts in cand:
+                    for d2 in dets2:
+                        tri = {}
+                        gaps = []
+                        for k in (0, 1, 2):
+                            if not (d.usable_kpt(k, w, h, 0.3) and d2.usable_kpt(k, w2, h2, 0.3)):
+                                continue
+                            o1, v1 = cam.unproject_ray(float(d.kpts_xy[k, 0]), float(d.kpts_xy[k, 1]))
+                            o2, v2 = cam2.unproject_ray(float(d2.kpts_xy[k, 0]), float(d2.kpts_xy[k, 1]))
+                            res = _ray_gap_mid(np.asarray(o1, float), np.asarray(v1, float), np.asarray(o2, float),
+                                               np.asarray(v2, float))
+                            if res is None or res[2] <= 0 or res[3] <= 0:
+                                continue
+                            tri[k], g = res[0], res[1]
+                            gaps.append(g)
+                        if not tri or max(gaps) > 0.02:
+                            continue
+                        z_rel = {k: float(p[2]) - self.state.table_z for k, p in tri.items()}
+                        if min(z_rel.values()) < -0.02 or max(z_rel.values()) > 0.25:
+                            continue
+                        if cur.shape == "bolt" and 1 in tri and 2 in tri:
+                            H, T = tri[1], tri[2]
+                            full = kit.length + kit.head_height
+                            ht = H - T
+                            if not (0.5 * full <= float(np.linalg.norm(ht)) <= 1.5 * full):
+                                continue
+                            a = ht / float(np.linalg.norm(ht))
+                            if -a[2] > 0.8:
+                                c = FS.STANDING
+                            elif abs(a[2]) < 0.35 and max(z_rel[1], z_rel[2]) < 0.06:
+                                c = FS.LYING
+                            else:
+                                c = FS.TILTED
+                            org = T - kit.tip_x * a
+                            xy = org[:2]
+                        else:
+                            k0 = 0 if 0 in tri else next(iter(tri))
+                            xy, c, a = tri[k0][:2], cls0, None
+                            if cur.shape == "bolt":
+                                c = FS.STANDING if z_rel[k0] > 0.6 * kit.length else cls0
+                        r = self._survey_region(sv, xy)
+                        if r > sv["rad"] + 0.02 or self._survey_claimed(name, cur.shape, xy, d.class_name):
+                            continue
+                        sc = r + 2.0 * float(np.mean(gaps)) - (0.01 if d.class_name == cur.kit_id else 0.0)
+                        if best is None or sc < best[0]:
+                            best = (sc, c, xy, a, "tri")
+        if best is None and cand:
+            # one view cannot tell a lying bolt from a standing one reliably (both keypoint casts can fit): a single
+            # view only moves the part, in its current pose class
+            # (the other class only when the current one fits nothing in the region; a second view must confirm it)
+            same = [t for t in cand if t[1] == cls0] or cand
+            sc, c, xy, d, pts = min(same, key=lambda t: t[0])
+            best = (sc, c, xy, None, "single")
+            dup = pts.get("dup")
+        if best is None:
+            diag = []
+            for d in dets[:6]:
+                for c, xy, _p in self._survey_hyp(d, cam, w, h, kit, cur.shape, cls0):
+                    diag.append([d.class_name, c, [round(float(v), 3) for v in xy], round(self._survey_region(sv, xy), 3),
+                                 self._survey_claimed(name, cur.shape, xy)])
+            self.log.append({"step": step, "kind": "survey_look", "part": name, "n_dets": len(dets), "match": None,
+                             "diag": diag[:8], "seg": [[round(float(v), 3) for v in q] for q in sv["seg"]] if sv["seg"] is not None else None,
+                             "est": [round(float(v), 3) for v in cur.pos]})
+            return
+        _sc, c, xy, a, how = best
+        if how == "tri":
+            dup = None
+            for k, q in self.state.parts.items():      # a tripod duplicate where the views put the part
+                if k != name and q.shape == cur.shape and q.kit_id == cur.kit_id \
+                        and float(np.linalg.norm(q.pos[:2] - xy)) < 0.03:
+                    gp = {g.part for g in self.state.goals} | {g.on for g in self.state.goals if g.on}
+                    if k not in gp and k != self.held:
+                        dup = k
+        z0 = self.state.table_z
+        moved = float(np.linalg.norm(xy - cur.pos[:2]))
+        self.log.append({"step": step, "kind": "survey_look", "part": name, "n_dets": len(dets), "match": how,
+                         "cls": c, "moved_m": round(moved, 4), "view": len(sv["views"])})
+        if how == "single" and moved < 0.03:
+            return                     # agrees with the estimate: the hover re-look refines it
+        if cur.shape == "bolt":
+            full = kit.length + kit.head_height
+            if c == FS.STANDING:
+                pos = np.array([xy[0], xy[1], z0 + 0.5 * full])
+                R = self._rot("bolt", np.array([0.0, 0.0, -1.0]))
+            elif c == FS.LYING:
+                ax = a if a is not None else cur.R[:, 0]
+                axh = np.array([ax[0], ax[1], 0.0])
+                if np.linalg.norm(axh) < 0.3:
+                    axh = np.array([1.0, 0.0, 0.0])
+                axh /= np.linalg.norm(axh)
+                pos = np.array([xy[0], xy[1], z0 + kit.lying_radius])
+                R = self._rot("bolt", axh)
+            else:
+                if a is None:
+                    pos, R = np.array([xy[0], xy[1], cur.pos[2]]), cur.R
+                else:
+                    pos, R = np.array([xy[0], xy[1], z0 + 0.5 * full * max(0.2, -float(a[2]))]), self._rot("bolt", a)
+        else:
+            pos, R = np.array([xy[0], xy[1], cur.pos[2]]), cur.R
+        parts = dict(self.state.parts)
+        parts[name] = replace(cur, pos=pos, R=R, pose_class=c, stamp=step)
+        if dup is not None and dup in parts:
+            parts.pop(dup)
+            self.log.append({"step": step, "kind": "survey_merge", "part": name, "dropped": dup})
+        self.state = replace(self.state, parts=parts)
+        sv["fixed"] = sv["fixed"] or how == "tri"
+        sv["moved"] = True
+        if how == "tri":               # two views agree: the tripods' different guess must not undo it
+            if not hasattr(self, "_sv_lock"):
+                self._sv_lock = set()
+            self._sv_lock.add(name)
+        # (the close-up geometry -- keypoint planes, nut fit, hex yaw -- runs at the grasp hover re-look, which now
+        # starts near the part)
+        self.log.append({"step": step, "kind": "survey_fix", "part": name, "how": how, "cls": c,
+                         "from": [round(float(v), 3) for v in cur.pos], "to": [round(float(v), 3) for v in self.state.parts[name].pos]})
 
     def _wrist_relook(self, obs: dict, step: int, name: str) -> bool:
         """Re-measure one part from the wrist camera alone. The detector's 2D keypoints are cast as rays from the
@@ -966,6 +1450,11 @@ class CellPerceptionSource:
             return st
         parts = {m.get(k, k): replace(v, name=m.get(k, k)) for k, v in st.parts.items()}
         goals = [replace(g, part=m.get(g.part, g.part), on=m.get(g.on, g.on) if g.on else g.on) for g in st.goals]
+        ex = getattr(st, "extra", None)
+        if ex and ex.get("survey"):
+            ex = dict(ex)
+            ex["survey"] = [dict(i, part=m.get(i["part"], i["part"])) for i in ex["survey"]]
+            return replace(st, parts=parts, goals=goals, extra=ex)
         return replace(st, parts=parts, goals=goals)
 
     def observe(self, step: int):

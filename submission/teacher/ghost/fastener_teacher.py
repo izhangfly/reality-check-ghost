@@ -29,6 +29,7 @@ Engine specifics live in `fastener_engine.py`.
 from __future__ import annotations
 
 import math
+import os
 import time
 from dataclasses import dataclass, field
 from dataclasses import replace as _dc_replace
@@ -2174,6 +2175,14 @@ class Teacher:
             self._xy_corr = np.zeros(3)
             self._soft_close = None
             self.grasp_kind = ""
+            if attempt == 0 and not prior:
+                for nm in ([goal.on] if goal.on else []) + [name]:
+                    try:
+                        yield from self._survey_at(nm)
+                    except Exception as exc:  # noqa: BLE001  a survey bug must never stop the goal
+                        self.trace.events.append(f"{self.step}: survey error {type(exc).__name__}: {exc}")
+                if name not in self.s.parts:
+                    return
             st = self.state_of(name)
             self._picked_state = st
             self.trace.events.append(f"{self.step}: {name} attempt {attempt + 1} state {st}")
@@ -2548,7 +2557,71 @@ class Teacher:
             self.trace.events.append(f"{self.step}: ladder {lvl}: other grasp (head/shank swapped, leaning bolt: "
                                      f"{self.cfg.tilted_to_hole})")
 
+    # ------------------------------------------------------------------ active wrist survey (#117)
+    def _survey_at(self, name: str) -> Iterator[Action]:
+        """RC_WRIST_SURVEY=1: before the first grasp of an uncertain goal part (state.extra['survey'], set by the camera
+        source at step 0), stop at transit height above its estimate -- where the grasp travels anyway -- and let the
+        source look with the wrist camera (~0.45 m above the table it sees ~+-0.2 m around the estimate). The source
+        keeps a confirmed estimate and replaces an unsupported one; the skill is then chosen from the updated state."""
+        if os.environ.get("RC_WRIST_SURVEY", "0") != "1" or self.inhand_reliable:
+            return
+        done = getattr(self, "_surveyed", None)
+        if done is None:
+            done = self._surveyed = set()
+        items = {str(i.get("part")): i for i in ((getattr(self.s, "extra", None) or {}).get("survey") or [])}
+        if name in done or name not in items or name not in self.s.parts:
+            return
+        done.add(name)
+        t0 = self.step
+        self._set_phase(f"survey:{name}")
+        p, _R = self.pose(name)
+        ps, Rn = self.site_cmd()
+        above = np.array([p[0], p[1], max(self.transit_z, float(ps[2]))])
+        if self.cfg.safety:
+            q1, ok = self.arm.solve(self.q, above, Rn, iters=100)
+            if ok and not self._box_ok(q1):
+                return
+        yield from self.go_high(self.grip, above, Rn)
+        yield from self.move((above, Rn), self.cfg.v_fast, tol_p=0.02, tol_r=0.1, max_steps=60)
+        yield from self.hold(1)          # the image and the joint readings come from the same instant
+        self.src.hint("survey", name, self.step)
+        yield from self.hold(1)
+        self.trace.events.append(f"{self.step}: survey {name} ({','.join(items[name].get('why') or [])}) 1 looks; "
+                                 f"survey done in {self.step - t0} steps")
+
+    def _search_table(self) -> Iterator[Action]:
+        """RC_WRIST_SURVEY=1, instruction-count mismatch (the instruction names more parts of a family than the
+        tripods found): look at the far table end from transit height, a few points, until the source has them all
+        (it adds the parts and makes the plan again); the goals are read after this."""
+        ex = getattr(self.s, "extra", None) or {}
+        pts = ex.get("search") or []
+        if os.environ.get("RC_WRIST_SURVEY", "0") not in ("1", "search") or self.inhand_reliable or not pts:
+            return
+        t0 = self.step
+        self._set_phase("survey:search")
+        n = 0
+        for xy in pts:
+            if (getattr(self.s, "extra", None) or {}).get("search_found"):
+                break
+            ps, Rn = self.site_cmd()
+            above = np.array([float(xy[0]), float(xy[1]), max(self.transit_z, float(ps[2]))])
+            q1, ok = self.arm.solve(self.q, above, Rn, iters=100)
+            if self.cfg.safety and ok and not self._box_ok(q1):
+                continue
+            yield from self.go_high(self.grip, above, Rn)
+            yield from self.move((above, Rn), self.cfg.v_fast, tol_p=0.02, tol_r=0.1, max_steps=60)
+            yield from self.hold(1)
+            self.src.hint("search", "", self.step)
+            yield from self.hold(1)
+            n += 1
+        found = bool((getattr(self.s, "extra", None) or {}).get("search_found"))
+        self.trace.events.append(f"{self.step}: survey search {n} looks (found {found}); survey done in {self.step - t0} steps")
+
     def actions(self) -> Iterator[Action]:
+        try:
+            yield from self._search_table()
+        except Exception as exc:  # noqa: BLE001  a search bug must never park the arm
+            self.trace.events.append(f"{self.step}: survey search error {type(exc).__name__}: {exc}")
         # the size each goal asked for: the label its part was picked by, before any touch override
         self.want_kit = {g.part: self.s.parts[g.part].kit_id for g in self.s.goals if g.part in self.s.parts}
         goals = self.order_goals()
