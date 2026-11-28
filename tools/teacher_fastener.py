@@ -56,7 +56,8 @@ def _cell(render: bool, pack: str | None):
         limit_threads()
         from rc.sim.tabletop_env import TabletopCell
         if pack:
-            from rc.oracle.fastener_pack import register_pack
+            sys.path.insert(0, str(Path(pack).resolve().parents[1]))   # the pack's repo root (tools.fastener_pack)
+            from tools.fastener_pack import register_pack  # skills agent (branch skills-hidden-coverage)
             register_pack(pack)
         _CELL = TabletopCell(render=render)
     return _CELL
@@ -67,11 +68,14 @@ def _job(args: tuple) -> dict:
     from rc.oracle.fastener_teacher import TeacherConfig, run_episode
     cfg = TeacherConfig(noise_std=noise, noise_prob=noise_prob)
     source = "truth"
-    if state and state != "truth":
+    if state and state.startswith("noisy"):
+        from rc.oracle.fastener_noisy import factory
+        source = factory(float(state.split(":")[1]) if ":" in state else 1.0)
+    elif state and state != "truth":
         import importlib
         mod, attr = state.split(":")
         source = getattr(importlib.import_module(mod), attr)
-    cell = _cell(render=(mode == "record" or source != "truth"), pack=pack)
+    cell = _cell(render=(mode == "record" or (source != "truth" and not state.startswith("noisy"))), pack=pack)
     rec = None
     if mode == "record":
         from rc.oracle.fastener_record import TarRecorder
@@ -127,7 +131,8 @@ def main() -> None:
     ap.add_argument("--noise", type=float, default=0.0, help="record: joint-delta noise std (rad) in bursts")
     ap.add_argument("--noise-prob", type=float, default=0.0, help="record: chance per step a noise burst starts")
     ap.add_argument("--pack", default="", help="folder of extra task JSONs (stand-in hidden tasks)")
-    ap.add_argument("--state", default="truth", help="truth, or module:factory returning a StateSource from a cell")
+    ap.add_argument("--state", default="truth",
+                    help="truth | noisy[:scale] (truth degraded like perception) | module:factory(cell)->StateSource")
     a = ap.parse_args()
     workers = max(1, min(a.workers, MAX_WORKERS))
     tasks = [t for t in a.tasks.split(",") if t]

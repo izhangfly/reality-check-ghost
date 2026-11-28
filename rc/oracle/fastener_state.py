@@ -181,7 +181,8 @@ class FixtureState:
 class GoalState:
     part: str            # PartState.name
     seat: str            # SeatState.seat_id ("" for a washer on a standing bolt)
-    on: str = ""         # part it rests on (washer-over-hole goals)
+    on: str = ""         # part it rests on: a washer on a standing bolt (seat ""), a bolt through a washer
+    pose: str = ""       # tray goals: "standing" = bolt on its head in the tray
 
 
 @dataclass
@@ -267,7 +268,8 @@ class TruthSource:
                                       float(s.yaw), float(s.diameter), float(s.chamfer), float(s.across_flats),
                                       float(s.flat_normal_yaw), tuple(s.half), s.intended_part)
                        for sid, s in env.seats.items()}
-        self._goals = [GoalState(g.part, g.seat or "", g.on or "") for g in env.task.goals]
+        self._goals = [GoalState(g.part, g.seat or "", g.on or "", getattr(g, "pose", "") or "")
+                       for g in env.task.goals]
 
     def observe(self, step: int) -> FastenerState:
         env = self.env
