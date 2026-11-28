@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2] if Path(__file__).resolve().parent.name == 'pi05' else Path(__file__).resolve().parents[1]
 SUB = ROOT / "submission" / "teacher"
 for p in (str(ROOT), str(ROOT / "tools"), str(SUB)):
     if p not in sys.path:

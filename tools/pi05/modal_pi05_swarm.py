@@ -52,8 +52,10 @@ def _lerobot_args(spec: dict) -> list[str]:
         f"--batch_size={int(spec.get('batch_per_gpu', 32))}",
         f"--policy.chunk_size={chunk}",
         f"--policy.n_action_steps={chunk}",
-        f"--policy.optimizer_lr={float(spec.get('lr', 1e-5))}",
-        "--policy.scheduler_warmup_steps=500",
+        f"--policy.optimizer_lr={float(spec.get('lr', 2.5e-5))}",
+        "--policy.optimizer_lr_end=2.5e-6",
+        "--policy.scheduler_decay_steps=20000",
+        "--policy.scheduler_warmup_steps=1000",
         "--save_freq=2500", "--log_freq=50", "--seed=1000",
     ]
     if spec.get("pretrained"):
