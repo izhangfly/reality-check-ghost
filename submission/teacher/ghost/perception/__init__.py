@@ -523,7 +523,8 @@ class Estimator:
         pose = str(raw.get("pose", ""))
         cls = {"lying": FS.LYING if shape == "bolt" else FS.FLAT, "standing": FS.STANDING, "leaning": FS.TILTED,
                "on_edge": FS.ON_EDGE}.get(pose, "")
-        if BOLT_ALONG_FIX and shape == "bolt" and cls == FS.LYING and kit in STEP0_LYING_ALONG_M:
+        sh_axis = bool((raw.get("sh") or {}).get("axis_ok"))   # statehead fused head / tip: no YOLO along-axis bias
+        if BOLT_ALONG_FIX and shape == "bolt" and cls == FS.LYING and kit in STEP0_LYING_ALONG_M and not sh_axis:
             a = np.array([R[0, 0], R[1, 0], 0.0])
             if np.linalg.norm(a) > 0.5:
                 pos = pos - STEP0_LYING_ALONG_M[kit] * a / np.linalg.norm(a)     # undo the toward-the-tip bias
