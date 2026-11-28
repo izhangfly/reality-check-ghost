@@ -3,6 +3,24 @@
 Branch `B-fastener-teacher`. Owner: Tejas (@tng4480), written by Tejas's Claude overnight 28 Nov.
 The teacher line is now the main submission controller (Ian, board 01:44): perception fills the same state.
 
+## Event engine f864e36 (28 Nov, Tejas's Claude; PRs #9 -> #10 -> #12, stacked)
+`RC_ENGINE=$RC_STORE/org/reality-check-practice-f864e36/engine` (tool assembly clocked 7pi/8 about tool0:
+`fastener_geom.TOOL_MOUNT_YAW`, `RC_TOOL_MOUNT_YAW=0` for the GitHub pack 8eda78f). Truth, judged-like package path:
+| | bolt_to_tray, seeds 100-159 | bolt_and_nut, seeds 100-159 | stand-in pack v3, seeds 0-7 |
+|---|---|---|---|
+| main 41cc0e8 (on 8eda78f) | 60/60, 104.2 pts | 58/60, 79.9 pts, 498 steps | 48/52 (seeds 0-1, Ian) |
+| #12 head (f864e36) | 60/60, 108.5 pts, 120 steps | 60/60, 90.1 pts, Q 0.95, 398 steps | 206/208, 93.2 pts |
+
+What mattered: leaning bolts laid down and re-grasped lying when no side-held pose clears the table/tray; carries
+check the joint line (robot, held part vs table/fixture, NumPy self-collision); wrist joint 6 kept off +-2pi; light
+PLA parts allow full-speed carries; the 2F-140 pad midpoint is +0.6 mm off the site y (grasp frame centred there);
+M16 head grasp with the pads' lower edge at the bearing face. Tried and rejected: pushing a leaning bolt over (it
+leans on the fixture face), v_fine >= 0.09 (pack Q and success drop), low head grasp on the M24 (slips).
+Open: cov2_sort_three_bolts s5 and cov_bolt_nut_washer s5 (M30 rim stalls, time); cov2_through_washer_m24 s1
+(washer let go 5.35 mm off, tol 5: in-hand slide during closing is invisible to the camera-mode grasp frame).
+Diagnostics: per-step package-path traces (`_official_step` hook) are the quickest way in; `--cfg k=v` A/Bs
+TeacherConfig on the judged path. Machine limits: `--workers 4`, `nice -n 15`, one eval at a time.
+
 ## Modules
 | File | Judge-safe | What |
 |---|---|---|
