@@ -25,6 +25,7 @@ import argparse
 import io
 import json
 import shutil
+import subprocess
 import sys
 import tarfile
 import time
@@ -119,20 +120,23 @@ def _remove(path: Path) -> None:
 
 
 def _encoder_opens(encoder, width: int, height: int) -> bool:
-    """Probe whether an auto-selected hardware encoder can open on this machine."""
-    from fractions import Fraction
-
-    import av
-
+    """Probe hardware encoder usability in a child so CUDA/NVENC state is not initialized before fork."""
+    probe = """
+import sys
+from fractions import Fraction
+import av
+ctx = av.CodecContext.create(sys.argv[1], 'w')
+ctx.width = int(sys.argv[3])
+ctx.height = int(sys.argv[4])
+ctx.pix_fmt = sys.argv[2]
+ctx.time_base = Fraction(1, 20)
+ctx.open()
+"""
     try:
-        ctx = av.CodecContext.create(encoder.vcodec, "w")
-        ctx.width = width
-        ctx.height = height
-        ctx.pix_fmt = encoder.pix_fmt
-        ctx.time_base = Fraction(1, 20)
-        ctx.open()
-        return True
-    except Exception:  # noqa: BLE001  any libav initialisation failure means the hardware is unusable here
+        proc = subprocess.run([sys.executable, "-c", probe, encoder.vcodec, encoder.pix_fmt, str(width), str(height)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+        return proc.returncode == 0
+    except Exception:  # noqa: BLE001  timeout/spawn failure means the hardware probe cannot be trusted
         return False
 
 
