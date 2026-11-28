@@ -90,6 +90,43 @@ def test_teacher_log_reporting_and_resume_status(tmp_path):
     assert errors == 1
 
 
+def test_batch_fingerprint_detects_noise_recipe_change(tmp_path):
+    plan = corpus.build_plan(CONFIG, tmp_path)
+    batch = plan["batches"][1]
+    assert not corpus.batch_inputs_match(batch)
+    corpus.write_batch_fingerprint(batch)
+    assert corpus.batch_inputs_match(batch)
+    changed = dict(batch)
+    changed["noise_std"] = batch["noise_std"] + 0.001
+    assert not corpus.batch_inputs_match(changed)
+
+
+def test_resume_requires_matching_batch_fingerprint(tmp_path):
+    recipe = json.loads(CONFIG.read_text())
+    recipe_path = tmp_path / "recipe.json"
+    recipe_path.write_text(json.dumps(recipe))
+    plan = corpus.build_plan(recipe_path, tmp_path)
+    batch = next(b for b in plan["batches"] if b["id"] == "public__dart_mild")
+    log = Path(batch["log"])
+    log.parent.mkdir(parents=True)
+    lines = [f"[{i}/{batch['episodes']}] {task} seed {seed}: OK 100.0 pts 20 steps {{'bolt': 'tilted'}} "
+             for i, (task, seed) in enumerate(((t, s) for t in batch["tasks"] for s in batch["seeds"]), 1)]
+    log.write_text("\n".join(lines))
+    corpus.write_batch_fingerprint(batch)
+
+    args = ["generate", "--config", str(recipe_path), "--root", str(tmp_path), "--dry-run",
+            "--only", "public__dart_mild"]
+    assert corpus.main(args) == 0
+    summary = json.loads((tmp_path / "generation_summary.json").read_text())
+    assert summary["batches"][0]["status"] == "skipped_reported_complete"
+
+    recipe["variants"][1]["noise_std"] += 0.001
+    recipe_path.write_text(json.dumps(recipe))
+    assert corpus.main(args) == 0
+    summary = json.loads((tmp_path / "generation_summary.json").read_text())
+    assert summary["batches"][0]["status"] == "dry_run"
+
+
 def test_generate_dry_run_needs_no_engine(tmp_path):
     rc = corpus.main(["generate", "--root", str(tmp_path), "--dry-run", "--only", "public__clean"])
     assert rc == 0

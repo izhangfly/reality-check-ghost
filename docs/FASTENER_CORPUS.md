@@ -101,6 +101,7 @@ $RC_STORE/teacher/fastener_corpus_v1/
   generation_summary.json    # per-batch return codes, reported successes/failures, archive counts
   corpus_audit.json          # actual per-task/variant archive balance, steps and bytes
   logs/*.log                 # teacher_fastener stdout for each batch
+  logs/*.json                # batch input fingerprint used for safe resume
   episodes/<task>/<seed>.tar # successful episodes only
   superseded/<batch>/<task>/<seed>.tar # prior successful archives replaced by failed force/rerun attempts
 ```
@@ -108,8 +109,9 @@ $RC_STORE/teacher/fastener_corpus_v1/
 Every tar's `metadata.json` already records task, seed, success, score, instruction, noise settings, goal schema,
 engine path and repo commit. Schema-v3 archives also carry `goal/wrist.jpg`, `goal/left.jpg` and `goal/right.jpg`;
 the importer can add those features without regenerating episodes. `corpus_plan.json` is the batch-level provenance.
-A rerun skips a batch when its log reports every planned episode, including failures; use `--force` after a teacher
-fix when you intentionally want fresh demos.
+A rerun skips a batch only when its log reports every planned episode without recording errors and its fingerprint
+matches the current tasks, seeds, pack and noise settings. Ordinary task failures count as completed attempts;
+recording exceptions are retried. Use `--force` after a teacher fix when you intentionally want fresh demos.
 Use a repo commit that includes the camera-path recovery teacher (PR #16 or later), because those behaviours
 produce better recovery data. Re-audit without regenerating:
 

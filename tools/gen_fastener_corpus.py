@@ -282,6 +282,38 @@ def reported_expected(batch: dict[str, Any]) -> tuple[int, int, int, int]:
     return len(relevant), successes, len(relevant) - successes, errors
 
 
+def batch_fingerprint(batch: dict[str, Any]) -> dict[str, Any]:
+    """Episode-affecting batch inputs used to decide whether an old log is valid for resume."""
+    return {
+        "tasks": list(batch["tasks"]),
+        "seeds": list(batch["seeds"]),
+        "episodes_per_task": batch["episodes_per_task"],
+        "noise_std": batch["noise_std"],
+        "noise_prob": batch["noise_prob"],
+        "pack": batch["pack"],
+    }
+
+
+def batch_spec_path(batch: dict[str, Any]) -> Path:
+    return Path(batch["log"]).with_suffix(".json")
+
+
+def write_batch_fingerprint(batch: dict[str, Any]) -> None:
+    path = batch_spec_path(batch)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(batch_fingerprint(batch), sort_keys=True) + "\n")
+
+
+def batch_inputs_match(batch: dict[str, Any]) -> bool:
+    path = batch_spec_path(batch)
+    if not path.exists():
+        return False
+    try:
+        return json.loads(path.read_text()) == batch_fingerprint(batch)
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
 def retire_failed_archives(batch: dict[str, Any], episodes_root: Path) -> list[Path]:
     """Move archives superseded by failed recording attempts out of the importable episodes tree."""
     results = parse_teacher_log(Path(batch["log"]))
@@ -401,7 +433,7 @@ def select_batches(plan: dict[str, Any], only: str) -> list[dict[str, Any]]:
 
 def stream_command(cmd: list[str], log_path: Path, env: dict[str, str]) -> int:
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    with log_path.open("a") as log:
+    with log_path.open("w") as log:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                 bufsize=1, env=env)
         assert proc.stdout is not None
@@ -481,9 +513,11 @@ def generate(args: argparse.Namespace) -> int:
                                  "reported_failures_before": log_fail_before,
                                  "reported_errors_before": log_errors_before,
                                  "command": batch["command"], "log": batch["log"]}
+        inputs_match = batch_inputs_match(batch)
+        entry["batch_inputs_match"] = inputs_match
         print(f"[corpus] {batch['id']}: {before}/{expected} archives present; "
               f"{reported_before}/{expected} reported in log", flush=True)
-        if reported_before == expected and log_errors_before == 0 and not args.force:
+        if reported_before == expected and log_errors_before == 0 and inputs_match and not args.force:
             entry.update(status="skipped_reported_complete", archives_after=before,
                          reported_after=reported_before, reported_failures_after=log_fail_before,
                          missing_archives_after=expected - before, returncode=0)
@@ -504,6 +538,9 @@ def generate(args: argparse.Namespace) -> int:
                          reported_errors_after=log_errors_after,
                          missing_archives_after=expected - after,
                          seconds=round(time.time() - start, 1))
+            if code == 0 and reported_after == expected and log_errors_after == 0:
+                write_batch_fingerprint(batch)
+                entry["batch_inputs_match"] = True
             print(f"[corpus] {batch['id']}: {after}/{expected} archives, "
                   f"{reported_after}/{expected} reported, exit {code}", flush=True)
         run_summary["batches"].append(entry)
