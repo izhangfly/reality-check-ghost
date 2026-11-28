@@ -42,6 +42,21 @@ def test_stale_job_requeued(client, settings):
     assert "re-queued" in r.json()["log_tail"] and r.json()["attempts"] == 2
 
 
+def test_worker_name_owns_claim(client, settings):
+    j = client.post("/api/jobs", json={"kind": "train"}, headers=auth("sim")).json()
+    assert client.post("/api/jobs/claim", json={"worker": "old"}, headers=auth("sim")).status_code == 200
+    wrong = client.post(f"/api/jobs/{j['id']}/heartbeat", json={"worker": "other"}, headers=auth("sim"))
+    assert wrong.status_code == 403 and "worker old" in wrong.json()["detail"]
+    assert client.post(f"/api/jobs/{j['id']}/finish", json={"worker": "other"}, headers=auth("sim")).status_code == 403
+    assert client.post(f"/api/jobs/{j['id']}/heartbeat", json={"worker": "old"}, headers=auth("sim")).status_code == 200
+
+    connect(settings.db_path).execute("UPDATE jobs SET heartbeat_at = '2020-01-01T00:00:00Z' WHERE id = ?", (j["id"],))
+    r = client.post("/api/jobs/claim", json={"worker": "new"}, headers=auth("sim"))
+    assert r.status_code == 200 and r.json()["worker"] == "new"
+    assert client.post(f"/api/jobs/{j['id']}/heartbeat", json={"worker": "old"}, headers=auth("sim")).status_code == 403
+    assert client.post(f"/api/jobs/{j['id']}/heartbeat", json={"worker": "new"}, headers=auth("sim")).status_code == 200
+
+
 def test_web_job_form(web):
     r = web.post("/jobs/new", data={"kind": "eval", "template": "eval-clean", "spec": "", "priority": "1"},
                  follow_redirects=False)
