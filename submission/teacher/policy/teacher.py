@@ -40,12 +40,12 @@ DEBUG = os.environ.get("RC_TEACHER_DEBUG") == "1"
 # last state); past EP_HOLD_S the policy only holds still, so the episode can never run out of /act budget.
 EP_LEAN_S = float(os.environ.get("RC_TEACHER_LEAN_S", "35"))
 EP_HOLD_S = float(os.environ.get("RC_TEACHER_HOLD_S", "50"))
-# Per-call deadline (#92). One /act must never run long, whatever the work behind it (a full classical look with
-# camera self-calibration, a re-plan, an IK search). The work of a call runs on one worker thread; when it is not
-# done within CALL_DEADLINE_S, the call answers a hold (zero delta, the last gripper command) and the finished
-# action goes out on a later call instead, so the arm only pauses for those steps. Calls that finish inside the
-# deadline return exactly what the inline path returns. 0 = off (inline, as before).
-CALL_DEADLINE_S = float(os.environ.get("RC_TEACHER_CALL_DEADLINE_S", "3.0"))
+# Per-call deadline (#92), OFF by default: DO NOT ENABLE for a submission. The work of a call runs on one worker
+# thread; when it is not done within CALL_DEADLINE_S, the call answers a hold (zero delta, the last gripper command)
+# and the finished action goes out on a later call. Measured on the official runner + rc-policy-v13 image over TLS
+# (the judged transport), it ended 2 of 36 reps as policy_timeout while the same reps without it had 0 of 35, with
+# every call far under the deadline (it never fired). Kept only as an experiment; 0 = off (the inline path).
+CALL_DEADLINE_S = float(os.environ.get("RC_TEACHER_CALL_DEADLINE_S", "0"))
 
 
 class _Job:

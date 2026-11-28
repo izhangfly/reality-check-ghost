@@ -1,0 +1,48 @@
+rows 180; slices 10
+GPUs: Counter({'NVIDIA H100 80GB HBM3': 30})
+
+== points per arm (paired keys n=60) ==
+  sub2      mean  15.95 [7.1, 24.8]  success 9/60  zero(<1pt) 35
+  sub3      mean  24.21 [14.4, 34.0]  success 15/60  zero(<1pt) 22
+  sub3p86   mean  36.68 [25.6, 47.8]  success 23/60  zero(<1pt) 13
+  paired sub3 - sub2: +8.25 [+0.3, +16.2] (better 23, worse 12)
+  paired sub3p86 - sub2: +20.72 [+10.0, +31.5] (better 32, worse 11)
+  paired sub3p86 - sub3: +12.47 [+4.3, +20.6] (better 11, worse 0)
+  [small/washer n=46] sub2 7.9  sub3 17.3  sub3p86 31.4
+  [ordered n=24] sub2 5.2  sub3 12.3  sub3p86 22.7
+  [2-goal n=35] sub2 9.4  sub3 19.7  sub3p86 29.3
+
+== zero reps (< 1 pt) by mechanism (first label | any label) ==
+  sub2 (35 zero reps) first: {'e:protective_stop': 23, 'other:?': 7, 'd:planner_empty': 4, 'd:planner_wrong(n/kit)': 1}
+  sub2                  any:   {'e:protective_stop': 23, 'd:planner_wrong(n/kit)': 10, 'other:?': 7, 'd:planner_empty': 4}
+  sub3 (22 zero reps) first: {'d:planner_wrong(n/kit)': 10, 'a:touch_goal_skipped': 6, 'other:?': 3, 'd:planner_empty': 1, 'b:ordered_stuck': 1, 'c:compute_cap:lean': 1}
+  sub3                  any:   {'a:touch_goal_skipped': 12, 'd:planner_wrong(n/kit)': 10, 'b:ordered_stuck': 6, 'other:?': 3, 'd:planner_empty': 1, 'c:compute_cap:lean': 1}
+  sub3p86 (13 zero reps) first: {'other:?': 6, 'd:planner_wrong(n/kit)': 5, 'd:planner_empty': 1, 'b:ordered_stuck': 1}
+  sub3p86                  any:   {'other:?': 6, 'd:planner_wrong(n/kit)': 5, 'b:ordered_stuck': 2, 'd:planner_empty': 1}
+
+== end classes ==
+  sub2: end_reason {'protective_stop': 31, None: 29} failure_code {None: 60} stops {'speed:tcp': 24, 'plane:front': 4, 'plane:right': 1, 'plane:left': 2}
+  sub3: end_reason {None: 60} failure_code {None: 60} stops {}
+  sub3p86: end_reason {None: 60} failure_code {None: 60} stops {}
+
+== /act per rep (runner-measured) ==
+  sub2: total_s p50 5.837 p95 29.367 max 40.229 | max single /act ms p50 841.9 p95 3340.9 max 4628.5 | reps max>1s 22, >3s 5, >5s 0, >10s 0 (n=60)
+  sub3: total_s p50 19.759 p95 38.684 max 41.288 | max single /act ms p50 935.5 p95 2579.1 max 4246.6 | reps max>1s 29, >3s 3, >5s 0, >10s 0 (n=60)
+  sub3p86: total_s p50 17.625 p95 39.054 max 41.869 | max single /act ms p50 1349.6 p95 3349.5 max 4112.2 | reps max>1s 35, >3s 4, >5s 0, >10s 0 (n=60)
+
+== slow calls (probe, policy-side) ==
+  calls > 1 s by dominant phase: {'full_look': 145, 'estimate_scene': 137, 'ctrl_step': 110}
+  calls > 1 s at step 0 vs later: {'later': 373, 'step0': 19}
+  top innermost repo frames: [('vision.py:_fill_convex_hull_local:1353', 228), ('fastener_geom.py:rot_err:97', 70), ('arm.py:robot_spheres:174', 39), ('vision.py:_connected_components:1005', 24), ('vision.py:_fill_convex_hull_local:1354', 7), ('vision.py:_connected_components:1017', 6), ('vision.py:_connected_components:979', 2), ('vision.py:_connected_components:1019', 2), ('detector.py:predict_views:1363', 2), ('vision.py:_project_capsules_mask:479', 1), ('vision.py:_rasterize_part_in_crop:1414', 1), ('vision.py:_hysteresis:1116', 1)]
+  sub2     c_thru_st_b24w33         3452 public max 4628.5 ms @331 gpu NVIDIA H100 80GB HBM3 phases {'est_update': 0.0, 'est_update#n': 1, 'ctrl_step': 4.624, 'ctrl_step#n': 1} stack fastener_geom.py:rot_err:97 < fastener_arm.py:_dls:32 < fastener_arm.py:solve:65 < fastener_teacher.py:orient_part:346 || linalg/_linalg.py:norm
+  sub2     c_thru_le_b30w33         3404 public max 4481.8 ms @392 gpu NVIDIA H100 80GB HBM3 phases {'est_update': 0.0, 'est_update#n': 1, 'ctrl_step': 4.477, 'ctrl_step#n': 1} stack arm.py:robot_spheres:174 < arm.py:collisions:201 < robot.py:collisions:77 < fastener_teacher.py:orient_part:352 || ghost/arm.py:robot_spheres
+  sub3     c_thru_st_b24w33         3452 public max 4246.6 ms @381 gpu NVIDIA H100 80GB HBM3 phases {'est_update': 0.0, 'est_update#n': 1, 'ctrl_step': 4.24, 'ctrl_step#n': 1} stack fastener_geom.py:rot_err:97 < fastener_arm.py:_dls:32 < fastener_arm.py:solve:65 < fastener_teacher.py:orient_part:558 || linalg/_linalg.py:norm
+  sub2     c_thru_st_b16w20         3444 public max 4237.8 ms @250 gpu NVIDIA H100 80GB HBM3 phases {'est_update': 0.0, 'est_update#n': 1, 'ctrl_step': 4.233, 'ctrl_step#n': 1} stack arm.py:robot_spheres:174 < arm.py:collisions:201 < robot.py:collisions:77 < fastener_teacher.py:orient_part:352 || ghost/arm.py:robot_spheres
+  sub3p86  c_thru_st_b24w33         3452 public max 4112.2 ms @381 gpu NVIDIA H100 80GB HBM3 phases {'est_update': 0.0, 'est_update#n': 1, 'ctrl_step': 4.106, 'ctrl_step#n': 1} stack fastener_geom.py:rot_err:97 < fastener_arm.py:_dls:32 < fastener_arm.py:solve:65 < fastener_teacher.py:orient_part:577 || linalg/_linalg.py:norm
+  sub3     tr063_bolt_through       3455 eval   max 3782.0 ms @257 gpu NVIDIA H100 80GB HBM3 phases {'est_update': 0.0, 'est_update#n': 1, 'ctrl_step': 3.776, 'ctrl_step#n': 1} stack fastener_geom.py:rot_err:97 < fastener_arm.py:_dls:32 < fastener_arm.py:solve:65 < fastener_teacher.py:orient_part:558 || linalg/_linalg.py:norm
+  sub3p86  tr063_bolt_through       3455 eval   max 3712.6 ms @257 gpu NVIDIA H100 80GB HBM3 phases {'est_update': 0.0, 'est_update#n': 1, 'ctrl_step': 3.707, 'ctrl_step#n': 1} stack fastener_geom.py:rot_err:97 < fastener_arm.py:_dls:32 < fastener_arm.py:solve:65 < fastener_teacher.py:orient_part:577 || linalg/_linalg.py:norm
+  sub3p86  v4_23_through_bolt_m16x5 3446 public max 3605.6 ms @1157 gpu NVIDIA H100 80GB HBM3 phases {'est_update': 0.0, 'est_update#n': 1, 'ctrl_step': 3.597, 'ctrl_step#n': 1} stack fastener_geom.py:rot_err:97 < fastener_arm.py:_dls:32 < fastener_arm.py:solve:65 < fastener_teacher.py:orient_part:577 || linalg/_linalg.py:norm
+  sub3     v4_23_through_bolt_m16x5 3446 public max 3535.9 ms @786 gpu NVIDIA H100 80GB HBM3 phases {'est_update': 0.0, 'est_update#n': 1, 'ctrl_step': 3.53, 'ctrl_step#n': 1} stack fastener_geom.py:rot_err:97 < fastener_arm.py:_dls:32 < fastener_arm.py:solve:65 < fastener_teacher.py:orient_part:558 || linalg/_linalg.py:norm
+  sub3p86  c_thru_st_b16w20         3444 public max 3349.5 ms @353 gpu NVIDIA H100 80GB HBM3 phases {'est_update': 0.0, 'est_update#n': 1, 'ctrl_step': 3.341, 'ctrl_step#n': 1} stack arm.py:robot_spheres:174 < arm.py:collisions:201 < robot.py:collisions:77 < fastener_teacher.py:orient_part:583 || ghost/arm.py:robot_spheres
+  sub2     v4_45_multi2o_1          3419 eval   max 3340.9 ms @59 gpu NVIDIA H100 80GB HBM3 phases {'est_update': 0.0, 'est_update#n': 1, 'ctrl_step': 3.336, 'ctrl_step#n': 1} stack fastener_geom.py:rot_err:97 < fastener_arm.py:_dls:32 < fastener_arm.py:solve:65 < fastener_teacher.py:orient_part:346 || linalg/_linalg.py:norm
+  sub2     c_bore_ly_b16            3425 public max 3203.4 ms @57 gpu NVIDIA H100 80GB HBM3 phases {'est_update': 0.0, 'est_update#n': 1, 'ctrl_step': 3.199, 'ctrl_step#n': 1} stack fastener_geom.py:rot_err:97 < fastener_arm.py:_dls:32 < fastener_arm.py:solve:65 < fastener_teacher.py:orient_part:346 || linalg/_linalg.py:norm
