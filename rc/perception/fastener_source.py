@@ -97,6 +97,11 @@ LYING_BOLT_ALONG_BIAS_KIT = {"bolt_m16x50": 0.005, "bolt_m24x70": -0.072, "bolt_
 # det_real_v3, seeds 0-19; Alex's audit): the estimate sits toward the tip, worst on the M30 (rim fails, lay-down loop).
 STEP0_LYING_ALONG_M = {"bolt_m16x50": -0.0016, "bolt_m24x70": -0.0045, "bolt_m30x100": -0.0055}
 BOLT_ALONG_FIX = os.environ.get("RC_BOLT_ALONG_FIX", "1") != "0"
+# After a release, the detection at the release point (within this radius of the palm) is the released part, whatever
+# its label (RC_RELEASE_CLAIM=0 turns it off); and re-looks at raised parts use raised planes (RC_RAISED_PLANES=0).
+RELEASE_CLAIM = os.environ.get("RC_RELEASE_CLAIM", "1") != "0"
+RELEASE_CLAIM_M = 0.03
+RAISED_PLANES = os.environ.get("RC_RAISED_PLANES", "1") != "0"
 LYING_ALONG_MOVE_M = 0.025
 # Size re-measurement in the wrist look. Lying-bolt length (M30 measured 118.0 vs 118.7 mm) and, since 28 Nov
 # afternoon, flat-nut across-flats from the outline with the calibration below. Uncalibrated (reading compared with
@@ -130,7 +135,8 @@ class Estimator:
         self.pending: list[tuple[str, str, int]] = []
         self.held: str | None = None
         self._last_wrist = None
-        self._size_votes: dict[str, str] = {}   # part -> kit the last wrist measurement favoured (resize needs two)
+        self._size_votes: dict[str, str] = {}
+        self._open_claim = None   # part -> kit the last wrist measurement favoured (resize needs two)
         self.followup: tuple[str, int] | None = None
         self.followup_steps = 8
         self.stale_steps = 20
@@ -148,6 +154,7 @@ class Estimator:
         new_episode = self.state is None or step == 0 or step < getattr(self.state, "step", 0)
         if new_episode:
             self._size_votes = {}
+            self._open_claim = None
             self._full(obs, step, first=True)
         elif self.pending:
             ev, part, _ = self.pending.pop(0)
@@ -167,7 +174,11 @@ class Estimator:
                     self._wrist_relook(obs, step, part)
             elif ev == "released":
                 self.last_full = -10**9          # tripods again next update: the part's pose class may have changed
+                before = set(self.state.parts)
+                anchor = self._palm_xy(obs)
                 self._full(obs, step, first=False)
+                if RELEASE_CLAIM and anchor is not None and part in self.state.parts:
+                    self._claim_at_release(part, anchor, before, step)
             # "grasped": the teacher tracks the part in the hand; table-plane geometry would be wrong here
         elif self.followup is not None and step >= self.followup[1]:
             part, _ = self.followup
@@ -176,6 +187,13 @@ class Estimator:
                 self._wrist_relook(obs, step, part)
         elif step - self.last_full >= self.refresh and self.held is None:
             self._full(obs, step, first=False)
+        oc = getattr(self, "_open_claim", None)
+        if oc is not None and self.state is not None:
+            nm, anc, s0, before0 = oc
+            if step - s0 > 60 or nm not in self.state.parts or nm == self.held:
+                self._open_claim = None
+            elif self.last_full == step:          # a refresh just ran: does a new detection sit at the release point?
+                self._claim_at_release(nm, anc, before0, step)
         if self.state is not None and self.state.step != step:
             self.state = replace(self.state, step=step)
         return self._out(self.state)
@@ -331,6 +349,54 @@ class Estimator:
         p0 = o0 + (z_top - o0[2]) / r0[2] * r0
         p1 = o1 + (z_top - o1[2]) / r1[2] * r1
         return math.atan2(p1[1] - p0[1], p1[0] - p0[0])
+
+    def _palm_xy(self, obs: dict) -> np.ndarray | None:
+        """World xy of the palm (proprio ee_pos is in the base frame): where a part just let go lies."""
+        p = (obs.get("proprio") or {}).get("ee_pos")
+        try:
+            return (np.asarray(p, float)[:3] + self._base_world())[:2]
+        except (TypeError, ValueError):
+            return None
+
+    def _claim_at_release(self, name: str, anchor: np.ndarray, before: set, step: int) -> None:
+        """A part just released is where the hand let it go. If its track wasn't re-seen there (a washer seated on the
+        cyan block was read as an M30 nut, so the washer kept its old table position and a phantom nut appeared at
+        the seat), the detection nearest the release point takes the released part's identity, and a phantom created
+        by this refresh is dropped. Tracked parts of other identities are never taken."""
+        parts = dict(self.state.parts)
+        cur = parts[name]
+        if float(np.linalg.norm(cur.pos[:2] - anchor)) < RELEASE_CLAIM_M:
+            return
+        cands = [(float(np.linalg.norm(p.pos[:2] - anchor)), k) for k, p in parts.items()
+                 if k != name and k not in before and k != self.held]
+        cands = [c for c in cands if c[0] < RELEASE_CLAIM_M + 0.005]
+        if not cands:
+            # not seen yet (the hand still hides the seat from the tripods): put the track where the hand let it go,
+            # at the seat's height when that is over a seat, and keep the claim open for the next looks
+            pos = np.array([anchor[0], anchor[1], cur.pos[2]])
+            k = cur.kit
+            for sid, st in self.state.seats.items():
+                if sid != "tray" and float(np.linalg.norm(np.asarray(st.xy[:2]) - anchor)) < RELEASE_CLAIM_M:
+                    if cur.shape == "washer":
+                        pos[2] = st.top_z + 0.5 * k.thickness
+                    elif cur.shape == "nut":
+                        pos[2] = st.floor_z + 0.5 * k.thickness
+                    break
+            parts[name] = replace(cur, pos=pos, stamp=step)
+            self.state = replace(self.state, parts=parts)
+            self._open_claim = (name, anchor.copy(), step, set(before))
+            self.log.append({"step": step, "kind": "release_unseen", "part": name,
+                             "dist_m": round(float(np.linalg.norm(cur.pos[:2] - anchor)), 3)})
+            return
+        d, k = min(cands)
+        c = parts.pop(k)
+        same = c.shape == cur.shape
+        parts[name] = replace(cur, pos=c.pos.copy(), R=c.R if same else cur.R,
+                              pose_class=c.pose_class if same else cur.pose_class, stamp=step)
+        self.state = replace(self.state, parts=parts)
+        self._open_claim = None
+        self.log.append({"step": step, "kind": "release_claim", "part": name, "took": k, "took_kit": c.kit_id,
+                         "moved_m": round(float(np.linalg.norm(cur.pos[:2] - c.pos[:2])), 3)})
 
     def _base_world(self) -> np.ndarray:
         """Observations are in the robot base frame; the policy world adds the cell's base offset (0 on the pack engine)."""
@@ -608,6 +674,15 @@ class Estimator:
             zs = [0.5 * kit.across_flats] * 3
         else:
             zs = [0.5 * kit.thickness] * 3
+        if RAISED_PLANES and not (cur.shape == "bolt" and cls == FS.TILTED):
+            # a part resting above the table (washer seated on the block, nut in a pocket, bolt standing in its bore):
+            # cast the keypoints onto planes raised by its current height above its table rest (zs[0] is the plane of
+            # the reference keypoint at rest on the table)
+            rest = {(True, FS.LYING): kit.lying_radius, (True, FS.STANDING): 0.5 * (kit.length + kit.head_height)}
+            z_rest = rest.get((cur.shape == "bolt", cls), 0.5 * (kit.across_flats if cls == FS.ON_EDGE else kit.thickness))
+            elev = float(cur.pos[2]) - self.state.table_z - z_rest
+            if elev > 0.02:
+                zs = [z + elev for z in zs]
         zs = [z + self.state.table_z for z in zs]
 
         def hit(d, k):
