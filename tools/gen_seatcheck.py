@@ -401,7 +401,10 @@ def _report(p, y, rows) -> dict:
     return rep
 
 
-@app.function(image=train_image, gpu="H100", cpu=8.0, memory=65536, timeout=3 * 3600, volumes={"/vol": VOL})
+TRAIN_GPU = os.environ.get("RC_SC_TRAIN_GPU", "H100,A100-80GB,L40S,A10G").split(",")
+
+
+@app.function(image=train_image, gpu=TRAIN_GPU, cpu=8.0, memory=65536, timeout=3 * 3600, volumes={"/vol": VOL})
 def train_remote(name: str, out: str, epochs: int, batch: int, lr: float, width: int, deg_p: float,
                  seed: int = 0) -> dict:
     import numpy as np

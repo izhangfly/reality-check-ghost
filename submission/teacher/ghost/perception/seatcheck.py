@@ -128,7 +128,7 @@ def build_net(n_kinds: int = len(KINDS), width: int = 32):
             super().__init__()
             w = width
             self.stem = nn.Sequential(nn.Conv2d(3, w, 5, 2, 2, bias=False), nn.BatchNorm2d(w), nn.ReLU())
-            self.body = nn.Sequential(Block(w, w, 1), Block(w, 2 * w, 2), Block(2 * w, 4 * w, 2),
+            self.body = nn.Sequential(Block(w, w, 2), Block(w, 2 * w, 2), Block(2 * w, 4 * w, 2),
                                       Block(4 * w, 8 * w, 2), Block(8 * w, 8 * w, 1))
             self.head = nn.Sequential(nn.Linear(8 * w + n_kinds, 128), nn.ReLU(), nn.Dropout(0.2), nn.Linear(128, 3))
 
