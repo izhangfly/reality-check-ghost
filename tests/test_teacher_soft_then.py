@@ -24,8 +24,8 @@ def _teacher(ordered=True, cue="weak", reliable=False, **cfg):
 
 
 def test_soft_then_default_off_and_scope():
-    assert TeacherConfig().soft_then is False
-    assert _teacher()._hard_order()                                  # flag off: hard as before
+    assert TeacherConfig().soft_then is True                         # sub8-build: on
+    assert _teacher(soft_then=False)._hard_order()                   # flag off: hard as before
     assert not _teacher(soft_then=True)._hard_order()                # weak cue: soft
     assert _teacher(soft_then=True, cue="strong")._hard_order()      # strong cue: hard
     assert _teacher(soft_then=True, reliable=True)._hard_order()     # truth source: unchanged

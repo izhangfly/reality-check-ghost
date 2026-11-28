@@ -123,6 +123,7 @@ SOFT_BIGGER = (("washer_m16", "washer_m20", 0.02333),)
 def test_touch_v2_soft_close_catches_the_next_bigger_washer():
     for want, big, gap in SOFT_BIGGER:
         t = _soft(want, gap)
+        t.cfg.touch_v2 = False
         assert t.touch_mismatch("p", want) is None, want           # v1: indistinguishable, a decoy passes
         t.cfg.touch_v2 = True
         assert t.touch_mismatch("p", want) == big, want
