@@ -9,6 +9,11 @@ the same request envelope and action boundary as the judge, with a chosen state 
     python tools/eval_teacher_submission.py --state truth --seeds 0-7 --workers 3
     python tools/eval_teacher_submission.py --state truth --pack configs/fastener_tasks --tasks all --seeds 0-3
 
+Timing (issue #120, tools/eval_timing.py): the package's compute guards (RC_TEACHER_LEAN_S/HOLD_S, plan_soft_s /
+plan_hard_s, #113 plan_step_s / plan_min_s) are scaled by RC_TIME_SCALE (default 5: harness containers are 3-7x
+slower than the judge's RTX PRO 6000; RC_TIME_SCALE=1 = the package's own timings). RC_ENGINE must be set to the
+60b22ac / b19c5a6 pack engine. Every row carries profile_played, engine_sha, weights_hash, time_scale, guard_fires.
+
 Points are the engine's own (engine-v2), as in tools/eval_fastener.py.
 """
 from __future__ import annotations
@@ -68,14 +73,23 @@ def _apply_cfg(text: str) -> None:
 
 
 def _init(state: str, pack: str, render: bool, limits: str = "official", phase_errors: bool = False,
-          cfg: str = "") -> None:
+          cfg: str = "", profile: str | None = None) -> None:
     from eval_fastener import limit_threads
     limit_threads()
+    import eval_timing
+    _W["engine_sha"] = eval_timing.require_engine()
+    eval_timing.apply()             # before _apply_cfg: an explicit --cfg plan_*_s value is taken as given
     _apply_cfg(cfg)
     from rc.sim.tabletop_env import TabletopCell
     if pack:
         from tools.fastener_pack import register_pack
         register_pack(pack)
+    # None: keep whatever profile the caller set on the task (cell._get(task).profile); never silently re-apply public
+    _W["profile"] = profile
+    if profile == "eval":           # the pack's own harder scene profile (profiles/eval.json) as the engine's eval
+        from rc_engine.tasks import variation
+        if not pack or variation.load_eval_profile(pack) is None:
+            raise SystemExit("--profile eval needs a --pack with profiles/eval.json")
     _W["cell"] = TabletopCell(render=render)
     _W["state"] = state
     _W["limits"] = limits
@@ -149,12 +163,18 @@ def run_one(job: tuple) -> dict:
     from eval_fastener import _actions
     from policy.teacher import TeacherPolicy
     from rc.common.types import JointDelta, obs_to_envelope
+    import eval_timing
+    eval_timing.apply()             # no-op after _init; covers callers that skip _init's ordering
     cell = _W["cell"]
     t0 = time.time()
     try:
         pol = TeacherPolicy()
         pol.load()
+        if _W.get("profile"):
+            cell._get(task).profile = _W["profile"]
         obs = cell.reset(task, seed, nudge=nudge)
+        played = eval_timing.profile_played(cell)
+        meter = eval_timing.GuardMeter()
         cell.peak_flange = 0.0
         if _W["state"] in ("truth", "truth-planner"):
             tp = _TruthPerception(cell, plan=_W["state"] == "truth-planner")
@@ -171,6 +191,7 @@ def run_one(job: tuple) -> dict:
             dt = time.perf_counter() - t1
             act_s += dt
             act_max = max(act_max, dt)
+            meter.tick(pol, step)
             if _W.get("phase_errors") and pol.ctrl is not None and pol.ctrl.teacher.phase != last_phase:
                 last_phase = pol.ctrl.teacher.phase
                 e = _phase_error(cell, pol.ctrl.teacher, last_phase, step)
@@ -206,7 +227,7 @@ def run_one(job: tuple) -> dict:
             end_reason = "done"
         else:
             end_reason = "step_limit" if step >= cell.episode_length else "incomplete"
-        return {"task": task, "end_reason": end_reason, "protective_stop": stop,
+        return {**eval_timing.row_meta(pol, cell, meter, played), "task": task, "end_reason": end_reason, "protective_stop": stop,
                 "peak_flange_mps": round(float(getattr(cell, "peak_flange", 0.0)), 3), "seed": seed, "nudge": nudge, "success": bool(res.success) if res else False,
                 "points": round(float(info.get("score", 0.0)), 3), "quality": info.get("quality"),
                 "quality_limit": info.get("quality_limit"), "measures": measures, "seat_err_mm": seat_err,
@@ -276,8 +297,12 @@ def main() -> None:
     ap.add_argument("--phase-errors", action="store_true",
                     help="record the target part's pose error vs truth at every teacher phase (perception diagnosis)")
     ap.add_argument("--cfg", default="", help="eval only: TeacherConfig overrides, e.g. v_fine=0.09,carry_frac=0.7")
+    ap.add_argument("--profile", default="", choices=["", "public", "eval", "wide"],
+                    help="scene profile for every job (eval: the pack's profiles/eval.json); empty = engine default")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
+    import eval_timing
+    eval_timing.require_engine()    # refuse here, before the pool (an initializer exit would respawn forever)
     tasks = a.tasks.split(",")
     if a.pack and tasks == ["all"]:
         from tools.fastener_pack import pack_ids
@@ -287,7 +312,8 @@ def main() -> None:
     t0 = time.time()
     rows = []
     with get_context("spawn").Pool(max(1, min(a.workers, MAX_WORKERS)), initializer=_init,
-                                   initargs=(a.state, a.pack, render, a.limits, a.phase_errors, a.cfg)) as pool:
+                                   initargs=(a.state, a.pack, render, a.limits, a.phase_errors, a.cfg,
+                                             {"wide": "eval"}.get(a.profile, a.profile) or None)) as pool:
         for r in pool.imap_unordered(run_one, jobs):
             rows.append(r)
             g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else x['distance']}" for x in r.get("goals", []))
@@ -301,13 +327,19 @@ def main() -> None:
     summ = summarise(rows)
     print(json.dumps(summ, indent=1))
     print(f"TOTAL {sum(v['success'] for v in summ.values())}/{len(rows)} in {time.time() - t0:.0f}s")
+    fired = [r for r in rows if (r.get("guard_fires") or {}).get("any")]
+    print(f"TIMING RC_TIME_SCALE={rows[0].get('time_scale') if rows else '?'} engine {rows[0].get('engine_sha', '?')[:7] if rows else '?'}: "
+          f"guards fired in {len(fired)}/{len(rows)} reps (lean {sum((r.get('guard_fires') or {}).get('lean', 0) for r in rows)}, "
+          f"hold {sum((r.get('guard_fires') or {}).get('hold', 0) for r in rows)}, "
+          f"plan cuts {sum((r.get('guard_fires') or {}).get('plan_soft', 0) + (r.get('guard_fires') or {}).get('plan_hard', 0) for r in rows)})")
     if a.phase_errors:
         summ["_phase_errors"] = phase_error_table(rows)
         for k, v in summ["_phase_errors"].items():
             print(f"[phase-err] {k:40s} {v}")
     out = a.out or f"{os.environ.get('RC_STORE', '/tmp')}/runs/fastener/teacher_sub_{a.state}_{int(time.time())}.json"
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    Path(out).write_text(json.dumps({"summary": summ, "episodes": rows, "args": vars(a)}, indent=1, default=str))
+    Path(out).write_text(json.dumps({"summary": summ, "episodes": rows, "args": {**vars(a), "time_scale": os.environ.get("RC_TIME_SCALE", "5"),
+                                                                              "engine_sha": _W.get("engine_sha")}}, indent=1, default=str))
     print("wrote", out)
 
 
