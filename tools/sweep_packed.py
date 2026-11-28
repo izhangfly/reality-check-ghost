@@ -7,6 +7,8 @@ tools/sweep_classify.py reads them directly.
         --spec "configs/sweep/b2_standins:wide:41000:4,configs/sweep/b2_stress:wide:42000:3,configs/sweep/b2_evalprof:wide:43000:3" \
         --eval-fast --deterministic --out sweep_b2.json
 
+--repro RUN.json[,RUN2.json]: also re-run every FAILED (pack, profile, task, seed) of those earlier sweep outputs
+(use it on each new build to confirm that fixes landed; task ids must not collide across packs).
 --spec: comma list of PACK:PROFILE:SEED_BASE:REPS (PROFILE wide = the pack's profiles/eval.json, or public); job seed =
 SEED_BASE + rep * n_tasks + task index. Same env knobs and rules as modal_eval_packed.py (one GPU type, RC_MODAL_PROCS,
 RC_MODAL_MAX, RC_MODAL_APP; never mix EGL and OSMesa rows in an A/B; act_ms is CPU-contended: no latency audits).
@@ -214,12 +216,22 @@ def _goals(pack: str) -> dict:
 
 
 @app.local_entrypoint()
-def main(spec: str, cfg: str = "", out: str = "", eval_fast: bool = False, chunk: int = 0,
-         deterministic: bool = False):
+def main(spec: str = "", cfg: str = "", out: str = "", eval_fast: bool = False, chunk: int = 0,
+         deterministic: bool = False, repro: str = ""):
     sys.path.insert(0, str(ROOT))
     from tools.fastener_pack import pack_ids
     jobs, packs = [], []
-    for item in spec.split(","):
+    if repro:      # re-run the failed (pack, profile, task, seed) rows of earlier sweep JSONs (comma list) on this build
+        seen = set()
+        for rp in repro.split(","):
+            for r in json.loads(Path(rp).read_text())["episodes"]:
+                k = (r["pack"], r["profile"], r["task"], int(r["seed"]))
+                if not r.get("success") and k not in seen:
+                    seen.add(k)
+                    jobs.append(k)
+                    if r["pack"] not in packs:
+                        packs.append(r["pack"])
+    for item in (spec.split(",") if spec else []):
         pack, profile, base, reps = item.split(":")
         packs.append(pack)
         tl = pack_ids(str(ROOT / pack))
