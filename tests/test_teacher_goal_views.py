@@ -70,9 +70,16 @@ def test_moved_reading():
     assert GV._moved({"left": {"frac": 0.01}, "right": {"frac": 0.0}}) == (False, True)
 
 
-def test_seat_size_alone_does_not_resize():
+def test_seat_size_alone_does_not_upsize_a_bolt():
     # "Stand the bigger bolt in the M30 hole" with an M24 bolt: the plan is right, the seat's size is not the part's
     parts = {"p0": _part("p0", "bolt_m24x70", 0.0)}
     out, kits, notes = GV.cross_check([FS.GoalState("p0", "bore_m30")], False, parts, {},
                                       _gv(moved=("p0",), filled=("bore_m30",)), FS)
     assert [(g.part, g.seat) for g in out] == [("p0", "bore_m30")] and not kits and not notes
+
+
+def test_seat_size_resizes_nuts_and_too_big_bolts():
+    parts = {"p0": _part("p0", "nut_m30", 0.0), "p1": _part("p1", "bolt_m30x100", 0.1)}
+    goals = [FS.GoalState("p0", "hex_m36"), FS.GoalState("p1", "bore_m24")]
+    out, kits, _ = GV.cross_check(goals, False, parts, {}, _gv(moved=("p0", "p1"), filled=("hex_m36", "bore_m24")), FS)
+    assert kits == {"p0": "nut_m36", "p1": "bolt_m24x70"}
