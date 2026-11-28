@@ -249,7 +249,9 @@ def rotation_from_axis(shape: str, axis: np.ndarray, yaw: float = 0.0) -> np.nda
 class TruthSource:
     """Fills FastenerState from the in-process engine (a `TabletopCell` after `reset`). Every step, exact."""
 
-    def __init__(self, cell):
+    def __init__(self, cell, goals_from: str = "task"):
+        """goals_from: "task" (the engine task's goals, exact) or "planner" (Ian's instruction planner on the true
+        part list, as the submission will run it)."""
         self.cell = cell
         self.env = cell.env
         self.hints: list[tuple[int, str, str]] = []
@@ -270,6 +272,35 @@ class TruthSource:
                        for sid, s in env.seats.items()}
         self._goals = [GoalState(g.part, g.seat or "", g.on or "", getattr(g, "pose", "") or "")
                        for g in env.task.goals]
+        self._ordered = bool(env.task.ordered)
+        self.plan_notes: list[str] = []
+        if goals_from == "planner":
+            self._goals, self._ordered = self._planner_goals()
+
+    def _planner_goals(self) -> tuple[list[GoalState], bool]:
+        from rc.planner.fastener_planner import plan
+        s = self.observe(0)
+        names = list(s.parts)
+        plist = [{"kit": s.parts[n].kit_id, "shape": s.parts[n].shape, "pos": tuple(s.parts[n].pos),
+                  "material": s.parts[n].material or None, "pose": s.parts[n].cls()} for n in names]
+        sxyz = {k: (st.xy[0], st.xy[1], st.top_z) for k, st in self._seats.items()}
+        instr = getattr(self.env.episode, "instruction", "") or ""
+        p = plan(instr, plist, sxyz)
+        self.plan_notes = list(p.notes)
+        goals = []
+        for g in p.goals:
+            if g.dest.startswith("on:"):
+                goals.append(GoalState(names[g.part], "", names[int(g.dest.split(":")[1])]))
+            elif g.dest.startswith("over:"):
+                goals.append(GoalState(names[g.part], g.dest.split(":", 1)[1]))
+            else:
+                goals.append(GoalState(names[g.part], g.dest))
+        # a bolt into a hole that a washer of this plan lies over rests on that washer
+        over = {g.seat: g.part for g in goals if g.seat and s.parts[g.part].shape == WASHER}
+        for g in goals:
+            if g.seat in over and s.parts[g.part].shape == BOLT and not g.on:
+                g.on = over[g.seat]
+        return goals, bool(p.ordered)
 
     def observe(self, step: int) -> FastenerState:
         env = self.env
@@ -282,7 +313,7 @@ class TruthSource:
             parts[n] = PartState(n, kit, np.asarray(p, float), np.asarray(R, float), classify(KIT[kit].shape, R),
                                  1.0, step, env.materials.get(n, ""))
         return FastenerState(step, env.task.task_id, parts, self._seats, self._fixture, self._goals,
-                             bool(env.task.ordered))
+                             getattr(self, "_ordered", bool(env.task.ordered)))
 
     def hint(self, event: str, part: str, step: int) -> None:
         self.hints.append((step, event, part))

@@ -198,7 +198,11 @@ class SimRobot:
         return self.view.reach_for_gap(gap)
 
     def collisions(self, q: np.ndarray, held: str | None = None) -> list:
-        ignore = {self.env.part_body[held]} if held else set()
+        ignore: set[int] = set()
+        if held in self.env.part_body:
+            ignore.add(self.env.part_body[held])
+        elif held:      # a perception name ("p0"): ignore whatever the pads are holding
+            ignore |= {self.env.part_body[n] for n in self.env.part_body if self.view.pad_contacts(n) > 0}
         return self.arm.collisions(self.env.data, q, ignore)
 
 
