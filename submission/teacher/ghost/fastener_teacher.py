@@ -140,7 +140,7 @@ class TeacherConfig:
     endgame_release: bool = True
     step_budget: int = 1200     # the judged control-step budget per repetition
     endgame_steps: int = 170    # one stalled retry (~130 steps) + the release (~25) + margin
-    pocket_probe: bool = False  # (sub4 candidate) camera sources: centre the nut in its pocket by touching three walls (probe_pocket)
+    pocket_probe: bool = True  # (on since sub5) camera sources: centre the nut in its pocket by touching three walls (probe_pocket)
     probe_v: float = 0.02       # probe slide speed (m/s)
     probe_lag: float = 0.003    # live wrist this far behind the command along the probe = wall contact (m)
     probe_stall_frac: float = 0.3   # ... or its per-step advance under this fraction of the commanded, twice
@@ -148,7 +148,7 @@ class TeacherConfig:
     probe_reach_extra: float = 0.004  # probe travel beyond the nominal clearance (m)
     probe_lift: float = 0.001   # part lifted this far while probing (m)
     probe_debug: bool = False   # log every probe's (command, live) travel in the trace
-    bore_probe: bool = False    # (sub4 candidate) camera sources: centre a bolt in its bore by touch before letting go
+    bore_probe: bool = True    # (on since sub5) camera sources: centre a bolt in its bore by touch before letting go
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
@@ -160,7 +160,7 @@ class TeacherConfig:
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     align_z_press_max: float = 0.003     # in-hand servo: the command may go at most this far below its target (m)
     washer_over_drop: float = 0.010      # washer over a hole: let go with its centre this far above resting (m)
-    vertical_reapproach: bool = False    # rise before crossing to a near hover pose / before a big wrist turn (off: no
+    vertical_reapproach: bool = True    # rise before crossing to a near hover pose / before a big wrist turn (off: no
                                          # gain on truth, 651 vs 648/688, same steps; it removes the hand-block contact)
     tray_spread: bool = True             # several parts to the tray: each goes clear of those already in it
     tray_side_stand: bool = True         # a side-held bolt with no lying tray pose goes in standing on its head
