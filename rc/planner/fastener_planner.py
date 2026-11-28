@@ -131,7 +131,7 @@ def _parse_mentions(text: str) -> list[_Mention]:
         if "stainless steel" in pre[-25:]:
             mt.material = "stainless_steel"
         pm = re.match(r"\s*(?:that is |which is |)(nearer|nearest|closer|closest|farther|farthest|further|furthest)"
-                      r" (?:to )?(?:the )?(tray|robot|fixture|arm|block)", post)
+                      r" (?:to |from )?(?:the )?(tray|robot|fixture|arm|block)", post)
         if pm:
             mt.end = m.end() + pm.end()
             target = {"arm": "robot", "block": "fixture"}.get(pm.group(2), pm.group(2))
@@ -168,7 +168,7 @@ def _attach_destinations(text: str, mentions: list[_Mention]) -> list[_Mention]:
         seg = t[m.end:nxt]
         if m.dest is None:
             ms = re.search(r"\b(m\d+)\s+(hole|bore|pocket|hex)", seg)
-            if "tray" in seg:
+            if re.search(r"\b(tray|bin|box|container|basket|dish)\b", seg):
                 m.dest = "tray"
             elif re.search(r"\b(hex|pocket)", seg):
                 m.dest = "pocket"
@@ -298,6 +298,10 @@ def plan(instruction: str, parts: list[dict], seats: dict) -> Plan:
             out.goals = [g for g in out.goals if g.part != i]
             out.goals.append(Goal(i, f"through:{seat}:{washer}", m.text))
             out.notes = [n for n in out.notes if "'" + m.text + "'" not in n]
-    if " after " in low and len(out.goals) == 2 and " then " not in low:
-        out.goals.reverse()
+    lead = low.strip()
+    if len(out.goals) == 2 and " then " not in low:
+        if lead.startswith("before "):
+            out.goals.reverse()                  # "Before seating the nut, put the bolt in" -> bolt first
+        elif " after " in low and not lead.startswith("after "):
+            out.goals.reverse()                  # "Seat the nut after inserting the bolt" -> bolt first
     return out
