@@ -118,3 +118,41 @@ def test_check_manifest(tmp_path):
     assert any("schema_version 3" in x for x in r) and any("not found" in x for x in r)
     (tmp_path / "manifest.json").write_text("{bad")
     assert G.check_manifest(tmp_path)
+
+
+def test_build_plan_eval_every_4():
+    plan = G.build_plan(["a", "b"], 8, 100, 4, ["s1", "s2"], 2)
+    pub = plan["slices"]["public"]
+    assert len(pub) == 16 and sum(x["profile"] == "eval" for x in pub) == 4
+    assert [x["profile"] for x in pub[:4]] == ["public", "public", "public", "eval"]
+    assert len(plan["slices"]["standins"]) == 4
+    assert "standins" not in G.build_plan(["a"], 4, 0, 0, [], 2)["slices"]
+
+
+def test_standins_and_eval_profile_shipped():
+    tasks = G.standin_tasks(G.STANDINS)
+    assert len(tasks) == 8
+    prof = json.loads((G.STANDINS / "profiles" / "eval.json").read_text())
+    assert prof["profile"] == "eval" and prof["fixture_pose"] == {"xy_m": 0.06, "yaw_deg": 35}
+    assert prof["camera_jitter"]["pos_m"] <= 0.05 and prof["clutter"]["max"] <= 4  # the engine's own bounds
+
+
+def test_evaluate_slices():
+    plan = G.build_plan(["a"], 4, 0, 4, ["s"], 2)
+
+    def row(t, seed, prof, ok=True, score=90.0, **kw):
+        return {"task": t, "seed": seed, "profile": prof, "success": ok, "score": score, "steps": 100,
+                "act": {"total_s": 1.0}, **kw}
+    rep = {"slices": {
+        "public": {"rows": [row("a", 0, "public"), row("a", 1, "public"), row("a", 2, "public"),
+                            row("a", 3, "eval", ok=False, score=10.0, steps=1200)], "errors": [], "selfcheck": {"rc": 0}},
+        "standins": {"rows": [row("s", 0, "public"), row("s", 1, "public", ok=False, score=0.0,
+                                                         end_reason="protective_stop",
+                                                         protective_stop={"limit": "joint:J3"})],
+                     "errors": [], "selfcheck": {"rc": 0}}}}
+    ev = G.evaluate_slices(rep, plan, min_success=0.5, act_budget_s=60, eval_drop_warn=20)
+    assert ev["summary"]["public"]["task_mean"] == 90.0 and ev["summary"]["eval-like"]["n"] == 1
+    assert any("eval-like" in w for w in ev["warnings"])
+    assert not ev["ok"] and any("[standins]" in r and "joint:J3" in r for r in ev["reasons"])
+    ev = G.evaluate_slices({"slices": {}}, plan, min_success=0.5, act_budget_s=60)
+    assert not ev["ok"]

@@ -19,8 +19,12 @@ Env contract (read at import time, on the local side; champion_gate.py sets ever
     CG_WEIGHTS   downloaded HF snapshot (top-level .cache removed)
     CG_IMAGE     ghcr.io/lucasucal/rc-policy@sha256:...
     CG_GPU       "RTX-PRO-6000,L40S" (comma list = Modal GPU fallback order)
+    CG_TASK_PACKS  optional task-pack dir for `rc_engine --task-packs` (stand-in tasks + profiles/eval.json, the
+                 way the organisers mount the hidden packs and their private eval profile)
 
-    modal run tools/champion_gate_modal.py --seed-start 7000 --reps-per-task 4 --act-budget-s 60 --out FILE.json
+    modal run tools/champion_gate_modal.py --plan PLAN.json --act-budget-s 60 --out FILE.json
+PLAN.json = {"slices": {"<name>": [{"task": id, "seed": n, "profile": "public"|"eval"}, ...], ...}}: one container
+per slice, all in parallel.
 """
 from __future__ import annotations
 
@@ -41,9 +45,10 @@ _PACK = os.environ.get("CG_PACK", "")
 _REPO = os.environ.get("CG_REPO", "")
 _WEIGHTS = os.environ.get("CG_WEIGHTS", "")
 _IMAGE = os.environ.get("CG_IMAGE", "ghcr.io/lucasucal/rc-policy:missing-CG_IMAGE")
+_TASK_PACKS = os.environ.get("CG_TASK_PACKS", "")
 _GPU = [g.strip() for g in os.environ.get("CG_GPU", "RTX-PRO-6000,L40S").split(",") if g.strip()]
 
-R_PACK, R_ART = "/opt/rc-pack", "/opt/cg"
+R_PACK, R_ART, R_TP = "/opt/rc-pack", "/opt/cg", "/opt/cg-task-packs"
 ENGINE_PORT, POLICY_PORT = 8090, 8080
 _IGN = ["**/__pycache__", "**/.venv", ".venv"]
 
@@ -61,6 +66,8 @@ if _PACK:
     img = (img.add_local_dir(f"{_PACK}/engine", f"{R_PACK}/engine", ignore=_IGN)
            .add_local_dir(f"{_PACK}/runner", f"{R_PACK}/runner", ignore=_IGN)
            .add_local_dir(f"{_PACK}/checks", f"{R_PACK}/checks", ignore=_IGN))
+if _TASK_PACKS:
+    img = img.add_local_dir(_TASK_PACKS, R_TP)
 if _REPO and _WEIGHTS:
     img = img.add_local_dir(_REPO, f"{R_ART}/repo").add_local_dir(_WEIGHTS, f"{R_ART}/weights")
 
@@ -168,8 +175,9 @@ def _pct(xs: list[float], q: float) -> float | None:
 
 # ------------------------------------------------------------------------------------------------ replica
 @app.function(image=img, gpu=_GPU, cpu=8.0, memory=65536, timeout=3600)
-def replica(seed_start: int = 7000, reps_per_task: int = 4, act_budget_s: float = 60.0, tasks: str = "",
-            warmup_acts: int = 3, act_timeout: float = 10.0) -> dict:
+def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_timeout: float = 10.0,
+            task_packs: bool = False) -> dict:
+    """plan = [{"task": id, "seed": n, "profile": "public"|"eval"}, ...], run in order on one engine + policy."""
     sys.path[:0] = [f"{R_PACK}/runner", f"{R_PACK}/checks/rc_checks"]
     out: dict = {"started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rows": [], "errors": []}
     try:
@@ -223,8 +231,9 @@ def replica(seed_start: int = 7000, reps_per_task: int = 4, act_budget_s: float 
     out["mujoco_gl"] = gl
     eng_env = {**base_env, "MUJOCO_GL": gl, "RC_EMBODIMENT": "ur12e_robotiq_2f140", "PYTHONPATH": f"{R_PACK}/engine"}
     eng_log = open("/tmp/engine.log", "w")
-    engine_p = subprocess.Popen([sys.executable, "-m", "rc_engine", "--host", "127.0.0.1", "--port", str(ENGINE_PORT)]
-                                + (["--tasks", tasks] if tasks else []),
+    tasks = ",".join(dict.fromkeys(x["task"] for x in plan))
+    engine_p = subprocess.Popen([sys.executable, "-m", "rc_engine", "--host", "127.0.0.1", "--port", str(ENGINE_PORT),
+                                 "--tasks", tasks] + (["--task-packs", R_TP] if task_packs else []),
                                 cwd=f"{R_PACK}/engine", env=eng_env, stdout=eng_log, stderr=subprocess.STDOUT)
     pol_log = open("/tmp/policy.log", "w")
     t_pol = time.monotonic()
@@ -262,7 +271,7 @@ def replica(seed_start: int = 7000, reps_per_task: int = 4, act_budget_s: float 
         out["engine_schema_version"] = schema_version
         out["engine_tasks"] = sorted(t["task_id"] for t in eng_tasks)
         by_id = {t["task_id"]: t for t in eng_tasks}
-        task_list = [by_id[k] for k in sorted(by_id)]
+        task_list = [by_id[k] for k in dict.fromkeys(x["task"] for x in plan)]
         try:
             out["startup"] = P.startup_and_warmup(engine, policy, task_id=task_list[0]["task_id"], acts=warmup_acts,
                                                   ready_timeout=1200.0, alive=lambda: policy_p.poll() is None,
@@ -276,40 +285,43 @@ def replica(seed_start: int = 7000, reps_per_task: int = 4, act_budget_s: float 
                            settings.step_limit_seconds, "act_timeout": act_timeout, "schema_version": schema_version}
         labels = task_labels(task_list, alias_hidden=False)
         results, ordinal = [], 0
-        for task in task_list:
-            for i in range(reps_per_task):
-                ordinal += 1
-                seed = seed_start + i
-                t1 = time.monotonic()
-                stops.clear()
-                try:
-                    r = run_episode(engine=engine, policy=policy, task=task, label=labels[task["task_id"]], seed=seed,
-                                    ordinal=ordinal, settings=settings, schema_version=schema_version,
-                                    episode_options=engine_options({"profile": "public"}))
-                except EngineInfraError as exc:
-                    out["errors"].append(f"engine infra error {task['task_id']} seed {seed}: {exc}")
-                    out["rows"].append({"task": task["task_id"], "seed": seed, "failure_code": "engine_infra_error",
-                                        "message": str(exc)[:300]})
-                    continue
-                results.append(r)
-                all_ms += [float(x) for x in r.act_ms if isinstance(x, (int, float))]
-                row = {"task": r.task_id, "seed": r.seed, "success": r.success, "score": r.score,
-                       "doneness": r.doneness, "speed": r.speed, "quality": r.quality,
-                       "quality_limit": r.quality_limit, "steps": r.steps, "completed": r.completed,
-                       "end_reason": r.end_reason, "failure_code": r.failure_code, "message": (r.message or "")[:300],
-                       "protective_stop": stops[0] if stops else None,
-                       "held": dict(r.held), "clamps": {k: dict(v) for k, v in r.clamps.items()},
-                       "act": {**P.act_timing(r.act_ms), "max_ms": round(max(r.act_ms), 1) if r.act_ms else None},
-                       "safety_peaks": dict(r.safety_peaks), "wall_s": round(time.monotonic() - t1, 1)}
-                out["rows"].append(row)
-                print(f"[gate] rep {ordinal} {json.dumps(row, default=str)}", flush=True)
-                if policy_p.poll() is not None:
-                    out["errors"].append(f"policy server exited rc={policy_p.returncode} after rep {ordinal}")
-                    break
-        agg = aggregate(results, [labels[t["task_id"]] for t in task_list],
-                        hidden_labels=hidden_labels_for(task_list, labels))
-        out["score"] = agg.score()
-        out["agg_failure"] = agg.failure_message if agg.failure_code else None
+        for item in plan:
+            task, seed, prof = by_id[item["task"]], int(item["seed"]), item.get("profile", "public")
+            ordinal += 1
+            t1 = time.monotonic()
+            stops.clear()
+            try:
+                r = run_episode(engine=engine, policy=policy, task=task, label=labels[task["task_id"]], seed=seed,
+                                ordinal=ordinal, settings=settings, schema_version=schema_version,
+                                episode_options=engine_options({"profile": prof}))
+            except EngineInfraError as exc:
+                out["errors"].append(f"engine infra error {task['task_id']} seed {seed}: {exc}")
+                out["rows"].append({"task": task["task_id"], "seed": seed, "profile": prof,
+                                    "failure_code": "engine_infra_error",
+                                    "message": str(exc)[:300]})
+                continue
+            results.append(r)
+            all_ms += [float(x) for x in r.act_ms if isinstance(x, (int, float))]
+            row = {"task": r.task_id, "seed": r.seed, "profile": prof, "success": r.success, "score": r.score,
+                   "doneness": r.doneness, "speed": r.speed, "quality": r.quality,
+                   "quality_limit": r.quality_limit, "steps": r.steps, "completed": r.completed,
+                   "end_reason": r.end_reason, "failure_code": r.failure_code, "message": (r.message or "")[:300],
+                   "protective_stop": stops[0] if stops else None,
+                   "held": dict(r.held), "clamps": {k: dict(v) for k, v in r.clamps.items()},
+                   "act": {**P.act_timing(r.act_ms), "max_ms": round(max(r.act_ms), 1) if r.act_ms else None},
+                   "safety_peaks": dict(r.safety_peaks), "wall_s": round(time.monotonic() - t1, 1)}
+            out["rows"].append(row)
+            print(f"[gate] rep {ordinal} {json.dumps(row, default=str)}", flush=True)
+            if policy_p.poll() is not None:
+                out["errors"].append(f"policy server exited rc={policy_p.returncode} after rep {ordinal}")
+                break
+        try:  # the runner's own aggregate (informational; the gate scores slices itself)
+            agg = aggregate(results, [labels[t["task_id"]] for t in task_list],
+                            hidden_labels=hidden_labels_for(task_list, labels))
+            out["score"] = agg.score()
+            out["agg_failure"] = agg.failure_message if agg.failure_code else None
+        except Exception as exc:  # noqa: BLE001
+            out["score"] = {"error": f"{type(exc).__name__}: {exc}"[:300]}
     except BaseException as exc:  # noqa: BLE001 - record, never hide
         out["errors"].append(f"{type(exc).__name__}: {exc}"[:2000])
         out["traceback"] = traceback.format_exc()[-4000:]
@@ -331,15 +343,20 @@ def replica(seed_start: int = 7000, reps_per_task: int = 4, act_budget_s: float 
 
 
 @app.local_entrypoint()
-def main(seed_start: int = 7000, reps_per_task: int = 4, act_budget_s: float = 60.0, tasks: str = "",
-         warmup_acts: int = 3, out: str = ""):
+def main(plan: str = "", act_budget_s: float = 60.0, warmup_acts: int = 3, out: str = ""):
     if not (_PACK and _REPO and _WEIGHTS and _IMAGE.startswith("ghcr.io/")):
         raise SystemExit("set CG_PACK, CG_REPO, CG_WEIGHTS, CG_IMAGE (tools/champion_gate.py does)")
-    try:
-        res = replica.remote(seed_start=seed_start, reps_per_task=reps_per_task, act_budget_s=act_budget_s,
-                             tasks=tasks, warmup_acts=warmup_acts)
-    except Exception as e:  # noqa: BLE001 - a crashed container is a NO-GO, never a missing file
-        res = {"rows": [], "errors": [f"replica container failed: {type(e).__name__}: {e}"]}
+    slices = json.loads(Path(plan).read_text())["slices"]
+    calls = {}
+    for name, items in slices.items():
+        calls[name] = replica.spawn(plan=items, act_budget_s=act_budget_s, warmup_acts=warmup_acts,
+                                    task_packs=bool(_TASK_PACKS))
+    res: dict = {"slices": {}}
+    for name, c in calls.items():
+        try:
+            res["slices"][name] = c.get()
+        except Exception as e:  # noqa: BLE001 - a crashed container is a NO-GO, never a missing key
+            res["slices"][name] = {"rows": [], "errors": [f"slice {name} container failed: {type(e).__name__}: {e}"]}
     text = json.dumps(res, indent=1, default=str)
     if out:
         Path(out).write_text(text + "\n")

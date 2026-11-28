@@ -10,11 +10,19 @@ Stages (each FAILs closed: a network error, a missing file or an exception is a 
               the way the judged worker clones; HF metadata (public, ungated, model, pinned sha) with the pack's
               own practice/provenance.py, then an anonymous snapshot download of exactly that sha.
   3. checks   manifest (contract v0, schema_version 3, entry point) and the organizers' shared checks
-              (practice/checks_run.run_checks: rc_checks repo + snapshot + dtypes, the backend's calls).
+              (practice/checks_run.run_checks: rc_checks repo + snapshot + dtypes, the backend's calls). Every
+              repo finding, warnings included (an unguarded import fails at load), is a NO-GO.
   4. sanitise no credentials, private keys, non-loopback IP literals, event words, local paths, e-mails.
   5. replica  tools/champion_gate_modal.py on Modal GPU: the pack's engine + runner inside the pinned judged policy
-              image, every public task x --reps-per-task: 0 errors, 0 protective stops, 0 /act budget-outs,
-              selfcheck ok, success rate >= --min-success.
+              image, two containers in parallel:
+                public    every public task x --reps-per-task (8); every 4th rep on the EVAL-LIKE profile
+                          (configs/champion_gate/standins/profiles/eval.json, mounted with rc_engine --task-packs
+                          under the name 'eval', as the organisers mount theirs: the judged plan plays 1 of 4 reps
+                          of every task on 'eval')
+                standins  8 hidden-like stand-in tasks (configs/champion_gate/standins) x --standin-reps (2)
+              NO-GO on any error, protective stop or /act budget-out in any slice, selfcheck failure, or public
+              success < --min-success. Scores are reported per slice (public / eval-like / standins); an eval-like
+              mean far below public is a WARN.
 Prints a per-rep table, writes the JSON (default runs/champion_gate/<git sha8>-<hf sha8>.json) and exits
 0 = GO, 1 = NO-GO, 2 = usage error.
 """
@@ -308,7 +316,9 @@ def check_manifest(tree: Path) -> list[str]:
     return reasons
 
 
-def stage_checks(pack: Path, tree: Path, weights: Path) -> dict:
+def stage_checks(pack: Path, tree: Path, weights: Path, allow_codes: tuple[str, ...] = ()) -> dict:
+    """Snapshot/dtypes warnings are printed; ANY repo finding (reject or warn, e.g. import_unresolved, which fails
+    at load when the import is unguarded) is a NO-GO unless its code is in allow_codes."""
     _with_pack_path(pack)
     import rc_checks
     from practice import checks_run
@@ -327,7 +337,8 @@ def stage_checks(pack: Path, tree: Path, weights: Path) -> dict:
     for title, res in (("repo", oc.repo), ("snapshot", oc.snapshot), ("dtypes", oc.dtypes)):
         for f in res.to_dict()["findings"]:
             line = f"{title}: {f['severity']} {f['code']} {f.get('path') or '-'}: {f['message'][:400]}"
-            (st["warnings"] if f["severity"] not in ("error", "reject", "fatal") else st["reasons"]).append(line)
+            fatal = f["severity"] in ("error", "reject", "fatal") or (title == "repo" and f["code"] not in allow_codes)
+            (st["reasons"] if fatal else st["warnings"]).append(line)
     if not oc.ok:
         st["reasons"].append("the organizers' shared checks reject this submission (backend would too)")
     st["ok"] = not st["reasons"]
@@ -391,15 +402,39 @@ def default_modal_bin() -> str:
     return os.environ.get("MODAL_BIN") or (str(cand) if cand.exists() else "modal")
 
 
-def run_replica(pack: Path, tree: Path, weights: Path, image: str, work: Path, a: argparse.Namespace) -> dict:
+PUBLIC_TASKS = "bolt_and_nut_to_fixture,bolt_to_tray"
+STANDINS = ROOT / "configs" / "champion_gate" / "standins"
+
+
+def standin_tasks(d: Path) -> list[str]:
+    return [json.loads(p.read_text())["task_id"] for p in sorted(d.glob("*.json"))]
+
+
+def build_plan(public_tasks: list[str], reps: int, seed_start: int, eval_every: int, standins: list[str],
+               standin_reps: int) -> dict:
+    """Slice 'public': every public task x reps, rep i on profile 'eval' when (i+1) % eval_every == 0 (the judged
+    plan plays 1 of 4 reps per task on 'eval'). Slice 'standins': hidden-like stand-ins x standin_reps, public."""
+    slices: dict[str, list] = {"public": [
+        {"task": t, "seed": seed_start + i, "profile": "eval" if eval_every and (i + 1) % eval_every == 0 else "public"}
+        for t in public_tasks for i in range(reps)]}
+    if standins and standin_reps:
+        slices["standins"] = [{"task": t, "seed": seed_start + i, "profile": "public"}
+                              for t in standins for i in range(standin_reps)]
+    return {"slices": slices}
+
+
+def run_replica(pack: Path, tree: Path, weights: Path, image: str, work: Path, a: argparse.Namespace,
+                plan: dict, task_packs: Path | None) -> dict:
     env = {**os.environ, "CG_PACK": str(pack), "CG_REPO": str(tree), "CG_WEIGHTS": str(weights), "CG_IMAGE": image,
            "CG_GPU": ",".join(dict.fromkeys([a.gpu, *[g for g in a.fallback_gpu.split(",") if g]]))}
+    if task_packs is not None:
+        env["CG_TASK_PACKS"] = str(task_packs)
     out_json = work / "replica.json"
     log = work / "modal.log"
-    cmd = [a.modal_bin, "run", str(ROOT / "tools" / "champion_gate_modal.py"), "--seed-start", str(a.seed_start),
-           "--reps-per-task", str(a.reps_per_task), "--act-budget-s", str(a.act_budget_s), "--out", str(out_json)]
-    if a.tasks:
-        cmd += ["--tasks", a.tasks]
+    plan_json = work / "plan.json"
+    plan_json.write_text(json.dumps(plan, indent=1))
+    cmd = [a.modal_bin, "run", str(ROOT / "tools" / "champion_gate_modal.py"), "--plan", str(plan_json),
+           "--act-budget-s", str(a.act_budget_s), "--out", str(out_json)]
     say(" ".join(cmd))
     t0 = time.time()
     rc = None
@@ -418,8 +453,9 @@ def run_replica(pack: Path, tree: Path, weights: Path, image: str, work: Path, a
         say(f"Modal rate limit (attempt {attempt + 1}); retrying in {wait} s")
         time.sleep(wait)
     if not out_json.exists():
-        return {"rows": [], "errors": [f"modal run rc={rc}, no replica JSON; log tail: "
-                                       f"{log.read_text(errors='replace')[-1500:]}"], "wall_s": time.time() - t0}
+        err = {"rows": [], "errors": [f"modal run rc={rc}, no replica JSON; log tail: "
+                                      f"{log.read_text(errors='replace')[-1500:]}"]}
+        return {"slices": {k: err for k in plan["slices"]}, "wall_s": time.time() - t0}
     res = json.loads(out_json.read_text())
     res["wall_s"] = round(time.time() - t0, 1)
     res["modal_log"] = str(log)
@@ -489,13 +525,65 @@ def evaluate_replica(rep: dict, *, reps_expected: int, min_success: float, act_b
     return st
 
 
+def _mean(rows: list[dict]) -> float | None:
+    return round(sum((r.get("score") or 0.0) for r in rows) / len(rows), 2) if rows else None
+
+
+def slice_summary(rows: list[dict]) -> dict:
+    by: dict[str, list] = {}
+    for r in rows:
+        by.setdefault(r.get("task"), []).append(r)
+    per_task = {t: {"n": len(xs), "success": sum(1 for x in xs if x.get("success")), "mean_score": _mean(xs)}
+                for t, xs in by.items()}
+    task_means = [v["mean_score"] for v in per_task.values()]
+    return {"n": len(rows), "success": sum(1 for r in rows if r.get("success")), "per_task": per_task,
+            "task_mean": round(sum(task_means) / len(task_means), 2) if task_means else None}
+
+
+def evaluate_slices(rep: dict, plan: dict, *, min_success: float, act_budget_s: float,
+                    eval_drop_warn: float = 20.0) -> dict:
+    """NO-GO on any error / protective stop / budget-out in ANY slice, or public-profile success < min_success.
+    Reports 'public', 'eval-like' (the eval-profile reps of the public slice) and 'standins' separately;
+    an eval-like task mean more than eval_drop_warn points below public is a WARN."""
+    st = _stage(True)
+    st["slices"], rows_all = {}, []
+    for name, items in plan["slices"].items():
+        r = (rep.get("slices") or {}).get(name) or {"rows": [], "errors": [f"slice {name} missing"]}
+        ev = evaluate_replica(r, reps_expected=len(items), min_success=0.0, act_budget_s=act_budget_s)
+        st["reasons"] += [f"[{name}] {x}" for x in ev["reasons"]]
+        st["warnings"] += [f"[{name}] {x}" for x in ev["warnings"]]
+        for row in r.get("rows") or []:
+            row["slice"] = name if name != "public" or row.get("profile") != "eval" else "eval-like"
+        rows_all += r.get("rows") or []
+        st["slices"][name] = {k: ev["summary"].get(k) for k in ("runner_score", "act_overall", "startup", "memory",
+                                                                "gpu", "mujoco_gl", "selfcheck_rc", "end_classes")}
+        st["slices"][name]["policy_log_tail"] = (r.get("policy_log_tail") or "")[-6000:]
+        st["slices"][name]["engine_log_tail"] = r.get("engine_log_tail")
+        st["slices"][name]["traceback"] = r.get("traceback")
+    st["rows"] = rows_all
+    groups = {g: [x for x in rows_all if x.get("slice") == g] for g in ("public", "eval-like", "standins")}
+    st["summary"] = {g: slice_summary(xs) for g, xs in groups.items() if xs}
+    pub = st["summary"].get("public")
+    if pub and pub["n"] and pub["success"] / pub["n"] < min_success:
+        st["reasons"].append(f"[public] success {pub['success']}/{pub['n']} = {pub['success'] / pub['n']:.0%} "
+                             f"< --min-success {min_success:.0%}")
+    ev_s = st["summary"].get("eval-like")
+    if pub and ev_s and pub["task_mean"] is not None and ev_s["task_mean"] is not None \
+            and pub["task_mean"] - ev_s["task_mean"] > eval_drop_warn:
+        st["warnings"].append(f"[eval-like] task mean {ev_s['task_mean']} is {pub['task_mean'] - ev_s['task_mean']:.1f} "
+                              f"points below public {pub['task_mean']} (n={ev_s['n']}): the judged 1-in-4 eval reps "
+                              "may cost points")
+    st["ok"] = not st["reasons"]
+    return st
+
+
 def render_table(rows: list[dict]) -> str:
-    lines = [f"  {'task':<26} {'seed':>5} {'class':<28} {'steps':>5} {'score':>7} {'prec':>5} {'act_s':>6} "
+    lines = [f"  {'slice':<9} {'task':<26} {'seed':>5} {'class':<28} {'steps':>5} {'score':>7} {'prec':>5} {'act_s':>6} "
              f"{'p95ms':>6} {'maxms':>6}  limit"]
     for r in rows:
         a = r.get("act") or {}
         sc, q = r.get("score"), r.get("quality")
-        lines.append(f"  {str(r.get('task'))[:26]:<26} {r.get('seed', ''):>5} {r.get('end_class', end_class(r))[:28]:<28} "
+        lines.append(f"  {str(r.get('slice') or '')[:9]:<9} {str(r.get('task'))[:26]:<26} {r.get('seed', ''):>5} {r.get('end_class', end_class(r))[:28]:<28} "
                      f"{r.get('steps') or 0:>5} {(f'{sc:.2f}' if isinstance(sc, (int, float)) else '-'):>7} "
                      f"{(f'{q:.2f}' if isinstance(q, (int, float)) else '-'):>5} {a.get('total_s') or 0:>6.1f} "
                      f"{a.get('p95_ms') or 0:>6} {a.get('max_ms') or 0:>6}  {r.get('quality_limit') or ''}")
@@ -508,9 +596,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--repo", required=True, help="https://github.com/<owner>/<repo>@<40-hex sha>")
     ap.add_argument("--weights", required=True, help="<org>/<model>@<40-hex sha> (Hugging Face)")
     ap.add_argument("--pack", type=Path, default=None, help="local pack root; must match the published one")
-    ap.add_argument("--reps-per-task", type=int, default=4)
+    ap.add_argument("--reps-per-task", type=int, default=8, help="reps per public task (eval-like ones included)")
+    ap.add_argument("--eval-every", type=int, default=4, help="every Nth public rep runs the eval-like profile "
+                    "(the judged plan: 1 of 4); 0 = none")
     ap.add_argument("--seed-start", type=int, default=7000)
-    ap.add_argument("--tasks", default="", help="comma list of public task ids (default: all the engine serves)")
+    ap.add_argument("--tasks", default=PUBLIC_TASKS, help="comma list of public task ids")
+    ap.add_argument("--standins", type=Path, default=STANDINS, help="task-pack dir: hidden-like stand-in tasks + "
+                    "profiles/eval.json (the eval-like profile), mounted with rc_engine --task-packs")
+    ap.add_argument("--standin-reps", type=int, default=2, help="reps per stand-in task; 0 = no stand-in slice")
+    ap.add_argument("--eval-drop-warn", type=float, default=20.0, help="WARN when the eval-like task mean is this "
+                    "many points below public")
+    ap.add_argument("--allow-check-warn", action="append", default=[], help="rc_checks repo finding code tolerated "
+                    "(default: every repo finding is a NO-GO)")
     ap.add_argument("--act-budget-s", type=float, default=60.0,
                     help="per-rep /act budget given to the runner (the pack says 90 s; 60 s keeps a margin)")
     ap.add_argument("--min-success", type=float, default=0.5)
@@ -548,7 +645,7 @@ def main(argv: list[str] | None = None) -> int:
             rec["stages"]["fetch"] = st
             if tree is not None and weights is not None:
                 say("3/5 manifest + organizer checks")
-                rec["stages"]["checks"] = stage_checks(pack, tree, weights)
+                rec["stages"]["checks"] = stage_checks(pack, tree, weights, tuple(a.allow_check_warn))
                 say("4/5 sanitisation")
                 rec["stages"]["sanitise"] = stage_sanitise({"repo": tree, "weights": weights}, tuple(a.allow))
                 if a.skip_replica:
@@ -556,13 +653,15 @@ def main(argv: list[str] | None = None) -> int:
                     rec["stages"]["replica"]["reasons"].append("--skip-replica: no end-to-end run, cannot be GO")
                 else:
                     say("5/5 official runner on Modal GPU in the judged image")
-                    rep = run_replica(pack, tree, weights, st_release(rec), work, a)
-                    ev = evaluate_replica(rep, reps_expected=a.reps_per_task * max(1, len(rep.get("engine_tasks") or [1, 1])),
-                                          min_success=a.min_success, act_budget_s=a.act_budget_s)
-                    ev["rows"] = rep.get("rows") or []
-                    ev["policy_log_tail"] = (rep.get("policy_log_tail") or "")[-8000:]
-                    ev["engine_log_tail"] = rep.get("engine_log_tail")
-                    ev["traceback"] = rep.get("traceback")
+                    tp = a.standins.resolve() if a.standins else None
+                    if tp is not None and not (tp / "profiles" / "eval.json").is_file() and a.eval_every:
+                        raise GateError(f"{tp}/profiles/eval.json missing (eval-like profile)")
+                    plan = build_plan([t for t in a.tasks.split(",") if t], a.reps_per_task, a.seed_start,
+                                      a.eval_every, standin_tasks(tp) if tp else [], a.standin_reps)
+                    rec["plan"] = plan
+                    rep = run_replica(pack, tree, weights, st_release(rec), work, a, plan, tp)
+                    ev = evaluate_slices(rep, plan, min_success=a.min_success, act_budget_s=a.act_budget_s,
+                                         eval_drop_warn=a.eval_drop_warn)
                     ev["image"] = st_release(rec)
                     rec["stages"]["replica"] = ev
     except Exception as e:  # noqa: BLE001 - the gate itself crashing is a NO-GO
@@ -586,10 +685,12 @@ def main(argv: list[str] | None = None) -> int:
     rep_st = rec["stages"].get("replica") or {}
     if rep_st.get("rows"):
         print(render_table(rep_st["rows"]))
-        s = rep_st.get("summary") or {}
-        print(f"  success {s.get('success')}/{s.get('n')}  classes {s.get('end_classes')}  per_task {s.get('per_task')}")
-        print(f"  runner score {s.get('runner_score')}  /act {s.get('act_overall')}  startup {s.get('startup')}")
-        print(f"  memory {s.get('memory')}")
+        for g, s in (rep_st.get("summary") or {}).items():
+            print(f"  {g:<9} success {s['success']}/{s['n']}  task mean {s['task_mean']}  per_task {s['per_task']}")
+        for name, s in (rep_st.get("slices") or {}).items():
+            print(f"  [{name}] classes {s.get('end_classes')}  /act {s.get('act_overall')}  startup {s.get('startup')}"
+                  f"  gpu {s.get('gpu')}")
+            print(f"  [{name}] memory {s.get('memory')}")
     for r in reasons:
         print(f"  NO-GO: {r}")
     for w in rec["warnings"]:
