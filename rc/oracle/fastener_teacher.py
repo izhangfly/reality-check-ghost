@@ -295,6 +295,7 @@ class TeacherConfig:
                                     # readings): re-grip to this far under the OD for the lift and the carry, across
                                     # the diameter instead of on the edge (the 8 mm pinch slips out in the carry)
     soft_final_centre: bool = False  # ... first centre it with one 90-deg squeeze (on the table)
+    soft_final_open: float = 0.003   # ... pad gap over the OD the pads open to before the re-close (m)
     soft_close_nut: float = 0.006     # nuts under 20 mm across (M12): the same partial close; a full close
                                       # squeezes the M12 nut out of the pads (sim: gap reads 0, 0/6 grasps)
     thin_washer_lift: float = 0.0068  # how far a thin washer rides up the pads when they close (in-hand frame)
@@ -2831,9 +2832,13 @@ class Teacher:
                 if self.cfg.soft_final_centre and not self._centred and not self.inhand_reliable:
                     yield from self.centre_squeeze(name, self.preshape(g.width), 1, 90.0)
                 gap0 = float(self.r.gap())
+                # open first: the 8 mm pinch lifts the ring ~7 mm up the pads; relaxing from there leaves it loose
+                # near the pad tips. Cracked open just past its width (a wide snap flicks it off a pad), it drops flat
+                # between the pads, and the re-close takes it across the diameter at table height
+                yield from self.gripper(self.r.grip_for_gap(g.width + self.cfg.soft_final_open), max_steps=16)
                 self._soft_gap = max(0.0, g.width - self.cfg.soft_final_depth)
                 self._soft_close = self.r.grip_for_gap(self._soft_gap)
-                yield from self.gripper(0.0, max_steps=15)
+                yield from self.gripper(0.0, max_steps=20)
                 yield from self.hold(2, 0.0)
                 self.trace.events.append(f"{self.step}: {name} re-gripped across the diameter "
                                          f"({1000 * gap0:.1f} -> {1000 * float(self.r.gap()):.1f} mm)")
