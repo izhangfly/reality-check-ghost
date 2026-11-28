@@ -60,7 +60,7 @@ image = (
                   "python -c \"import cv2, numpy, torch; print('pins', cv2.__version__, numpy.__version__, torch.__version__)\"")
     .env({"RC_ENGINE": "/engine", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
           "MUJOCO_GL": "egl" if GPU else "osmesa", "PYOPENGL_PLATFORM": "egl" if GPU else "osmesa",
-          "YOLO_OFFLINE": "1", "RC_TIME_SCALE": repr(ACT_SCALE), "RC_ENGINE_PUBLISHED_FROM": ENGINE_SHA})
+          "YOLO_OFFLINE": "1", "RC_TIME_SCALE": repr(ACT_SCALE), "IM_PACK": os.environ.get("IM_PACK", "hl1"), "RC_ENGINE_PUBLISHED_FROM": ENGINE_SHA})
     .add_local_dir(str(ENGINE), "/engine", ignore=[".git", "**/__pycache__"], copy=True)
     .add_local_dir(os.environ.get("IM_SUITE_DIR", str(IM / "suite2")), "/suite", copy=True)
 )

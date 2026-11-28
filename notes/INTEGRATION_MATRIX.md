@@ -284,3 +284,39 @@ HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15
 | S8w | 83.9 | 86.8 | - | - |
 | S8SH | 86.6 | 88.7 | +2.8 [+0.5, +5.3] | - |
 | S9 | 86.6 | 88.7 | +2.8 [+0.5, +5.3] | S8SH: +0.0 [+0.0, +0.0] |
+
+## Mis-size check: SUB8 (6f606e7) vs SUB9 (bdd9413), HF 2b16b2e, sweep b4_standins (acb3f84) on its eval.json, 218 paired episodes
+```
+paired episodes 218
+S8w: mean 71.0 succ 166/218 | episodes with a wrong-size part moved: 9 | episodes with est!=true kit at grasp: 15 (58 events) | errors 0
+   est->true kit at grasp: {('nut_m24', 'nut_m20'): 12, ('nut_m16', 'nut_m12'): 10, ('bolt_m30x100', 'bolt_m16x50'): 8, ('washer_m16', 'bolt_m16x50'): 6, ('bolt_m30x100', 'bolt_m24x70'): 6, ('bolt_m16x50', 'bolt_m30x100'): 5, ('bolt_m16x50', 'bolt_m24x70'): 4, ('washer_m20', 'bolt_m16x50'): 3}
+   wrong-size moved examples: [('s6_00_tray_bolt_m16x50', 2508, [('bolt_m24x70', 579)]), ('s6_05_tray_nut_m20', 2567, [('nut_m16', 107)]), ('s6_11_tray_washer_m20', 2411, [('washer_m16', 448)]), ('s6_13_bore_bolt_m16x50', 2467, [('bolt_m24x70', 147)]), ('s6_22_over_washer_m20_bore_m16', 2530, [('washer_m16', 481)]), ('s6_33_size_bolt', 2541, [('bolt_m16x50', 133), ('bolt_m30x100', 298)])]
+S9: mean 75.4 succ 176/218 | episodes with a wrong-size part moved: 7 | episodes with est!=true kit at grasp: 14 (99 events) | errors 0
+   est->true kit at grasp: {('bolt_m24x70', 'bolt_m16x50'): 38, ('washer_m16', 'bolt_m16x50'): 20, ('bolt_m30x100', 'bolt_m16x50'): 8, ('washer_m20', 'bolt_m16x50'): 7, ('bolt_m30x100', 'bolt_m24x70'): 4, ('nut_m24', 'nut_m30'): 4, ('bolt_m16x50', 'bolt_m30x100'): 4, ('nut_m16', 'nut_m12'): 3}
+   wrong-size moved examples: [('s6_11_tray_washer_m20', 2411, [('washer_m16', 448)]), ('s6_13_bore_bolt_m16x50', 2467, [('bolt_m24x70', 143)]), ('s6_22_over_washer_m20_bore_m16', 2530, [('washer_m16', 481)]), ('s6_36_size_washer', 2436, [('washer_m33', 384)]), ('s6_36_size_washer', 2544, [('washer_m33', 461)]), ('s6_37_multi2_0', 2437, [('nut_m30', 115)])]
+('s6_01_tray_bolt_m24x70', 61001) S8w 110.0 done wrong_moved [] mismatch []
+('s6_01_tray_bolt_m24x70', 61001) S9 109.9 done wrong_moved [] mismatch []
+('s6_07_tray_nut_m30', 61061) S8w 97.7 done wrong_moved [] mismatch []
+('s6_07_tray_nut_m30', 61061) S9 0.0 step_limit wrong_moved [] mismatch []
+S9-S8w mean pts +4.4 [+1.4, +7.3] n=218
+```
+
+## SUB9 (bdd9413) vs SUB9.5 (cacb762), HF 2b16b2e, suite v9s, judge timing, 200/200
+Guard-fired pairs dropped: 0. Common reps (every arm has them): 200/200 (hl1 152, b&n 32, tray 16).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S9 | 87.8 | 86.7 | 80.9 | 101.3 | 194/200 | 0 | 6 | 0 | - | - | - | - | - |
+| S95 | 88.7 | 87.8 | 81.2 | 101.3 | 196/200 | 0 | 4 | 0 | +0.9 [+0.2, +1.8] | +1.2 [+0.2, +2.4] | +0.3 [+0.1, +0.5] | - | - |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- S9: 86.3 (n=150) / 88.8 (n=50)
+- S95: 87.4 (n=150) / 89.1 (n=50)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| S9 | 85.3 | 86.7 | - | - |
+| S95 | 86.7 | 87.8 | +1.4 [+0.3, +3.0] | - |
