@@ -1,0 +1,62 @@
+{
+ "task_id": "cov_washer_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Stand-in: the M33 washer into the tray with an M30 nut decoy in view.",
+ "instructions": [
+  "Put the washer in the tray.",
+  "Move the washer to the tray.",
+  "Place the {material:washer} washer in the tray."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "material": "any",
+   "spawn": {
+    "xy": [
+     0.62,
+     -0.15
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  },
+  {
+   "id": "nut",
+   "part": "nut_m30",
+   "material": "any",
+   "spawn": {
+    "xy": [
+     0.93,
+     -0.2
+    ],
+    "jitter": [
+     0.03,
+     0.03
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "tray"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "nut",
+   "not_in": [
+    "tray"
+   ]
+  }
+ ],
+ "notes": "Stand-in hidden task (not organiser content): built from the public parts package and pack schema for coverage testing."
+}

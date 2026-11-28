@@ -1,0 +1,62 @@
+{
+ "task_id": "cov_bolt_through_washer",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Stand-in: washer over the M30 hole, then the M30 bolt through it (ordered).",
+ "instructions": [
+  "Put the washer over the largest hole, then insert the bolt through it.",
+  "Lay the washer on the largest hole and then seat the bolt in that hole through the washer."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "material": "any",
+   "spawn": {
+    "xy": [
+     0.62,
+     -0.15
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  },
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "material": "any",
+   "spawn": {
+    "xy": [
+     0.9,
+     -0.36
+    ],
+    "jitter": [
+     0.02,
+     0.02
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30,
+    "pose": {
+     "lying": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "bore_m30"
+  },
+  {
+   "part": "bolt",
+   "seat": "bore_m30",
+   "on": "washer"
+  }
+ ],
+ "ordered": true,
+ "notes": "Stand-in hidden task (not organiser content): built from the public parts package and pack schema for coverage testing."
+}
