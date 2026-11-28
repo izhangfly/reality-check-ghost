@@ -97,8 +97,8 @@ LYING_BOLT_ALONG_BIAS = -0.077   # was 0.045 on the unrotated wrist view; residu
 # along the estimate's own tip->head axis. Issue #48; flag off until the camera-path A/B.
 # The same flag sets the wrist re-look's lying-bolt bias to LYING_BOLT_ALONG_BIAS_48: at the grasp hover the re-look
 # with -0.077 lands +5.4 / +6.2 / +7.6 mm toward the head (M16 / M24 / M30, medians, the aimed-at estimate vs truth),
-# i.e. the raw re-look is within ~1.5 mm. On the M30 that error puts the hand frame 7.6 mm low on the shank, so every
-# insert pose "collides" with the block top and the bolt is laid down and re-grasped until step 1200.
+# i.e. the raw re-look is within ~1.5 mm. A/B (seeds 900-915): grasp-time M30 error +8.8 -> +0.8 mm (xy 8.9 -> 2.5 mm),
+# but the M30 lay-down loop is NOT this error (168 -> 154 lay-downs, met 5/16 both arms); see the teacher's laydown_cap.
 CORRECT_LYING_BOLT_ALONG = False
 LYING_BOLT_STEP0_ALONG_M = {"bolt_m16x50": -0.0034, "bolt_m24x70": -0.0045, "bolt_m30x100": -0.0055}
 LYING_BOLT_ALONG_BIAS_48 = 0.0
