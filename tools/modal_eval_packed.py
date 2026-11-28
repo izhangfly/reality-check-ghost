@@ -46,7 +46,18 @@ import modal
 
 ROOT = Path(__file__).resolve().parents[1]
 STORE = Path(os.environ.get("RC_STORE", str(Path.home() / "rc_store")))
-ENGINE = Path(os.environ.get("RC_ENGINE", str(STORE / "org" / "reality-check-practice-f864e36" / "engine")))
+# #120: the engine is never guessed (60b22ac / b19c5a6 pack only), and RC_TIME_SCALE (default 5) scales the package's
+# compute guards in every worker (tools/eval_timing.py via eval_teacher_submission._init). Under PROCS-way packing the
+# workers share CPUs, so /act time and guard fires grow with PROCS: every row carries guard_fires; drop or re-run rows
+# with guard_fires.any=1 before an A/B, and never use packed rows for latency audits.
+ENGINE = Path(os.environ.get("RC_ENGINE") or "/nonexistent-set-RC_ENGINE")
+if modal.is_local() and (ROOT / "tools" / "eval_timing.py").is_file():   # not in spawned container workers
+    sys.path.insert(0, str(ROOT / "tools"))
+    import eval_timing as _et
+    ENGINE_SHA = _et.require_engine(str(ENGINE))
+    TIME_SCALE = repr(_et.scale())
+else:
+    ENGINE_SHA, TIME_SCALE = os.environ.get("RC_ENGINE_PUBLISHED_FROM", ""), os.environ.get("RC_TIME_SCALE", "5")
 WEIGHTS = Path(os.environ.get("RC_WEIGHTS_DIR", str(STORE / "weights" / "det_real_v2" / "det_real_v2")))
 _G = os.environ.get("RC_MODAL_GPU", "L40S").strip()
 GPU = None if _G.lower() in ("", "none", "cpu") else _G
@@ -59,17 +70,24 @@ EP_TIMEOUT = float(os.environ.get("RC_EP_TIMEOUT", "900"))
 
 IGNORE = [".git", ".board", ".secrets", "**/__pycache__", "**/*.pyc", ".venv", "results", "**/.DS_Store", "**/*.mp4"]
 
-# Same layers as tools/modal_eval.py (so packed and per-episode rows come from the same software).
+# Judged policy-image pins (rc-policy v13 lock, as #102); RC_MODAL_PINS=legacy = the old modal_eval.py layers.
+_PINS = {"judged": dict(torch="2.14.1", torchvision="0.29.1", numpy="2.2.6",
+                        cv="opencv-contrib-python-headless==4.13.0.92"),
+         "legacy": dict(torch="2.15.0", torchvision="0.29.2", numpy="2.5.5", cv="opencv-python-headless==5.1.0.95")}
+_pin = _PINS[os.environ.get("RC_MODAL_PINS", "judged")]
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("libgl1", "libegl1", "libosmesa6", "libglib2.0-0", "libgomp1")
-    .pip_install("torch==2.15.0", "torchvision==0.29.2", index_url="https://download.pytorch.org/whl/cpu"
-                 if GPU is None else None)
-    .pip_install("mujoco==4.0.1", "numpy==2.5.5", "opencv-python-headless==5.1.0.95", "pillow==13.0.0",
+    .pip_install(f"torch=={_pin['torch']}", f"torchvision=={_pin['torchvision']}",
+                 index_url="https://download.pytorch.org/whl/cpu" if GPU is None else None)
+    .pip_install("mujoco==4.0.1", f"numpy=={_pin['numpy']}", _pin["cv"], "pillow==13.0.0",
                  "scipy==1.18.1", "pyyaml==6.0.4", "ultralytics==8.4.216")
+    .run_commands("pip uninstall -y opencv-python opencv-python-headless opencv-contrib-python "
+                  "opencv-contrib-python-headless", f"pip install --no-deps {_pin['cv']}",
+                  "python -c \"import cv2, numpy, torch; print('pins', cv2.__version__, numpy.__version__, torch.__version__)\"")
     .env({"RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
           "MUJOCO_GL": "egl" if GPU else "osmesa", "PYOPENGL_PLATFORM": "egl" if GPU else "osmesa",
-          "YOLO_OFFLINE": "1"})
+          "YOLO_OFFLINE": "1", "RC_TIME_SCALE": TIME_SCALE, "RC_ENGINE_PUBLISHED_FROM": ENGINE_SHA})
     .add_local_dir(str(ENGINE), "/engine", ignore=IGNORE)
     .add_local_dir(str(WEIGHTS), "/weights", ignore=IGNORE)
     .add_local_dir(str(ROOT), "/repo", ignore=IGNORE)
