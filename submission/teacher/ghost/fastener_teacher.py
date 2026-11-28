@@ -37,7 +37,7 @@ from typing import Any, Callable, Iterator
 import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
-from .fastener_safety import contact_excess, govern, path_safe, violation
+from .fastener_safety import contact_excess, govern, path_safe, snap_speed, violation
 from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
@@ -102,6 +102,8 @@ class TeacherConfig:
     joint_margin_deg: float = 2.0   # J1 / J3 kept this far inside their ranges
     snap_tol: float = 0.05      # rad a joint may trail the command beyond the servo lag (contact) before the
                                 # command backs off toward the live pose (0 = off); a release would snap the flange
+    snap_v: float = 0.30        # m/s the stored servo error would add to the flange speed on release (fastener_safety.
+                                # snap_speed) before the same back-off; the cap also drops to 0.55 - that (0 = off)
     soft_steps: int = 10        # ... and the next steps run at soft_vmax
     soft_vmax: float = 0.15
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
@@ -174,12 +176,14 @@ class Teacher:
         if cfg.safety:
             q_live, prev = self.r.joint_pos(), np.max(np.abs(self._dq_sent), axis=0)
             excess = contact_excess(self.q, q_live, prev) if cfg.snap_tol > 0 else 0.0
-            if excess > (cfg.snap_tol if self._soft_left <= 0 else 0.5 * cfg.snap_tol):
+            vsnap = snap_speed(self.q, q_live, prev) if cfg.snap_v > 0 else 0.0
+            k = 1.0 if self._soft_left <= 0 else 0.5         # hysteresis: stay soft until well clear
+            if excess > k * cfg.snap_tol or vsnap > k * cfg.snap_v:
                 self._soft_left = cfg.soft_steps     # held back by a contact: slow down until well clear of it
             vmax = cfg.flange_vmax if self._soft_left <= 0 else min(cfg.flange_vmax, cfg.soft_vmax)
             self._soft_left -= 1
             dq = govern(self.q, dq, vmax, cfg.box_margin, cfg.joint_margin_deg, STEP_SAFE,
-                        q_live=q_live, dq_prev=prev, snap_tol=cfg.snap_tol)
+                        q_live=q_live, dq_prev=prev, snap_tol=cfg.snap_tol, snap_v=cfg.snap_v)
             self._dq_sent = np.vstack([self._dq_sent[1:], np.asarray(dq, float)])
         self.grip = float(grip)
         yield np.asarray(dq, float), float(grip)
