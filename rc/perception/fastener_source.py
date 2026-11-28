@@ -467,12 +467,30 @@ class Estimator:
             # same kit within 4 cm, or the same shape within 2.5 cm (one part that two cameras sized differently:
             # the reconstruction clusters detections by class, so an M24/M30 disagreement makes two parts). Parts
             # spawn at least ~4 cm apart centre to centre, so neither merge joins two real parts.
-            if any((q.kit_id == p.kit_id and float(np.linalg.norm(q.pos[:2] - p.pos[:2])) < 0.04)
-                   or (q.shape == p.shape and float(np.linalg.norm(q.pos[:2] - p.pos[:2])) < 0.025) for q in keep):
-                self.log.append({"kind": "dedup", "kit": p.kit_id, "pos": [round(float(v), 3) for v in p.pos]})
+            twin = next((q for q in keep if self._same_part(p, q)), None)
+            if twin is not None:
+                self.log.append({"kind": "dedup", "kit": p.kit_id, "pos": [round(float(v), 3) for v in p.pos],
+                                 "twin_kit": twin.kit_id, "d_mm": round(float(np.linalg.norm(twin.pos[:2] - p.pos[:2])) * 1000, 1)})
                 continue
             keep.append(p)
         return keep
+
+    def _same_part(self, p, q) -> bool:
+        """`_clean`'s merge test: same kit within 4 cm, or the same shape within 2.5 cm.
+
+        With RC_CLEAN_GUARD=1 (eval-profile robustness, issue #76; default off) two flat nuts or washers are kept apart
+        when their centres are at least 90% of their inner radii apart (half the across-flats for nuts, half the
+        outer diameter for washers): two detections that close cannot be one part seen twice, but they can be two real
+        parts touching (eval-profile clutter is placed against task parts, and two small nuts can sit 21 mm apart).
+        Bolts, and parts that are not flat, keep the default rule."""
+        d = float(np.linalg.norm(q.pos[:2] - p.pos[:2]))
+        same = (q.kit_id == p.kit_id and d < 0.04) or (q.shape == p.shape and d < 0.025)
+        if not same or os.environ.get("RC_CLEAN_GUARD", "0") == "0":
+            return same
+        FS = self.FS
+        if p.shape not in ("nut", "washer") or q.shape != p.shape or p.cls() != FS.FLAT or q.cls() != FS.FLAT:
+            return same
+        return d < 0.9 * 0.5 * (p.kit.width + q.kit.width)
 
     def _match(self, parts: list, old: dict) -> dict:
         """Give new estimates the names of old parts of the same kit (stable names across looks).
