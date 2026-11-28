@@ -97,8 +97,8 @@ class Estimator:
         self.pending.append((event, part, step))
         if event == "grasped":
             self.held = part
-        elif event == "released":
-            self.held = None
+        elif event == "released" or (event == "hover" and part == self.held):
+            self.held = None                     # re-approaching a part means the last grasp didn't hold it
 
     def update(self, obs: dict[str, Any], step: int):
         new_episode = self.state is None or step == 0 or step < getattr(self.state, "step", 0)
@@ -108,7 +108,9 @@ class Estimator:
             ev, part, _ = self.pending.pop(0)
             self.pending.clear()
             if ev == "hover" and part in self.state.parts:
-                self._wrist_relook(obs, step, part)
+                if not self._wrist_relook(obs, step, part):
+                    self._full(obs, step, first=False)          # the part moved (a missed grasp knocks it): find it
+                    self._wrist_relook(obs, step, part)
                 # second look a few steps into the descent: the arm has re-aimed on the first correction, so the
                 # part sits nearer the image centre and larger in it
                 self.followup = (part, step + self.followup_steps)
@@ -126,6 +128,14 @@ class Estimator:
         if self.state is not None and self.state.step != step:
             self.state = replace(self.state, step=step)
         return self.state
+
+    def _base_world(self) -> np.ndarray:
+        """Observations are in the robot base frame; the policy world adds the cell's base offset (0 on the pack engine)."""
+        try:
+            from vlm_local.classical import cell  # type: ignore
+            return np.asarray(cell.BASE_WORLD, float)
+        except Exception:  # noqa: BLE001
+            return np.zeros(3)
 
     # ----------------------------------------------------------------- building blocks
     def _fixture(self, fx: float, fy: float, fyaw: float):
@@ -199,6 +209,9 @@ class Estimator:
         else:
             fix, seats = self.state.fixture, self.state.seats
         parts = [p for p in (self._part(r, f"n{i}", step) for i, r in enumerate(raw.get("parts", []))) if p is not None]
+        if not first:
+            ee = np.asarray((obs.get("proprio") or {}).get("ee_pos") or [9, 9, 9], float) + self._base_world()
+            parts = [p for p in parts if float(np.linalg.norm(p.pos - ee)) > 0.07 and p.pos[2] < 0.15]
         if first:
             named = {f"p{i}": replace(p, name=f"p{i}") for i, p in enumerate(parts)}
             goals, ordered = self._plan(obs, named, seats)
@@ -230,7 +243,7 @@ class Estimator:
         self.log.append({"step": 0, "kind": "plan", "goals": [(g.part, g.seat, g.on) for g in goals], "notes": p.notes})
         return goals, bool(p.ordered)
 
-    def _wrist_relook(self, obs: dict, step: int, name: str) -> None:
+    def _wrist_relook(self, obs: dict, step: int, name: str) -> bool:
         """Re-measure one part from the wrist camera alone. The detector's 2D keypoints are cast as rays from the
         wrist camera (pose from the joint readings) onto the plane each keypoint must lie in for the part's current
         pose class: the axis height of a lying bolt, the tip of a standing (head-down) bolt, the mid-plane of a flat
@@ -239,25 +252,25 @@ class Estimator:
         images = obs.get("images") or {}
         img = _decode(images.get("wrist"))
         if img is None:
-            return
+            return False
         det = D.get_detector()
         if det is None:
-            return
+            return False
         h, w = img.shape[:2]
         try:
             dets = det.predict_views({"wrist": img}).get("wrist", [])
             cam = D.make_wrist_camera(proprio=obs.get("proprio") or {}, width=w, height=h)
         except Exception as exc:  # noqa: BLE001
             self.log.append({"step": step, "kind": "relook_error", "part": name, "error": repr(exc)})
-            return
+            return False
         cur = self.state.parts[name]
         kit, cls = cur.kit, cur.cls()
-        if cur.shape == "bolt" and cls == FS.TILTED:
-            self.log.append({"step": step, "kind": "relook_skipped_tilted", "part": name})
-            return
         # plane height of keypoints 0, 1, 2 for this pose class (world z, table top = 0)
         if cur.shape == "bolt" and cls == FS.LYING:
             zs = [kit.lying_radius] * 3
+        elif cur.shape == "bolt" and cls == FS.TILTED:            # leaning: keypoint heights from the current tilt
+            az = float(cur.R[2, 0])
+            zs = [cur.pos[2] - 0.75 * kit.head_height * az, cur.pos[2] + kit.head_x * az, cur.pos[2] + kit.tip_x * az]
         elif cur.shape == "bolt":                                  # standing on its head: tip (kpt 2) on top
             full = kit.length + kit.head_height
             zs = [kit.head_height + 0.5 * kit.length, 0.0, full]
@@ -293,7 +306,7 @@ class Estimator:
                 best, bd = (d, pts, anchor), dist
         if best is None:
             self.log.append({"step": step, "kind": "relook_nomatch", "part": name, "n_dets": len(dets)})
-            return
+            return False
         d, pts, anchor = best
         pos, R = cur.pos.copy(), cur.R.copy()
         if cur.shape == "bolt" and cls == FS.LYING:
@@ -307,8 +320,24 @@ class Estimator:
             elif pts[0] is not None:
                 k0 = -0.75 * kit.head_height                            # shank_axis_centre in body x
                 pos = np.array([pts[0][0] - k0 * R[0, 0], pts[0][1] - k0 * R[1, 0], cur.pos[2]])
-        elif cur.shape == "bolt":                                       # standing: the axis passes through the top
-            pos = np.array([anchor[0], anchor[1], cur.pos[2]])
+        elif cur.shape == "bolt" and cls == FS.TILTED:
+            H, T = pts[1], pts[2]
+            if H is not None and T is not None and np.linalg.norm(H - T) > 0.3 * (kit.length + kit.head_height):
+                a3 = (H - T) / np.linalg.norm(H - T)
+                R = FS.rotation_from_axis("bolt", a3)
+                pos = T + (-kit.tip_x) * a3
+            else:
+                hits = [q for q in (pts[0], H, T) if q is not None]
+                if hits:
+                    # shift by the mean keypoint offset from where the current pose predicts them
+                    pred = {0: cur.pos + (-0.75 * kit.head_height) * cur.R[:, 0], 1: cur.point(kit.head_x),
+                            2: cur.point(kit.tip_x)}
+                    d = np.mean([pts[k][:2] - pred[k][:2] for k in (0, 1, 2) if pts[k] is not None], axis=0)
+                    pos = np.array([cur.pos[0] + d[0], cur.pos[1] + d[1], cur.pos[2]])
+        elif cur.shape == "bolt":                                       # standing on its head: average the keypoints
+            hits = [q for q in (pts[1], pts[2], pts[0]) if q is not None]  # head on the table, tip on top, mid (3-5 mm each)
+            xy = np.mean([q[:2] for q in hits], axis=0) if hits else anchor[:2]
+            pos = np.array([xy[0], xy[1], cur.pos[2]])
         else:
             if pts[0] is not None:
                 pos = np.array([pts[0][0], pts[0][1], cur.pos[2]])
@@ -331,6 +360,7 @@ class Estimator:
         parts[name] = replace(cur, pos=pos, R=R, stamp=step, confidence=max(cur.confidence, float(d.conf)))
         self.state = replace(self.state, parts=parts)
         self.log.append({"step": step, "kind": "relook", "part": name, "moved_m": round(float(np.linalg.norm(pos[:2] - cur.pos[:2])), 4)})
+        return True
 
 
 # ------------------------------------------------------------------- simulator adapter (dev and evaluation only)
