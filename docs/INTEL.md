@@ -239,3 +239,31 @@ says "private until submission" but the repo is public. Apache-2.0. Local copy: 
   planning, which is close to our scripted geom policy plus GHOST grounding. That's the bar to beat. Precision and
   speed decide the ranking among finishers.
 - **Etiquette:** it may have been made public by mistake. Learn from it; ask the organisers before reusing its code.
+
+## 11. Organiser activity on 27 Nov (checked 28 Nov, 00:20) [org-ref]
+
+No new commits to the contestant pack since 27 Nov 11:57. Everything new is in the organisers' own repos.
+
+- **`w3joe/rc-qwen-visionik-policy`, branch `v3-cell` (27 Nov 23:40–23:50): the simulator is being moved to
+  the real-arm cell.** Commit "Port to the real-arm cell (engine ad65e2e) … schema v3". The published pack is
+  engine 742e99b, so **expect a new engine and API schema at kick-off**. What that branch says about it:
+  - Observations (`ee_pos`, `ee_quat`) are in the robot **base frame**; the table top is 0.187 m below the base.
+  - New side-camera poses from the engine's `cell.json` (vertical FOV 54.9°); the wrist camera becomes a
+    **Gemini 335Lg, 61.1°**. The fixture's nominal pose is (0.594, 0.009) m at −90° yaw.
+  - **"Every part is the same grey plastic: parts differ only in shape and size, never colour."** Kit sizes:
+    bolts M16×50, M24×70, M30×100; nuts M24/M30/M36; washer M33; M12–M20 clutter. So material and colour
+    words may stop picking parts out, and size and position carry the instructions.
+  - A second branch, `v2-detector-latest-engine`, swaps the colour segmentation for a YOLO detector
+    (AGPL-3.0 weights).
+- **Dataset `w3joe/rc-public-sim-episodes` (Hugging Face, public, ungated):** 7,425 verified demos (bolt_to_tray
+  2,841; bolt_and_nut 4,584), 167 GB, three RGB cameras at 20 Hz plus goal, state and action per episode.
+  Recorded on engine 8651b1b (25 Nov), so camera poses and the base frame may not match the real-cell
+  engine. The rules allow any public data.
+- **`whistlerobotics/ai-engine-hackathon-2026`** (forked by Desmond and Lucas on 27 Nov): the real test stand's
+  ROS 2 policy runner (UR12e, Robotiq 2F-140, Orbbec Gemini 336). Its `API.md` is older than the pack (one `top`
+  camera, 15 s episodes; a 26 Nov commit cut real episodes to 30 s). The contestant pack is the authority.
+- **Shashank's `rc-e2e-starter`, `rc-e2e-fail`, `rc-e2e-openvla` (27 Nov evening):** end-to-end tests of the
+  submission system with mock teams. The OpenVLA one maps OpenVLA-7B end-effector deltas to UR12e joints; not
+  a competitive policy.
+- **Hidden tasks:** the reference planner's prompt describes destination kinds beyond the public tasks. The
+  rules say not to try to learn hidden task contents, so we don't build on it.
