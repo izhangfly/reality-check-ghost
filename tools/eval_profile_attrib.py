@@ -383,6 +383,7 @@ def run_one_arm(task: str, seed: int, variant: str, arm: str, arm_env: dict, ali
         env = cell._get(task)
         env._evalprof_key = key
         env.profile = prof
+        m._W["profile"] = prof               # newer run_one (sub5-build) re-applies _W["profile"] at reset
         env._goal_episode = None             # the goal picture cache is keyed by (seed, 'eval'): not per variant
         _X.clear()
         PA._REC = {} if _W["state"] == "perception" else None
