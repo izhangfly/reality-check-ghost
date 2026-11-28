@@ -27,6 +27,7 @@ import json
 import shutil
 import tarfile
 import time
+import uuid
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -109,6 +110,13 @@ def load_episode(args: tuple[str, int, int] | tuple[str, int, int, str]) -> dict
         return {"skip": f"{type(exc).__name__}: {exc}", "path": path}
 
 
+def _remove(path: Path) -> None:
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    elif path.exists() or path.is_symlink():
+        path.unlink()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--src", required=True, help="folder with <task>/<seed>.tar archives")
@@ -144,45 +152,70 @@ def main() -> None:
             return 997, p
     paths.sort(key=sort_key)
     out = Path(a.out) if a.out.startswith("/") else Path(os.environ.get("RC_STORE", "/Volumes/YES/rc")) / "lerobot" / a.out
-    if out.exists():
-        shutil.rmtree(out)
-    ds = LeRobotDataset.create(repo_id=f"local/{out.name}", fps=20, features=features(a.height, a.width), root=out,
-                               robot_type="ur12e_2f140", use_videos=True,
-                               rgb_encoder=RGBEncoderConfig(vcodec=a.vcodec),
-                               encoder_threads=a.encoder_threads or None)
-    t0, n, frames, skipped = time.time(), 0, 0, []
-    per_task: dict[str, int] = {}
-    label_sources: dict[str, int] = {}
-    with Pool(a.workers) as pool, (out / "episodes_meta.jsonl").open("w") as mf:
-        for ep in pool.imap(load_episode, [(p, a.height, a.width, a.action_source) for p in paths], chunksize=1):
-            if ep is None or "skip" in ep:
-                skipped.append(ep)
-                continue
-            T = len(ep["action"])
-            for t in range(T):
-                row = {f"observation.images.{c}": ep["frames"][c][t] for c in CAMS}
-                row["observation.state"] = ep["state"][t]
-                row["action"] = ep["action"][t]
-                row["action_delta"] = ep["delta"][t]
-                row["task"] = ep["meta"].get("instruction") or ep["meta"]["task"]
-                ds.add_frame(row)
-            ds.save_episode()
-            meta = {k: ep["meta"].get(k) for k in ("task", "seed", "success", "score", "steps", "instruction",
-                                                    "public_engine_commit")}
-            mf.write(json.dumps({"episode_index": n, "archive": ep["path"], "label_source": ep["label_source"],
-                                 **meta}) + "\n")
-            per_task[meta["task"]] = per_task.get(meta["task"], 0) + 1
-            label_sources[ep["label_source"]] = label_sources.get(ep["label_source"], 0) + 1
-            n += 1
-            frames += T
-            if n % 25 == 0:
-                print(f"[import] {n}/{len(paths)} episodes, {frames} frames, {time.time() - t0:.0f}s", flush=True)
-    ds.finalize()
-    summary = {"episodes": n, "frames": frames, "per_task": per_task, "label_sources": label_sources,
-               "action_source": a.action_source, "skipped": len(skipped),
-               "skip_samples": skipped[:5], "seconds": round(time.time() - t0), "root": str(out)}
-    (out / "import_summary.json").write_text(json.dumps(summary, indent=2))
-    print(json.dumps(summary))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    stage = out.parent / f".{out.name}.import-{uuid.uuid4().hex[:8]}"
+    if stage.exists() or stage.is_symlink():
+        _remove(stage)
+    moved = False
+    try:
+        ds = LeRobotDataset.create(repo_id=f"local/{out.name}", fps=20, features=features(a.height, a.width),
+                                   root=stage, robot_type="ur12e_2f140", use_videos=True,
+                                   rgb_encoder=RGBEncoderConfig(vcodec=a.vcodec),
+                                   encoder_threads=a.encoder_threads or None)
+        t0, n, frames, skipped = time.time(), 0, 0, []
+        per_task: dict[str, int] = {}
+        label_sources: dict[str, int] = {}
+        with Pool(a.workers) as pool, (stage / "episodes_meta.jsonl").open("w") as mf:
+            jobs = [(p, a.height, a.width, a.action_source) for p in paths]
+            for ep in pool.imap(load_episode, jobs, chunksize=1):
+                if ep is None or "skip" in ep:
+                    skipped.append(ep)
+                    continue
+                T = len(ep["action"])
+                for t in range(T):
+                    row = {f"observation.images.{c}": ep["frames"][c][t] for c in CAMS}
+                    row["observation.state"] = ep["state"][t]
+                    row["action"] = ep["action"][t]
+                    row["action_delta"] = ep["delta"][t]
+                    row["task"] = ep["meta"].get("instruction") or ep["meta"]["task"]
+                    ds.add_frame(row)
+                ds.save_episode()
+                meta = {k: ep["meta"].get(k) for k in ("task", "seed", "success", "score", "steps", "instruction",
+                                                        "public_engine_commit")}
+                mf.write(json.dumps({"episode_index": n, "archive": ep["path"], "label_source": ep["label_source"],
+                                     **meta}) + "\n")
+                per_task[meta["task"]] = per_task.get(meta["task"], 0) + 1
+                label_sources[ep["label_source"]] = label_sources.get(ep["label_source"], 0) + 1
+                n += 1
+                frames += T
+                if n % 25 == 0:
+                    print(f"[import] {n}/{len(paths)} episodes, {frames} frames, {time.time() - t0:.0f}s", flush=True)
+        if n == 0:
+            raise SystemExit(f"import_episodes: error: no episodes imported ({len(skipped)} skipped); "
+                             f"existing dataset at {out} left unchanged")
+        ds.finalize()
+        summary = {"episodes": n, "frames": frames, "per_task": per_task, "label_sources": label_sources,
+                   "action_source": a.action_source, "skipped": len(skipped),
+                   "skip_samples": skipped[:5], "seconds": round(time.time() - t0), "root": str(out)}
+        (stage / "import_summary.json").write_text(json.dumps(summary, indent=2))
+
+        backup = None
+        if out.exists() or out.is_symlink():
+            backup = out.parent / f".{out.name}.replaced-{uuid.uuid4().hex[:8]}"
+            out.rename(backup)
+        try:
+            stage.rename(out)
+            moved = True
+        except Exception:
+            if backup is not None and backup.exists() and not out.exists():
+                backup.rename(out)
+            raise
+        if backup is not None:
+            _remove(backup)
+        print(json.dumps(summary))
+    finally:
+        if not moved and (stage.exists() or stage.is_symlink()):
+            _remove(stage)
 
 
 if __name__ == "__main__":

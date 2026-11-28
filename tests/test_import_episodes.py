@@ -154,3 +154,27 @@ def test_cli_writes_valid_lerobot_v3_dataset_with_mixed_label_sources(tmp_path):
     assert sorted(inputs) == ["observation.images.left", "observation.images.right",
                               "observation.images.wrist", "observation.state"]
     assert sorted(outputs) == ["action"]
+
+    rerun = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True, timeout=120)
+    assert rerun.returncode == 0, rerun.stdout + rerun.stderr
+    assert json.loads((out / "import_summary.json").read_text())["episodes"] == 2
+
+
+def test_empty_strict_teacher_import_fails_without_replacing_existing_output(tmp_path):
+    src = tmp_path / "episodes"
+    out = tmp_path / "lerobot_out"
+    out.mkdir()
+    sentinel = out / "sentinel.txt"
+    sentinel.write_text("keep me")
+    write_episode(src, 0, teacher=False)
+
+    cmd = [sys.executable, "-m", "rc.data.import_episodes", "--src", str(src), "--out", str(out),
+           "--workers", "1", "--height", "32", "--width", "64", "--action-source", "teacher"]
+    proc = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True, timeout=120)
+
+    assert proc.returncode != 0
+    assert "no episodes imported" in proc.stderr
+    assert sentinel.read_text() == "keep me"
+    assert not (out / "import_summary.json").exists()
+    assert not list(tmp_path.glob("*.import-*"))
+    assert not list(tmp_path.glob("*.replaced-*"))

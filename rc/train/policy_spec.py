@@ -22,14 +22,14 @@ HF_REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,94}/[A-Za-z0-9][A-Za-z0-9._-
 
 TRAIN_KEYS = set(TrainSpec.__dataclass_fields__)
 MODAL_KEYS = {"trainer", "profile", "dataset_hf", "dataset_volume_path", "push_to", "name", "gpu",
-              "_run_key", "cache_root"}
+              "_run_key", "cache_root", "template"}
 ALLOWED_KEYS = TRAIN_KEYS | MODAL_KEYS
 INT_FIELDS = {"steps", "batch_size", "chunk_size", "n_action_steps", "num_workers", "save_freq", "seed"}
 FLOAT_FIELDS = {"lr", "view_dropout", "state_noise"}
 BOOL_FIELDS = {"use_peft", "augment"}
 STR_FIELDS = {"backbone", "dataset_repo_id", "views", "init_from", "output_dir", "device",
               "state_key", "action_key", "dataset_hf", "dataset_volume_path", "push_to", "name", "gpu", "profile",
-              "_run_key", "cache_root"}
+              "_run_key", "cache_root", "template"}
 
 
 def _fail(msg: str) -> None:
@@ -85,6 +85,8 @@ def _types(spec: dict) -> None:
             _fail(f"{key} must be an integer, got {v!r}")
     for key in FLOAT_FIELDS & spec.keys():
         v = spec[key]
+        if key == "lr" and v is None:
+            continue                      # None is TrainSpec's default: use the backbone config's learning rate
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             _fail(f"{key} must be a number, got {v!r}")
     for key in BOOL_FIELDS & spec.keys():
