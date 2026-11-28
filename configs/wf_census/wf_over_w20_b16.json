@@ -1,0 +1,48 @@
+{
+ "task_id": "wf_over_w20_b16",
+ "kind": "tabletop",
+ "visibility": "public",
+ "instructions": [
+  "Place the M20 washer over the hole for the M16 bolt.",
+  "Lay the 20 mm washer flat over the M16 hole.",
+  "Put the M20 washer flat on top of the hole for the M16 bolt."
+ ],
+ "description": "Stand-in (wf census, generated): washer_m20 -> bore_m16",
+ "parts": [
+  {
+   "id": "washer_m20",
+   "part": "washer_m20",
+   "spawn": {
+    "xy": [
+     0.818,
+     -0.366
+    ],
+    "jitter": [
+     0.035,
+     0.03
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 180
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer_m20",
+   "seat": "bore_m16"
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m30"
+  },
+  {
+   "part": "nut_m20"
+  },
+  {
+   "part": "nut_m12"
+  }
+ ],
+ "notes": "Our own stand-in (not organiser content), generated from the public parts package and task schema."
+}
