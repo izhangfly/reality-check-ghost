@@ -127,7 +127,7 @@ def test_resume_requires_matching_batch_fingerprint(tmp_path):
     assert summary["batches"][0]["status"] == "dry_run"
 
 
-def test_complete_skip_still_retires_interrupted_rerun_failures(tmp_path):
+def test_complete_skip_retires_failed_rerun_archives_only_when_not_dry_run(tmp_path, monkeypatch):
     recipe = {
         "schema": 1,
         "name": "tiny_corpus",
@@ -152,10 +152,18 @@ def test_complete_skip_still_retires_interrupted_rerun_failures(tmp_path):
     rc = corpus.main(["generate", "--config", str(recipe_path), "--root", str(tmp_path), "--dry-run"])
 
     assert rc == 0
+    assert archive.exists()
+    assert not (tmp_path / "superseded" / batch["id"] / "bolt_to_tray" / "10000.tar").exists()
+    summary = json.loads((tmp_path / "generation_summary.json").read_text())
+    assert summary["batches"][0]["status"] == "skipped_reported_complete"
+    assert summary["batches"][0]["retired_archives"] == 0
+
+    monkeypatch.setattr(corpus, "engine_for_generate", lambda args: "/tmp/engine")
+    rc = corpus.main(["generate", "--config", str(recipe_path), "--root", str(tmp_path)])
+    assert rc == 0
     assert not archive.exists()
     assert (tmp_path / "superseded" / batch["id"] / "bolt_to_tray" / "10000.tar").exists()
     summary = json.loads((tmp_path / "generation_summary.json").read_text())
-    assert summary["batches"][0]["status"] == "skipped_reported_complete"
     assert summary["batches"][0]["retired_archives"] == 1
 
 

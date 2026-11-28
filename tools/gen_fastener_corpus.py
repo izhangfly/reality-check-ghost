@@ -519,7 +519,7 @@ def generate(args: argparse.Namespace) -> int:
         print(f"[corpus] {batch['id']}: {before}/{expected} archives present; "
               f"{reported_before}/{expected} reported in log", flush=True)
         if reported_before == expected and log_errors_before == 0 and inputs_match and not args.force:
-            retired = retire_failed_archives(batch, episodes_root)
+            retired = [] if args.dry_run else retire_failed_archives(batch, episodes_root)
             after, _ = existing_expected(batch, episodes_root)
             entry.update(status="skipped_reported_complete", archives_after=after,
                          reported_after=reported_before, reported_failures_after=log_fail_before,
