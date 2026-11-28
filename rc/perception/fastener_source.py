@@ -215,46 +215,97 @@ class Estimator:
         return goals, bool(p.ordered)
 
     def _wrist_relook(self, obs: dict, step: int, name: str) -> None:
-        """Re-measure one part from the wrist camera alone (single-view rays onto the part's known height)."""
+        """Re-measure one part from the wrist camera alone. The detector's 2D keypoints are cast as rays from the
+        wrist camera (pose from the joint readings) onto the plane each keypoint must lie in for the part's current
+        pose class: the axis height of a lying bolt, the tip of a standing (head-down) bolt, the mid-plane of a flat
+        nut or washer. Leaning bolts keep the multi-view estimate."""
+        FS, D = self.FS, self.D
         images = obs.get("images") or {}
-        if not images.get("wrist"):
+        img = _decode(images.get("wrist"))
+        if img is None:
             return
-        o = dict(obs)
-        o["images"] = {"wrist": images["wrist"]}
-        D = self.D
-        D.FIXTURE_OVERRIDE = self.fixture_info
+        det = D.get_detector()
+        if det is None:
+            return
+        h, w = img.shape[:2]
         try:
-            det = D.detect_scene(o)
+            dets = det.predict_views({"wrist": img}).get("wrist", [])
+            cam = D.make_wrist_camera(proprio=obs.get("proprio") or {}, width=w, height=h)
         except Exception as exc:  # noqa: BLE001
             self.log.append({"step": step, "kind": "relook_error", "part": name, "error": repr(exc)})
             return
-        finally:
-            D.FIXTURE_OVERRIDE = None
-        if not det:
-            return
         cur = self.state.parts[name]
+        kit, cls = cur.kit, cur.cls()
+        if cur.shape == "bolt" and cls == FS.TILTED:
+            self.log.append({"step": step, "kind": "relook_skipped_tilted", "part": name})
+            return
+        # plane height of keypoints 0, 1, 2 for this pose class (world z, table top = 0)
+        if cur.shape == "bolt" and cls == FS.LYING:
+            zs = [kit.lying_radius] * 3
+        elif cur.shape == "bolt":                                  # standing on its head: tip (kpt 2) on top
+            full = kit.length + kit.head_height
+            zs = [kit.head_height + 0.5 * kit.length, 0.0, full]
+        elif cur.shape == "nut" and cls == FS.ON_EDGE:
+            zs = [0.5 * kit.across_flats] * 3
+        else:
+            zs = [0.5 * kit.thickness] * 3
+        zs = [z + self.state.table_z for z in zs]
+
+        def hit(d, k):
+            if not d.usable_kpt(k, w, h, 0.3):
+                return None
+            o, v = cam.unproject_ray(float(d.kpts_xy[k, 0]), float(d.kpts_xy[k, 1]))
+            o, v = np.asarray(o, float), np.asarray(v, float)
+            if abs(v[2]) < 1e-6:
+                return None
+            s = (zs[k] - o[2]) / v[2]
+            return o + s * v if s > 0 else None
+
         best, bd = None, 0.08
-        for i, r in enumerate(det.get("parts") or []):
-            r = dict(r)
-            r["kind"] = r.get("class_name", r.get("kind"))
-            p = self._part(r, name, step)
-            if p is None or p.shape != cur.shape:
+        for d in dets:
+            if d.kind != cur.shape:
                 continue
-            d = float(np.linalg.norm(p.pos[:2] - cur.pos[:2]))
-            if d < bd:
-                best, bd = p, d
-        if best is not None:
-            parts = dict(self.state.parts)
-            upright = cur.shape == "bolt" and cur.cls() in (self.FS.STANDING, self.FS.TILTED)
-            if upright:
-                # From above, a standing or leaning bolt is a hexagon: the single-view ray-plane estimate gets its
-                # axis and height wrong. Keep the multi-view pose; nothing here beats the tripods for it.
-                self.log.append({"step": step, "kind": "relook_skipped_upright", "part": name})
-                return
-            # keep the size class from the multi-view estimate (more pixels across the part from the tripods)
-            parts[name] = replace(best, kit_id=cur.kit_id, material=cur.material or best.material)
-            self.state = replace(self.state, parts=parts)
-            self.log.append({"step": step, "kind": "relook", "part": name, "moved_m": round(bd, 4)})
+            pts = {k: hit(d, k) for k in (0, 1, 2)}
+            anchor = pts[2] if (cur.shape == "bolt" and cls == FS.STANDING and pts[2] is not None) else pts[0]
+            if anchor is None:
+                anchor = next((p for p in pts.values() if p is not None), None)
+            if anchor is None:
+                continue
+            dist = float(np.linalg.norm(anchor[:2] - cur.pos[:2]))
+            same = d.class_name == cur.kit_id
+            if dist - (0.01 if same else 0.0) < bd:
+                best, bd = (d, pts, anchor), dist
+        if best is None:
+            self.log.append({"step": step, "kind": "relook_nomatch", "part": name, "n_dets": len(dets)})
+            return
+        d, pts, anchor = best
+        pos, R = cur.pos.copy(), cur.R.copy()
+        if cur.shape == "bolt" and cls == FS.LYING:
+            H, T = pts[1], pts[2]
+            if H is not None and T is not None and np.linalg.norm(H[:2] - T[:2]) > 0.3 * (kit.length + kit.head_height):
+                a = np.array([H[0] - T[0], H[1] - T[1], 0.0])
+                a /= np.linalg.norm(a)
+                R = FS.rotation_from_axis("bolt", a)
+                origin = T + (-kit.tip_x) * a                          # tip sits at body x = tip_x
+                pos = np.array([origin[0], origin[1], cur.pos[2]])
+            elif pts[0] is not None:
+                k0 = -0.75 * kit.head_height                            # shank_axis_centre in body x
+                pos = np.array([pts[0][0] - k0 * R[0, 0], pts[0][1] - k0 * R[1, 0], cur.pos[2]])
+        elif cur.shape == "bolt":                                       # standing: the axis passes through the top
+            pos = np.array([anchor[0], anchor[1], cur.pos[2]])
+        else:
+            if pts[0] is not None:
+                pos = np.array([pts[0][0], pts[0][1], cur.pos[2]])
+            if cur.shape == "nut" and cls != FS.ON_EDGE and pts[0] is not None:
+                k = next((pts[i] for i in (1, 2) if pts[i] is not None), None)
+                if k is not None:
+                    v = k - pts[0]
+                    yaw = math.atan2(v[1], v[0]) - (math.pi / 2 if k is pts[2] else 0.0)
+                    R = FS.rotation_from_axis("nut", np.array([0.0, 0.0, 1.0]), yaw)
+        parts = dict(self.state.parts)
+        parts[name] = replace(cur, pos=pos, R=R, stamp=step, confidence=max(cur.confidence, float(d.conf)))
+        self.state = replace(self.state, parts=parts)
+        self.log.append({"step": step, "kind": "relook", "part": name, "moved_m": round(float(np.linalg.norm(pos[:2] - cur.pos[:2])), 4)})
 
 
 # ------------------------------------------------------------------- simulator adapter (dev and evaluation only)
