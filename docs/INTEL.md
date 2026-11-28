@@ -314,3 +314,33 @@ Task schema (public engine, `tasks/tabletop.py`, `variation.py`): goals are `{pa
 standing}`, `{part, seat: bore_*, on: <washer>}` or `{part, on: <standing bolt>}`; `decoys: [{part, not_in: [...]}]`;
 2-4 per-seed `variants`; phrasings may carry `when: ["nearest:<part>:<tray|robot>"]`; spawn layouts must keep parts
 apart (checked at load). Our port: `docs/OVERNIGHT_28NOV.md` section 8a.
+
+## 14. Rules and task-release audit (28 Nov, 14:30) [pack]
+
+Audit of the public organiser materials plus this repo's notes. **Fact:** the Main/Open track split and Open rubric
+appeared only in the first fastener pack (`f9a7509`, 26 Nov 16:18) and were removed 59 minutes later (`187eff7`).
+The actual current contract is one track, any approach. Its scoring core has been stable: hidden tasks are exactly
+four anonymous ids `"1"`–`"4"`, weighted 1.5 each against public weight 1, hence 75%; total
+`(p1+p2+1.5(h1+h2+h3+h4))/8`; a completion is `70 + Q(5+B)`, `B = 10 ln(1200/t)/ln 2`, **uncapped**; partial credit
+stays under 15 (`15/n` per counted placement, at most about `4.29/n` progress per unmade placement); task score is
+the mean of 4 repetitions and best accepted submission counts. Current public rules also say a task has **n = 1 or
+2 placements**.
+
+**Negative audit result:** no public history of the contestant pack contains the hidden task pack. `packs.py` says
+packs are mounted at runtime and never baked into the public image, and no `engine/packs-hidden/` files exist in the
+public Git history. The earlier published tasks were five rehearsal cup tasks, five bench-lift tasks, then the two
+public fastener tasks. Therefore there is **no evidence that four previously published fastener tasks are the exact
+hidden tasks**. Our `configs/fastener_tasks*` files are team-authored stand-ins, explicitly not organiser content.
+
+**Inference only:** hidden tasks plausibly stress size-only discrimination, all nut sizes, two-part ordered goals,
+decoys and the schema's washer-over-hole / washer-on-bolt / bolt-through-washer relations, because the official text
+and schema support those capabilities and the organiser reference policy builds some of them. The reference policy's
+branch names and hidden success rates are not proof of hidden task identities.
+
+**Pack versions:** latest publicly auditable pack is GitHub `8eda78f`. Team notes then use event pack `f864e36`;
+its existence inside the team bundle is repo-local evidence, not publicly auditable. Known deltas encoded here are
+the tool assembly clocked `7π/8`, the engine start pose, and the M16 leaning face/angle. Do not assume detector or
+geometry data from `8eda78f` transfers exactly to `f864e36`; KSI-023 also means all pre-28-Nov demo data is old-cell
+data. Training/eval coverage should therefore be judged-like: 2 public tasks weight 1 plus rotating groups of four
+1–2-goal stand-ins weight 1.5 each, with wider-than-public scene variation and full camera-path evaluation, not just
+truth-state teacher success.
