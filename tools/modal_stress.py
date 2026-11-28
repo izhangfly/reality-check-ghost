@@ -4,6 +4,7 @@
     modal run tools/modal_stress.py --pack configs/fastener_stress_v1 --seeds 0-3
     modal run tools/modal_stress.py --pack configs/fastener_stress_v1 --state truth --only RUN.json   # failures only
     modal run tools/modal_stress.py --pack configs/fastener_stress_v1 --seeds 0-1 --perturb "blur:1;noise:1;none"
+    modal run tools/modal_stress.py --pack PACK --seed-per-task 40000 --reps 2    # sweep: seed 40000+i per task
 
 On top of the run_one row, each episode records:
   * `percep`: per true part, the policy's first state estimate vs truth at that step (matched by kit, else by
@@ -188,7 +189,8 @@ def episode(job: tuple, state: str, pack: str, profile: str) -> dict:
 
 @app.local_entrypoint()
 def main(pack: str = "configs/fastener_stress_v1", state: str = "perception", tasks: str = "all", seeds: str = "0-3",
-         perturb: str = "", only: str = "", profile: str = "wide", out: str = ""):
+         perturb: str = "", only: str = "", profile: str = "wide", out: str = "", seed_per_task: int = -1,
+         reps: int = 1):
     sys.path.insert(0, str(ROOT / "tools"))
     sys.path.insert(0, str(ROOT))
     from eval_fastener import parse_seeds
@@ -199,7 +201,12 @@ def main(pack: str = "configs/fastener_stress_v1", state: str = "perception", ta
     else:
         task_list = pack_ids(pack) if tasks == "all" else tasks.split(",")
         specs = [s.strip() for s in perturb.split(";")] if perturb else ["none"]
-        jobs = [(t, s, p) for t in task_list for s in parse_seeds(seeds) for p in specs]
+        if seed_per_task >= 0:   # sweep: a distinct seed per (task, rep), so scene variation (camera jitter, fixture
+            # pose, light) is not one shared draw across the whole pack (the engine keys it on the seed)
+            jobs = [(t, seed_per_task + r * len(task_list) + i, p) for r in range(reps)
+                    for i, t in enumerate(task_list) for p in specs]
+        else:
+            jobs = [(t, s, p) for t in task_list for s in parse_seeds(seeds) for p in specs]
     print(f"[stress] {len(jobs)} episodes, state={state}, pack={pack}, profile={profile}, engine={ENGINE.parent.name}, "
           f"weights={WEIGHTS.name}", flush=True)
     t0, rows = time.time(), []
