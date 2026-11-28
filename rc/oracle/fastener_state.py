@@ -249,6 +249,8 @@ def rotation_from_axis(shape: str, axis: np.ndarray, yaw: float = 0.0) -> np.nda
 class TruthSource:
     """Fills FastenerState from the in-process engine (a `TabletopCell` after `reset`). Every step, exact."""
 
+    inhand_reliable = True     # it measures a held part exactly (a camera source does not: leave it unset)
+
     def __init__(self, cell, goals_from: str = "task"):
         """goals_from: "task" (the engine task's goals, exact) or "planner" (Ian's instruction planner on the true
         part list, as the submission will run it)."""

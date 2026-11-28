@@ -55,6 +55,7 @@ class TeacherConfig:
     preshape_margin: float = 0.022   # pre-grasp pad gap: part width + this
     release_margin: float = 0.012    # release gap: part width + this
     max_attempts: int = 4
+    head_grasp: bool = True     # lying bolt to a hole: grasp the hex head (release closer to the seat)
     look_steps: int = 0         # hold this many steps at the pre-grasp hover (a perception source re-looks)
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
@@ -157,10 +158,40 @@ class Teacher:
         yield from self.move((p, R), v, grip=grip)
 
     # ---------------------------------------------------------------- held-part frame
+    @property
+    def inhand_reliable(self) -> bool:
+        """Does the state source measure a held part well (truth)? Perception does not: it may lose or re-assign a
+        part hidden in the hand, so the held-part frame is fixed at the grasp from geometry."""
+        return bool(getattr(self.src, "inhand_reliable", False))
+
     def measure_hold(self, name: str) -> None:
+        """Fix the held part's pose in the site frame. From the state on the first call after a grasp (snapped to
+        the grasp geometry: centred between the pads, a nut or washer axis along the site z, a bolt axis across the
+        closing direction, a nut's flats square to the pads); later calls re-measure only if `inhand_reliable`."""
+        if self.held == name and self.T_sp is not None and not self.inhand_reliable:
+            return
         ps, Rs = self.r.site_live()
-        pp, Rp = self.pose(name)
-        self.T_sp = (Rs.T @ (pp - ps), Rs.T @ Rp)
+        sp = self.s.parts[name]
+        pp, Rp = sp.pos, sp.R
+        tp, tR = Rs.T @ (pp - ps), Rs.T @ Rp
+        if not self.inhand_reliable:
+            tp = tp.copy()
+            tp[1] = 0.0                                    # the squeeze centres the part between the pads
+            if sp.shape == "bolt":
+                a = tR[:, 0].copy()
+                a[1] = 0.0                                 # axis lies in the pad plane
+                tR = frame(x=a / np.linalg.norm(a), y=np.array([0.0, 1.0, 0.0]))
+            elif abs(float(tR[2, 2])) > 0.8:               # flat part held top-down: axis along the site z
+                zsign = 1.0 if tR[2, 2] > 0 else -1.0
+                x = tR[:, 0].copy()
+                x[2] = 0.0
+                if sp.shape == "nut":                      # a flat normal along the closing axis (site y)
+                    yaw = math.atan2(x[1], x[0])
+                    k = round((yaw - math.pi / 2) / (math.pi / 3))
+                    yaw = math.pi / 2 + k * math.pi / 3
+                    x = np.array([math.cos(yaw), math.sin(yaw), 0.0])
+                tR = frame(z=np.array([0.0, 0.0, zsign]), x=x)
+        self.T_sp = (tp, tR)
         self.held = name
 
     def site_for_part(self, p_part: np.ndarray, R_part: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -297,11 +328,16 @@ class Teacher:
 
     def grasped(self, name: str) -> bool:
         """Holding from proprio only: the fingers stopped near the part's width (not closed on nothing)."""
-        w = self.s.parts[name].kit.width
+        k = self.s.parts[name].kit
+        w = k.across_flats * 2 / math.sqrt(3) if getattr(self, "grasp_kind", "") == "head" else k.width
         gap = self.r.gap()       # reads ~10 mm under the true width while squeezing (linkage compliance)
         return max(0.002, w - 0.016) < gap < w + 0.008
 
     def pose(self, name: str) -> tuple[np.ndarray, np.ndarray]:
+        """Part pose: from the state, except a held part (unless the source is reliable in the hand), which is
+        where the live wrist pose and the grasp frame put it."""
+        if name == self.held and self.T_sp is not None and not self.inhand_reliable:
+            return self.part_from_site(*self.r.site_live())
         ps = self.s.parts[name]
         return ps.pos, ps.R
 
@@ -324,9 +360,12 @@ class Teacher:
         reach = self.r.reach_for_gap(width) + float(self.r.pad_half[1])
         return np.array([contact[0], contact[1], tip_z + reach])
 
-    def pick_lying_bolt(self, name: str, near_tip: bool = False) -> Iterator[Action]:
+    def pick_lying_bolt(self, name: str, near_tip: bool = False, on_head: bool = False) -> Iterator[Action]:
+        """on_head: pads on the hex head (pad top edge level with the head's end), so a bolt going into a hole is
+        let go only ~1.5 cm above its seat."""
         g = self.s.parts[name].kit
         cfg = self.cfg
+        width = g.across_flats if on_head else g.diameter
 
         def pose():
             p, R = self.pose(name)
@@ -337,12 +376,14 @@ class Teacher:
             s = g.under_head_x - 0.45 * g.length
             if near_tip:            # to stand it on its head later: hand high above the head
                 s = g.tip_x + 0.016
+            if on_head:
+                s = g.head_x + 0.5 * g.head_height - float(self.r.pad_half[0]) - 0.001
             c = p + s * R[:, 0]
             Rs = self._topdown_R(np.array([-a[1], a[0], 0.0]))
-            tip_z = max(TABLE_Z + cfg.pad_table_clear, float(c[2]) - 0.5 * g.diameter - 0.004)
-            return self._site_for_pad_tip(c, Rs, g.diameter, tip_z), Rs
+            tip_z = max(TABLE_Z + cfg.pad_table_clear, float(c[2]) - 0.5 * width - 0.004)
+            return self._site_for_pad_tip(c, Rs, width, tip_z), Rs
 
-        yield from self._grasp_at(name, *pose(), width=g.diameter, approach=DOWN, track=pose)
+        yield from self._grasp_at(name, *pose(), width=width, approach=DOWN, track=pose)
 
     def pick_flat_nut(self, name: str, tip_above_bottom: float) -> Iterator[Action]:
         g = self.s.parts[name].kit
@@ -617,17 +658,19 @@ class Teacher:
         yield from self.move(lambda: self.site_for_part(pre, Rp), self.cfg.v_near, grip=0.0, tol_p=0.0015,
                              tol_r=0.015, settle=0.01, max_steps=60)
         # fine xy alignment of the measured part over the hole (corrects sag / grasp slip)
+        self.src.hint(Hint.PLACE_PRE, name, self.step)
         yield from self.align_part_xy(name, c_xy, pre[2], Rp, steps=30)
         self._set_phase(f"insert:{name}")
         # lowest bearing-face height with the pads clear of the top face
         _ps, _ = self.site_for_part(pre, Rp)
-        clear = self.pad_low_z_free(_ps, Rs, g.diameter) - top - 0.004
+        clear = self.pad_low_z_free(_ps, Rs, g.across_flats if self.grasp_kind == "head" else g.diameter) - top - 0.004
         uh_release = max(rest_uh + 0.001, (pre[2] + g.under_head_x) - clear)
         tgt = centre_for(uh_release)
         yield from self.move(lambda: self.site_for_part(self._corrected(tgt), Rp), self.cfg.v_fine, grip=0.0,
                              tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=120)
         yield from self.align_part_xy(name, c_xy, tgt[2], Rp, steps=8)
-        yield from self.release(g.diameter, back=-0.06 * Rs[:, 2], n_wait=8)
+        yield from self.release(g.across_flats if self.grasp_kind == "head" else g.diameter, back=-0.06 * Rs[:, 2],
+                                n_wait=8)
 
     def _corrected(self, p: np.ndarray) -> np.ndarray:
         return p + getattr(self, "_xy_corr", np.zeros(3))
@@ -643,7 +686,7 @@ class Teacher:
             ref = pp
             off = np.zeros(3)
             if ps_.shape == "bolt":
-                tip = self.s.parts[name].point(ps_.kit.tip_x)
+                tip = pp + ps_.kit.tip_x * _R[:, 0]
                 off = pp - tip
                 ref = tip
             e = np.array([c_xy[0] - ref[0], c_xy[1] - ref[1], z - pp[2]])
@@ -722,6 +765,7 @@ class Teacher:
         yield from self.move(lambda: self.site_for_part(pre, Rp), self.cfg.v_near, grip=0.0, tol_p=0.0015,
                              tol_r=0.01, settle=0.01, max_steps=60)
         self._xy_corr = np.zeros(3)
+        self.src.hint(Hint.PLACE_PRE, name, self.step)
         yield from self.align_part_xy(name, c[:2], pre[2], Rp, steps=10)
         self._set_phase(f"insert:{name}")
         yield from self.move(lambda: self.site_for_part(self._corrected(c), Rp), self.cfg.v_fine, grip=0.0,
@@ -804,7 +848,10 @@ class Teacher:
             # -------- grasp
             if g.shape == "bolt":
                 if st == "lying":
-                    yield from self.pick_lying_bolt(name, near_tip=(goal.pose == "standing"))
+                    if self.cfg.head_grasp and seat is not None and seat.kind == HOLE:
+                        self.grasp_kind = "head"
+                    yield from self.pick_lying_bolt(name, near_tip=(goal.pose == "standing"),
+                                                    on_head=(self.cfg.head_grasp and seat is not None and seat.kind == HOLE))
                 elif st == "standing" and seat is not None and seat.kind == TRAY:
                     self.grasp_kind = "coaxial"
                     yield from self.pick_standing_bolt_coaxial(name)
@@ -820,10 +867,13 @@ class Teacher:
                 yield from self.gripper(self.preshape(g.width), max_steps=10)
                 yield from self.lift(0.08)
                 continue
+            self.held, self.T_sp = None, None
+            self.measure_hold(name)                    # grasp frame from the estimate right after the re-look
             self._set_phase(f"lift:{name}")
             yield from self.lift(0.06 if st != "tilted" else 0.05)
             self.src.hint(Hint.GRASPED, name, self.step)
             if not self.grasped(name):
+                self.held, self.T_sp = None, None
                 self.trace.events.append(f"{self.step}: {name} dropped on lift")
                 yield from self.hold(8)
                 continue
