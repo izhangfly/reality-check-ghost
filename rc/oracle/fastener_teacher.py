@@ -293,6 +293,17 @@ class TeacherConfig:
     search_learn: bool = True   # ... that last part (off: search only; the offset can include a hand-frame error)
     staged_release: bool = False    # washers and nuts under 20 mm: crack the pads open, rise 1 cm, then open fully
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
+    # washer onto a standing bolt (place_washer_on_bolt -> _place_flat with base=...): the placement knobs, defaults =
+    # the values that were hard-coded (washer-on-bolt truth sweep, 28 Nov)
+    onbolt_c_up: float = 0.002       # washer centre this far above the bearing face when the descent ends (release height, m)
+    onbolt_pre_up: float = 0.015     # carry height: washer centre this far above the shank tip (m)
+    onbolt_release_margin: float = -1.0   # finger opening at release = washer OD + this (m); < 0: release_margin
+    onbolt_release_up: float = 0.05  # back-off straight up after the release (m)
+    onbolt_ring_r1: float = 0.0015   # shank-stall search: first ring radius (m); 0 = ring off
+    onbolt_ring_r2: float = 0.003    # ... second ring radius (m); 0 = ring off
+    onbolt_ring_r3: float = 0.0      # ... optional third ring radius (m); 0 = off
+    onbolt_ring_n: int = 6           # ... offsets per ring
+    onbolt_desc_v: float = -1.0      # speed of the final descent over the shank (m/s-ish step cap); < 0: v_fine
     press_seat: bool = False    # after a bolt is let go in its bore: closed pads press its head press_depth down
     press_depth: float = 0.0015
     verify_seat: bool = True    # sub7-build: on. an insertion that never dropped in is not 'placed' on the hand's estimate alone: the
@@ -1498,8 +1509,8 @@ class Teacher:
         yield from self.hold(10)
 
     # ================================================================ skills: placing
-    def release(self, width: float, back: np.ndarray, n_wait: int = 6) -> Iterator[Action]:
-        g = self.r.grip_for_gap(width + self.cfg.release_margin)
+    def release(self, width: float, back: np.ndarray, n_wait: int = 6, margin: float | None = None) -> Iterator[Action]:
+        g = self.r.grip_for_gap(width + (self.cfg.release_margin if margin is None else margin))
         self._set_phase(f"release:{self.held}")
         staged = None
         if self.cfg.staged_release and self.held in self.s.parts and (
@@ -1932,9 +1943,10 @@ class Teacher:
         bk = b.kit
         under = b.point(bk.under_head_x)
         tip = b.point(bk.tip_x)
-        c = np.array([under[0], under[1], float(under[2]) + 0.5 * g.thickness + 0.002])
-        pre_z = float(tip[2]) + 0.5 * g.thickness + 0.015
-        yield from self._place_flat(name, c, pre_z=pre_z, release_up=0.05, base=base,
+        cfg = self.cfg
+        c = np.array([under[0], under[1], float(under[2]) + 0.5 * g.thickness + cfg.onbolt_c_up])
+        pre_z = float(tip[2]) + 0.5 * g.thickness + cfg.onbolt_pre_up
+        yield from self._place_flat(name, c, pre_z=pre_z, release_up=cfg.onbolt_release_up, base=base,
                                     track_xy=lambda: self.s.parts[base].point(bk.tip_x)[:2] * 0.5
                                     + self.s.parts[base].point(bk.under_head_x)[:2] * 0.5)
 
@@ -1975,15 +1987,17 @@ class Teacher:
                                           tol=self.cfg.align_tol_hole)
         else:
             # over a shank (2 mm play): watch for a stall on the shank tip, then back up and try offsets around it
-            tries = [(0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0015, 0.003)
-                                    for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+            radii = [r for r in (self.cfg.onbolt_ring_r1, self.cfg.onbolt_ring_r2, self.cfg.onbolt_ring_r3) if r > 0]
+            tries = [(0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a)) for r in radii
+                                    for a in np.linspace(0, 2 * math.pi, max(1, self.cfg.onbolt_ring_n), endpoint=False)]
+            v_desc = self.cfg.onbolt_desc_v if self.cfg.onbolt_desc_v > 0 else self.cfg.v_fine
             for k, (ox, oy) in enumerate(tries):
                 dxy = np.array([ox, oy, 0.0])
                 if k:
                     yield from self.move(lambda: self.site_for_part(self._corrected(pre) + dxy, Rp), self.cfg.v_near,
                                          grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
                 yield from self.descend_watch(
-                    lambda: self.site_for_part(self._corrected(np.array([*xy(), c[2]])) + dxy, Rp), self.cfg.v_fine)
+                    lambda: self.site_for_part(self._corrected(np.array([*xy(), c[2]])) + dxy, Rp), v_desc)
                 if self.last_descend:
                     break
                 if float(self.pose(name)[0][2]) < pre[2] - 0.02:   # past the shank tip: it is on, let go
@@ -1992,7 +2006,8 @@ class Teacher:
                 if self.out_of_time():
                     self.trace.events.append(f"{self.step}: {name} out of steps: let go on the shank")
                     break
-        yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait)
+        margin = self.cfg.onbolt_release_margin if (track_xy is not None and self.cfg.onbolt_release_margin >= 0) else None
+        yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait, margin=margin)
 
     def out_of_time(self) -> bool:
         """True when another insertion retry would not finish inside the step budget (`endgame_release`)."""
