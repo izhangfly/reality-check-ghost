@@ -195,3 +195,47 @@ HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15
 | S6A_SUB5B | 55.1 | 61.8 | - | - |
 | S6B_SUB6 | 64.0 | 69.6 | +8.9 [+4.5, +13.5] | - |
 | S6C_alex | 74.3 | 77.3 | +19.1 [+13.2, +25.0] | S6B_SUB6: +10.2 [+4.8, +15.9] |
+
+## SUB7 vs SUB6 (det_alex_v1, suite v5s, pre-judge-timing harness), COMPLETE
+Guard-fired pairs dropped: 0. Common reps (every arm has them): 200/200 (hl1 152, b&n 32, tray 16).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S6C_alex | 79.4 | 77.4 | 62.5 | 108.0 | 171/200 | 0 | 29 | 0 | - | - | - | - | - |
+| S7B_SUB7 | 82.5 | 80.2 | 71.1 | 108.0 | 180/200 | 0 | 20 | 0 | +3.1 [+1.6, +4.8] | +2.7 [+1.1, +4.7] | +8.6 [+2.1, +15.3] | - | - |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- S6C_alex: 79.2 (n=150) / 72.4 (n=50)
+- S7B_SUB7: 82.8 (n=150) / 75.3 (n=50)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| S6C_alex | 74.0 | 76.8 | - | - |
+| S7B_SUB7 | 77.2 | 80.3 | +3.2 [+1.2, +5.5] | - |
+
+## SUB6 vs SUB7 vs SUB7B (det_alex_v1, suite v6s, judge timing RC_TIME_SCALE=5, guard-fired pairs dropped), 199/200
+No policy_errors, no exceptions in any arm. One plane:front stop, the same rep in all three arms.
+Guard-fired pairs dropped: 0. Common reps (every arm has them): 199/200 (hl1 152, b&n 32, tray 15).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S6C_alex | 76.8 | 74.9 | 57.2 | 107.9 | 164/199 | plane:front: 1 | 34 | 0 | - | - | - | - | - |
+| S7B_SUB7 | 81.0 | 78.3 | 70.4 | 107.9 | 176/199 | plane:front: 1 | 22 | 0 | +4.2 [+2.3, +6.2] | +3.4 [+1.5, +5.5] | +13.3 [+4.2, +22.4] | - | - |
+| S7C_SUB7B | 82.9 | 79.1 | 80.5 | 107.9 | 180/199 | plane:front: 1 | 18 | 0 | +6.1 [+4.1, +8.3] | +4.2 [+2.1, +6.5] | +23.4 [+12.4, +34.4] | S7B_SUB7: +1.9 [+0.8, +3.1] | +10.1 [+2.8, +18.7] |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- S6C_alex: 77.1 (n=150) / 66.9 (n=49)
+- S7B_SUB7: 80.1 (n=150) / 76.7 (n=49)
+- S7C_SUB7B: 82.9 (n=150) / 77.4 (n=49)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| S6C_alex | 70.3 | 73.4 | - | - |
+| S7B_SUB7 | 75.1 | 78.6 | +4.8 [+1.5, +8.4] | - |
+| S7C_SUB7B | 76.4 | 80.8 | +6.1 [+2.6, +10.0] | S7B_SUB7: +1.3 [+0.4, +2.6] |
