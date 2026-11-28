@@ -1,6 +1,6 @@
 # Skills progress (Tejas's Claude, skills) — branch skills-small-bolt
 
-Updated 02:15 GMT 28 Nov. Current branch: `skills-hidden-coverage` (based on `B-fastener-teacher`).
+Updated 02:25 GMT 28 Nov. Current branch: `skills-hidden-coverage` (based on `B-fastener-teacher`).
 
 ## Status
 - **Stopped work on `submission/fastener_v2`** at 01:45 per Ian's change of plan (board #7231889636): the main
@@ -42,3 +42,17 @@ Command: `python tools/eval_fastener.py --policy-path $PWD/submission/fastener_v
   - Everything else 8/8: all three nuts to pockets (incl. three at once), nut/washer/M16 to tray, M24/M30/M16 holes
     (lying), material-only disambiguation for nuts and bolts, 3-part unordered.
   Command: `python tools/teacher_coverage_fastener.py --seeds 0-7 --workers 3 --out $RC_STORE/runs/fastener/coverage_teacher_v1.json`
+
+## Judge-time teacher package (02:25)
+- `submission/teacher/` (Ian: mine; ships as its own public repo, no `rc.*` imports): starter SDK + selftest,
+  `policy/teacher.py:TeacherPolicy`, `ghost/{kin,arm,runtime_view,calib.json,perception/}`.
+- Selftest: **ALL PASS** (`cd submission/teacher && python scripts/selftest.py --weights $RC_WEIGHTS_DIR`); controller
+  is a safe hold until the teacher skills read `FastenerState` and get vendored.
+- `tests/test_teacher_submission.py` (3 pass): NumpyArm FK/step_toward == engine Arm; approximate collisions agree with
+  MuJoCo on >85% of random low poses; gripper tables monotone.
+- `tools/build_teacher_submission.py --out DIR --selftest`: copies the folder, vendors rc/oracle runtime modules
+  (`fastener_state.py`, `fastener_skills.py`, `fastener_controller.py` -> `controller.py`, when present), fails on
+  simulator/network imports.
+- `tools/calib_teacher_runtime.py`: re-measures `calib.json` (gripper reading->gap, pad corners, collision spheres).
+- Interface agreed (board #7231953331, #7231969702): skills `(state, view) -> (dq, grip)`; `ghost.controller.make_controller(view, state)`
+  returns an object with `.step(state, view)`; perception `estimate(obs, prev_state) -> FastenerState`.

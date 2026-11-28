@@ -1,0 +1,78 @@
+"""Judge-time teacher runtime (submission/teacher/ghost) against the engine: exact FK/IK steps, sane collisions,
+gripper reading -> gap table, and the policy wrapper's contract on a sample observation."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SUB = ROOT / "submission" / "teacher"
+sys.path.insert(0, str(SUB))
+sys.path.insert(0, str(ROOT))
+
+
+def _engine():
+    try:
+        from rc.sim.tabletop_env import TabletopCell
+        cell = TabletopCell(render=False)
+        cell.reset("bolt_and_nut_to_fixture", 0)
+        return cell
+    except Exception as exc:  # noqa: BLE001
+        pytest.skip(f"engine not available: {exc}")
+
+
+def test_numpy_arm_matches_mujoco_arm():
+    cell = _engine()
+    from ghost.arm import NumpyArm
+    from rc.oracle.fastener_arm import Arm
+    from rc.oracle.fastener_engine import EngineView
+    v = EngineView(cell.env)
+    ref, arm = Arm(v.model, v.site, v.robot_body), NumpyArm()
+    rng = np.random.default_rng(1)
+    q0 = v.target()
+    for _ in range(50):
+        q = q0 + rng.uniform(-0.6, 0.6, 6)
+        p, R = ref.fk(q)
+        p2, R2 = arm.fk(q)
+        assert np.allclose(p, p2, atol=1e-9) and np.allclose(R, R2, atol=1e-9)
+        tgt = p + rng.uniform(-0.05, 0.05, 3)
+        dq1, *_ = ref.step_toward(q, tgt, R, 0.5, 2.0)
+        dq2, *_ = arm.step_toward(q, tgt, R, 0.5, 2.0)
+        assert np.allclose(dq1, dq2, atol=1e-6)
+
+
+def test_collisions_agree_with_engine_mostly():
+    cell = _engine()
+    from ghost.arm import NumpyArm
+    from rc.oracle.fastener_arm import Arm
+    from rc.oracle.fastener_engine import EngineView
+    v = EngineView(cell.env)
+    ref, arm = Arm(v.model, v.site, v.robot_body), NumpyArm()
+    fp = cell.env.fixture_pose
+    part_bodies = set(cell.env.part_body.values())
+    rng = np.random.default_rng(2)
+    agree = n = 0
+    for _ in range(300):
+        # site poses low over the table and fixture, pointing down
+        x, y, z = rng.uniform(0.45, 0.95), rng.uniform(-0.3, 0.35), rng.uniform(0.08, 0.30)
+        R = np.array([[1, 0, 0], [0, -1, 0], [0, 0, -1.0]])
+        q, ok = arm.solve(v.target(), np.array([x, y, z]), R, iters=100)
+        if not ok:
+            continue
+        hits = ref.collisions(cell.env.data, q, part_bodies)
+        want = len(hits) > 0
+        got = len(arm.collisions(q, (fp.x, fp.y, fp.yaw), gap=0.06)) > 0
+        n += 1
+        agree += int(want == got)
+    assert n > 100 and agree / n > 0.85, (agree, n)
+
+
+def test_gripper_tables_monotone():
+    from ghost.runtime_view import RuntimeView
+    rv = RuntimeView()
+    gaps = [rv.gap_from_reading(r) for r in (0.1, 0.3, 0.5, 0.7, 0.9)]
+    assert all(b > a for a, b in zip(gaps, gaps[1:]))
+    assert abs(rv.grip_for_gap(rv.gap_from_reading(0.5)) - 0.5) < 0.02

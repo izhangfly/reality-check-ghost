@@ -1,0 +1,76 @@
+"""Build the teacher-line submission repo: copy `submission/teacher/` to an output folder (the separate public GitHub
+repo the judge clones), vendor the judge-time teacher modules from `rc/oracle/` into its `ghost/` package, and check
+that nothing in it imports the simulator or this monorepo.
+
+    python tools/build_teacher_submission.py --out $RC_STORE/build/teacher_submission
+    python tools/build_teacher_submission.py --out ../ghost-teacher-submission --selftest
+
+Vendored modules (`VENDOR`): the teacher's engine-free runtime files, once they exist (the skills reading
+`FastenerState` + `RuntimeView`). Missing ones are skipped with a note, so the build works before they land.
+The check fails the build on any `import rc`/`from rc.`, `mujoco`, `rc_engine` or network client import.
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "submission" / "teacher"
+ORACLE = ROOT / "rc" / "oracle"
+# rc/oracle file -> ghost/ file. Relative imports between vendored files keep working because names are kept.
+VENDOR = {
+    "fastener_state.py": "fastener_state.py",
+    "fastener_skills.py": "fastener_skills.py",
+    "fastener_controller.py": "controller.py",
+}
+FORBIDDEN = re.compile(r"^\s*(import|from)\s+(rc(\.|\s)|rc_engine|mujoco|requests|httpx|urllib\.request)", re.M)
+SKIP = {"__pycache__", ".pytest_cache", ".DS_Store"}
+
+
+def build(out: Path) -> list[str]:
+    notes = []
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(SRC, out, ignore=lambda d, names: [n for n in names if n in SKIP or n.endswith(".pyc")])
+    for src, dst in VENDOR.items():
+        p = ORACLE / src
+        if p.is_file():
+            shutil.copy2(p, out / "ghost" / dst)
+            notes.append(f"vendored rc/oracle/{src} -> ghost/{dst}")
+        else:
+            notes.append(f"skip rc/oracle/{src} (not present yet)")
+    bad = []
+    for py in out.rglob("*.py"):
+        if "examples" in py.parts or "scripts" in py.parts:
+            continue
+        for m in FORBIDDEN.finditer(py.read_text()):
+            bad.append(f"{py.relative_to(out)}: {m.group(0).strip()}")
+    if bad:
+        raise SystemExit("forbidden judge-time imports:\n  " + "\n  ".join(bad))
+    return notes
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--selftest", action="store_true", help="run the starter selftest in the built folder")
+    ap.add_argument("--weights", default="", help="weights dir for the selftest (detector snapshot)")
+    a = ap.parse_args()
+    out = Path(a.out).resolve()
+    for n in build(out):
+        print(n)
+    print("built", out)
+    if a.selftest:
+        cmd = [sys.executable, "scripts/selftest.py"] + (["--weights", a.weights] if a.weights else [])
+        r = subprocess.run(cmd, cwd=out, capture_output=True, text=True)
+        print(r.stdout[-1500:], r.stderr[-800:])
+        if "ALL PASS" not in r.stdout:
+            raise SystemExit("selftest did not pass")
+
+
+if __name__ == "__main__":
+    main()
