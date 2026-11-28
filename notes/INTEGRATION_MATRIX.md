@@ -11,29 +11,34 @@
 - Compute guards (#53) scaled by 5 for every arm, because this harness's /act is about 5x slower than the judged one.
 - `act` figures: the episode-mean /act ms. This harness does not record the per-call max.
 
-## Headline: SUB3 vs SUB3+#36 (det_v2) vs SUB4-BUILD. PARTIAL at 17:45 UTC
-Common reps (every arm has them): 138/216 (hl1 102, b&n 15, tray 21).
+## Headline (sub4 selection): SUB3 vs SUB3+#36 (det_v2) vs SUB4-BUILD. COMPLETE (216/216 paired jobs)
+
+Common reps (every arm has them): 216/216 (hl1 152, b&n 32, tray 32).
 
 | arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs SUB3 [90% CI] | d hl1 vs SUB3 | d b&n vs SUB3 | d total vs parent [90% CI] | d b&n vs parent |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| X0_S3 | 52.6 | 41.4 | 63.3 | 109.2 | 80/138 | speed:tcp: 1 | 57 | 0 | - | - | - | - | - |
-| X1_36v2 | 59.0 | 49.8 | 64.1 | 109.3 | 89/138 | 0 | 49 | 0 | +6.4 [+2.1, +10.7] | +8.4 [+2.9, +14.0] | +0.8 [-10.3, +11.7] | - | - |
-| SUB4B | 57.0 | 47.5 | 62.3 | 109.1 | 87/138 | 0 | 51 | 0 | +4.4 [-0.5, +9.3] | +6.1 [-0.5, +12.6] | -0.9 [-2.6, +0.7] | - | - |
+| X0_S3 | 47.2 | 36.1 | 53.7 | 107.4 | 114/216 | speed:tcp: 2 | 100 | 0 | - | - | - | - | - |
+| X1_36v2 | 53.2 | 43.7 | 59.4 | 104.2 | 128/216 | 0 | 88 | 0 | +6.0 [+2.2, +9.8] | +7.6 [+2.9, +12.4] | +5.7 [-1.4, +13.1] | - | - |
+| SUB4B | 52.4 | 42.5 | 62.9 | 100.8 | 127/216 | 0 | 89 | 0 | +5.2 [+0.6, +9.7] | +6.5 [+0.6, +12.2] | +9.1 [+2.9, +15.9] | - | - |
 
 Profile split (mean pts over common reps): public / eval-like
 
-- X0_S3: 61.7 (n=102) / 32.4 (n=36)
-- X1_36v2: 68.7 (n=102) / 36.9 (n=36)
-- SUB4B: 65.5 (n=102) / 38.6 (n=36)
-
-Caveats:
-- PARTIAL: 130/216 paired jobs (hl1 99/152, b&n 15/32, tray 16/32). The jobs still missing are the long ones (step-limit runs, multi-goal tasks), so the absolute levels will drop. The paired deltas are the decision signal.
-- b&n has only n=15 here. Ian's separate n=32 run (sub3 teacher, det_v2) measured #36 lowering b&n: 31/32 77.1 vs 27/32 67.9.
+- X0_S3: 55.3 (n=162) / 31.0 (n=54)
+- X1_36v2: 62.6 (n=162) / 32.1 (n=54)
+- SUB4B: 60.7 (n=162) / 34.8 (n=54)
 
 Arms:
 - X0_S3 = sub3-build 5e5b988 + det_real_v2 (the submitted sub3).
 - X1_36v2 = X0 + #36@391d177, det_real_v2.
 - SUB4B = sub4-build e2f3dfe + det_real_v3.
+
+Note: in this harness b&n does NOT drop with #36 (+5.7 [-1.4, +13.1] with det_v2; SUB4B +9.1 [+2.9, +15.9]). Ian's n=32 run measured 77.1 -> 67.9 (different harness/seeds). Tray dips with SUB4B (-6.6 pts at n=32).
+
+## Sub5 selection: arms on sub4-final 938d9cb (configs/integration_arms_v3.json, suite integration_suite_v3s.json, fresh seeds)
+- A_S4F: sub4-final 938d9cb (kestrel-loop@20393de), det_real_v3.
+- B_probe: A + `bore_probe=true,pocket_probe=true` (cfg).
+- C_g2: B + eval-g2 @64e79c6. G1 round 2 flags on: `washer_recentre_tol=0.003`, `tray_spread`, `vertical_reapproach`. Merged by hand, see findings.
+- D_45: C + #45 @2d01b76.
 
 ## Earlier sub4-chain arms (one same-container call only, n=1)
 - Arms: X1_36v3, X2_62on, X3_45, X4_57 (configs/integration_arms_v2.json).
@@ -66,3 +71,10 @@ Arms:
   - This suite sets `env.profile` with no options, and every row records `profile_played`.
 - **Compute guards.** #53 adds per-episode act() wall-time guards (lean 35 s, hold 50 s). This harness runs 12 episode processes per GPU and is about 5x slower per /act than the judged runner (leaderboard p50 3 ms), so the guards would fire here and not when judged. Every arm therefore runs with `RC_TEACHER_LEAN_S=175` and `RC_TEACHER_HOLD_S=250`, a no-op for arms without the guards. #53's `orient_part` bounds (0.6 s / 2 s) can't be scaled by the environment, so they bind a little earlier here than when judged.
 - **GPU type.** It comes from a fallback list (L40S, A10G, L4, A100) because L40S capacity was short; each row records its device. Arm BASE_AA is an A/A repeat of BASE that measures the pairing noise floor.
+
+- **eval-g2 (64e79c6) vs sub4-final 938d9cb: 2 conflicts in fastener_teacher.py, resolved by hand locally.**
+  - (1) `pick` hover: #17's `grip_selftest` branch vs G1's `vertical_reapproach` rise after `go_high`. Kept both: the selftest/go_high branch, then the rise.
+  - (2) Before `do_goal`: G1's new helpers (`_washer_off_centre`, `goal_supported`) plus its `skip_unsupported_goals` preamble vs #17's `do_goal(goal, want, depth)` signature and want/alias head. Kept #17's signature, G1's skip block first, then #17's want logic.
+  - Compiles; tests/test_teacher_submission.py passes (4 passed, 3 skipped).
+  - **The owners should redo this resolution on the real sub5-build.**
+- **#45 @2d01b76 vs sub4-final: planner conflict**. #45's `_ASIDE`/`_SEATREF` regex block is missing in HEAD, but #45's auto-merged code uses it, so I took #45's block. tools/test_planner_paraphrase.py: 61/61.
