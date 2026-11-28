@@ -185,9 +185,13 @@ class TeacherConfig:
     insert_search: bool = False # rim / lead-in stall: coarse rings spaced at the seat's capture radius (bore chamfer
                                 # 8 mm, pocket lead-in 4 mm) out to ~12 mm before giving up, and the seat offset a
                                 # successful search reveals shifts every later seat (camera fixture error)
+    search_line: bool = False   # ... bolts held from the side: first along the one line a pivot in the pads can move
+                                # the tip (the approach direction), 6 / 12 / 18 mm each way
     search_learn: bool = True   # ... that last part (off: search only; the offset can include a hand-frame error)
     staged_release: bool = False    # washers and nuts under 20 mm: crack the pads open, rise 1 cm, then open fully
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
+    press_seat: bool = False    # after a bolt is let go in its bore: closed pads press its head press_depth down
+    press_depth: float = 0.0015
     verify_seat: bool = False   # an insertion that never dropped in is not 'placed' on the hand's estimate alone: the
                                 # cameras must see it in the seat, else the goal is re-opened
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
@@ -1351,11 +1355,20 @@ class Teacher:
         offsets = [(0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0012, 0.0024)
                                   for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
         n_rim = self.cfg.rim_tries_cam
+        line: list = []
         if self.cfg.insert_search and not self.inhand_reliable:
             # the 45 deg mouth chamfer (8 mm) self-centres a tip that lands on it: rings 4 mm apart cover a camera
             # fixture error out to ~12 mm; the narrow ring first (a tilted hold), the last entry is never tried
-            offsets = (offsets[:4] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0045, 0.0085)
-                                      for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)] + [(0.0, 0.0)])
+            u = np.array([Rs[0, 2], Rs[1, 2]])
+            if self.cfg.search_line and float(np.linalg.norm(u)) > 0.5:
+                # side-held upright: the bolt can only pivot about the pad axis (site y), so a tilted hold puts the
+                # tip off along the approach direction (site z, horizontal) and nowhere else. Camera path M30: the
+                # grasp lands ~11 mm along the shank from the plan and the bolt hangs 18-30 deg off the hand frame.
+                u = u / float(np.linalg.norm(u))
+                line = [(float(sg * r * u[0]), float(sg * r * u[1])) for r in (0.006, 0.012, 0.018) for sg in (1.0, -1.0)]
+            offsets = (offsets[:1] + line + offsets[1:4] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0045, 0.0085)
+                                                         for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+                       + [(0.0, 0.0)])
             n_rim = len(offsets) - 1
         elif capped and self.cfg.rim_wide_cam > 0.0024:
             # the narrow search failed `laydown_cap` times: search wider rings (8 directions each) before laying it down
@@ -1391,8 +1404,8 @@ class Teacher:
         tip_z = float((self.pose(name)[0] + g.tip_x * self.pose(name)[1][:, 0])[2])
         self._insert_stalled[name] = bool(k > 0 or not self.last_descend)
         if self.cfg.insert_search and k > 0 and not self.inhand_reliable and tip_z < top - 0.02 \
-                and float(np.hypot(*offsets[k])) > 0.003:
-            self._learn_seat_offset(name, seat)
+                and float(np.hypot(*offsets[k])) > 0.003 and offsets[k] not in line:
+            self._learn_seat_offset(name, seat)          # (a line offset is the hand's tilt, not the fixture)
         if self.cfg.bore_probe and not self.inhand_reliable and not on and tip_z < top - 0.02:
             # the bore's xy is the camera fixture estimate: centre the shank in the bore by touch, and learn the
             # fixture's offset from it for the seats that come later
@@ -1408,6 +1421,26 @@ class Teacher:
         # back out of its bore.
         rel_w = g.across_flats if self.grasp_kind == "head" else max(g.diameter, g.across_flats * 2 / math.sqrt(3) + 0.002)
         yield from self.release(rel_w, back=-0.06 * Rs[:, 2], n_wait=self.cfg.release_wait + 2)
+        if self.cfg.press_seat and not self.inhand_reliable and tip_z < top - 0.02:
+            yield from self.press_head(name, np.asarray(self._corrected(tgt)[:2], float), rest_uh + g.head_height)
+
+    def press_head(self, name: str, xy: np.ndarray, head_top: float) -> Iterator[Action]:
+        """press_seat: a bolt let go in its bore can rest a little high on the chamfer. Close the pads, come straight
+        down over the head and drive `press_depth` past its expected top at the fine speed: the descent stops on
+        contact (proprio lag, descend_watch), so the push stays gentle (the governor's contact check backs a
+        held-back command off). Then lift clear."""
+        self._set_phase(f"press:{name}")
+        yield from self.gripper(0.0, max_steps=20)
+        reach = self.r.reach_for_gap(max(0.0, self.r.gap())) + float(self.r.pad_half[1])
+        _p, Rn = self.site_cmd()
+        Rs = self._topdown_R(Rn[:, 1], p=np.array([xy[0], xy[1], head_top + reach]))
+        above = np.array([xy[0], xy[1], head_top + reach + 0.03])
+        yield from self.go_high(0.0, above, Rs)
+        yield from self.move((above, Rs), self.cfg.v_near, grip=0.0, tol_p=0.002, tol_r=0.03, max_steps=80)
+        tgt = (np.array([xy[0], xy[1], head_top + reach - self.cfg.press_depth]), Rs)
+        yield from self.descend_watch(lambda: tgt, self.cfg.v_fine * 0.5, max_steps=60, comply_gain=0.0)
+        yield from self.hold(3, 0.0)
+        yield from self.lift(0.05)
 
     def lay_down(self, name: str) -> Iterator[Action]:
         """Put a held bolt down lying on the table (axis horizontal, site z down), away from the fixture."""
