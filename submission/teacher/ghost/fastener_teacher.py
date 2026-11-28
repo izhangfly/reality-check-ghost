@@ -120,6 +120,18 @@ class TeacherConfig:
     soft_hold_min: float = 0.00005   # reading above the soft target that counts as a part between the pads (m). Empty
                                      # reads +0.00 exactly; a SMALLER part than the label (M12 washer under an M16
                                      # target) reads only +0.10 mm, which 0.15 mm called a miss (camera loops, #77)
+    # eval-profile census (issue #116): a nut read flat but really on edge is closed across its thickness or across its
+    # face, so its reading looks like a smaller or a bigger nut ("touch reads nut_m36 (44.9 mm), not nut_m30: put
+    # back ... goal skipped"). With touch_onedge, a reject that a wanted nut held on edge explains (and no part of the
+    # measured size is in the scene) puts it down and pushes it over along the axis the pads give, then grasps again.
+    touch_onedge: bool = False
+    touch_onedge_max: int = 2        # such pushes per part before the plain reject applies
+    touch_onedge_tol: float = 0.003  # around the on-edge readings (thickness hold; face hold up to across corners)
+    # census #116 (v4_01 tray M24, both seeds 0 pts): the only bolt in the scene, read 31.5 mm on a shank grasp = its own
+    # HEAD reading, is rejected as an M30 shank and the goal skipped. With touch_head_keep, a bolt reject for a tray
+    # goal that the wanted kit's other hold (head vs shank) explains within touch_tol, with no other bolt perceived,
+    # keeps the part (a lone bolt cannot be a decoy bolt).
+    touch_head_keep: bool = False
     touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
                                      # size match) instead of skipping the goal. Off: a decoy in a seat zeroes the
                                      # whole rep, a skipped goal loses only that goal
@@ -263,6 +275,7 @@ class Teacher:
         self._suspect_step: dict[str, int] = {} # part -> step it was last marked suspect
         self._stuck: dict[str, tuple[int, np.ndarray]] = {}  # goal part -> (rounds in a row suspect, spot)
         self.force_flat: set[str] = set()     # nuts read on edge after pushes that should have laid them flat
+        self._touch_edge: dict[str, int] = {}  # touch_onedge pushes per part
         self._lying_ax: dict[str, np.ndarray] = {}    # bolt -> last horizontal head direction seen lying
         self.head_missed: set[str] = set()      # bolts whose head grasp missed once: shank grasp from then on
         self.want_kit: dict[str, str] = {}
@@ -453,6 +466,51 @@ class Teacher:
             self._ordered_keep = getattr(self, "_ordered_keep", set()) | {want}
             self.trace.events.append(f"{self.step}: ordered: {goal.part} verdicts cleared for a retry")
         return cleared
+
+    def touch_onedge_axis(self, name: str, want: str, measured: str) -> np.ndarray | None:
+        """A touch reject of nut `want`: the nut's horizontal axis if the reading is what `want` reads held ON EDGE
+        (pads across its thickness: axis along the closing direction; across its face, from the across-flats
+        reading up to across corners: axis across it), and no other part in the scene is labelled `measured`
+        (then a label swap explains it better); else None. Sim gaps (TOUCH_GAP), as touch_mismatch."""
+        k = KIT[want]
+        if k.shape != "nut" or self.platform != "sim":
+            return None
+        if any(n != name and p.kit_id == measured for n, p in self.s.parts.items()):
+            return None
+        gap, tol = float(self.r.gap()), self.cfg.touch_onedge_tol
+        off = k.across_flats - self.touch_expected(want, "")       # squeeze offset of this kit (sim pads)
+        _p, Rs = self.r.site_live()
+        c = np.array([Rs[0, 1], Rs[1, 1], 0.0])                   # pad closing direction (site y)
+        if float(np.linalg.norm(c)) < 0.5:
+            return None
+        c /= np.linalg.norm(c)
+        if abs(gap - (k.thickness - off)) < tol:
+            return c
+        corners = k.across_flats * 2.0 / math.sqrt(3.0)
+        if k.across_flats - off + tol < gap < corners - off + 2 * tol:    # sim: M30 corners read ~1.6 mm wide
+            return np.array([-c[1], c[0], 0.0])
+        return None
+
+    def touch_other_hold(self, name: str, want: str) -> bool:
+        """Bolt `want` read on the other hold (head for a shank grasp or shank for a head grasp) within touch_tol, and
+        no other bolt in the scene (sim gaps)."""
+        if KIT[want].shape != "bolt" or self.platform != "sim":
+            return False
+        if any(n != name and p.shape == "bolt" for n, p in self.s.parts.items()):
+            return False
+        other = "" if getattr(self, "grasp_kind", "") == "head" else "head"
+        return abs(float(self.r.gap()) - self.touch_expected(want, other)) < self.cfg.touch_tol
+
+    def push_edge_nut(self, name: str, xy: np.ndarray, ax: np.ndarray) -> Iterator[Action]:
+        """push_over_nut for a nut touch found on edge at `xy` (pad centre) with horizontal axis `ax`."""
+        g = self.s.parts[name].kit
+        p = np.array([float(xy[0]), float(xy[1]), self.s.table_z + 0.5 * g.across_flats])
+        d = self._free_dir(name, 0.03, [ax, -ax])
+        self.pushed[name] = (p.copy(), np.array(p[:2] + 0.5 * (g.thickness + g.across_flats) * d[:2]))
+        self.force_flat.add(name)
+        top = float(p[2]) + 0.5 * g.across_flats
+        yield from self._push(name, p, d, top - self.cfg.push_nut_depth, 0.5 * g.thickness + 0.03,
+                              0.5 * g.thickness + self.cfg.push_nut_fwd)
 
     def substitute(self, goal_part: str, wrong: str, want: str, measured: str) -> str | None:
         """Another part to try for a goal whose aimed-at part measured as `measured` instead of `want`: first the
@@ -2218,6 +2276,23 @@ class Teacher:
                 yield from self.lift(0.08)
                 continue
             wrong = self.touch_mismatch(name, want)
+            if wrong is not None and self.cfg.touch_head_keep and g.shape == "bolt" and seat is not None and \
+                    seat.kind == TRAY and self.touch_other_hold(name, want):
+                self.trace.events.append(f"{self.step}: {name} touch reads {wrong} ({self.r.gap() * 1000:.1f} mm), "
+                                         f"= {want} held the other way and the only bolt: keeping it")
+                wrong = None
+            if wrong is not None and self.cfg.touch_onedge and g.shape == "nut" and \
+                    self._touch_edge.get(name, 0) < self.cfg.touch_onedge_max:
+                ax = self.touch_onedge_axis(name, want, wrong)
+                if ax is not None:
+                    self._touch_edge[name] = self._touch_edge.get(name, 0) + 1
+                    xy = np.array(self.r.site_live()[0][:2], float)
+                    self.trace.events.append(f"{self.step}: {name} touch reads {want} on edge "
+                                             f"({self.r.gap() * 1000:.1f} mm): push it over")
+                    yield from self.gripper(self.preshape(g.width), max_steps=10)
+                    yield from self.lift(0.08)
+                    yield from self.push_edge_nut(name, xy, ax)
+                    continue
             if wrong is not None:
                 # the wrong part (a size misread: an M24 for the M30): never seat it. Put it back down, tell the
                 # source, and go for the part that really is the goal's size
