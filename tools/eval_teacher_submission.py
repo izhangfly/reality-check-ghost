@@ -180,7 +180,7 @@ def run_one(job: tuple) -> dict:
             pol._perception = tp
         eid = f"{task}-{seed}-{'n' if nudge else 'p'}"
         step, res, act_s, act_max = 0, None, 0.0, 0.0
-        phase_err, last_phase = [], None
+        phase_err, last_phase, force_log = [], None, []
         cams = ("wrist", "left", "right") if cell.render else ()
         while step < cell.episode_length:
             env_d = obs_to_envelope(obs, eid, cameras=cams, goal_camera="goal" if cell.render else None)
@@ -197,6 +197,10 @@ def run_one(job: tuple) -> dict:
             for a in acts:
                 res = _official_step(cell, a) if _W["limits"] == "official" else cell.step(a)
                 obs, step = res.obs, step + 1
+                f = float((getattr(cell.env, "safety_peaks", None) or {}).get("tcp_force_n", 0.0))
+                if f > (force_log[-1][2] if force_log else 150.0):   # real-arm 3d: what the teacher was doing
+                    tch = pol.ctrl.teacher if pol.ctrl is not None else None
+                    force_log.append((step, getattr(tch, "phase", "") if tch else "", round(f)))
                 if res.done:
                     break
             if res is not None and res.done:
@@ -230,6 +234,7 @@ def run_one(job: tuple) -> dict:
                 "quality_limit": info.get("quality_limit"), "measures": measures, "seat_err_mm": seat_err,
                 "act_ms_max": round(1000 * act_max, 1), "act_s_total": round(act_s, 2),
                 "safety_peaks": {k: round(float(v), 2) for k, v in (getattr(cell.env, "safety_peaks", None) or {}).items()},
+                "force_phases": force_log[-12:],     # (step, teacher phase, new TCP-force peak N) above 150 N
                 "steps": step, "act_ms_mean": round(1000 * act_s / max(step, 1), 2), "goals": goals,
                 "policy_errors": pol.errors, "wall_s": round(time.time() - t0, 1), "plan_notes": pol.plan_notes,
                 "planned": [(g.part, g.seat, g.on) for g in (pol._goals or [])],
