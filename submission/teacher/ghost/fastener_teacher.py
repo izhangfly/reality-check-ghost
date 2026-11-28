@@ -70,12 +70,23 @@ class TeacherConfig:
     align_tol_hole: float = 0.0004    # in-hand servo over a hole: stop within this (m)
     align_tol_pocket: float = 0.0004  # ... over a pocket
     align_steps_pocket: int = 20
+    flat_align_steps: int = 10        # washer over a hole: servo steps at the release height
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait
     tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
                                     # grasp), or "side" (side grasp, turned head-up in the air)
     push_nut_depth: float = 0.004   # on-edge nut: pad tips this far below its top edge while pushing
     push_nut_fwd: float = 0.02      # push this far past the nut's centre plane (+ half its thickness)
-    stand_grasp_frac: float = 0.45  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
+    stand_grasp_frac: float = 0.45
+    relook_push: bool = True    # camera sources: wrist re-look at a part before pushing it over (a far estimate)
+    relook_h: float = 0.14      # site height above the part for that look (m)
+    centre_nut: int = 2         # camera sources, nut to a pocket: extra squeezes, wrist turned 60 deg each (each
+                                # halves the in-hand error along the pad width, which one squeeze leaves unknown)
+    centre_washer: int = 1      # washer over a hole / onto a bolt: one extra squeeze at 90 deg (exact)
+    centre_drag_nut: float = 0.00075    # in-hand offset the last squeeze leaves along the pads, per turn sign
+    centre_drag_washer: float = 0.00055
+    centre_open: float = 0.022          # pad gap over the part width while turning between squeezes
+    head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
+    head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -111,6 +122,7 @@ class Teacher:
         self._noise_vec = np.zeros(6)
         self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
         self.pushed: dict[str, tuple[np.ndarray, np.ndarray]] = {}   # part -> (pose before the push, predicted xy)
+        self.head_missed: set[str] = set()      # bolts whose head grasp missed once: shank grasp from then on
 
     # ================================================================ low level
     @property
@@ -212,6 +224,12 @@ class Teacher:
             tp = tp.copy()
             mid = getattr(self.r, "pad_mid_y", None)       # the squeeze centres the part between the pads
             tp[1] = float(mid(self.r.gap())) if mid is not None else 0.0
+            if getattr(self, "_centred", False) and sp.shape != "bolt":
+                midx = getattr(self.r, "pad_mid_x", None)    # centring squeezes: centred along the pads too
+                tp[0] = float(midx(self.r.gap())) if midx is not None else 0.0
+                # the last close drags the part a little along the wrist's turn (sim: 0.75 mm nut, 0.55 washer)
+                tp[0] += getattr(self, "_centre_sgn", 0.0) * (self.cfg.centre_drag_nut if sp.shape == "nut"
+                                                               else self.cfg.centre_drag_washer)
             if sp.shape == "bolt":
                 a = tR[:, 0].copy()
                 a[1] = 0.0                                 # axis lies in the pad plane
@@ -393,6 +411,39 @@ class Teacher:
         self._set_phase(f"close:{name}")
         yield from self.gripper(0.0, max_steps=30)
         yield from self.hold(2, 0.0)
+        self._centred = False
+        n_sq, step_deg = getattr(self, "_centre_plan", (0, 0.0))
+        self._centre_plan = (0, 0.0)
+        if n_sq and not self.inhand_reliable and self.grasped(name):
+            yield from self.centre_squeeze(name, g_open, n_sq, step_deg)
+
+    def centre_squeeze(self, name: str, g_open: float, n: int, step_deg: float) -> Iterator[Action]:
+        """A flat part squeezed between the pads is centred across them (site y) but not along the pad width (site
+        x): that offset is the look's error. Open, turn the wrist about the site z, squeeze again: a 90 deg turn
+        centres a round part exactly, a nut is turned 60 deg (flats onto the pads again) and each squeeze halves
+        the residual. The part stays on the table throughout."""
+        self._set_phase(f"centre:{name}")
+        p, R = self.site_cmd()
+        best = None
+        for sgn in (1.0, -1.0):          # the turn that keeps the last wrist joint furthest from its limits
+            R_end = R @ rot_z(sgn * math.radians(step_deg) * n)
+            m = self._wrist_margin(R_end, p)
+            if best is None or m > best[0]:
+                best = (m, sgn)
+        sgn = best[1]
+        self._centre_sgn = sgn
+        g_turn = self.r.grip_for_gap(self.s.parts[name].kit.width + self.cfg.centre_open)
+        for i in range(n):
+            yield from self.gripper(g_turn, max_steps=8)
+            R = R @ rot_z(sgn * math.radians(step_deg))
+            yield from self.move((p, R), self.cfg.v_near, w=self.cfg.w_fast, grip=g_turn, tol_p=0.001, tol_r=0.01,
+                                 max_steps=60)
+            yield from self.gripper(0.0, max_steps=30)
+            yield from self.hold(2, 0.0)
+            if not self.grasped(name):
+                return
+        self._centred = True
+        self.trace.events.append(f"{self.step}: {name} centred by {n} squeeze(s)")
 
     def go_high(self, grip: float, p_next: np.ndarray | None = None, R_next: np.ndarray | None = None
                 ) -> Iterator[Action]:
@@ -416,9 +467,18 @@ class Teacher:
     def grasped(self, name: str) -> bool:
         """Holding from proprio only: the fingers stopped near the part's width (not closed on nothing)."""
         k = self.s.parts[name].kit
-        w = k.across_flats * 2 / math.sqrt(3) if getattr(self, "grasp_kind", "") == "head" else k.width
+        head = getattr(self, "grasp_kind", "") == "head"
+        w = k.across_flats * 2 / math.sqrt(3) if head else k.width
         gap = self.r.gap()       # reads ~10 mm under the true width while squeezing (linkage compliance)
-        return max(0.002, w - 0.016) < gap < w + 0.008
+        if max(0.002, w - 0.016) < gap < w + 0.008:
+            return True
+        if head and self.cfg.head_catch_shank and k.shape == "bolt" and max(0.002, k.diameter - 0.016) < gap < k.diameter + 0.008:
+            # aimed at the head, closed on the shank next to it (the estimate was off along the axis): still held,
+            # as a shank grasp from here on
+            self.grasp_kind = ""
+            self.trace.events.append(f"{self.step}: {name} head grasp caught the shank")
+            return True
+        return False
 
     def pose(self, name: str) -> tuple[np.ndarray, np.ndarray]:
         """Part pose: from the state, except a held part (unless the source is reliable in the hand), which is
@@ -639,9 +699,31 @@ class Teacher:
                 best, best_cost = d, cost
         return best
 
-    def push_over_nut(self, name: str) -> Iterator[Action]:
+    def relook(self, name: str) -> Iterator[Action]:
+        """Camera sources: bring the wrist camera above the part's estimate and hint HOVER, so the source re-looks
+        at it from close before a skill that has no grasp hover of its own (a push)."""
+        if self.inhand_reliable or not self.cfg.relook_push or name not in self.s.parts:
+            return
+        self._set_phase(f"relook:{name}")
+        p, _R = self.pose(name)
+        k = self.s.parts[name].kit
+        _p, Rn = self.site_cmd()
+        Rs = self._topdown_R(Rn[:, 1])
+        # the pad tips stay well above the part's top (an open hand over a standing bolt would close around it)
+        top = float(p[2]) + (0.5 * (k.length + k.head_height) if k.shape == "bolt" else 0.5 * max(k.width, k.thickness))
+        reach = self.r.reach_for_gap(max(0.0, self.r.gap())) + float(self.r.pad_half[1])
+        above = np.array([p[0], p[1], max(float(p[2]) + self.cfg.relook_h, top + reach + 0.05)])
+        yield from self.go_high(self.grip, above, Rs)
+        yield from self.move((above, Rs), self.cfg.v_fast, tol_p=0.006, tol_r=0.05, max_steps=80)
+        self.src.hint(Hint.HOVER, name, self.step)
+        yield from self.hold(max(self.cfg.look_steps, 12))
+
+    def push_over_nut(self, name: str, fallback: bool = False) -> Iterator[Action]:
         """A nut on one of its side flats: push its top edge along its axis so it falls onto a face."""
         g = self.s.parts[name].kit
+        yield from self.relook(name)
+        if not fallback and self.s.parts[name].cls() == "flat" and name not in self.pushed:
+            return                       # the close look shows it flat already: the next attempt grasps it
         p, R = self.pose(name)
         ax = R[:, 2].copy()
         ax[2] = 0
@@ -660,7 +742,10 @@ class Teacher:
     def push_over_bolt(self, name: str) -> Iterator[Action]:
         """A bolt standing on its head: push the top of the shank so it falls over (then grasp it lying)."""
         g = self.s.parts[name].kit
+        yield from self.relook(name)
         b = self.s.parts[name]
+        if b.cls() == "lying":
+            return                       # the close look shows it lying already: the next attempt grasps it
         tip = b.point(g.tip_x)
         d = self._free_dir(name, 0.5 * (g.length + g.head_height))
         yield from self._push(name, tip, d, float(tip[2]) - 0.012, 0.5 * g.diameter + 0.03, 0.5 * g.diameter + 0.035)
@@ -993,6 +1078,9 @@ class Teacher:
                 return self.site_for_part(self._corrected(cc), Rp)
 
             yield from self.move(tgt, self.cfg.v_fine, grip=0.0, tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=120)
+            # the live wrist lags / sags behind the command at the bottom: servo the measured part onto the centre
+            yield from self.align_part_xy(name, xy(), c[2], Rp, steps=self.cfg.flat_align_steps,
+                                          tol=self.cfg.align_tol_hole)
         else:
             # over a shank (2 mm play): watch for a stall on the shank tip, then back up and try offsets around it
             tries = [(0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0015, 0.003)
@@ -1206,7 +1294,8 @@ class Teacher:
                     # by the head (let go nearer the seat) unless the bolt is long: a long bolt held at its head
                     # pivots in the pads when it is turned upright
                     on_head = (self.cfg.head_grasp and seat is not None and seat.kind == HOLE
-                               and g.length <= self.cfg.head_grasp_max_len + 1e-6)
+                               and g.length <= self.cfg.head_grasp_max_len + 1e-6
+                               and not (self.cfg.head_miss_fallback and name in self.head_missed))
                     if on_head:
                         self.grasp_kind = "head"
                     yield from self.pick_lying_bolt(name, near_tip=(goal.pose == "standing"), on_head=on_head)
@@ -1217,17 +1306,23 @@ class Teacher:
                     yield from self.pick_side_bolt(name)
             elif g.shape == "nut":
                 tip = (seat.top_z - seat.floor_z + 0.003) if seat is not None and seat.kind == POCKET else 0.004
+                if seat is not None and seat.kind == POCKET:
+                    self._centre_plan = (self.cfg.centre_nut, 60.0)
                 yield from self.pick_flat_nut(name, tip)
             else:
+                if seat is None or seat.kind == HOLE:
+                    self._centre_plan = (self.cfg.centre_washer, 90.0)
                 yield from self.pick_washer(name)
             if not self.grasped(name):
                 self.trace.events.append(f"{self.step}: {name} grasp missed")
+                if self.grasp_kind == "head":
+                    self.head_missed.add(name)
                 if g.shape == "nut" and not self.inhand_reliable and name not in self.pushed:
                     # cameras confuse a nut on edge with a flat one: a push at on-edge height tips it if so, and
                     # passes above it if it really is flat
                     yield from self.gripper(self.preshape(g.width), max_steps=10)
                     yield from self.lift(0.08)
-                    yield from self.push_over_nut(name)
+                    yield from self.push_over_nut(name, fallback=True)
                     continue
                 yield from self.gripper(self.preshape(g.width), max_steps=10)
                 yield from self.lift(0.08)

@@ -66,6 +66,11 @@ class JudgeRobot:
         +0.6 mm off the site axis on the 2F-140 (calib.json pad corners)."""
         return float(np.mean(self.view.pad_corners(gap)[:, 1]))
 
+    def pad_mid_x(self, gap: float) -> float:
+        """Midpoint of the pads along the site x (the pad width): after the teacher's centring squeezes a flat part
+        centres there too."""
+        return float(np.mean(self.view.pad_corners(gap)[:, 0]))
+
     def collisions(self, q, held: str | None = None) -> list:
         s = self._state()
         fx = (s.fixture.x, s.fixture.y, s.fixture.yaw) if s is not None and getattr(s, "fixture", None) else None
