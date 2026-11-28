@@ -307,6 +307,13 @@ class TeacherConfig:
     wd_budget_main: bool = False    # the same budget in the first rounds (before any park)
     wd_search: float = 0.03     # m: re-look viewpoint offset for a part whose grasps missed (0 = off)
     wd_sanity: bool = True      # camera sources: drop part estimates below the table (keep the last plausible one)
+    drop_reacquire: bool = False    # (flag, default off) camera sources, a part dropped in the carry: the drop
+                                # handler tells the source RELEASED with the palm over the drop (its release-claim
+                                # takes the detection under the palm, or parks the track there) before the wrist
+                                # re-look, and a dropped washer read inside the block footprint is aimed at on the
+                                # block top (the tripods put it ~2 cm low: the descend stalls on the block). Off: the
+                                # track stays at the pickup spot and the re-grasps miss there until step 1200 (sweep:
+                                # v4_10 s61051, v4_36 s64034: 16-18 misses at an empty spot 18-50 cm away)
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -375,6 +382,7 @@ class Teacher:
         self.miss_spots: dict[str, list[np.ndarray]] = {}   # part -> estimated xy at each missed grasp
         self.suspect: dict[str, np.ndarray] = {}            # part -> xy where its estimate is not trusted
         self._hold_read: float | None = None                # gripper reading right after the lift (hold_check)
+        self._dropped: set[str] = set()                     # drop_reacquire: parts dropped in a carry, not re-held yet
         self._insert_stalled: dict[str, bool] = {}          # part -> its last insertion stalled at least once
         self._order_bailed: set[str] = set()                # ordered goals left for the later ones (ladder)
         self._reopened: dict = {}                           # part -> placement verify_seat set aside (one grasp)
@@ -1106,7 +1114,23 @@ class Teacher:
                     th = math.radians(self.cfg.lean_deg)
                     a = -math.cos(th) * UP + math.sin(th) * nrm
                     return ps.pos, frame(x=a, y=np.cross(UP, nrm))
+            if name in getattr(self, "_dropped", ()) and ps.shape == "washer" and cls == "flat":
+                z_top = self._block_top_under(pos)
+                if z_top is not None and float(pos[2]) < z_top + 0.5 * ps.kit.thickness - 0.004:
+                    return np.array([pos[0], pos[1], z_top + 0.5 * ps.kit.thickness]), ps.R
         return ps.pos, ps.R
+
+    def _block_top_under(self, p: np.ndarray) -> float | None:
+        """Height of the fixture's raised block top under xy `p` (None if not over the block)."""
+        fx = self.s.fixture
+        if fx is None:
+            return None
+        c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+        dx, dy = float(p[0]) - fx.x, float(p[1]) - fx.y
+        lx, ly = c * dx + sn * dy, -sn * dx + c * dy
+        if fx.block_x[0] < lx < fx.block_x[1] and abs(ly) < fx.half_footprint[1]:
+            return float(fx.block_top_z)
+        return None
 
     def lying_rest_pose(self, kit, p: np.ndarray, axis: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Resting pose of a lying bolt at the estimate's xy and horizontal heading: the shank end and the head's
@@ -2640,6 +2664,7 @@ class Teacher:
                 yield from self.hold(8)
                 continue
             self._hold_read = self._reading()          # hold_check: the reading a secure hold gives
+            self._dropped.discard(name)
             self._reopened.pop(name, None)             # really held: the re-open was right
             # -------- place
             try:
@@ -2649,6 +2674,17 @@ class Teacher:
                 self.held, self.T_sp = None, None
                 self.placed.pop(name, None)
                 yield from self.gripper(self.preshape(g.width), max_steps=16)
+                if self.cfg.drop_reacquire and not self.inhand_reliable and name in self.s.parts:
+                    self._dropped.add(name)
+                    # the track still says the pickup spot: let the source look now, with the palm over the drop
+                    # (its release-claim takes the detection under the palm, or parks the track there), then re-look
+                    before = np.asarray(self.s.parts[name].pos, float).copy()
+                    self.src.hint(Hint.RELEASED, name, self.step)
+                    yield from self.hold(3)
+                    if name in self.s.parts:
+                        moved = float(np.linalg.norm(np.asarray(self.s.parts[name].pos[:2], float) - before[:2]))
+                        self.trace.events.append(f"{self.step}: {name} re-acquired after the drop: track moved "
+                                                 f"{1000 * moved:.0f} mm")
                 yield from self.relook(name, force=True)
                 continue
             yield from self.hold(6)
