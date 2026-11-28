@@ -1003,6 +1003,11 @@ SH_CLS_MIN = float(os.environ.get("RC_STATEHEAD_CLS_MIN", "0.7"))
 SH_KIT_MIN = float(os.environ.get("RC_STATEHEAD_KIT_MIN", "0.6"))
 SH_CUT_M = float(os.environ.get("RC_STATEHEAD_CUT_M", "0.006"))
 SH_LEN_TOL = float(os.environ.get("RC_STATEHEAD_LEN_TOL", "0.2"))
+SH_STATS: dict[str, float] = {}     # eval telemetry only (calls, crops, ms, decisions); never read by the policy
+
+
+def _sh_count(key: str, v: float = 1.0) -> None:
+    SH_STATS[key] = SH_STATS.get(key, 0.0) + v
 
 
 def _sh_on() -> bool:
@@ -1027,7 +1032,14 @@ def _statehead_annotate(out: dict[str, list[Detection2D]], imgs_rgb: dict[str, A
                 refs.append(d)
     if not items:
         return
+    import time as _time
+    t0 = _time.perf_counter()
     preds = head.predict(items)
+    dt = 1000.0 * (_time.perf_counter() - t0)
+    _sh_count("calls")
+    _sh_count("crops", len(items))
+    _sh_count("ms", dt)
+    SH_STATS["ms_max"] = max(SH_STATS.get("ms_max", 0.0), dt)
     kit_on = os.environ.get("RC_STATEHEAD_KIT", "0").strip() == "1"
     for d, p in zip(refs, preds):
         d.sh = p
@@ -1037,6 +1049,7 @@ def _statehead_annotate(out: dict[str, list[Detection2D]], imgs_rgb: dict[str, A
         if float(p["kit_p"].max()) >= SH_KIT_MIN and (cur < 0 or float(p["kit_p"][cur]) < 0.15) \
                 and p["kit"] in class_names:
             d.sh_orig_class = d.class_name
+            _sh_count("kit_relabel")
             d.class_name = p["kit"]
             d.class_id = class_names.index(p["kit"])
 
@@ -1207,6 +1220,7 @@ def _statehead_drop_axis_ghosts(parts: list[dict[str, Any]]) -> list[dict[str, A
             if float(d.get("tip_x", -0.03)) - 0.01 <= t <= float(d.get("head_local_x", 0.025)) + 0.01 and \
                     float(np.linalg.norm(q - t * a)) < 0.6 * float(d.get("across_flats", 0.024)):
                 drop.add(id(b))
+                _sh_count("ghost_drop")
                 break
     return [p for p in parts if id(p) not in drop]
 
@@ -1415,6 +1429,7 @@ def reconstruct_parts(
                 if kind == "bolt":
                     r_sh = _statehead_bolt(cls_name, dims, cmap, cams, pos, axis_t2h, pose_hint)
                     if r_sh is not None:
+                        _sh_count(f"bolt_{pose_hint}->{r_sh[2]}")
                         pos, axis_t2h, pose_hint, sh_info = r_sh
                         axis_t2h = np.asarray(axis_t2h, float) / max(1e-9, float(np.linalg.norm(axis_t2h)))
                         axis_h2t = -axis_t2h
@@ -1423,10 +1438,12 @@ def reconstruct_parts(
                 else:
                     r_sh = _statehead_nut(cls_name, dims, cmap, cams, pos, axis_t2h, yaw, pose_hint)
                     if r_sh is not None:
+                        _sh_count(f"nut_{pose_hint}->{r_sh[3]}")
                         pos, axis_t2h, yaw, pose_hint, sh_info = r_sh
                         axis_h2t = axis_t2h
             except Exception as exc:  # noqa: BLE001  the classical estimate stays
                 sh_info = {"error": repr(exc)}
+                _sh_count("error")
 
         if not (0.25 <= float(pos[0]) <= 1.20 and -0.52 + _cell.LAYOUT_SHIFT[1] <= float(pos[1]) <= 0.50 and -0.04 <= float(pos[2]) <= 0.30):
             continue
@@ -1660,7 +1677,7 @@ class _YOLOPartDetector:
             try:
                 _statehead_annotate(out, imgs_rgb, list(self.class_names))
             except Exception:  # noqa: BLE001  the classical path stays in charge
-                pass
+                _sh_count("annotate_error")
         return out
 
 
