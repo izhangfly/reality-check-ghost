@@ -7,8 +7,9 @@
 Reality Check is a robotics hackathon in London on 28–29 November. Every team drives the same simulated UR12e arm
 with a Robotiq 2F-140 gripper through **fastener tasks**: a bolt or washer into a tray, a small bolt head-up into its
 matching hole and a nut flat into its matching hex pocket, plus **four hidden tasks worth 75% of the score**. A
-policy sees three cameras (wrist, left, right), a goal picture and the joint readings, and answers 20 times a second
-for up to 60 seconds. Finishing earns 70 points, then precision and speed add up to about 40 more. The top three
+policy sees three cameras (wrist, left, right), three goal views and the joint readings, and answers 20 times a second
+for up to 60 seconds. Finishing earns 70 points, then precision-scaled quality and speed points add more with no cap
+(every halving of the 60-second budget is worth 10 precision-scaled points). The top three
 teams by simulation score run the same submission on the real arm on Sunday. We build from Saturday 12:00 to Sunday
 12:30. Full rules: `docs/INTEL.md` §9–11.
 
@@ -53,7 +54,7 @@ cameras ─► perception ─────────────► state estim
 | EVA: self-improvement loop (run → judge → correct → retrain) | Thousands of seeds → official scorer → failure mining → fix, auto-tune or retrain the detector → repeat |
 | SST: LLM parses the instruction, SAM 3 masks, fine-tuned on free labels | Planner, plus a detector fine-tuned on free simulator labels. SAM 3 is gated and slow, so it isn't in the submission |
 
-## Numbers so far (pack engine, official limits, nudges on)
+## Numbers so far (public pack engine, official limits)
 
 **The submission path** (cameras → perception → planner → teacher skills, `submission/teacher`) is what we'd send:
 
@@ -88,7 +89,7 @@ Allocated by skill match; the full table with folders is in `AGENTS.md` §4.
 | Sat 12:00–13:00 | Kick-off engine running in our code (auto-detects the engine version); teacher re-checked on it |
 | by 14:00 | Detector data regenerated on the new engine and fine-tuned; first scored submission on the leaderboard (G0) |
 | by 18:00 | Perception-fed teacher within 10 points of the teacher with true poses on both public tasks (G1) |
-| by 22:00 | Hidden-task stand-ins pass (other parts and seats, material and position wording, order words) (G2) |
+| by 22:00 | Hidden-task stand-ins pass (other parts and seats, size and position wording, order words) (G2) |
 | overnight | Self-improvement loop: failure mining, parameter tuning for speed and precision, detector retrains |
 | by Sun 08:00 | Best simulation submission in; real-arm candidate chosen by robustness under perturbation (G3) |
 | by 11:30 | Frozen, story ready (G4); 12:30 submissions close; real-arm final in the afternoon |
