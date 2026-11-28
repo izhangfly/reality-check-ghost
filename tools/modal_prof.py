@@ -27,7 +27,7 @@ image = (     # tools/modal_eval.py's CPU image
     .pip_install("mujoco==4.0.1", "numpy==2.5.5", "opencv-python-headless==5.1.0.95", "pillow==13.0.0",
                  "scipy==1.18.1", "pyyaml==6.0.4", "ultralytics==8.4.216")
     .env({"RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
-          "MUJOCO_GL": "osmesa", "PYOPENGL_PLATFORM": "osmesa", "YOLO_OFFLINE": "1"})
+          "MUJOCO_GL": "egl" if os.environ.get("RC_MODAL_GPU") else "osmesa", "PYOPENGL_PLATFORM": "egl" if os.environ.get("RC_MODAL_GPU") else "osmesa", "YOLO_OFFLINE": "1"})
     .add_local_dir(str(ENGINE), "/engine", ignore=IGNORE)
     .add_local_dir(str(WEIGHTS), "/weights", ignore=IGNORE)
     .add_local_dir(str(ROOT), "/repo", ignore=IGNORE)
