@@ -126,6 +126,7 @@ class TeacherConfig:
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     align_z_press_max: float = 0.003     # in-hand servo: the command may go at most this far below its target (m)
     washer_over_drop: float = 0.010      # washer over a hole: let go with its centre this far above resting (m)
+    tray_spread: bool = True             # several parts to the tray: each goes clear of those already in it
     tray_side_stand: bool = True         # a side-held bolt with no lying tray pose goes in standing on its head
     tray_side_drop: float = 0.05         # ... let go with its head at most this far above the tray floor (m)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
@@ -1017,6 +1018,66 @@ class Teacher:
         k = self.s.parts[name].kit
         return (k.shape == "washer" and k.thickness < 0.004) or (k.shape == "nut" and k.across_flats < 0.02)
 
+    def _tray_xy(self, name: str, seat, lying_bolt: bool) -> np.ndarray:
+        """Where in the tray to put `name`: its centre while the tray is empty; with parts already in it (the state's
+        estimates, and our own releases there), the spot along the tray that keeps the most room from them, so a
+        second part does not land on (or knock) the first. Flag tray_spread."""
+        c = np.asarray(seat.xy, float)
+        if not self.cfg.tray_spread:
+            return c
+        hu, hv = float(seat.half[0]), float(seat.half[1])
+        occ = []                                   # (segment a, segment b, radius) in tray-local coordinates
+        for n, p in self.s.parts.items():
+            if n == name:
+                continue
+            pos = np.asarray(self.placed[n][1] if n in self.placed else p.pos, float)
+            u, v = seat.local(pos[:2])
+            if abs(u) > hu + 0.01 or abs(v) > hv + 0.01 or float(pos[2]) > seat.floor_z + 0.15:
+                continue
+            k = p.kit
+            if k.shape == "bolt":
+                R = self.placed[n][2] if n in self.placed else p.R
+                a = seat.local((pos + k.tip_x * R[:, 0])[:2])
+                b = seat.local((pos + k.head_x * R[:, 0])[:2])
+                occ.append((a, b, 0.5 * k.across_flats / math.cos(math.pi / 6)))
+            else:
+                q = np.array([u, v])
+                occ.append((q, q, 0.5 * k.width))
+        if not occ:
+            return c
+        k = self.s.parts[name].kit
+        if lying_bolt:                             # lying along the tray's long side
+            half_v, half_u = 0.5 * (k.length + k.head_height), 0.5 * k.across_flats
+        elif k.shape == "bolt":                    # standing on its head
+            half_v = half_u = 0.5 * k.across_flats / math.cos(math.pi / 6)
+        else:
+            half_v = half_u = 0.5 * k.width
+        vmax = max(hv - half_v - 0.012, 0.0)     # the tray is narrow (95 mm): stay on its centre line, off walls
+
+        def seg_d(p, a, b):
+            ab = b - a
+            t = 0.0 if float(ab @ ab) < 1e-12 else float(np.clip((p - a) @ ab / (ab @ ab), 0.0, 1.0))
+            return float(np.linalg.norm(p - (a + t * ab)))
+
+        best, best_score = np.zeros(2), -1e9
+        for v in np.linspace(-vmax, vmax, 13):
+            for u in (0.0,):
+                p = np.array([u, v])
+                if lying_bolt:                     # its own footprint is a segment along v
+                    pa, pb = p - np.array([0.0, half_v - half_u]), p + np.array([0.0, half_v - half_u])
+                    score = min(min(seg_d(pa, a, b), seg_d(pb, a, b), seg_d(0.5 * (pa + pb), a, b)) - r - half_u
+                                for a, b, r in occ)
+                else:
+                    score = min(seg_d(p, a, b) - r - half_u for a, b, r in occ)
+                score -= 0.05 * float(np.linalg.norm(p))       # prefer the middle when room is equal
+                if score > best_score:
+                    best, best_score = p, score
+        if np.allclose(best, 0.0):
+            return c
+        self.trace.events.append(f"{self.step}: {name} tray spot {np.round(1000 * best, 0).tolist()} mm "
+                                 f"(clear of {len(occ)} part(s))")
+        return seat.world(best)
+
     def place_tray(self, name: str, seat, pose: str = "") -> Iterator[Action]:
         g = self.s.parts[name].kit
         self.measure_hold(name)
@@ -1036,15 +1097,21 @@ class Teacher:
         else:
             axis_opts, z = [UP, -UP], seat.floor_z + 0.5 * g.thickness + 0.005
             body_axis = np.array([0, 0, 1.0])
-        centre = np.array([seat.xy[0], seat.xy[1], z])
+        lying_bolt = g.shape == "bolt" and not standing
+        txy = self._tray_xy(name, seat, lying_bolt)
+        centre = np.array([txy[0], txy[1], z])
         ch = self.orient_part(body_axis, axis_opts, zpref, centre, n_roll=36)
+        if ch is None and not np.allclose(txy, seat.xy):
+            centre = np.array([seat.xy[0], seat.xy[1], z])     # the spread spot has no hand pose: the centre then
+            ch = self.orient_part(body_axis, axis_opts, zpref, centre, n_roll=36)
         if ch is None and g.shape == "bolt" and self.cfg.tray_side_stand and \
                 getattr(self, "_picked_state", "") == "tilted":
             # side-held (it was leaning; often read as standing) and no top-down pose clears the tray: stand it on its
             # head in the tray from the side grasp, as for a hole (the tray takes a bolt in any pose), instead of
             # laying it down for a re-grasp (~200 steps)
             for drop in (0.004, 0.02, 0.035, self.cfg.tray_side_drop):    # lowest let-go the hand clears the tray at
-                centre = np.array([seat.xy[0], seat.xy[1], seat.floor_z + 0.5 * (g.length + g.head_height) + drop])
+                sxy = self._tray_xy(name, seat, False)
+                centre = np.array([sxy[0], sxy[1], seat.floor_z + 0.5 * (g.length + g.head_height) + drop])
                 ch = self.orient_part(body_axis, [np.array([0, 0, -1.0])], lambda zs: abs(float(zs[2])), centre,
                                       n_roll=36)
                 if ch is not None:
