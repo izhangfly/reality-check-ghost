@@ -789,12 +789,12 @@ class Teacher:
         tip = b.point(bk.tip_x)
         c = np.array([under[0], under[1], float(under[2]) + 0.5 * g.thickness + 0.002])
         pre_z = float(tip[2]) + 0.5 * g.thickness + 0.015
-        yield from self._place_flat(name, c, pre_z=pre_z, release_up=0.05,
+        yield from self._place_flat(name, c, pre_z=pre_z, release_up=0.05, base=base,
                                     track_xy=lambda: self.s.parts[base].point(bk.tip_x)[:2] * 0.5
                                     + self.s.parts[base].point(bk.under_head_x)[:2] * 0.5)
 
     def _place_flat(self, name: str, c: np.ndarray, pre_z: float | None = None, release_up: float = 0.06,
-                    track_xy: Callable[[], np.ndarray] | None = None) -> Iterator[Action]:
+                    track_xy: Callable[[], np.ndarray] | None = None, base: str = "") -> Iterator[Action]:
         """Carry a flat-held part (axis along the site z) to centre c, lowering straight down from pre_z."""
         g = self.s.parts[name].kit
         Rp_now = self.pose(name)[1]
@@ -809,15 +809,38 @@ class Teacher:
                              tol_r=0.01, settle=0.01, max_steps=60)
         self._xy_corr = np.zeros(3)
         xy = (lambda: track_xy()) if track_xy is not None else (lambda: c[:2])
+        if base and not self.inhand_reliable:     # the base part has had no close look yet: look at it now
+            self.src.hint(Hint.HOVER, base, self.step)
+            yield from self.hold(12, 0.0)
+            pre = np.array([*xy(), pre[2]])
+            yield from self.move(lambda: self.site_for_part(pre, Rp), self.cfg.v_near, grip=0.0, tol_p=0.0015,
+                                 tol_r=0.01, settle=0.01, max_steps=40)
         yield from self.align_part_xy(name, xy(), pre[2], Rp, steps=10)
         self.src.hint(Hint.PLACE_PRE, name, self.step)
         self._set_phase(f"insert:{name}")
 
-        def tgt():
-            cc = np.array([*xy(), c[2]])
-            return self.site_for_part(self._corrected(cc), Rp)
+        if track_xy is None:
+            def tgt():
+                cc = np.array([*xy(), c[2]])
+                return self.site_for_part(self._corrected(cc), Rp)
 
-        yield from self.move(tgt, self.cfg.v_fine, grip=0.0, tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=120)
+            yield from self.move(tgt, self.cfg.v_fine, grip=0.0, tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=120)
+        else:
+            # over a shank (2 mm play): watch for a stall on the shank tip, then back up and try offsets around it
+            tries = [(0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0015, 0.003)
+                                    for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+            for k, (ox, oy) in enumerate(tries):
+                dxy = np.array([ox, oy, 0.0])
+                if k:
+                    yield from self.move(lambda: self.site_for_part(self._corrected(pre) + dxy, Rp), self.cfg.v_near,
+                                         grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
+                yield from self.descend_watch(
+                    lambda: self.site_for_part(self._corrected(np.array([*xy(), c[2]])) + dxy, Rp), self.cfg.v_fine)
+                if self.last_descend:
+                    break
+                if float(self.pose(name)[0][2]) < pre[2] - 0.02:   # past the shank tip: it is on, let go
+                    break
+                self.trace.events.append(f"{self.step}: {name} stalled on the shank, try {k + 1}")
         yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait)
 
     def place_pocket(self, name: str, seat) -> Iterator[Action]:
