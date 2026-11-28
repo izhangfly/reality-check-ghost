@@ -181,6 +181,9 @@ class SimRobot:
     def joint_pos(self) -> np.ndarray:
         return self.env.data.qpos[:ARM_DOF].copy()
 
+    def joint_vel(self) -> np.ndarray:
+        return self.env.data.qvel[:ARM_DOF].copy()
+
     def site_live(self) -> tuple[np.ndarray, np.ndarray]:
         return self.view.site_pose()
 

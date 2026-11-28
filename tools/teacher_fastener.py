@@ -66,9 +66,9 @@ def _cell(render: bool, pack: str | None):
 
 
 def _job(args: tuple) -> dict:
-    task, seed, nudge, mode, out_dir, noise, noise_prob, pack, state = args
+    task, seed, nudge, mode, out_dir, noise, noise_prob, pack, state, overrides = args
     from rc.oracle.fastener_teacher import TeacherConfig, run_episode
-    cfg = TeacherConfig(noise_std=noise, noise_prob=noise_prob)
+    cfg = TeacherConfig(noise_std=noise, noise_prob=noise_prob, **overrides)
     source = "truth"
     if state == "truth+planner":
         from rc.oracle.fastener_state import TruthSource
@@ -137,6 +137,7 @@ def main() -> None:
     ap.add_argument("--noise", type=float, default=0.0, help="record: joint-delta noise std (rad) in bursts")
     ap.add_argument("--noise-prob", type=float, default=0.0, help="record: chance per step a noise burst starts")
     ap.add_argument("--pack", default="", help="folder of extra task JSONs (stand-in hidden tasks)")
+    ap.add_argument("--cfg", default="", help="TeacherConfig overrides, e.g. v_fine=0.09,carry_frac=0.7")
     ap.add_argument("--state", default="truth",
                     help="truth | truth+planner (goals from rc.planner) | noisy[:scale] (truth degraded like perception) | "
                          "module:factory(cell)->StateSource")
@@ -146,10 +147,12 @@ def main() -> None:
     if a.pack and tasks == ["all"]:
         tasks = sorted(json.loads(p.read_text())["task_id"] for p in Path(a.pack).glob("*.json"))
     seeds = parse_seeds(a.seeds)
+    overrides = {k: (int(v) if v.lstrip("-").isdigit() else float(v))
+                 for k, v in (kv.split("=") for kv in a.cfg.split(",") if kv)}
     store = os.environ.get("RC_STORE", "")
     out = a.out or (f"{store}/runs/fastener/teacher_{a.mode}_{int(time.time())}.json" if a.mode == "eval"
                     else f"{store}/teacher/episodes")
-    jobs = [(t, s, not a.no_nudge, a.mode, out, a.noise, a.noise_prob, a.pack or None, a.state)
+    jobs = [(t, s, not a.no_nudge, a.mode, out, a.noise, a.noise_prob, a.pack or None, a.state, overrides)
             for t in tasks for s in seeds]
     t0 = time.time()
     rows = []
