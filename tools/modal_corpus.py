@@ -1,0 +1,103 @@
+"""Generate the fastener teacher corpus (configs/fastener_corpus_v1.json) on Modal: one container per (task, seed).
+
+Each call runs exactly what `tools/gen_fastener_corpus.py plan` lists for its batch, split to one episode
+(`tools/teacher_fastener.py record --tasks T --seeds S --workers 1 ...`), keeping --state truth, --no-nudge,
+--noise/--noise-prob and --pack. Tars land on a Modal volume at <volume>/<root>/episodes/<task>/<seed>.tar,
+i.e. the same layout `rc.data.import_episodes --src` reads.
+
+    modal run tools/modal_corpus.py --limit 8                 # smoke: the first 8 planned episodes
+    modal run tools/modal_corpus.py                           # the whole recipe (1,128 attempts)
+    modal run tools/modal_corpus.py --batches public__clean   # one batch id from corpus_plan.json
+
+Existing tars are skipped, so a rerun resumes. Env: RC_ENGINE (local engine folder baked into the image, default
+the f864e36 event pack), RC_CORPUS_VOLUME (default ghost-store), RC_MODAL_MAX (parallel containers, default 64).
+Spend: https://modal.com/settings/usage.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import modal
+
+ROOT = Path(__file__).resolve().parents[1]
+STORE = Path(os.environ.get("RC_STORE", str(Path.home() / "rc_store")))
+ENGINE = Path(os.environ.get("RC_ENGINE", str(STORE / "org" / "reality-check-practice-f864e36" / "engine")))
+VOLUME = os.environ.get("RC_CORPUS_VOLUME", "ghost-store")
+IGNORE = [".git", "**/__pycache__", "**/*.pyc", ".venv", "results", "_plan", "**/.DS_Store", "**/*.mp4"]
+
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("libgl1", "libegl1", "libosmesa6", "libglib2.0-0", "libgomp1")
+    .pip_install("mujoco==4.0.1", "numpy==2.5.5", "opencv-python-headless==5.1.0.95", "pillow==13.0.0",
+                 "scipy==1.18.1", "pyyaml==6.0.4")
+    .env({"RC_ENGINE": "/engine", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "1", "MUJOCO_GL": "osmesa",
+          "PYOPENGL_PLATFORM": "osmesa", "RC_MAX_WORKERS": "1"})
+    .add_local_dir(str(ENGINE), "/engine", ignore=IGNORE)
+    .add_local_dir(str(ROOT), "/repo", ignore=IGNORE)
+)
+vol = modal.Volume.from_name(VOLUME, create_if_missing=True)
+app = modal.App("rc-fastener-corpus", image=image)
+
+
+@app.function(cpu=1.0, memory=4096, timeout=1800, volumes={"/vol": vol},
+              max_containers=int(os.environ.get("RC_MODAL_MAX", "64")))
+def record(job: dict) -> dict:
+    out = Path("/vol") / job["root"] / "episodes"
+    tar = out / job["task"] / f"{job['seed']}.tar"
+    if tar.exists():
+        return {**job, "status": "exists"}
+    cmd = [sys.executable, "/repo/tools/teacher_fastener.py", "record", "--tasks", job["task"],
+           "--seeds", str(job["seed"]), "--workers", "1", "--out", str(out), "--state", "truth", "--no-nudge",
+           "--noise", str(job["noise_std"]), "--noise-prob", str(job["noise_prob"])]
+    if job["pack"]:
+        cmd += ["--pack", f"/repo/{job['pack']}"]
+    t0 = time.time()
+    p = subprocess.run(cmd, cwd="/repo", capture_output=True, text=True)
+    vol.commit()
+    line = next((ln for ln in p.stdout.splitlines() if ln.startswith("[1/1]")), "")
+    return {**job, "status": "ok" if tar.exists() else "failed", "rc": p.returncode, "line": line,
+            "mb": round(tar.stat().st_size / 1e6, 1) if tar.exists() else 0.0, "s": round(time.time() - t0, 1),
+            "err": "" if p.returncode == 0 else p.stderr[-600:]}
+
+
+@app.local_entrypoint()
+def main(root: str = "teacher/fastener_corpus_v1", limit: int = 0, batches: str = ""):
+    plan_dir = ROOT / "_plan" / root
+    subprocess.run([sys.executable, str(ROOT / "tools" / "gen_fastener_corpus.py"), "plan", "--root", str(plan_dir)],
+                   check=True, capture_output=True)
+    plan = json.loads((plan_dir / "corpus_plan.json").read_text())
+    want = set(batches.split(",")) if batches else None
+    jobs = [{"batch": b["id"], "task": t, "seed": s, "noise_std": b["noise_std"], "noise_prob": b["noise_prob"],
+             "pack": b["pack"], "root": root}
+            for b in plan["batches"] if want is None or b["id"] in want for s in b["seeds"] for t in b["tasks"]]
+    if limit:
+        # a smoke spread over batches: round-robin one episode per batch until `limit`
+        by = {}
+        for j in jobs:
+            by.setdefault(j["batch"], []).append(j)
+        picked, i = [], 0
+        while len(picked) < limit and any(i < len(v) for v in by.values()):
+            picked += [v[i] for v in by.values() if i < len(v)][: limit - len(picked)]
+            i += 1
+        jobs = picked
+    print(f"[modal-corpus] {len(jobs)} episodes -> volume {VOLUME}:/{root}/episodes", flush=True)
+    t0, rows = time.time(), []
+    for r in record.map(jobs, order_outputs=False, return_exceptions=True):
+        if isinstance(r, Exception):
+            print(f"[modal-corpus] container error: {r!r}", flush=True)
+            continue
+        rows.append(r)
+        print(f"[{len(rows)}/{len(jobs)}] {r['batch']:28s} {r['task']:28s} s{r['seed']} {r['status']:7s} "
+              f"{r.get('mb', '')} MB {r.get('s', '')} s {r.get('line', '')[-60:]} {r.get('err', '')}", flush=True)
+    ok = sum(r["status"] in ("ok", "exists") for r in rows)
+    mb = sum(r.get("mb", 0) for r in rows)
+    print(f"[modal-corpus] {ok}/{len(jobs)} tars present, {mb / 1000:.2f} GB new, {time.time() - t0:.0f} s")
+    log = STORE / "runs" / "corpus" / f"modal_corpus_{int(time.time())}.json"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text(json.dumps(rows, indent=1))
+    print("wrote", log)
