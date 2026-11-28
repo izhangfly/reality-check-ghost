@@ -95,12 +95,25 @@ class TeacherConfig:
     rim_tries_cam: int = 5      # camera sources: bore-rim offsets before laying the bolt down for a re-grasp
     lean_deg: float = 33.0      # camera sources: a 'standing' bolt next to a block face leans this far on it
     lean_face_reach: float = 0.045  # ... centre at most this far out from the face
+    plan_soft_s: float = 0.6    # orient_part search: keep the best pose found once past this (s, per call)
+    plan_hard_s: float = 2.0    # ... and stop searching past this, found or not
+    pocket_probe: bool = False  # (sub4 candidate) camera sources: centre the nut in its pocket by touching three walls (probe_pocket)
+    probe_v: float = 0.02       # probe slide speed (m/s)
+    probe_lag: float = 0.003    # live wrist this far behind the command along the probe = wall contact (m)
+    probe_stall_frac: float = 0.3   # ... or its per-step advance under this fraction of the commanded, twice
+    probe_overrun: float = 0.002    # command may run this far past `reach` while waiting for the stall (m)
+    probe_reach_extra: float = 0.004  # probe travel beyond the nominal clearance (m)
+    probe_lift: float = 0.001   # part lifted this far while probing (m)
+    probe_debug: bool = False   # log every probe's (command, live) travel in the trace
+    bore_probe: bool = False    # (sub4 candidate) camera sources: centre a bolt in its bore by touch before letting go
+    fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
+    fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
-    # a4979fc safety box (contestants/SAFETY.md, fastener_safety.py): every step is governed before it is sent
-    safety: bool = True         # off: the pre-a4979fc behaviour (protective stops on the new engine)
+    # real-arm safety box (contestants/SAFETY.md, fastener_safety.py): every step is governed before it is sent
+    safety: bool = True         # off: the behaviour before the safety box (protective stops on the new engine)
     flange_vmax: float = 0.50   # m/s predicted flange speed cap (the engine stops at 0.6; servo tracks within ~3 %)
     box_margin: float = 0.01    # m, joint origins kept this far inside the safety-box planes
     joint_margin_deg: float = 2.0   # J1 / J3 kept this far inside their ranges
@@ -141,6 +154,7 @@ class Teacher:
         self.arm = robot.arm
         self.q = robot.q_cmd()
         self._kit0: dict[str, str] = {}
+        self._fix_corr = np.zeros(2)          # fixture offset learned by touch (camera sources)
         self.s: FastenerState = self._observe(0)
         self.grip = 1.0
         self._soft_close: float | None = None
@@ -206,6 +220,7 @@ class Teacher:
         """The source's state; with a camera source each part keeps the kit size of its first confident reading
         (seed 107: a pushed M30 nut re-read as an M36 mid-episode, so every grasp of it was judged missed)."""
         s = self.src.observe(step)
+        s = self._apply_fix_corr(s)
         if s is None or not self.cfg.lock_kit or bool(getattr(self.src, "inhand_reliable", False)):
             return s
         parts = None
@@ -219,6 +234,17 @@ class Teacher:
                     parts = dict(s.parts)
                 parts[n] = _dc_replace(p, kit_id=k0)
         return _dc_replace(s, parts=parts) if parts is not None else s
+
+    def _apply_fix_corr(self, s: FastenerState | None) -> FastenerState | None:
+        """Shift the state's seats and fixture by the fixture offset learned by touch (`learn_fixture_offset`)."""
+        corr = getattr(self, "_fix_corr", None)
+        if s is None or corr is None or not self.cfg.fixture_corr or not float(np.linalg.norm(corr)) > 0:
+            return s
+        seats = {k: _dc_replace(v, xy=np.asarray(v.xy, float) + corr) for k, v in s.seats.items()}
+        fx = s.fixture
+        if fx is not None:
+            fx = _dc_replace(fx, x=float(fx.x + corr[0]), y=float(fx.y + corr[1]))
+        return _dc_replace(s, seats=seats, fixture=fx)
 
     def hold(self, n: int, grip: float | None = None) -> Iterator[Action]:
         g = self.grip if grip is None else grip
@@ -383,9 +409,19 @@ class Teacher:
         w = np.array([1.0, 1.0, 1.0, 0.4, 0.4, 0.2])
         q_cur = self.q
         seeds = [q_cur, q_cur + np.array([0, 0, 0, 0, 0, math.pi]), q_cur + np.array([0, 0, 0, 0, 0, -math.pi])]
+        # wall-clock bound: this runs inside one /act call (up to 4 s seen on a laptop). Past plan_soft_s keep the
+        # best found so far; past plan_hard_s stop searching whatever was found.
+        t0 = time.perf_counter()
+        out_of_time = False
         for limit, window in ((0.35, cands[:12]), (2.0, cands[12:]), (9.0, cands)):
             for zc, Rp, Rs in window:
                 if zc > cands[0][0] + limit:
+                    break
+                el = time.perf_counter() - t0
+                if (best is not None and el > self.cfg.plan_soft_s) or el > self.cfg.plan_hard_s:
+                    out_of_time = True
+                    self.trace.events.append(f"{self.step}: orient search stopped at {el:.2f} s "
+                                             f"({'kept best' if best is not None else 'nothing found'})")
                     break
                 ps, _ = self.site_for_part(p_part, Rp)
                 for sd in seeds:
@@ -406,7 +442,7 @@ class Teacher:
                         if not ok_dn or not self._box_ok(q_dn) or self.r.collisions(q_dn, self.held):
                             continue
                     best, best_cost = (Rp, Rs, q), cost
-            if best is not None:
+            if best is not None or out_of_time:
                 break
         if best is None:
             return None
@@ -414,7 +450,7 @@ class Teacher:
         return best[0], best[1]
 
     def _box_ok(self, q: np.ndarray) -> bool:
-        """Arm pose q inside the safety box and the J1 / J3 ranges with the governor's margins (a4979fc)."""
+        """Arm pose q inside the safety box and the J1 / J3 ranges with the governor's margins."""
         return not self.cfg.safety or violation(q, self.cfg.box_margin, math.radians(self.cfg.joint_margin_deg)) is None
 
     def move_joint(self, q_goal: np.ndarray, frac: float = 0.6, grip: float | None = None,
@@ -1095,9 +1131,22 @@ class Teacher:
             live_z = float(self.r.site_live()[0][2])
             yield from self.move((np.array([p_now[0], p_now[1], live_z + 0.003]), R_now), self.cfg.v_fine, grip=0.0,
                                  tol_p=0.001, tol_r=0.02, max_steps=20)
-        yield from self.align_part_xy(name, c_xy, tgt[2], Rp, steps=4)
-        yield from self.release(g.across_flats if self.grasp_kind == "head" else g.diameter, back=-0.06 * Rs[:, 2],
-                                n_wait=self.cfg.release_wait + 2)
+        tip_z = float((self.pose(name)[0] + g.tip_x * self.pose(name)[1][:, 0])[2])
+        if self.cfg.bore_probe and not self.inhand_reliable and not on and tip_z < top - 0.02:
+            # the bore's xy is the camera fixture estimate: centre the shank in the bore by touch, and learn the
+            # fixture's offset from it for the seats that come later
+            reach = max(seat.radius - 0.5 * g.diameter, 0.0) + self.cfg.probe_reach_extra
+            yield from self.probe_centre(name, [np.array([1.0, 0.0]), np.array([0.0, 1.0])], reach)
+            if self._probe_moved is not None:
+                self.learn_fixture_offset(name, seat)
+        else:
+            yield from self.align_part_xy(name, c_xy, tgt[2], Rp, steps=4)
+        # Back off along the approach (release() turns it straight up when that would leave the safety box: wrist 2
+        # past y = 0.45 on b&n seeds 301 / 313). A shank grasp opens wider than the head's corners first: opened
+        # only to the shank (M30: 44 mm vs 53 mm corners) the pads catch the head on the way up and pull the bolt
+        # back out of its bore.
+        rel_w = g.across_flats if self.grasp_kind == "head" else max(g.diameter, g.across_flats * 2 / math.sqrt(3) + 0.002)
+        yield from self.release(rel_w, back=-0.06 * Rs[:, 2], n_wait=self.cfg.release_wait + 2)
 
     def lay_down(self, name: str) -> Iterator[Action]:
         """Put a held bolt down lying on the table (axis horizontal, site z down), away from the fixture."""
@@ -1304,13 +1353,116 @@ class Teacher:
             if seated:
                 break
             if float(self.pose(name)[0][2]) - 0.5 * g.thickness < seat.floor_z + 0.003:
-                break                        # down on the floor already: let go
+                seated = self.cfg.pocket_probe   # down on the floor already (the last mm stalled): let go
+                break
             self.trace.events.append(f"{self.step}: {name} stalled on the pocket, try {k + 1}")
             if k >= 10 and self.inhand_reliable:
                 break
-        if seated:
+        if seated and self.cfg.pocket_probe and not self.inhand_reliable:
+            # the pocket's xy comes from the camera fixture estimate (often 5-7 mm off): find its centre by touch,
+            # along two flat normals of the pocket
+            n1 = seat.flat_normal_yaw
+            axes = [np.array([math.cos(n1), math.sin(n1)]), np.array([math.cos(n1 + math.pi / 3), math.sin(n1 + math.pi / 3)])]
+            reach = 0.5 * max(seat.across_flats - g.across_flats, 0.0) + self.cfg.probe_reach_extra
+            yield from self.probe_centre(name, axes, reach)
+        elif seated:
             yield from self.align_part_xy(name, c[:2], c[2], Rq, steps=4)
         yield from self.release(g.across_flats, back=np.array([0, 0, 0.07]), n_wait=self.cfg.release_wait)
+
+    def _settle(self, max_steps: int = 10, tol: float = 0.0002) -> Iterator[Action]:
+        """Hold until the live wrist stops moving (two successive live readings within tol)."""
+        prev = self.r.site_live()[0].copy()
+        for _ in range(max_steps):
+            yield from self.hold(1, 0.0)
+            now = self.r.site_live()[0].copy()
+            if float(np.linalg.norm(now - prev)) < tol:
+                return
+            prev = now
+
+    def _probe_dir(self, cmd0: np.ndarray, live0: np.ndarray, R0: np.ndarray, n: np.ndarray, reach: float
+                   ) -> Iterator[Action]:
+        """Slide the held part from cmd0 along n until it meets a wall: the live wrist falls `probe_lag` behind the
+        command, both measured from this probe's own settled start (proprio only). Sets `self._probe_hit` to the
+        live position along n at contact, relative to live0 (None: no wall within `reach`), then returns to cmd0."""
+        cfg = self.cfg
+        dt = 0.05
+        self._probe_hit = None
+        yield from self._settle()
+        live_s = self.r.site_live()[0].copy()
+        cmd_s = self.site_cmd()[0].copy()
+        start = float((cmd_s - cmd0) @ n)
+        log = []
+        step_len = cfg.probe_v * dt
+        prev_live, slow = 0.0, 0
+        for i in range(int((reach - start) / step_len) + 6):
+            d = min(start + (i + 1) * step_len, reach + cfg.probe_overrun)
+            dq, _ep, _er = self.arm.step_toward(self.q, cmd0 + d * n, R0, cfg.probe_v * 2, 0.5)
+            yield from self._emit(dq, 0.0)
+            moved_cmd = float((self.site_cmd()[0] - cmd_s) @ n)
+            moved_live = float((self.r.site_live()[0] - live_s) @ n)
+            log.append((round(1000 * moved_cmd, 2), round(1000 * moved_live, 2)))
+            inc = moved_live - prev_live
+            prev_live = moved_live
+            # a wall: the live wrist stops (its per-step advance falls well under the commanded one) while the
+            # command runs on; free-motion tracking lag alone keeps the live advancing
+            slow = slow + 1 if (i >= 1 and inc < cfg.probe_stall_frac * step_len) else 0
+            if slow >= 2 or moved_cmd - moved_live > cfg.probe_lag:
+                self._probe_hit = float((self.r.site_live()[0] - live0) @ n)
+                break
+        if cfg.probe_debug:
+            self.trace.events.append(f"{self.step}: probe dir {np.round(n[:2], 2).tolist()} log {log}")
+        yield from self.move((cmd0, R0), cfg.v_fine, grip=0.0, tol_p=0.0003, tol_r=0.01, max_steps=12)
+
+    def probe_centre(self, name: str, axes: list[np.ndarray], reach: float) -> Iterator[Action]:
+        """Centre the held part in the seat it is down in, by touch: along each of two axes a_k slide it both ways
+        to the walls; the midpoint of the two contacts is where it is centred along a_k (exact for a round bore,
+        and for a hex pocket when a_k are flat normals; the contact lag cancels). The displacement d solving
+        a_k . d = m_k then moves the site there. The walls locate the seat, free of the camera's fixture estimate
+        and of the hand frame. `self._probe_moved` = d (xy, m), or None if a probe found no wall."""
+        cfg = self.cfg
+        self._set_phase(f"probe:{name}")
+        self._probe_moved = None
+        p0, R0 = self.site_cmd()
+        cmd0 = p0 + np.array([0.0, 0.0, cfg.probe_lift])
+        yield from self.move((cmd0, R0), cfg.v_fine, grip=0.0, tol_p=0.0004, tol_r=0.01, max_steps=6)
+        yield from self._settle()
+        live0 = self.r.site_live()[0].copy()
+        cmd0 = self.site_cmd()[0].copy()
+        mids = []
+        for a in axes:
+            a = np.array([float(a[0]), float(a[1]), 0.0])
+            hits = []
+            for sgn in (1.0, -1.0):
+                yield from self._probe_dir(cmd0, live0, R0, sgn * a, reach)
+                if self._probe_hit is None:
+                    self.trace.events.append(f"{self.step}: {name} probe: no wall within {1000 * reach:.1f} mm")
+                    return
+                hits.append(sgn * self._probe_hit)
+            mids.append(0.5 * (hits[0] + hits[1]))
+        A = np.array([[a[0], a[1]] for a in axes])
+        d = np.linalg.solve(A, np.array(mids))
+        if float(np.linalg.norm(d)) > reach:
+            self.trace.events.append(f"{self.step}: {name} probe offset {np.round(1000 * d, 2).tolist()} mm implausible")
+            return
+        self._probe_moved = d
+        self.trace.events.append(f"{self.step}: {name} probe mids {[round(1000 * m, 2) for m in mids]} mm, moved "
+                                 f"{np.round(1000 * d, 2).tolist()} mm")
+        tgt = cmd0 + np.array([d[0], d[1], -cfg.probe_lift])
+        yield from self.move((tgt, R0), cfg.v_fine, grip=0.0, tol_p=0.0003, tol_r=0.01, max_steps=15)
+        yield from self.hold(2, 0.0)
+
+    def learn_fixture_offset(self, name: str, seat) -> None:
+        """After a bolt was centred in its bore by touch: the bore's true centre is the held bolt's axis (the pads
+        centre the shank across them, and the in-hand depth is known from the grasp geometry), so the camera
+        fixture estimate is off by that minus the bore estimate. Every later seat is shifted by it (`_observe`)."""
+        pp, Rp = self.pose(name)
+        tip = pp + self.s.parts[name].kit.tip_x * Rp[:, 0]
+        axis_xy = 0.5 * (pp[:2] + tip[:2])
+        corr = axis_xy - (np.asarray(seat.xy, float) - self._fix_corr)
+        if float(np.linalg.norm(corr)) <= self.cfg.fixture_corr_max:
+            self._fix_corr = corr
+            self.trace.events.append(f"{self.step}: fixture offset from {seat.name if hasattr(seat, 'name') else 'bore'}"
+                                     f": {np.round(1000 * corr, 2).tolist()} mm")
 
     # ================================================================ goal logic
     def state_of(self, name: str) -> str:
@@ -1324,7 +1476,7 @@ class Teacher:
 
     def _lean_face(self, ps) -> np.ndarray | None:
         """Outward (world, horizontal) normal of the raised block's face a 'standing' bolt estimate sits just
-        outside of, or None. f864e36 spawns the M16 leaning ~33 deg on the block's +x face (centre ~23 mm out);
+        outside of, or None. The engine spawns the M16 leaning ~33 deg on the block's +x face (centre ~23 mm out);
         the old engine leaned it on the -y face. Not the -x side (tray walls there)."""
         fx = self.s.fixture
         c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
@@ -1633,6 +1785,7 @@ class Teacher:
 
     def actions(self) -> Iterator[Action]:
         goals = self.order_goals()
+        self._goals_at_start = bool(goals)     # the judge-time wrapper restarts a controller that began with none
         self._round = 0
         while True:
             step0 = self.step
@@ -1643,11 +1796,18 @@ class Teacher:
                     try:
                         yield from self.do_goal(goal)
                         break
-                    except (ValueError, FloatingPointError, np.linalg.LinAlgError, KeyError) as exc:
-                        # a bad estimate (NaN pose, a part that vanished from the state): drop the hand frame, re-look
+                    except Exception as exc:  # noqa: BLE001
+                        # a bad estimate (NaN pose, a part that vanished from the state) or a skill bug on an odd
+                        # goal (NotImplementedError, TypeError...): drop the hand frame, go on with the other goals.
+                        # Anything escaping here would end the generator and park the arm for the rest of the episode.
                         self.trace.events.append(f"{self.step}: {goal.part} skill error {type(exc).__name__}: {exc}")
                         self.held, self.T_sp = None, None
                         yield from self.hold(5)
+                if self.s.ordered and not self._goal_done(goal):
+                    # an ordered task latches failure if a later goal lands first: come back to this one (next
+                    # round) rather than skip ahead
+                    self.trace.events.append(f"{self.step}: ordered: {goal.part} not done, not skipping ahead")
+                    break
             self._round += 1
             unmet = [g for g in goals if not self._goal_done(g)]
             if not self.cfg.revisit_goals or not unmet or self.step == step0 or self._round > 6:

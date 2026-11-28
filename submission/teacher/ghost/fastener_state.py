@@ -263,7 +263,10 @@ class TruthSource:
         self._kit = {n: env._parts[n].part.part_id for n in env.part_body}
         spec = env.task.fixture_spec
         if spec is None:
-            from rc_engine.tasks.fixture import FIXTURE_SPEC as spec  # type: ignore
+            try:            # sim only (TruthSource); guarded so the judge-time copy never needs the engine
+                from rc_engine.tasks.fixture import FIXTURE_SPEC as spec  # type: ignore
+            except ImportError as exc:
+                raise RuntimeError("TruthSource needs the simulator engine (rc_engine)") from exc
         mm = 0.001
         fp = env.fixture_pose
         # observation frame (robot base frame) like the judged request: world minus the base_link position
@@ -288,7 +291,10 @@ class TruthSource:
             self._goals, self._ordered = self._planner_goals()
 
     def _planner_goals(self) -> tuple[list[GoalState], bool]:
-        from rc.planner.fastener_planner import plan
+        try:            # sim only (TruthSource with goals_from="planner"); guarded for the judge-time copy
+            from rc.planner.fastener_planner import plan
+        except ImportError as exc:
+            raise RuntimeError("TruthSource planner goals need the repo's rc.planner") from exc
         s = self.observe(0)
         names = list(s.parts)
         plist = [{"kit": s.parts[n].kit_id, "shape": s.parts[n].shape, "pos": tuple(s.parts[n].pos),
