@@ -13,6 +13,7 @@ Points lost = reference - points. The table's "pts/ep" = total points lost by th
 Primary mode = the FIRST rule that matches, in this order (most upstream cause first):
   crash                   the episode raised (row 'error')
   protective stop: LIMIT  the engine stopped the arm (force / momentum / power / box ...)
+  goal part mis-located > 6 cm @0   no estimate within 6 cm, but an unmatched same-kit estimate exists
   goal part never seen    an unmet goal part had no estimate within 6 cm at the first AND the last state
   goal part missed @0 (seen later)  no estimate at the first state, one at the last
   goal part mis-sized @0  matched, but read as another kit of the same shape (e.g. nut_m30 read nut_m24)
@@ -118,6 +119,8 @@ def classify(r: dict) -> tuple[str, str]:
     last = ((r.get("percep_last") or {}).get("parts") or {})
     for p in unmet:
         f = first.get(p) or {}
+        if f.get("missed") and f["kit"] in ((r.get("percep") or {}).get("phantoms") or []):
+            return "goal part mis-located > 6 cm @0", f"{f['kit']} ({f.get('cls')}): a same-kit estimate exists > 6 cm away"
         if f.get("missed"):
             later = p in last and not last[p].get("missed")
             return ("goal part missed @0 (seen later)" if later else "goal part never seen"), \
