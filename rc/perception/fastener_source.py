@@ -72,7 +72,7 @@ WRIST_BIAS_M = {"nut": (-0.0018, -0.0003), "washer": (-0.0009, -0.0042)}
 # A wrist re-look moves a part only when it disagrees with the current estimate by more than this: since the step-0
 # estimate (both tripods + the home wrist view, det_real_v3) is 1.4-6 mm and a single re-look is noisier (sd 3-8 mm),
 # the re-look is a change detector (pushed parts, missed grasps), not a refinement. Orientation updates still apply.
-RELOOK_MOVE_GATE_M = 0.010
+RELOOK_MOVE_GATE_M = float(os.environ.get("RC_RELOOK_GATE_M", "0.0"))   # 0 (default) = every re-look moves the part
 # Leaning bolts (engine tabletop.lean_pose): on the head against the block's -y face, tip rim on the face, tilted
 # tip_over_angle + U(3, 8) deg from vertical. With the fixture known, only the position along the face is free.
 TIP_OVER_DEG = {"bolt_m16x50": 26.66, "bolt_m24x70": 28.21, "bolt_m30x100": 25.99}
