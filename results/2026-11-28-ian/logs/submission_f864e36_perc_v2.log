@@ -1,0 +1,104 @@
+[teacher] loaded (controller=teacher, perception=real)
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_to_tray               s100 OK   106.6 pts  134 st 10.31 ms/act err 0 | bolt->tray:ok 
+[teacher-sub] bolt_to_tray               s101 OK   110.6 pts  102 st 21.79 ms/act err 0 | washer->tray:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_to_tray               s103 OK   110.3 pts  104 st 14.26 ms/act err 0 | washer->tray:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_to_tray               s102 OK   101.4 pts  193 st 10.66 ms/act err 0 | bolt->tray:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_to_tray               s105 OK   111.1 pts   98 st 13.94 ms/act err 0 | washer->tray:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_to_tray               s104 OK   101.7 pts  188 st 12.18 ms/act err 0 | bolt->tray:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_to_tray               s107 OK   110.6 pts  102 st 15.85 ms/act err 0 | washer->tray:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_to_tray               s106 OK   106.5 pts  135 st 13.4 ms/act err 0 | bolt->tray:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_to_tray               s109 OK   111.0 pts   99 st 11.77 ms/act err 0 | washer->tray:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_to_tray               s108 OK   106.5 pts  135 st 12.21 ms/act err 0 | bolt->tray:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_to_tray               s110 OK   104.7 pts  153 st 11.11 ms/act err 0 | bolt->tray:ok 
+[teacher-sub] bolt_to_tray               s111 OK   110.0 pts  106 st 14.02 ms/act err 0 | washer->tray:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_and_nut_to_fixture    s101 OK    76.7 pts  394 st 11.96 ms/act err 0 | small_bolt->bore_m16:ok nut->hex_m30:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_and_nut_to_fixture    s100 OK    73.9 pts  749 st 16.8 ms/act err 0 | small_bolt->bore_m16:ok nut->hex_m30:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_and_nut_to_fixture    s102 no     7.5 pts 1200 st 13.53 ms/act err 0 | small_bolt->bore_m16:0.1746 nut->hex_m30:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_and_nut_to_fixture    s103 no     7.5 pts 1200 st 13.58 ms/act err 0 | small_bolt->bore_m16:ok nut->hex_m30:0.2228 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_and_nut_to_fixture    s104 OK    84.6 pts  443 st 10.51 ms/act err 0 | small_bolt->bore_m16:ok nut->hex_m30:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_and_nut_to_fixture    s106 OK    82.3 pts  421 st 12.18 ms/act err 0 | small_bolt->bore_m16:ok nut->hex_m30:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_and_nut_to_fixture    s105 no     0.0 pts 1200 st 7.98 ms/act err 0 | small_bolt->bore_m16:0.1674 nut->hex_m30:0.2124 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_and_nut_to_fixture    s107 no     0.5 pts 1200 st 7.97 ms/act err 0 | small_bolt->bore_m16:0.124 nut->hex_m30:0.2039 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_and_nut_to_fixture    s108 OK    77.8 pts  513 st 9.14 ms/act err 0 | small_bolt->bore_m16:ok nut->hex_m30:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_and_nut_to_fixture    s109 OK    88.9 pts  392 st 11.94 ms/act err 0 | small_bolt->bore_m16:ok nut->hex_m30:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_and_nut_to_fixture    s110 OK    81.7 pts  336 st 12.05 ms/act err 0 | small_bolt->bore_m16:ok nut->hex_m30:ok 
+[teacher-sub] bolt_and_nut_to_fixture    s111 OK    73.9 pts  590 st 11.44 ms/act err 0 | small_bolt->bore_m16:ok nut->hex_m30:ok 
+{
+ "bolt_and_nut_to_fixture": {
+  "n": 12,
+  "success": 8,
+  "mean_points": 54.6,
+  "mean_steps_success": 479.8,
+  "mean_quality_success": 0.514,
+  "errors": 0
+ },
+ "bolt_to_tray": {
+  "n": 12,
+  "success": 12,
+  "mean_points": 107.59,
+  "mean_steps_success": 129.1,
+  "mean_quality_success": 1.0,
+  "errors": 0
+ }
+}
+TOTAL 20/24 in 304s
+[phase-err] bolt_m16x50/lying/approach               {'n': 12, 'xy_mm': '4.3/21.8', 'z_mm': '185.2/205.9', 'along_mm': '17.3/162.1', 'axis_deg': '2.2/77.5'}
+[phase-err] bolt_m16x50/lying/close                  {'n': 11, 'xy_mm': '2.4/2.8', 'z_mm': '185.3/185.3', 'along_mm': '17.0/17.5', 'axis_deg': '4.6/10.4'}
+[phase-err] bolt_m16x50/lying/descend                {'n': 11, 'xy_mm': '2.4/2.8', 'z_mm': '185.3/185.3', 'along_mm': '17.1/17.5', 'axis_deg': '4.6/10.4'}
+[phase-err] bolt_m16x50/lying/insert                 {'n': 9, 'xy_mm': '3.3/3.8', 'z_mm': '188.5/188.9', 'along_mm': '187.5/188.0', 'axis_deg': '4.8/6.2'}
+[phase-err] bolt_m16x50/lying/release                {'n': 10, 'xy_mm': '1.9/4.0', 'z_mm': '190.3/210.1', 'along_mm': '189.4/199.9', 'axis_deg': '3.7/9.8'}
+[phase-err] bolt_m16x50/standing/close               {'n': 2, 'xy_mm': '4.7/6.1', 'z_mm': '178.0/178.6', 'along_mm': '144.7/145.9', 'axis_deg': '9.3/11.0'}
+[phase-err] bolt_m16x50/standing/descend             {'n': 2, 'xy_mm': '4.7/6.1', 'z_mm': '178.0/178.6', 'along_mm': '144.8/146.0', 'axis_deg': '9.3/11.0'}
+[phase-err] bolt_m16x50/standing/insert              {'n': 2, 'xy_mm': '4.0/4.2', 'z_mm': '199.0/199.3', 'along_mm': '184.8/185.4', 'axis_deg': '4.4/4.6'}
+[phase-err] bolt_m16x50/standing/push                {'n': 6, 'xy_mm': '2.4/228.6', 'z_mm': '187.4/193.6', 'along_mm': '160.8/241.7', 'axis_deg': '3.0/139.0'}
+[phase-err] bolt_m16x50/standing/release             {'n': 2, 'xy_mm': '4.2/4.5', 'z_mm': '199.2/199.8', 'along_mm': '187.9/189.7', 'axis_deg': '4.4/4.4'}
+[phase-err] bolt_m16x50/tilted/approach              {'n': 1, 'xy_mm': '3.0/3.0', 'z_mm': '186.1/186.1', 'along_mm': '151.7/151.7', 'axis_deg': '2.4/2.4'}
+[phase-err] bolt_m30x100/lying/approach              {'n': 3, 'xy_mm': '9.2/11.0', 'z_mm': '183.6/183.6', 'along_mm': '23.6/23.6', 'axis_deg': '1.2/2.2'}
+[phase-err] bolt_m30x100/lying/close                 {'n': 3, 'xy_mm': '7.6/8.4', 'z_mm': '183.6/183.6', 'along_mm': '22.2/22.9', 'axis_deg': '4.6/5.1'}
+[phase-err] bolt_m30x100/lying/descend               {'n': 3, 'xy_mm': '7.6/8.4', 'z_mm': '183.6/183.6', 'along_mm': '22.2/22.9', 'axis_deg': '4.6/5.1'}
+[phase-err] bolt_m30x100/lying/release               {'n': 3, 'xy_mm': '7.9/8.4', 'z_mm': '183.8/183.8', 'along_mm': '24.6/25.2', 'axis_deg': '5.0/5.0'}
+[phase-err] bolt_m30x100/standing/approach           {'n': 1, 'xy_mm': '4.2/4.2', 'z_mm': '186.8/186.8', 'along_mm': '186.8/186.8', 'axis_deg': '0.9/0.9'}
+[phase-err] bolt_m30x100/standing/close              {'n': 2, 'xy_mm': '6.5/8.7', 'z_mm': '189.9/192.3', 'along_mm': '174.1/184.2', 'axis_deg': '1.6/2.2'}
+[phase-err] bolt_m30x100/standing/descend            {'n': 2, 'xy_mm': '6.5/8.7', 'z_mm': '189.9/192.3', 'along_mm': '174.1/184.2', 'axis_deg': '1.6/2.2'}
+[phase-err] bolt_m30x100/standing/release            {'n': 2, 'xy_mm': '5.1/5.3', 'z_mm': '188.3/188.4', 'along_mm': '188.1/188.2', 'axis_deg': '1.7/2.2'}
+[phase-err] bolt_m30x100/tilted/approach             {'n': 2, 'xy_mm': '5.0/5.3', 'z_mm': '186.4/186.5', 'along_mm': '159.8/159.8', 'axis_deg': '0.7/0.9'}
+[phase-err] bolt_m30x100/tilted/close                {'n': 1, 'xy_mm': '2.4/2.4', 'z_mm': '186.4/186.4', 'along_mm': '159.6/159.6', 'axis_deg': '0.3/0.3'}
+[phase-err] bolt_m30x100/tilted/descend              {'n': 1, 'xy_mm': '2.4/2.4', 'z_mm': '186.4/186.4', 'along_mm': '159.6/159.6', 'axis_deg': '0.3/0.3'}
+[phase-err] bolt_m30x100/tilted/release              {'n': 1, 'xy_mm': '6.9/6.9', 'z_mm': '187.8/187.8', 'along_mm': '187.7/187.7', 'axis_deg': '0.5/0.5'}
+[phase-err] nut_m30/flat/approach                    {'n': 19, 'xy_mm': '8.7/257.8', 'z_mm': '186.9/289.0', 'yaw60_deg': '16.6/22.3'}
+[phase-err] nut_m30/flat/close                       {'n': 18, 'xy_mm': '17.5/257.8', 'z_mm': '186.9/289.0', 'yaw60_deg': '1.4/22.3'}
+[phase-err] nut_m30/flat/descend                     {'n': 18, 'xy_mm': '17.4/257.8', 'z_mm': '186.9/289.0', 'yaw60_deg': '1.4/22.3'}
+[phase-err] nut_m30/flat/insert                      {'n': 9, 'xy_mm': '2.0/4.3', 'z_mm': '187.7/188.2', 'yaw60_deg': '0.0/0.0'}
+[phase-err] nut_m30/flat/push                        {'n': 1, 'xy_mm': '257.8/257.8', 'z_mm': '289.0/289.0', 'yaw60_deg': '22.3/22.3'}
+[phase-err] nut_m30/flat/release                     {'n': 9, 'xy_mm': '2.0/4.3', 'z_mm': '191.6/193.4', 'yaw60_deg': '0.0/0.0'}
+[phase-err] nut_m30/on_edge/close                    {'n': 1, 'xy_mm': '1.6/1.6', 'z_mm': '186.9/186.9', 'yaw60_deg': '14.8/14.8'}
+[phase-err] nut_m30/on_edge/descend                  {'n': 1, 'xy_mm': '1.6/1.6', 'z_mm': '186.9/186.9', 'yaw60_deg': '14.8/14.8'}
+[phase-err] nut_m30/on_edge/push                     {'n': 3, 'xy_mm': '6.1/6.7', 'z_mm': '186.9/186.9', 'yaw60_deg': '12.1/26.3'}
+[phase-err] washer_m33/flat/approach                 {'n': 6, 'xy_mm': '1.6/3.8', 'z_mm': '187.0/187.0'}
+[phase-err] washer_m33/flat/close                    {'n': 6, 'xy_mm': '5.1/5.8', 'z_mm': '187.0/187.0'}
+[phase-err] washer_m33/flat/descend                  {'n': 6, 'xy_mm': '5.1/5.8', 'z_mm': '187.0/187.0'}
+[phase-err] washer_m33/flat/release                  {'n': 6, 'xy_mm': '2.3/3.0', 'z_mm': '194.1/196.7'}
+wrote results/2026-11-28-ian/runs/submission_f864e36_perc_v2.json

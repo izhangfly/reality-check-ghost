@@ -1,0 +1,3753 @@
+{
+ "summary": {
+  "bolt_and_nut_to_fixture": {
+   "n": 12,
+   "success": 8,
+   "mean_points": 54.6,
+   "mean_steps_success": 479.8,
+   "mean_quality_success": 0.514,
+   "errors": 0
+  },
+  "bolt_to_tray": {
+   "n": 12,
+   "success": 12,
+   "mean_points": 107.59,
+   "mean_steps_success": 129.1,
+   "mean_quality_success": 1.0,
+   "errors": 0
+  },
+  "_phase_errors": {
+   "bolt_m16x50/lying/approach": {
+    "n": 12,
+    "xy_mm": "4.3/21.8",
+    "z_mm": "185.2/205.9",
+    "along_mm": "17.3/162.1",
+    "axis_deg": "2.2/77.5"
+   },
+   "bolt_m16x50/lying/close": {
+    "n": 11,
+    "xy_mm": "2.4/2.8",
+    "z_mm": "185.3/185.3",
+    "along_mm": "17.0/17.5",
+    "axis_deg": "4.6/10.4"
+   },
+   "bolt_m16x50/lying/descend": {
+    "n": 11,
+    "xy_mm": "2.4/2.8",
+    "z_mm": "185.3/185.3",
+    "along_mm": "17.1/17.5",
+    "axis_deg": "4.6/10.4"
+   },
+   "bolt_m16x50/lying/insert": {
+    "n": 9,
+    "xy_mm": "3.3/3.8",
+    "z_mm": "188.5/188.9",
+    "along_mm": "187.5/188.0",
+    "axis_deg": "4.8/6.2"
+   },
+   "bolt_m16x50/lying/release": {
+    "n": 10,
+    "xy_mm": "1.9/4.0",
+    "z_mm": "190.3/210.1",
+    "along_mm": "189.4/199.9",
+    "axis_deg": "3.7/9.8"
+   },
+   "bolt_m16x50/standing/close": {
+    "n": 2,
+    "xy_mm": "4.7/6.1",
+    "z_mm": "178.0/178.6",
+    "along_mm": "144.7/145.9",
+    "axis_deg": "9.3/11.0"
+   },
+   "bolt_m16x50/standing/descend": {
+    "n": 2,
+    "xy_mm": "4.7/6.1",
+    "z_mm": "178.0/178.6",
+    "along_mm": "144.8/146.0",
+    "axis_deg": "9.3/11.0"
+   },
+   "bolt_m16x50/standing/insert": {
+    "n": 2,
+    "xy_mm": "4.0/4.2",
+    "z_mm": "199.0/199.3",
+    "along_mm": "184.8/185.4",
+    "axis_deg": "4.4/4.6"
+   },
+   "bolt_m16x50/standing/push": {
+    "n": 6,
+    "xy_mm": "2.4/228.6",
+    "z_mm": "187.4/193.6",
+    "along_mm": "160.8/241.7",
+    "axis_deg": "3.0/139.0"
+   },
+   "bolt_m16x50/standing/release": {
+    "n": 2,
+    "xy_mm": "4.2/4.5",
+    "z_mm": "199.2/199.8",
+    "along_mm": "187.9/189.7",
+    "axis_deg": "4.4/4.4"
+   },
+   "bolt_m16x50/tilted/approach": {
+    "n": 1,
+    "xy_mm": "3.0/3.0",
+    "z_mm": "186.1/186.1",
+    "along_mm": "151.7/151.7",
+    "axis_deg": "2.4/2.4"
+   },
+   "bolt_m30x100/lying/approach": {
+    "n": 3,
+    "xy_mm": "9.2/11.0",
+    "z_mm": "183.6/183.6",
+    "along_mm": "23.6/23.6",
+    "axis_deg": "1.2/2.2"
+   },
+   "bolt_m30x100/lying/close": {
+    "n": 3,
+    "xy_mm": "7.6/8.4",
+    "z_mm": "183.6/183.6",
+    "along_mm": "22.2/22.9",
+    "axis_deg": "4.6/5.1"
+   },
+   "bolt_m30x100/lying/descend": {
+    "n": 3,
+    "xy_mm": "7.6/8.4",
+    "z_mm": "183.6/183.6",
+    "along_mm": "22.2/22.9",
+    "axis_deg": "4.6/5.1"
+   },
+   "bolt_m30x100/lying/release": {
+    "n": 3,
+    "xy_mm": "7.9/8.4",
+    "z_mm": "183.8/183.8",
+    "along_mm": "24.6/25.2",
+    "axis_deg": "5.0/5.0"
+   },
+   "bolt_m30x100/standing/approach": {
+    "n": 1,
+    "xy_mm": "4.2/4.2",
+    "z_mm": "186.8/186.8",
+    "along_mm": "186.8/186.8",
+    "axis_deg": "0.9/0.9"
+   },
+   "bolt_m30x100/standing/close": {
+    "n": 2,
+    "xy_mm": "6.5/8.7",
+    "z_mm": "189.9/192.3",
+    "along_mm": "174.1/184.2",
+    "axis_deg": "1.6/2.2"
+   },
+   "bolt_m30x100/standing/descend": {
+    "n": 2,
+    "xy_mm": "6.5/8.7",
+    "z_mm": "189.9/192.3",
+    "along_mm": "174.1/184.2",
+    "axis_deg": "1.6/2.2"
+   },
+   "bolt_m30x100/standing/release": {
+    "n": 2,
+    "xy_mm": "5.1/5.3",
+    "z_mm": "188.3/188.4",
+    "along_mm": "188.1/188.2",
+    "axis_deg": "1.7/2.2"
+   },
+   "bolt_m30x100/tilted/approach": {
+    "n": 2,
+    "xy_mm": "5.0/5.3",
+    "z_mm": "186.4/186.5",
+    "along_mm": "159.8/159.8",
+    "axis_deg": "0.7/0.9"
+   },
+   "bolt_m30x100/tilted/close": {
+    "n": 1,
+    "xy_mm": "2.4/2.4",
+    "z_mm": "186.4/186.4",
+    "along_mm": "159.6/159.6",
+    "axis_deg": "0.3/0.3"
+   },
+   "bolt_m30x100/tilted/descend": {
+    "n": 1,
+    "xy_mm": "2.4/2.4",
+    "z_mm": "186.4/186.4",
+    "along_mm": "159.6/159.6",
+    "axis_deg": "0.3/0.3"
+   },
+   "bolt_m30x100/tilted/release": {
+    "n": 1,
+    "xy_mm": "6.9/6.9",
+    "z_mm": "187.8/187.8",
+    "along_mm": "187.7/187.7",
+    "axis_deg": "0.5/0.5"
+   },
+   "nut_m30/flat/approach": {
+    "n": 19,
+    "xy_mm": "8.7/257.8",
+    "z_mm": "186.9/289.0",
+    "yaw60_deg": "16.6/22.3"
+   },
+   "nut_m30/flat/close": {
+    "n": 18,
+    "xy_mm": "17.5/257.8",
+    "z_mm": "186.9/289.0",
+    "yaw60_deg": "1.4/22.3"
+   },
+   "nut_m30/flat/descend": {
+    "n": 18,
+    "xy_mm": "17.4/257.8",
+    "z_mm": "186.9/289.0",
+    "yaw60_deg": "1.4/22.3"
+   },
+   "nut_m30/flat/insert": {
+    "n": 9,
+    "xy_mm": "2.0/4.3",
+    "z_mm": "187.7/188.2",
+    "yaw60_deg": "0.0/0.0"
+   },
+   "nut_m30/flat/push": {
+    "n": 1,
+    "xy_mm": "257.8/257.8",
+    "z_mm": "289.0/289.0",
+    "yaw60_deg": "22.3/22.3"
+   },
+   "nut_m30/flat/release": {
+    "n": 9,
+    "xy_mm": "2.0/4.3",
+    "z_mm": "191.6/193.4",
+    "yaw60_deg": "0.0/0.0"
+   },
+   "nut_m30/on_edge/close": {
+    "n": 1,
+    "xy_mm": "1.6/1.6",
+    "z_mm": "186.9/186.9",
+    "yaw60_deg": "14.8/14.8"
+   },
+   "nut_m30/on_edge/descend": {
+    "n": 1,
+    "xy_mm": "1.6/1.6",
+    "z_mm": "186.9/186.9",
+    "yaw60_deg": "14.8/14.8"
+   },
+   "nut_m30/on_edge/push": {
+    "n": 3,
+    "xy_mm": "6.1/6.7",
+    "z_mm": "186.9/186.9",
+    "yaw60_deg": "12.1/26.3"
+   },
+   "washer_m33/flat/approach": {
+    "n": 6,
+    "xy_mm": "1.6/3.8",
+    "z_mm": "187.0/187.0"
+   },
+   "washer_m33/flat/close": {
+    "n": 6,
+    "xy_mm": "5.1/5.8",
+    "z_mm": "187.0/187.0"
+   },
+   "washer_m33/flat/descend": {
+    "n": 6,
+    "xy_mm": "5.1/5.8",
+    "z_mm": "187.0/187.0"
+   },
+   "washer_m33/flat/release": {
+    "n": 6,
+    "xy_mm": "2.3/3.0",
+    "z_mm": "194.1/196.7"
+   }
+  }
+ },
+ "episodes": [
+  {
+   "task": "bolt_to_tray",
+   "seed": 100,
+   "nudge": true,
+   "success": true,
+   "points": 106.627,
+   "quality": 1.0,
+   "steps": 134,
+   "act_ms_mean": 10.31,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0363
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 14.1,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state standing",
+    "54: carry path blocked, turning 0.24 m higher"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m30x100",
+     "cls": "standing",
+     "xy_mm": 4.2,
+     "z_mm": -186.8,
+     "along_mm": 186.8,
+     "axis_deg": 0.9
+    },
+    {
+     "step": 30,
+     "phase": "descend",
+     "kit": "bolt_m30x100",
+     "cls": "standing",
+     "xy_mm": 3.8,
+     "z_mm": -186.8,
+     "along_mm": 186.8,
+     "axis_deg": 0.9
+    },
+    {
+     "step": 42,
+     "phase": "close",
+     "kit": "bolt_m30x100",
+     "cls": "standing",
+     "xy_mm": 3.8,
+     "z_mm": -186.8,
+     "along_mm": 186.8,
+     "axis_deg": 0.9
+    },
+    {
+     "step": 48,
+     "phase": "lift",
+     "kit": "bolt_m30x100",
+     "cls": "standing",
+     "xy_mm": 3.9,
+     "z_mm": -186.8,
+     "along_mm": 186.8,
+     "axis_deg": 0.8
+    },
+    {
+     "step": 52,
+     "phase": "carry",
+     "kit": "bolt_m30x100",
+     "cls": "standing",
+     "xy_mm": 3.5,
+     "z_mm": -186.9,
+     "along_mm": 186.9,
+     "axis_deg": 0.9
+    },
+    {
+     "step": 118,
+     "phase": "lower",
+     "kit": "bolt_m30x100",
+     "cls": "standing",
+     "xy_mm": 4.9,
+     "z_mm": -188.1,
+     "along_mm": 188.1,
+     "axis_deg": 1.1
+    },
+    {
+     "step": 127,
+     "phase": "release",
+     "kit": "bolt_m30x100",
+     "cls": "standing",
+     "xy_mm": 4.9,
+     "z_mm": -188.2,
+     "along_mm": 188.2,
+     "axis_deg": 1.1
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 101,
+   "nudge": true,
+   "success": true,
+   "points": 110.564,
+   "quality": 1.0,
+   "steps": 102,
+   "act_ms_mean": 21.79,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 14.2,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state flat"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 2.7,
+     "z_mm": -187.0
+    },
+    {
+     "step": 34,
+     "phase": "descend",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 1.3,
+     "z_mm": -187.0
+    },
+    {
+     "step": 46,
+     "phase": "close",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 1.3,
+     "z_mm": -187.0
+    },
+    {
+     "step": 52,
+     "phase": "lift",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 0.8,
+     "z_mm": -189.8
+    },
+    {
+     "step": 56,
+     "phase": "carry",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 1.2,
+     "z_mm": -190.0
+    },
+    {
+     "step": 85,
+     "phase": "lower",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 0.6,
+     "z_mm": -189.8
+    },
+    {
+     "step": 95,
+     "phase": "release",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 0.4,
+     "z_mm": -189.8
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 103,
+   "nudge": true,
+   "success": true,
+   "points": 110.284,
+   "quality": 1.0,
+   "steps": 104,
+   "act_ms_mean": 14.26,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 6.4,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state flat"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 1.1,
+     "z_mm": -187.0
+    },
+    {
+     "step": 33,
+     "phase": "descend",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 5.8,
+     "z_mm": -187.0
+    },
+    {
+     "step": 45,
+     "phase": "close",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 5.8,
+     "z_mm": -187.0
+    },
+    {
+     "step": 51,
+     "phase": "lift",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 2.3,
+     "z_mm": -194.9
+    },
+    {
+     "step": 55,
+     "phase": "carry",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 1.9,
+     "z_mm": -195.1
+    },
+    {
+     "step": 86,
+     "phase": "lower",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 3.7,
+     "z_mm": -194.8
+    },
+    {
+     "step": 96,
+     "phase": "release",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 3.5,
+     "z_mm": -194.9
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 102,
+   "nudge": true,
+   "success": true,
+   "points": 101.364,
+   "quality": 1.0,
+   "steps": 193,
+   "act_ms_mean": 10.66,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0363
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 10.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p2 attempt 1 state tilted",
+    "106: carry path blocked, turning 0.08 m higher"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m30x100",
+     "cls": "tilted",
+     "xy_mm": 4.6,
+     "z_mm": -186.4,
+     "along_mm": 159.7,
+     "axis_deg": 0.3
+    },
+    {
+     "step": 74,
+     "phase": "descend",
+     "kit": "bolt_m30x100",
+     "cls": "tilted",
+     "xy_mm": 2.4,
+     "z_mm": -186.4,
+     "along_mm": 159.6,
+     "axis_deg": 0.3
+    },
+    {
+     "step": 88,
+     "phase": "close",
+     "kit": "bolt_m30x100",
+     "cls": "tilted",
+     "xy_mm": 2.4,
+     "z_mm": -186.4,
+     "along_mm": 159.6,
+     "axis_deg": 0.3
+    },
+    {
+     "step": 94,
+     "phase": "lift",
+     "kit": "bolt_m30x100",
+     "cls": "tilted",
+     "xy_mm": 0.8,
+     "z_mm": -186.6,
+     "along_mm": 160.3,
+     "axis_deg": 0.5
+    },
+    {
+     "step": 98,
+     "phase": "carry",
+     "kit": "bolt_m30x100",
+     "cls": "tilted",
+     "xy_mm": 0.8,
+     "z_mm": -186.6,
+     "along_mm": 159.9,
+     "axis_deg": 0.6
+    },
+    {
+     "step": 175,
+     "phase": "lower",
+     "kit": "bolt_m30x100",
+     "cls": "tilted",
+     "xy_mm": 6.9,
+     "z_mm": -187.6,
+     "along_mm": 187.5,
+     "axis_deg": 0.5
+    },
+    {
+     "step": 186,
+     "phase": "release",
+     "kit": "bolt_m30x100",
+     "cls": "tilted",
+     "xy_mm": 6.9,
+     "z_mm": -187.8,
+     "along_mm": 187.7,
+     "axis_deg": 0.5
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 105,
+   "nudge": true,
+   "success": true,
+   "points": 111.141,
+   "quality": 1.0,
+   "steps": 98,
+   "act_ms_mean": 13.94,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 6.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state flat"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 1.6,
+     "z_mm": -187.0
+    },
+    {
+     "step": 31,
+     "phase": "descend",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 5.7,
+     "z_mm": -187.0
+    },
+    {
+     "step": 43,
+     "phase": "close",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 5.7,
+     "z_mm": -187.0
+    },
+    {
+     "step": 49,
+     "phase": "lift",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 3.3,
+     "z_mm": -197.3
+    },
+    {
+     "step": 53,
+     "phase": "carry",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 3.8,
+     "z_mm": -197.4
+    },
+    {
+     "step": 80,
+     "phase": "lower",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 2.0,
+     "z_mm": -197.2
+    },
+    {
+     "step": 90,
+     "phase": "release",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 2.3,
+     "z_mm": -197.2
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 104,
+   "nudge": true,
+   "success": true,
+   "points": 101.742,
+   "quality": 1.0,
+   "steps": 188,
+   "act_ms_mean": 12.18,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0363
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 12.1,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p1 attempt 1 state tilted",
+    "102: carry path blocked, turning 0.08 m higher"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m30x100",
+     "cls": "tilted",
+     "xy_mm": 5.4,
+     "z_mm": -186.5,
+     "along_mm": 159.8,
+     "axis_deg": 1.0
+    },
+    {
+     "step": 69,
+     "phase": "descend",
+     "kit": "bolt_m30x100",
+     "cls": "standing",
+     "xy_mm": 9.2,
+     "z_mm": -192.9,
+     "along_mm": 161.3,
+     "axis_deg": 2.4
+    },
+    {
+     "step": 83,
+     "phase": "close",
+     "kit": "bolt_m30x100",
+     "cls": "standing",
+     "xy_mm": 9.2,
+     "z_mm": -192.9,
+     "along_mm": 161.3,
+     "axis_deg": 2.4
+    },
+    {
+     "step": 89,
+     "phase": "lift",
+     "kit": "bolt_m30x100",
+     "cls": "standing",
+     "xy_mm": 9.2,
+     "z_mm": -192.8,
+     "along_mm": 161.7,
+     "axis_deg": 2.2
+    },
+    {
+     "step": 93,
+     "phase": "carry",
+     "kit": "bolt_m30x100",
+     "cls": "standing",
+     "xy_mm": 9.2,
+     "z_mm": -192.9,
+     "along_mm": 161.5,
+     "axis_deg": 2.1
+    },
+    {
+     "step": 170,
+     "phase": "lower",
+     "kit": "bolt_m30x100",
+     "cls": "standing",
+     "xy_mm": 5.3,
+     "z_mm": -188.1,
+     "along_mm": 187.8,
+     "axis_deg": 2.3
+    },
+    {
+     "step": 181,
+     "phase": "release",
+     "kit": "bolt_m30x100",
+     "cls": "standing",
+     "xy_mm": 5.3,
+     "z_mm": -188.4,
+     "along_mm": 188.0,
+     "axis_deg": 2.3
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 107,
+   "nudge": true,
+   "success": true,
+   "points": 110.564,
+   "quality": 1.0,
+   "steps": 102,
+   "act_ms_mean": 15.85,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 6.7,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state flat"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 1.5,
+     "z_mm": -187.0
+    },
+    {
+     "step": 33,
+     "phase": "descend",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 5.5,
+     "z_mm": -187.0
+    },
+    {
+     "step": 45,
+     "phase": "close",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 5.5,
+     "z_mm": -187.0
+    },
+    {
+     "step": 51,
+     "phase": "lift",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 3.6,
+     "z_mm": -193.3
+    },
+    {
+     "step": 55,
+     "phase": "carry",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 4.0,
+     "z_mm": -193.5
+    },
+    {
+     "step": 84,
+     "phase": "lower",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 2.2,
+     "z_mm": -193.3
+    },
+    {
+     "step": 94,
+     "phase": "release",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 2.4,
+     "z_mm": -193.3
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 106,
+   "nudge": true,
+   "success": true,
+   "points": 106.52,
+   "quality": 1.0,
+   "steps": 135,
+   "act_ms_mean": 13.4,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 8.2,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state lying"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 11.5,
+     "z_mm": -183.6,
+     "along_mm": -23.6,
+     "axis_deg": 1.2
+    },
+    {
+     "step": 45,
+     "phase": "descend",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 7.6,
+     "z_mm": -183.6,
+     "along_mm": -22.2,
+     "axis_deg": 5.2
+    },
+    {
+     "step": 57,
+     "phase": "close",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 7.6,
+     "z_mm": -183.6,
+     "along_mm": -22.2,
+     "axis_deg": 5.2
+    },
+    {
+     "step": 63,
+     "phase": "lift",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 7.6,
+     "z_mm": -183.9,
+     "along_mm": -24.4,
+     "axis_deg": 5.2
+    },
+    {
+     "step": 67,
+     "phase": "carry",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 7.7,
+     "z_mm": -184.0,
+     "along_mm": -24.2,
+     "axis_deg": 5.2
+    },
+    {
+     "step": 118,
+     "phase": "lower",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 8.2,
+     "z_mm": -183.6,
+     "along_mm": -23.0,
+     "axis_deg": 5.1
+    },
+    {
+     "step": 128,
+     "phase": "release",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 7.9,
+     "z_mm": -183.8,
+     "along_mm": -24.6,
+     "axis_deg": 5.0
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 109,
+   "nudge": true,
+   "success": true,
+   "points": 110.995,
+   "quality": 1.0,
+   "steps": 99,
+   "act_ms_mean": 11.77,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 5.5,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state flat"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 1.5,
+     "z_mm": -187.0
+    },
+    {
+     "step": 31,
+     "phase": "descend",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 3.5,
+     "z_mm": -187.0
+    },
+    {
+     "step": 43,
+     "phase": "close",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 3.5,
+     "z_mm": -187.0
+    },
+    {
+     "step": 49,
+     "phase": "lift",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 1.2,
+     "z_mm": -192.9
+    },
+    {
+     "step": 53,
+     "phase": "carry",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 1.6,
+     "z_mm": -193.0
+    },
+    {
+     "step": 81,
+     "phase": "lower",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 0.1,
+     "z_mm": -192.7
+    },
+    {
+     "step": 91,
+     "phase": "release",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 0.3,
+     "z_mm": -192.8
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 108,
+   "nudge": true,
+   "success": true,
+   "points": 106.52,
+   "quality": 1.0,
+   "steps": 135,
+   "act_ms_mean": 12.21,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 7.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state lying"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 9.2,
+     "z_mm": -183.6,
+     "along_mm": -23.6,
+     "axis_deg": 2.5
+    },
+    {
+     "step": 42,
+     "phase": "descend",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 8.6,
+     "z_mm": -183.6,
+     "along_mm": -23.1,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 54,
+     "phase": "close",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 8.6,
+     "z_mm": -183.6,
+     "along_mm": -23.1,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 60,
+     "phase": "lift",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 8.2,
+     "z_mm": -183.9,
+     "along_mm": -25.1,
+     "axis_deg": 5.3
+    },
+    {
+     "step": 64,
+     "phase": "carry",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 8.4,
+     "z_mm": -184.0,
+     "along_mm": -24.8,
+     "axis_deg": 5.3
+    },
+    {
+     "step": 118,
+     "phase": "lower",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 8.9,
+     "z_mm": -183.5,
+     "along_mm": -23.6,
+     "axis_deg": 5.1
+    },
+    {
+     "step": 128,
+     "phase": "release",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 8.5,
+     "z_mm": -183.7,
+     "along_mm": -25.4,
+     "axis_deg": 5.0
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 110,
+   "nudge": true,
+   "success": true,
+   "points": 104.714,
+   "quality": 1.0,
+   "steps": 153,
+   "act_ms_mean": 11.11,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 7.8,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state lying"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 7.2,
+     "z_mm": -183.6,
+     "along_mm": -15.2,
+     "axis_deg": 0.4
+    },
+    {
+     "step": 55,
+     "phase": "descend",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 5.6,
+     "z_mm": -183.6,
+     "along_mm": -19.9,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 67,
+     "phase": "close",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 5.6,
+     "z_mm": -183.6,
+     "along_mm": -19.9,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 73,
+     "phase": "lift",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 5.2,
+     "z_mm": -184.0,
+     "along_mm": -22.5,
+     "axis_deg": 5.4
+    },
+    {
+     "step": 77,
+     "phase": "carry",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 5.2,
+     "z_mm": -184.1,
+     "along_mm": -22.4,
+     "axis_deg": 5.4
+    },
+    {
+     "step": 136,
+     "phase": "lower",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 6.3,
+     "z_mm": -183.6,
+     "along_mm": -21.3,
+     "axis_deg": 5.1
+    },
+    {
+     "step": 146,
+     "phase": "release",
+     "kit": "bolt_m30x100",
+     "cls": "lying",
+     "xy_mm": 6.0,
+     "z_mm": -183.8,
+     "along_mm": -22.7,
+     "axis_deg": 5.0
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 111,
+   "nudge": true,
+   "success": true,
+   "points": 110.009,
+   "quality": 1.0,
+   "steps": 106,
+   "act_ms_mean": 14.02,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 6.2,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state flat"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 4.8,
+     "z_mm": -187.0
+    },
+    {
+     "step": 33,
+     "phase": "descend",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 4.7,
+     "z_mm": -187.0
+    },
+    {
+     "step": 45,
+     "phase": "close",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 4.7,
+     "z_mm": -187.0
+    },
+    {
+     "step": 51,
+     "phase": "lift",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 1.0,
+     "z_mm": -196.3
+    },
+    {
+     "step": 55,
+     "phase": "carry",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 0.6,
+     "z_mm": -196.4
+    },
+    {
+     "step": 88,
+     "phase": "lower",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 2.5,
+     "z_mm": -196.1
+    },
+    {
+     "step": 98,
+     "phase": "release",
+     "kit": "washer_m33",
+     "cls": "flat",
+     "xy_mm": 2.3,
+     "z_mm": -196.2
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 101,
+   "nudge": true,
+   "success": true,
+   "points": 76.671,
+   "quality": 0.3166274081061848,
+   "steps": 394,
+   "act_ms_mean": 11.96,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0007
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0027
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 21.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state lying",
+    "224: p0 placed (own estimate; perception stale)",
+    "224: p1 attempt 1 state flat",
+    "329: p1 stalled on the pocket, try 1",
+    "348: p1 stalled on the pocket, try 2",
+    "367: p1 stalled on the pocket, try 3"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 3.8,
+     "z_mm": -185.2,
+     "along_mm": -17.6,
+     "axis_deg": 3.0
+    },
+    {
+     "step": 37,
+     "phase": "descend",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.1,
+     "z_mm": -185.3,
+     "along_mm": -16.6,
+     "axis_deg": 4.8
+    },
+    {
+     "step": 49,
+     "phase": "close",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.1,
+     "z_mm": -185.3,
+     "along_mm": -16.6,
+     "axis_deg": 4.8
+    },
+    {
+     "step": 56,
+     "phase": "lift",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.0,
+     "z_mm": -185.4,
+     "along_mm": -14.6,
+     "axis_deg": 4.1
+    },
+    {
+     "step": 60,
+     "phase": "carry",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.7,
+     "z_mm": -185.5,
+     "along_mm": -15.0,
+     "axis_deg": 4.1
+    },
+    {
+     "step": 132,
+     "phase": "insert",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 3.2,
+     "z_mm": -188.7,
+     "along_mm": -187.7,
+     "axis_deg": 4.8
+    },
+    {
+     "step": 163,
+     "phase": "release",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.3,
+     "z_mm": -189.6,
+     "along_mm": -189.0,
+     "axis_deg": 3.7
+    },
+    {
+     "step": 185,
+     "phase": "verify",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 475.9,
+     "z_mm": -265.8,
+     "along_mm": -273.3,
+     "axis_deg": 89.0
+    },
+    {
+     "step": 224,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 5.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 18.4
+    },
+    {
+     "step": 251,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 4.4,
+     "z_mm": -186.9,
+     "yaw60_deg": 3.0
+    },
+    {
+     "step": 263,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 4.4,
+     "z_mm": -186.9,
+     "yaw60_deg": 3.0
+    },
+    {
+     "step": 269,
+     "phase": "lift",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 0.7,
+     "z_mm": -187.7,
+     "yaw60_deg": 0.5
+    },
+    {
+     "step": 273,
+     "phase": "carry",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 0.8,
+     "z_mm": -187.8,
+     "yaw60_deg": 0.2
+    },
+    {
+     "step": 305,
+     "phase": "insert",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 0.8,
+     "z_mm": -187.7,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 382,
+     "phase": "release",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 0.8,
+     "z_mm": -190.8,
+     "yaw60_deg": 0.0
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 100,
+   "nudge": true,
+   "success": true,
+   "points": 73.929,
+   "quality": 0.3329734794283265,
+   "steps": 749,
+   "act_ms_mean": 16.8,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0008
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0026
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 42.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "423: carry path blocked, turning 0.08 m higher",
+    "578: p2 placed (own estimate; perception stale)",
+    "578: p0 attempt 1 state flat",
+    "681: p0 stalled on the pocket, try 1",
+    "700: p0 stalled on the pocket, try 2",
+    "719: p0 stalled on the pocket, try 3"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "push",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 1.2,
+     "z_mm": -194.9,
+     "along_mm": 160.1,
+     "axis_deg": 1.9
+    },
+    {
+     "step": 61,
+     "phase": "approach",
+     "kit": "bolt_m16x50",
+     "cls": "tilted",
+     "xy_mm": 3.0,
+     "z_mm": -186.1,
+     "along_mm": 151.7,
+     "axis_deg": 2.4
+    },
+    {
+     "step": 121,
+     "phase": "descend",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 14.3,
+     "z_mm": -206.4,
+     "along_mm": 162.1,
+     "axis_deg": 56.0
+    },
+    {
+     "step": 241,
+     "phase": "close",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 14.4,
+     "z_mm": -206.4,
+     "along_mm": 161.8,
+     "axis_deg": 55.9
+    },
+    {
+     "step": 248,
+     "phase": "lift",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 15.0,
+     "z_mm": -208.0,
+     "along_mm": 166.2,
+     "axis_deg": 56.9
+    },
+    {
+     "step": 252,
+     "phase": "laydown",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 15.7,
+     "z_mm": -208.2,
+     "along_mm": 166.8,
+     "axis_deg": 57.0
+    },
+    {
+     "step": 279,
+     "phase": "release",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 17.0,
+     "z_mm": -208.8,
+     "along_mm": 167.0,
+     "axis_deg": 57.6
+    },
+    {
+     "step": 299,
+     "phase": "verify",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 16.2,
+     "z_mm": -206.5,
+     "along_mm": 170.5,
+     "axis_deg": 122.2
+    },
+    {
+     "step": 314,
+     "phase": "approach",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 13.6,
+     "z_mm": -202.4,
+     "along_mm": 129.0,
+     "axis_deg": 123.1
+    },
+    {
+     "step": 348,
+     "phase": "descend",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.3,
+     "z_mm": -185.3,
+     "along_mm": -13.5,
+     "axis_deg": 10.4
+    },
+    {
+     "step": 361,
+     "phase": "close",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.3,
+     "z_mm": -185.3,
+     "along_mm": -13.5,
+     "axis_deg": 10.4
+    },
+    {
+     "step": 379,
+     "phase": "approach",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 4.2,
+     "z_mm": -185.3,
+     "along_mm": -11.6,
+     "axis_deg": 6.7
+    },
+    {
+     "step": 393,
+     "phase": "descend",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.6,
+     "z_mm": -185.3,
+     "along_mm": -17.3,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 406,
+     "phase": "close",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.6,
+     "z_mm": -185.3,
+     "along_mm": -17.3,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 413,
+     "phase": "lift",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.6,
+     "z_mm": -185.4,
+     "along_mm": -15.3,
+     "axis_deg": 4.0
+    },
+    {
+     "step": 417,
+     "phase": "carry",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.7,
+     "z_mm": -185.5,
+     "along_mm": -15.0,
+     "axis_deg": 4.0
+    },
+    {
+     "step": 469,
+     "phase": "insert",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 4.8,
+     "z_mm": -188.9,
+     "along_mm": -188.0,
+     "axis_deg": 4.4
+    },
+    {
+     "step": 510,
+     "phase": "release",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.7,
+     "z_mm": -221.4,
+     "along_mm": -220.8,
+     "axis_deg": 3.6
+    },
+    {
+     "step": 533,
+     "phase": "verify",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 193.6,
+     "z_mm": -265.8,
+     "along_mm": -269.5,
+     "axis_deg": 90.4
+    },
+    {
+     "step": 578,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 8.4,
+     "z_mm": -186.9,
+     "yaw60_deg": 8.7
+    },
+    {
+     "step": 605,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 5.1,
+     "z_mm": -186.9,
+     "yaw60_deg": 1.0
+    },
+    {
+     "step": 617,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 5.1,
+     "z_mm": -186.9,
+     "yaw60_deg": 1.0
+    },
+    {
+     "step": 623,
+     "phase": "lift",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 1.3,
+     "z_mm": -189.1,
+     "yaw60_deg": 0.2
+    },
+    {
+     "step": 627,
+     "phase": "carry",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 1.2,
+     "z_mm": -189.2,
+     "yaw60_deg": 0.1
+    },
+    {
+     "step": 657,
+     "phase": "insert",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 1.1,
+     "z_mm": -189.2,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 737,
+     "phase": "release",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 1.4,
+     "z_mm": -193.4,
+     "yaw60_deg": 0.0
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 102,
+   "nudge": true,
+   "success": false,
+   "points": 7.5,
+   "quality": 0.0,
+   "steps": 1200,
+   "act_ms_mean": 13.53,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": false,
+     "distance": 0.1746
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0003
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 64.6,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "681: p0 attempt 4 state flat",
+    "713: p0 grasp missed",
+    "729: p0 attempt 5 state flat",
+    "761: p0 grasp missed",
+    "777: p0 attempt 6 state flat",
+    "809: p0 grasp missed"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "push",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 2.3,
+     "z_mm": -192.2,
+     "along_mm": 161.6,
+     "axis_deg": 1.7
+    },
+    {
+     "step": 312,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 5.2,
+     "z_mm": -186.9,
+     "yaw60_deg": 20.4
+    },
+    {
+     "step": 341,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 4.7,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.6
+    },
+    {
+     "step": 353,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 4.7,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.6
+    },
+    {
+     "step": 359,
+     "phase": "lift",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 3.0,
+     "z_mm": -187.5,
+     "yaw60_deg": 0.2
+    },
+    {
+     "step": 363,
+     "phase": "carry",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 2.8,
+     "z_mm": -187.6,
+     "yaw60_deg": 0.1
+    },
+    {
+     "step": 397,
+     "phase": "insert",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 3.5,
+     "z_mm": -187.6,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 478,
+     "phase": "release",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 2.1,
+     "z_mm": -192.8,
+     "yaw60_deg": 0.1
+    },
+    {
+     "step": 498,
+     "phase": "verify",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 229.7,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 506,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 229.7,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 535,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 229.7,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 547,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 229.7,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 570,
+     "phase": "push",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 257.8,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 632,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 257.8,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 646,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 257.8,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 658,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 257.8,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 681,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 257.8,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 694,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 257.8,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 706,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 257.8,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 729,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 257.8,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 742,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 257.8,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 754,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 257.8,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 777,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 257.8,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 790,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 257.8,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    },
+    {
+     "step": 802,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 257.8,
+     "z_mm": -289.0,
+     "yaw60_deg": 22.3
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 103,
+   "nudge": true,
+   "success": false,
+   "points": 7.5,
+   "quality": 0.0,
+   "steps": 1200,
+   "act_ms_mean": 13.58,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0007
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": false,
+     "distance": 0.2228
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 66.7,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "404: p1 attempt 4 state flat",
+    "436: p1 grasp missed",
+    "452: p1 attempt 5 state flat",
+    "484: p1 grasp missed",
+    "500: p1 attempt 6 state flat",
+    "532: p1 grasp missed"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 4.5,
+     "z_mm": -185.2,
+     "along_mm": -18.4,
+     "axis_deg": 0.9
+    },
+    {
+     "step": 36,
+     "phase": "descend",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.3,
+     "z_mm": -185.3,
+     "along_mm": -17.0,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 48,
+     "phase": "close",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.2,
+     "z_mm": -185.3,
+     "along_mm": -17.0,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 55,
+     "phase": "lift",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.0,
+     "z_mm": -185.7,
+     "along_mm": -14.9,
+     "axis_deg": 5.2
+    },
+    {
+     "step": 59,
+     "phase": "carry",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.8,
+     "z_mm": -185.8,
+     "along_mm": -15.8,
+     "axis_deg": 5.2
+    },
+    {
+     "step": 144,
+     "phase": "insert",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 3.0,
+     "z_mm": -188.0,
+     "along_mm": -186.8,
+     "axis_deg": 5.8
+    },
+    {
+     "step": 175,
+     "phase": "release",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.0,
+     "z_mm": -190.3,
+     "along_mm": -190.0,
+     "axis_deg": 3.1
+    },
+    {
+     "step": 197,
+     "phase": "verify",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 520.9,
+     "z_mm": -265.8,
+     "along_mm": -274.5,
+     "axis_deg": 89.6
+    },
+    {
+     "step": 235,
+     "phase": "push",
+     "kit": "nut_m30",
+     "cls": "on_edge",
+     "xy_mm": 6.1,
+     "z_mm": -186.9,
+     "yaw60_deg": 12.1
+    },
+    {
+     "step": 353,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 28.8,
+     "z_mm": -186.9,
+     "yaw60_deg": 5.3
+    },
+    {
+     "step": 369,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 28.8,
+     "z_mm": -186.9,
+     "yaw60_deg": 2.5
+    },
+    {
+     "step": 381,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 28.9,
+     "z_mm": -186.9,
+     "yaw60_deg": 2.5
+    },
+    {
+     "step": 404,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 41.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.1
+    },
+    {
+     "step": 417,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 41.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 429,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 41.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 452,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 41.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 465,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 41.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.7
+    },
+    {
+     "step": 477,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 41.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.7
+    },
+    {
+     "step": 500,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 41.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.7
+    },
+    {
+     "step": 513,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 41.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.3
+    },
+    {
+     "step": 525,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 41.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.3
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 104,
+   "nudge": true,
+   "success": true,
+   "points": 84.63,
+   "quality": 0.7550270594611547,
+   "steps": 443,
+   "act_ms_mean": 10.51,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0006
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0015
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 25.5,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "235: p0 attempt 1 state flat",
+    "339: p0 stalled on the pocket, try 1",
+    "358: p0 stalled on the pocket, try 2",
+    "377: p0 stalled on the pocket, try 3",
+    "396: p0 stalled on the pocket, try 4",
+    "415: p0 stalled on the pocket, try 5"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.0,
+     "z_mm": -185.2,
+     "along_mm": -15.7,
+     "axis_deg": 2.0
+    },
+    {
+     "step": 31,
+     "phase": "descend",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.4,
+     "z_mm": -185.3,
+     "along_mm": -17.1,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 43,
+     "phase": "close",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.4,
+     "z_mm": -185.3,
+     "along_mm": -17.0,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 50,
+     "phase": "lift",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.4,
+     "z_mm": -184.8,
+     "along_mm": -16.7,
+     "axis_deg": 4.4
+    },
+    {
+     "step": 54,
+     "phase": "carry",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.1,
+     "z_mm": -185.0,
+     "along_mm": -17.5,
+     "axis_deg": 4.4
+    },
+    {
+     "step": 143,
+     "phase": "insert",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 3.5,
+     "z_mm": -189.0,
+     "along_mm": -188.1,
+     "axis_deg": 4.7
+    },
+    {
+     "step": 174,
+     "phase": "release",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.9,
+     "z_mm": -196.9,
+     "along_mm": -196.4,
+     "axis_deg": 3.6
+    },
+    {
+     "step": 196,
+     "phase": "verify",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 257.2,
+     "z_mm": -265.7,
+     "along_mm": -269.8,
+     "axis_deg": 90.0
+    },
+    {
+     "step": 235,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 3.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 18.7
+    },
+    {
+     "step": 262,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 5.5,
+     "z_mm": -186.9,
+     "yaw60_deg": 3.2
+    },
+    {
+     "step": 274,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 5.5,
+     "z_mm": -186.9,
+     "yaw60_deg": 3.2
+    },
+    {
+     "step": 280,
+     "phase": "lift",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 3.9,
+     "z_mm": -187.2,
+     "yaw60_deg": 1.7
+    },
+    {
+     "step": 284,
+     "phase": "carry",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 3.9,
+     "z_mm": -187.3,
+     "yaw60_deg": 0.8
+    },
+    {
+     "step": 315,
+     "phase": "insert",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 4.1,
+     "z_mm": -187.3,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 434,
+     "phase": "release",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 4.1,
+     "z_mm": -193.6,
+     "yaw60_deg": 0.0
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 106,
+   "nudge": true,
+   "success": true,
+   "points": 82.26,
+   "quality": 0.6095842832649988,
+   "steps": 421,
+   "act_ms_mean": 12.18,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0008
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0016
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 23.2,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "237: p0 placed (own estimate; perception stale)",
+    "237: p1 attempt 1 state flat",
+    "337: p1 stalled on the pocket, try 1",
+    "356: p1 stalled on the pocket, try 2",
+    "375: p1 stalled on the pocket, try 3",
+    "394: p1 stalled on the pocket, try 4"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.2,
+     "z_mm": -185.2,
+     "along_mm": -15.6,
+     "axis_deg": 1.6
+    },
+    {
+     "step": 32,
+     "phase": "descend",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.8,
+     "z_mm": -185.3,
+     "along_mm": -17.5,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 44,
+     "phase": "close",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.8,
+     "z_mm": -185.3,
+     "along_mm": -17.5,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 51,
+     "phase": "lift",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.3,
+     "z_mm": -185.6,
+     "along_mm": -15.3,
+     "axis_deg": 4.9
+    },
+    {
+     "step": 55,
+     "phase": "carry",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.0,
+     "z_mm": -185.8,
+     "along_mm": -16.3,
+     "axis_deg": 5.0
+    },
+    {
+     "step": 143,
+     "phase": "insert",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 3.3,
+     "z_mm": -188.5,
+     "along_mm": -187.0,
+     "axis_deg": 6.3
+    },
+    {
+     "step": 174,
+     "phase": "release",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.8,
+     "z_mm": -190.3,
+     "along_mm": -189.7,
+     "axis_deg": 4.1
+    },
+    {
+     "step": 196,
+     "phase": "verify",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 289.0,
+     "z_mm": -265.8,
+     "along_mm": -272.5,
+     "axis_deg": 90.9
+    },
+    {
+     "step": 237,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 6.2,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.7
+    },
+    {
+     "step": 263,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 6.1,
+     "z_mm": -186.9,
+     "yaw60_deg": 1.2
+    },
+    {
+     "step": 275,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 6.1,
+     "z_mm": -186.9,
+     "yaw60_deg": 1.2
+    },
+    {
+     "step": 281,
+     "phase": "lift",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 4.7,
+     "z_mm": -187.7,
+     "yaw60_deg": 0.3
+    },
+    {
+     "step": 285,
+     "phase": "carry",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 4.7,
+     "z_mm": -187.8,
+     "yaw60_deg": 0.2
+    },
+    {
+     "step": 313,
+     "phase": "insert",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 4.9,
+     "z_mm": -187.7,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 413,
+     "phase": "release",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 5.3,
+     "z_mm": -192.2,
+     "yaw60_deg": 0.0
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 105,
+   "nudge": true,
+   "success": false,
+   "points": 0.0,
+   "quality": 0.0,
+   "steps": 1200,
+   "act_ms_mean": 7.98,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": false,
+     "distance": 0.1674
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": false,
+     "distance": 0.2124
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 64.6,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "838: p2 stalled on the bore rim, offset 11",
+    "889: p2 stalled on the bore rim, offset 12",
+    "1024: p2 attempt 3 state standing",
+    "1071: p2 attempt 4 state standing",
+    "1115: p2 attempt 5 state standing",
+    "1159: p2 attempt 6 state standing"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "push",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 2.5,
+     "z_mm": -186.6,
+     "along_mm": 151.3,
+     "axis_deg": 2.5
+    },
+    {
+     "step": 75,
+     "phase": "approach",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 22.7,
+     "z_mm": -206.3,
+     "along_mm": 165.8,
+     "axis_deg": 77.0
+    },
+    {
+     "step": 112,
+     "phase": "descend",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 2.8,
+     "z_mm": -177.3,
+     "along_mm": 143.2,
+     "axis_deg": 7.3
+    },
+    {
+     "step": 128,
+     "phase": "close",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 2.8,
+     "z_mm": -177.3,
+     "along_mm": 143.2,
+     "axis_deg": 7.3
+    },
+    {
+     "step": 135,
+     "phase": "lift",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 3.7,
+     "z_mm": -178.0,
+     "along_mm": 145.7,
+     "axis_deg": 5.0
+    },
+    {
+     "step": 139,
+     "phase": "carry",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 3.8,
+     "z_mm": -178.2,
+     "along_mm": 146.2,
+     "axis_deg": 5.0
+    },
+    {
+     "step": 305,
+     "phase": "insert",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 4.3,
+     "z_mm": -199.4,
+     "along_mm": -184.1,
+     "axis_deg": 4.3
+    },
+    {
+     "step": 944,
+     "phase": "release",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 4.6,
+     "z_mm": -200.0,
+     "along_mm": -190.2,
+     "axis_deg": 4.4
+    },
+    {
+     "step": 965,
+     "phase": "verify",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 257.5,
+     "z_mm": -179.9,
+     "along_mm": -279.8,
+     "axis_deg": 166.8
+    },
+    {
+     "step": 1024,
+     "phase": "push",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 257.8,
+     "z_mm": -171.3,
+     "along_mm": -306.1,
+     "axis_deg": 144.9
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 107,
+   "nudge": true,
+   "success": false,
+   "points": 0.506,
+   "quality": 0.0,
+   "steps": 1200,
+   "act_ms_mean": 7.97,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": false,
+     "distance": 0.124
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": false,
+     "distance": 0.2039
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 61.0,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "819: p3 stalled on the bore rim, offset 8",
+    "870: p3 stalled on the bore rim, offset 9",
+    "921: p3 stalled on the bore rim, offset 10",
+    "972: p3 stalled on the bore rim, offset 11",
+    "1023: p3 stalled on the bore rim, offset 12",
+    "1153: p3 attempt 6 state standing"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "push",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 1.1,
+     "z_mm": -188.3,
+     "along_mm": 157.7,
+     "axis_deg": 3.4
+    },
+    {
+     "step": 202,
+     "phase": "approach",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 24.0,
+     "z_mm": -206.5,
+     "along_mm": 171.2,
+     "axis_deg": 77.5
+    },
+    {
+     "step": 244,
+     "phase": "descend",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 6.5,
+     "z_mm": -178.7,
+     "along_mm": 146.3,
+     "axis_deg": 11.4
+    },
+    {
+     "step": 270,
+     "phase": "close",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 6.5,
+     "z_mm": -178.7,
+     "along_mm": 146.2,
+     "axis_deg": 11.4
+    },
+    {
+     "step": 277,
+     "phase": "lift",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 6.4,
+     "z_mm": -178.9,
+     "along_mm": 150.0,
+     "axis_deg": 7.2
+    },
+    {
+     "step": 281,
+     "phase": "carry",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 6.6,
+     "z_mm": -179.1,
+     "along_mm": 151.0,
+     "axis_deg": 6.7
+    },
+    {
+     "step": 441,
+     "phase": "insert",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 3.8,
+     "z_mm": -198.6,
+     "along_mm": -185.6,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 1078,
+     "phase": "release",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 3.8,
+     "z_mm": -198.4,
+     "along_mm": -185.6,
+     "axis_deg": 4.4
+    },
+    {
+     "step": 1099,
+     "phase": "verify",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 186.7,
+     "z_mm": -182.1,
+     "along_mm": -199.9,
+     "axis_deg": 163.3
+    },
+    {
+     "step": 1153,
+     "phase": "push",
+     "kit": "bolt_m16x50",
+     "cls": "standing",
+     "xy_mm": 199.3,
+     "z_mm": -171.3,
+     "along_mm": -177.2,
+     "axis_deg": 133.1
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 108,
+   "nudge": true,
+   "success": true,
+   "points": 77.814,
+   "quality": 0.45273233184907924,
+   "steps": 513,
+   "act_ms_mean": 9.14,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0008
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0023
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 28.0,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "234: p1 attempt 1 state on_edge",
+    "311: p1 attempt 2 state on_edge",
+    "354: p1 attempt 3 state flat",
+    "452: p1 stalled on the pocket, try 1",
+    "471: p1 stalled on the pocket, try 2",
+    "490: p1 stalled on the pocket, try 3"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.1,
+     "z_mm": -185.2,
+     "along_mm": -15.7,
+     "axis_deg": 2.1
+    },
+    {
+     "step": 31,
+     "phase": "descend",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.4,
+     "z_mm": -185.3,
+     "along_mm": -17.1,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 43,
+     "phase": "close",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.4,
+     "z_mm": -185.3,
+     "along_mm": -17.1,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 50,
+     "phase": "lift",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.1,
+     "z_mm": -185.6,
+     "along_mm": -15.0,
+     "axis_deg": 5.1
+    },
+    {
+     "step": 54,
+     "phase": "carry",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.8,
+     "z_mm": -185.8,
+     "along_mm": -16.1,
+     "axis_deg": 5.2
+    },
+    {
+     "step": 141,
+     "phase": "insert",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 3.3,
+     "z_mm": -188.1,
+     "along_mm": -186.6,
+     "axis_deg": 6.2
+    },
+    {
+     "step": 172,
+     "phase": "release",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.7,
+     "z_mm": -189.4,
+     "along_mm": -188.8,
+     "axis_deg": 3.9
+    },
+    {
+     "step": 194,
+     "phase": "verify",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 270.6,
+     "z_mm": -265.8,
+     "along_mm": -271.3,
+     "axis_deg": 90.3
+    },
+    {
+     "step": 234,
+     "phase": "push",
+     "kit": "nut_m30",
+     "cls": "on_edge",
+     "xy_mm": 6.9,
+     "z_mm": -186.9,
+     "yaw60_deg": 3.5
+    },
+    {
+     "step": 354,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 2.3,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.9
+    },
+    {
+     "step": 377,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 5.3,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.5
+    },
+    {
+     "step": 389,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 5.3,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.5
+    },
+    {
+     "step": 395,
+     "phase": "lift",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 2.2,
+     "z_mm": -187.9,
+     "yaw60_deg": 0.1
+    },
+    {
+     "step": 399,
+     "phase": "carry",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 2.5,
+     "z_mm": -188.0,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 428,
+     "phase": "insert",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 2.0,
+     "z_mm": -188.0,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 506,
+     "phase": "release",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 3.0,
+     "z_mm": -190.8,
+     "yaw60_deg": 0.0
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 109,
+   "nudge": true,
+   "success": true,
+   "points": 88.901,
+   "quality": 0.8940201793172646,
+   "steps": 392,
+   "act_ms_mean": 11.94,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0005
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0006
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 21.8,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state lying",
+    "224: p0 placed (own estimate; perception stale)",
+    "224: p1 attempt 1 state flat",
+    "322: p1 stalled on the pocket, try 1",
+    "341: p1 stalled on the pocket, try 2",
+    "360: p1 stalled on the pocket, try 3"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.8,
+     "z_mm": -185.2,
+     "along_mm": -16.5,
+     "axis_deg": 1.9
+    },
+    {
+     "step": 36,
+     "phase": "descend",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.8,
+     "z_mm": -185.3,
+     "along_mm": -16.4,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 48,
+     "phase": "close",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.8,
+     "z_mm": -185.3,
+     "along_mm": -16.4,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 55,
+     "phase": "lift",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.8,
+     "z_mm": -184.8,
+     "along_mm": -16.1,
+     "axis_deg": 4.5
+    },
+    {
+     "step": 59,
+     "phase": "carry",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.5,
+     "z_mm": -185.0,
+     "along_mm": -16.6,
+     "axis_deg": 4.4
+    },
+    {
+     "step": 133,
+     "phase": "insert",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 3.5,
+     "z_mm": -188.5,
+     "along_mm": -187.6,
+     "axis_deg": 4.8
+    },
+    {
+     "step": 164,
+     "phase": "release",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.6,
+     "z_mm": -189.7,
+     "along_mm": -189.2,
+     "axis_deg": 3.5
+    },
+    {
+     "step": 186,
+     "phase": "verify",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 434.4,
+     "z_mm": -265.7,
+     "along_mm": -272.9,
+     "axis_deg": 89.8
+    },
+    {
+     "step": 224,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 1.4,
+     "z_mm": -186.9,
+     "yaw60_deg": 2.6
+    },
+    {
+     "step": 249,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 3.7,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.1
+    },
+    {
+     "step": 261,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 3.7,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.1
+    },
+    {
+     "step": 267,
+     "phase": "lift",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 1.8,
+     "z_mm": -187.3,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 271,
+     "phase": "carry",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 1.8,
+     "z_mm": -187.4,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 298,
+     "phase": "insert",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 2.0,
+     "z_mm": -187.4,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 379,
+     "phase": "release",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 2.0,
+     "z_mm": -191.6,
+     "yaw60_deg": 0.0
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 110,
+   "nudge": true,
+   "success": true,
+   "points": 81.657,
+   "quality": 0.49892428969723734,
+   "steps": 336,
+   "act_ms_mean": 12.05,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.001
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.002
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 18.6,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state lying",
+    "225: p0 placed (own estimate; perception stale)",
+    "225: p1 attempt 1 state flat"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 6.0,
+     "z_mm": -185.2,
+     "along_mm": -19.9,
+     "axis_deg": 1.9
+    },
+    {
+     "step": 31,
+     "phase": "descend",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.6,
+     "z_mm": -185.3,
+     "along_mm": -17.3,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 43,
+     "phase": "close",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.6,
+     "z_mm": -185.3,
+     "along_mm": -17.3,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 50,
+     "phase": "lift",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.2,
+     "z_mm": -185.6,
+     "along_mm": -15.2,
+     "axis_deg": 5.2
+    },
+    {
+     "step": 54,
+     "phase": "carry",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.0,
+     "z_mm": -185.8,
+     "along_mm": -16.2,
+     "axis_deg": 5.2
+    },
+    {
+     "step": 134,
+     "phase": "insert",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 3.3,
+     "z_mm": -188.4,
+     "along_mm": -187.1,
+     "axis_deg": 5.9
+    },
+    {
+     "step": 163,
+     "phase": "release",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 2.3,
+     "z_mm": -189.2,
+     "along_mm": -188.4,
+     "axis_deg": 4.5
+    },
+    {
+     "step": 185,
+     "phase": "verify",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 338.9,
+     "z_mm": -265.8,
+     "along_mm": -275.4,
+     "axis_deg": 90.4
+    },
+    {
+     "step": 225,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 8.4,
+     "z_mm": -186.9,
+     "yaw60_deg": 4.1
+    },
+    {
+     "step": 259,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 5.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 1.6
+    },
+    {
+     "step": 271,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 5.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 1.6
+    },
+    {
+     "step": 277,
+     "phase": "lift",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 2.2,
+     "z_mm": -187.6,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 281,
+     "phase": "carry",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 2.5,
+     "z_mm": -187.7,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 310,
+     "phase": "insert",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 2.1,
+     "z_mm": -187.7,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 329,
+     "phase": "release",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 2.0,
+     "z_mm": -187.7,
+     "yaw60_deg": 0.0
+    }
+   ],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 111,
+   "nudge": true,
+   "success": true,
+   "points": 73.875,
+   "quality": 0.2542513416965978,
+   "steps": 590,
+   "act_ms_mean": 11.44,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.001
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0028
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 31.8,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "349: p0 attempt 2 state on_edge",
+    "399: p0 attempt 3 state flat",
+    "505: p0 stalled on the pocket, try 1",
+    "524: p0 stalled on the pocket, try 2",
+    "543: p0 stalled on the pocket, try 3",
+    "562: p0 stalled on the pocket, try 4"
+   ],
+   "phase_errors": [
+    {
+     "step": 0,
+     "phase": "approach",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 7.0,
+     "z_mm": -185.2,
+     "along_mm": -17.0,
+     "axis_deg": 2.4
+    },
+    {
+     "step": 36,
+     "phase": "descend",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.4,
+     "z_mm": -185.3,
+     "along_mm": -16.1,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 48,
+     "phase": "close",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.4,
+     "z_mm": -185.3,
+     "along_mm": -16.1,
+     "axis_deg": 4.6
+    },
+    {
+     "step": 55,
+     "phase": "lift",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.5,
+     "z_mm": -184.8,
+     "along_mm": -15.8,
+     "axis_deg": 4.5
+    },
+    {
+     "step": 59,
+     "phase": "carry",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.2,
+     "z_mm": -185.0,
+     "along_mm": -16.3,
+     "axis_deg": 4.4
+    },
+    {
+     "step": 137,
+     "phase": "insert",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 3.0,
+     "z_mm": -188.1,
+     "along_mm": -187.5,
+     "axis_deg": 3.9
+    },
+    {
+     "step": 168,
+     "phase": "release",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 1.7,
+     "z_mm": -198.1,
+     "along_mm": -197.6,
+     "axis_deg": 3.6
+    },
+    {
+     "step": 190,
+     "phase": "verify",
+     "kit": "bolt_m16x50",
+     "cls": "lying",
+     "xy_mm": 531.1,
+     "z_mm": -265.8,
+     "along_mm": -264.0,
+     "axis_deg": 88.4
+    },
+    {
+     "step": 227,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 8.7,
+     "z_mm": -197.1,
+     "yaw60_deg": 25.2
+    },
+    {
+     "step": 254,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "on_edge",
+     "xy_mm": 1.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 14.8
+    },
+    {
+     "step": 266,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "on_edge",
+     "xy_mm": 1.6,
+     "z_mm": -186.9,
+     "yaw60_deg": 14.8
+    },
+    {
+     "step": 287,
+     "phase": "push",
+     "kit": "nut_m30",
+     "cls": "on_edge",
+     "xy_mm": 1.2,
+     "z_mm": -186.9,
+     "yaw60_deg": 29.9
+    },
+    {
+     "step": 399,
+     "phase": "approach",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 3.4,
+     "z_mm": -186.9,
+     "yaw60_deg": 16.6
+    },
+    {
+     "step": 422,
+     "phase": "descend",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 5.4,
+     "z_mm": -186.9,
+     "yaw60_deg": 1.0
+    },
+    {
+     "step": 434,
+     "phase": "close",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 5.4,
+     "z_mm": -186.9,
+     "yaw60_deg": 1.0
+    },
+    {
+     "step": 440,
+     "phase": "lift",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 1.6,
+     "z_mm": -186.8,
+     "yaw60_deg": 0.2
+    },
+    {
+     "step": 444,
+     "phase": "carry",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 1.8,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.1
+    },
+    {
+     "step": 481,
+     "phase": "insert",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 1.7,
+     "z_mm": -186.9,
+     "yaw60_deg": 0.0
+    },
+    {
+     "step": 578,
+     "phase": "release",
+     "kit": "nut_m30",
+     "cls": "flat",
+     "xy_mm": 1.7,
+     "z_mm": -191.5,
+     "yaw60_deg": 0.0
+    }
+   ],
+   "instruction": ""
+  }
+ ],
+ "args": {
+  "state": "perception",
+  "tasks": "bolt_to_tray,bolt_and_nut_to_fixture",
+  "pack": "",
+  "seeds": "100-111",
+  "nudge": "on",
+  "workers": 2,
+  "limits": "official",
+  "phase_errors": true,
+  "cfg": "",
+  "out": "results/2026-11-28-ian/runs/submission_f864e36_perc_v2.json"
+ }
+}

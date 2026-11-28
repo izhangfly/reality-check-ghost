@@ -290,3 +290,27 @@ detection.
   [arXiv 2311.11039](https://arxiv.org/abs/2311.11039v2)). Get real frames of the cell at the event.
 - **Hackathon write-ups** (LeRobot worldwide, Seeed embodied AI, AMD Tokyo) are SO-101 imitation-learning projects.
   Nothing transfers to precision fastener seating.
+
+## 13. The real-cell engine is the contestant pack now (28 Nov, 09:59) [pack]
+
+`lucasucal/reality-check-contestants` 8eda78f (organiser monorepo d2d6c871). Local copy: `$RC_STORE/org/reality-check-contestants`
+(the 742e99b pack is kept as `reality-check-contestants-742e99b`). From the `contestants/RULES.md` diff and the engine:
+
+| Topic | Before (742e99b) | Now (8eda78f) |
+|---|---|---|
+| Parts | nylon / stainless / brass / aluminium per seed | **all grey PLA** at print mass (M30x100 ~65 g, M16x50 ~9 g, M33 washer ~7 g) |
+| Instructions | could name material or colour | kind, size or position only; hidden tasks "may tell parts apart by size alone" |
+| Joint step limit | 0.10472 (pan, lift) / 0.15708 rad | **0.05 rad per 50 ms step, every joint**; larger deltas make the action invalid (held) |
+| Frames | world = base, table at z 0 | world table top z 0, robot base at (0, 0, 0.187); proprio in the base frame |
+| Goal | one 640x480 picture | three 640x360 views (wrist, left, right) of the finished scene |
+| Scene | grey fixture at (0.66, 0.15, 0 deg), 3 rooms | **cyan fixture** at (0.594, 0.009, -90 deg) +-4 cm / +-15 deg, dark wood table, 4 rooms (one is the venue) |
+| Public tasks | bolt or washer; small bolt + nut | same goals, plus **decoys**: in bolt_and_nut the M24 bolt in any hole zeroes the episode; `spawn_swap` on odd seeds |
+| Disturbance | nudge option | no nudge; judged scenes "vary the scene more than the public ranges" |
+| Safety | measured | measured; an opt-in protective stop exists, off in judged runs |
+| Team size | exactly 4 | 3 or 4 |
+| Real-arm final | goal photo | photos from all three views; the fixture fixed at its nominal pose |
+
+Task schema (public engine, `tasks/tabletop.py`, `variation.py`): goals are `{part, seat}`, `{part, seat: tray, pose:
+standing}`, `{part, seat: bore_*, on: <washer>}` or `{part, on: <standing bolt>}`; `decoys: [{part, not_in: [...]}]`;
+2-4 per-seed `variants`; phrasings may carry `when: ["nearest:<part>:<tray|robot>"]`; spawn layouts must keep parts
+apart (checked at load). Our port: `docs/OVERNIGHT_28NOV.md` section 8a.

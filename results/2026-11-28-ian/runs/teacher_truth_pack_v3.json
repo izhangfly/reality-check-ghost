@@ -1,0 +1,1860 @@
+{
+ "summary": {
+  "cov2_clutter_to_tray": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 94.31,
+   "mean_steps_success": 294.0,
+   "mean_quality_success": 0.96,
+   "errors": 0
+  },
+  "cov2_decoy_bolt_m24": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 84.91,
+   "mean_steps_success": 437.0,
+   "mean_quality_success": 0.777,
+   "errors": 0
+  },
+  "cov2_decoy_nut_m30": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 104.01,
+   "mean_steps_success": 148.0,
+   "mean_quality_success": 0.959,
+   "errors": 0
+  },
+  "cov2_nut_then_bolt_ordered": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 77.36,
+   "mean_steps_success": 749.5,
+   "mean_quality_success": 0.647,
+   "errors": 0
+  },
+  "cov2_sort_bolt_two_nuts": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 77.66,
+   "mean_steps_success": 822.5,
+   "mean_quality_success": 0.697,
+   "errors": 0
+  },
+  "cov2_sort_three_bolts": {
+   "n": 2,
+   "success": 1,
+   "mean_points": 43.18,
+   "mean_steps_success": 852.0,
+   "mean_quality_success": 0.54,
+   "errors": 0
+  },
+  "cov2_stand_m16_tray": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 93.97,
+   "mean_steps_success": 452.0,
+   "mean_quality_success": 1.0,
+   "errors": 0
+  },
+  "cov2_stand_m30_tray": {
+   "n": 2,
+   "success": 1,
+   "mean_points": 53.22,
+   "mean_steps_success": 173.0,
+   "mean_quality_success": 1.0,
+   "errors": 0
+  },
+  "cov2_through_washer_m24": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 77.33,
+   "mean_steps_success": 372.5,
+   "mean_quality_success": 0.337,
+   "errors": 0
+  },
+  "cov_bolt_m16_hole": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 87.43,
+   "mean_steps_success": 463.0,
+   "mean_quality_success": 0.884,
+   "errors": 0
+  },
+  "cov_bolt_m16_tray": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 92.88,
+   "mean_steps_success": 463.0,
+   "mean_quality_success": 1.0,
+   "errors": 0
+  },
+  "cov_bolt_m24_hole": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 86.64,
+   "mean_steps_success": 439.5,
+   "mean_quality_success": 0.842,
+   "errors": 0
+  },
+  "cov_bolt_m30_hole": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 75.61,
+   "mean_steps_success": 471.5,
+   "mean_quality_success": 0.275,
+   "errors": 0
+  },
+  "cov_bolt_nut_washer": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 73.22,
+   "mean_steps_success": 603.0,
+   "mean_quality_success": 0.216,
+   "errors": 0
+  },
+  "cov_bolt_standing_tray": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 103.1,
+   "mean_steps_success": 178.0,
+   "mean_quality_success": 1.0,
+   "errors": 0
+  },
+  "cov_bolt_through_washer": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 77.59,
+   "mean_steps_success": 408.5,
+   "mean_quality_success": 0.369,
+   "errors": 0
+  },
+  "cov_nut_m24_pocket": {
+   "n": 2,
+   "success": 1,
+   "mean_points": 53.99,
+   "mean_steps_success": 122.0,
+   "mean_quality_success": 1.0,
+   "errors": 0
+  },
+  "cov_nut_m30_pocket": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 104.01,
+   "mean_steps_success": 148.0,
+   "mean_quality_success": 0.959,
+   "errors": 0
+  },
+  "cov_nut_m36_pocket": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 102.87,
+   "mean_steps_success": 149.5,
+   "mean_quality_success": 0.93,
+   "errors": 0
+  },
+  "cov_nut_tray": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 103.88,
+   "mean_steps_success": 168.0,
+   "mean_quality_success": 1.0,
+   "errors": 0
+  },
+  "cov_three_nuts": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 84.3,
+   "mean_steps_success": 455.0,
+   "mean_quality_success": 0.747,
+   "errors": 0
+  },
+  "cov_two_bolts_ordered": {
+   "n": 2,
+   "success": 1,
+   "mean_points": 44.0,
+   "mean_steps_success": 517.0,
+   "mean_quality_success": 0.606,
+   "errors": 0
+  },
+  "cov_washer_on_bolt": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 97.05,
+   "mean_steps_success": 152.0,
+   "mean_quality_success": 0.778,
+   "errors": 0
+  },
+  "cov_washer_over_bore_m16": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 92.86,
+   "mean_steps_success": 113.0,
+   "mean_quality_success": 0.586,
+   "errors": 0
+  },
+  "cov_washer_over_bore_m30": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 99.44,
+   "mean_steps_success": 115.5,
+   "mean_quality_success": 0.759,
+   "errors": 0
+  },
+  "cov_washer_tray": {
+   "n": 2,
+   "success": 2,
+   "mean_points": 105.95,
+   "mean_steps_success": 140.5,
+   "mean_quality_success": 1.0,
+   "errors": 0
+  }
+ },
+ "episodes": [
+  {
+   "task": "cov2_clutter_to_tray",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 95.253,
+   "quality": 0.9502958749459399,
+   "steps": 269,
+   "act_ms_mean": 1.24,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.001
+    },
+    {
+     "part": "small_nut",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.5,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state flat",
+    "148: small_nut attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_clutter_to_tray",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 93.377,
+   "quality": 0.9694197415591675,
+   "steps": 319,
+   "act_ms_mean": 1.27,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.001
+    },
+    {
+     "part": "small_nut",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.6,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state on_edge",
+    "64: nut attempt 2 state flat",
+    "206: small_nut attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_decoy_bolt_m24",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 85.57,
+   "quality": 0.5540978654250946,
+   "steps": 242,
+   "act_ms_mean": 1.89,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.0009
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.6,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state standing",
+    "68: bolt attempt 2 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_decoy_nut_m30",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 106.421,
+   "quality": 0.9499406193869109,
+   "steps": 119,
+   "act_ms_mean": 0.5,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.001
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 0.7,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_decoy_bolt_m24",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 84.25,
+   "quality": 1.0,
+   "steps": 632,
+   "act_ms_mean": 1.52,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.0003
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.7,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state tilted",
+    "319: bolt stalled on the bore rim, offset 1",
+    "418: bolt attempt 2 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_decoy_nut_m30",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 101.593,
+   "quality": 0.9687556644639781,
+   "steps": 177,
+   "act_ms_mean": 0.5,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.001
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 0.3,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state on_edge",
+    "64: nut attempt 2 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_nut_then_bolt_ordered",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 74.95,
+   "quality": 0.3824759605484343,
+   "steps": 692,
+   "act_ms_mean": 0.86,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m36",
+     "met": true,
+     "distance": 0.0025
+    },
+    {
+     "part": "bolt",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.0004
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.5,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state on_edge",
+    "65: nut attempt 2 state flat",
+    "208: bolt attempt 1 state lying",
+    "508: bolt attempt 2 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_nut_then_bolt_ordered",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 79.77,
+   "quality": 0.9110841995298175,
+   "steps": 807,
+   "act_ms_mean": 0.96,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m36",
+     "met": true,
+     "distance": 0.0011
+    },
+    {
+     "part": "bolt",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.0004
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state flat",
+    "149: bolt attempt 1 state tilted",
+    "467: bolt stalled on the bore rim, offset 1",
+    "566: bolt attempt 2 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_sort_bolt_two_nuts",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 80.36,
+   "quality": 0.7131520673230467,
+   "steps": 620,
+   "act_ms_mean": 1.3,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0007
+    },
+    {
+     "part": "nut_s",
+     "seat": "hex_m24",
+     "met": true,
+     "distance": 0.0012
+    },
+    {
+     "part": "nut_m",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0016
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.7,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state standing",
+    "67: bolt attempt 2 state lying",
+    "288: nut_s attempt 1 state flat",
+    "438: nut_m attempt 1 state on_edge",
+    "516: nut_m attempt 2 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_sort_bolt_two_nuts",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 74.951,
+   "quality": 0.6806513076930801,
+   "steps": 1025,
+   "act_ms_mean": 1.42,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0004
+    },
+    {
+     "part": "nut_s",
+     "seat": "hex_m24",
+     "met": true,
+     "distance": 0.0013
+    },
+    {
+     "part": "nut_m",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0017
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 4.1,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state tilted",
+    "432: bolt attempt 2 state lying",
+    "759: nut_s attempt 1 state flat",
+    "920: nut_m attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_sort_three_bolts",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 75.37,
+   "quality": 0.5401893972208158,
+   "steps": 852,
+   "act_ms_mean": 0.98,
+   "goals": [
+    {
+     "part": "bolt_s",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0007
+    },
+    {
+     "part": "bolt_m",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.001
+    },
+    {
+     "part": "bolt_l",
+     "seat": "bore_m30",
+     "met": true,
+     "distance": 0.0002
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 3.0,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt_s attempt 1 state standing",
+    "67: bolt_s attempt 2 state lying",
+    "288: bolt_m attempt 1 state lying",
+    "591: bolt_l attempt 1 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_sort_three_bolts",
+   "seed": 0,
+   "nudge": true,
+   "success": false,
+   "points": 10.981,
+   "quality": 0.0,
+   "steps": 1200,
+   "act_ms_mean": 1.34,
+   "goals": [
+    {
+     "part": "bolt_s",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0004
+    },
+    {
+     "part": "bolt_m",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.001
+    },
+    {
+     "part": "bolt_l",
+     "seat": "bore_m30",
+     "met": false,
+     "distance": 0.1609
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 4.2,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt_s attempt 1 state tilted",
+    "432: bolt_s attempt 2 state lying",
+    "759: bolt_m attempt 1 state lying",
+    "1038: bolt_l attempt 1 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_stand_m16_tray",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 106.52,
+   "quality": 1.0,
+   "steps": 135,
+   "act_ms_mean": 0.95,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 0.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state standing"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_stand_m16_tray",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 81.42,
+   "quality": 1.0,
+   "steps": 769,
+   "act_ms_mean": 1.88,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 3.0,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state tilted",
+    "75: no collision-free tray pose, unchecked",
+    "396: bolt attempt 2 state standing",
+    "549: bolt grasp missed",
+    "561: bolt attempt 3 state standing"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_stand_m30_tray",
+   "seed": 0,
+   "nudge": true,
+   "success": false,
+   "points": 3.507,
+   "quality": 0.0,
+   "steps": 1200,
+   "act_ms_mean": 0.94,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": false,
+     "distance": 0.078
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.7,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "564: bolt attempt 4 state lying",
+    "710: bolt grasp missed",
+    "722: bolt attempt 5 state lying",
+    "868: bolt grasp missed",
+    "880: bolt attempt 6 state lying",
+    "1026: bolt grasp missed"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_stand_m30_tray",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 102.942,
+   "quality": 1.0,
+   "steps": 173,
+   "act_ms_mean": 3.74,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.2,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 79.043,
+   "quality": 0.42256702120304895,
+   "steps": 385,
+   "act_ms_mean": 0.72,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.0031
+    },
+    {
+     "part": "bolt",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.0007
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: washer attempt 1 state flat",
+    "141: bolt attempt 1 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 75.614,
+   "quality": 0.2509578555345662,
+   "steps": 360,
+   "act_ms_mean": 0.78,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.004
+    },
+    {
+     "part": "bolt",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.0019
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.0,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: washer attempt 1 state flat",
+    "138: bolt attempt 1 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_m16_hole",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 91.904,
+   "quality": 0.7729075367163143,
+   "steps": 238,
+   "act_ms_mean": 0.99,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0007
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.4,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state standing",
+    "73: bolt attempt 2 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_m16_hole",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 82.954,
+   "quality": 0.994532779529803,
+   "steps": 688,
+   "act_ms_mean": 1.17,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0004
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 3.2,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state tilted",
+    "432: bolt attempt 2 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_m16_tray",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 104.342,
+   "quality": 1.0,
+   "steps": 157,
+   "act_ms_mean": 0.84,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.018
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.0,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state standing"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_m16_tray",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 81.42,
+   "quality": 1.0,
+   "steps": 769,
+   "act_ms_mean": 1.89,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.018
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 3.4,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state tilted",
+    "75: no collision-free tray pose, unchecked",
+    "396: bolt attempt 2 state standing",
+    "549: bolt grasp missed",
+    "561: bolt attempt 3 state standing"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_m24_hole",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 89.023,
+   "quality": 0.6841644938450447,
+   "steps": 247,
+   "act_ms_mean": 0.92,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.0008
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.5,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state standing",
+    "82: bolt attempt 2 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_m24_hole",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 84.25,
+   "quality": 1.0,
+   "steps": 632,
+   "act_ms_mean": 1.0,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.0003
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.7,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state tilted",
+    "319: bolt stalled on the bore rim, offset 1",
+    "418: bolt attempt 2 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 77.847,
+   "quality": 0.29948089872656086,
+   "steps": 276,
+   "act_ms_mean": 2.2,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m30",
+     "met": true,
+     "distance": 0.0019
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.1,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state tilted"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 73.365,
+   "quality": 0.24978518501524374,
+   "steps": 667,
+   "act_ms_mean": 1.15,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m30",
+     "met": true,
+     "distance": 0.0018
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 3.5,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state standing",
+    "82: bolt attempt 2 state lying",
+    "320: bolt attempt 3 state tilted",
+    "383: bolt attempt 4 state tilted",
+    "441: bolt attempt 5 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_nut_washer",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 73.22,
+   "quality": 0.21639015566113906,
+   "steps": 605,
+   "act_ms_mean": 1.18,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m30",
+     "met": true,
+     "distance": 0.0024
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m24",
+     "met": true,
+     "distance": 0.001
+    },
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.3,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state lying",
+    "344: nut attempt 1 state flat",
+    "489: washer attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_standing_tray",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 99.023,
+   "quality": 1.0,
+   "steps": 227,
+   "act_ms_mean": 1.37,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.1,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state tilted"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_standing_tray",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 107.176,
+   "quality": 1.0,
+   "steps": 129,
+   "act_ms_mean": 0.87,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 0.5,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state standing"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_nut_washer",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 73.229,
+   "quality": 0.21564280801365707,
+   "steps": 601,
+   "act_ms_mean": 1.05,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m30",
+     "met": true,
+     "distance": 0.0024
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m24",
+     "met": true,
+     "distance": 0.0011
+    },
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.6,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt attempt 1 state lying",
+    "339: nut attempt 1 state flat",
+    "486: washer attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_through_washer",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 79.809,
+   "quality": 0.474551761849801,
+   "steps": 405,
+   "act_ms_mean": 0.81,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "bore_m30",
+     "met": true,
+     "distance": 0.002
+    },
+    {
+     "part": "bolt",
+     "seat": "bore_m30",
+     "met": true,
+     "distance": 0.0019
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: washer attempt 1 state flat",
+    "144: bolt attempt 1 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_bolt_through_washer",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 75.374,
+   "quality": 0.26312605723416177,
+   "steps": 412,
+   "act_ms_mean": 1.02,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "bore_m30",
+     "met": true,
+     "distance": 0.0012
+    },
+    {
+     "part": "bolt",
+     "seat": "bore_m30",
+     "met": true,
+     "distance": 0.0024
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.3,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: washer attempt 1 state flat",
+    "141: bolt attempt 1 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_nut_m24_pocket",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 107.981,
+   "quality": 1.0,
+   "steps": 122,
+   "act_ms_mean": 0.72,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m24",
+     "met": true,
+     "distance": 0.0007
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 0.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_nut_m30_pocket",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 106.421,
+   "quality": 0.9499406193869109,
+   "steps": 119,
+   "act_ms_mean": 0.87,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.001
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.2,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_nut_m30_pocket",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 101.593,
+   "quality": 0.9687556644639781,
+   "steps": 177,
+   "act_ms_mean": 1.87,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.001
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 0.8,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state on_edge",
+    "64: nut attempt 2 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_nut_m36_pocket",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 105.82,
+   "quality": 0.9372332064741927,
+   "steps": 120,
+   "act_ms_mean": 0.5,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m36",
+     "met": true,
+     "distance": 0.001
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.4,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_nut_m24_pocket",
+   "seed": 1,
+   "nudge": true,
+   "success": false,
+   "points": 0.0,
+   "quality": 0.0,
+   "steps": 1200,
+   "act_ms_mean": 0.33,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m24",
+     "met": false,
+     "distance": 0.3763
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 4.2,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state on_edge",
+    "64: nut attempt 2 state on_edge",
+    "107: nut attempt 3 state on_edge",
+    "150: nut attempt 4 state on_edge",
+    "194: nut attempt 5 state on_edge",
+    "238: nut attempt 6 state on_edge"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_nut_m36_pocket",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 99.913,
+   "quality": 0.9218184895374,
+   "steps": 179,
+   "act_ms_mean": 0.52,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m36",
+     "met": true,
+     "distance": 0.0011
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 0.6,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state on_edge",
+    "65: nut attempt 2 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_nut_tray",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 107.746,
+   "quality": 1.0,
+   "steps": 124,
+   "act_ms_mean": 2.02,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.7,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_nut_tray",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 100.009,
+   "quality": 1.0,
+   "steps": 212,
+   "act_ms_mean": 1.11,
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 2.0,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut attempt 1 state on_edge",
+    "65: nut attempt 2 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_three_nuts",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 86.557,
+   "quality": 0.8260507323121001,
+   "steps": 423,
+   "act_ms_mean": 0.58,
+   "goals": [
+    {
+     "part": "nut_s",
+     "seat": "hex_m24",
+     "met": true,
+     "distance": 0.0008
+    },
+    {
+     "part": "nut_m",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0013
+    },
+    {
+     "part": "nut_l",
+     "seat": "hex_m36",
+     "met": true,
+     "distance": 0.001
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.5,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut_s attempt 1 state flat",
+    "157: nut_m attempt 1 state flat",
+    "316: nut_l attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_three_nuts",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 82.041,
+   "quality": 0.6685388717061215,
+   "steps": 487,
+   "act_ms_mean": 0.57,
+   "goals": [
+    {
+     "part": "nut_s",
+     "seat": "hex_m24",
+     "met": true,
+     "distance": 0.0002
+    },
+    {
+     "part": "nut_m",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0001
+    },
+    {
+     "part": "nut_l",
+     "seat": "hex_m36",
+     "met": true,
+     "distance": 0.0017
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.7,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: nut_s attempt 1 state flat",
+    "155: nut_m attempt 1 state flat",
+    "300: nut_l attempt 1 state on_edge",
+    "379: nut_l attempt 2 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_two_bolts_ordered",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 80.398,
+   "quality": 0.6063854099141582,
+   "steps": 517,
+   "act_ms_mean": 0.88,
+   "goals": [
+    {
+     "part": "bolt_m",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.0003
+    },
+    {
+     "part": "bolt_s",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0009
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.8,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt_m attempt 1 state lying",
+    "288: bolt_s attempt 1 state standing",
+    "351: bolt_s attempt 2 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_two_bolts_ordered",
+   "seed": 0,
+   "nudge": true,
+   "success": false,
+   "points": 7.603,
+   "quality": 0.0,
+   "steps": 1200,
+   "act_ms_mean": 0.83,
+   "goals": [
+    {
+     "part": "bolt_m",
+     "seat": "bore_m24",
+     "met": true,
+     "distance": 0.001
+    },
+    {
+     "part": "bolt_s",
+     "seat": "bore_m16",
+     "met": false,
+     "distance": 0.1606
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 3.2,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: bolt_m attempt 1 state lying",
+    "293: bolt_s attempt 1 state tilted",
+    "791: bolt_s attempt 2 state tilted",
+    "1096: bolt_s grasp missed",
+    "1111: bolt_s attempt 3 state tilted"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_washer_on_bolt",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 94.532,
+   "quality": 0.698988219739739,
+   "steps": 149,
+   "act_ms_mean": 0.49,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "on:bolt",
+     "met": true,
+     "distance": 0.0004
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.1,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: washer attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_washer_on_bolt",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 99.568,
+   "quality": 0.8563693274131906,
+   "steps": 155,
+   "act_ms_mean": 0.48,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "on:bolt",
+     "met": true,
+     "distance": 0.0005
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 0.6,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: washer attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_washer_over_bore_m16",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 98.391,
+   "quality": 0.7310868200563176,
+   "steps": 115,
+   "act_ms_mean": 0.46,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0022
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 0.4,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: washer attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 94.899,
+   "quality": 0.6453171157731439,
+   "steps": 117,
+   "act_ms_mean": 0.51,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "bore_m30",
+     "met": true,
+     "distance": 0.0026
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 0.4,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: washer attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_washer_over_bore_m16",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 87.331,
+   "quality": 0.44050372840020147,
+   "steps": 111,
+   "act_ms_mean": 0.52,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0033
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 0.7,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: washer attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 103.987,
+   "quality": 0.8723623453033534,
+   "steps": 114,
+   "act_ms_mean": 0.54,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "bore_m30",
+     "met": true,
+     "distance": 0.0016
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 0.3,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: washer attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_washer_tray",
+   "seed": 0,
+   "nudge": true,
+   "success": true,
+   "points": 106.203,
+   "quality": 1.0,
+   "steps": 138,
+   "act_ms_mean": 1.93,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.0,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: washer attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "cov_washer_tray",
+   "seed": 1,
+   "nudge": true,
+   "success": true,
+   "points": 105.689,
+   "quality": 1.0,
+   "steps": 143,
+   "act_ms_mean": 1.43,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 1.0,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: washer attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  }
+ ],
+ "args": {
+  "state": "truth",
+  "tasks": "all",
+  "pack": "configs/fastener_tasks_v3",
+  "seeds": "0-1",
+  "nudge": "on",
+  "workers": 2,
+  "limits": "official",
+  "phase_errors": false,
+  "out": "/Volumes/YES/rc/runs/fastener/teacher_truth_pack_v3.json"
+ }
+}
