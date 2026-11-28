@@ -1,0 +1,124 @@
+{
+ "task_id": "tr137_variants",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (variants, fastseat generator). variant 0: parts bolt=bolt_m16x50 {'lying': 1, 'standing': 1}. goals bolt bore bore_m16. variant 1: parts bolt=bolt_m24x70 {'lying': 1, 'standing': 1}. goals bolt bore bore_m24. variant 2: parts bolt=bolt_m30x100 {'lying': 1, 'standing': 1}. goals bolt bore bore_m30.",
+ "variants": [
+  {
+   "parts": [
+    {
+     "id": "bolt",
+     "part": "bolt_m16x50",
+     "spawn": {
+      "xy": [
+       0.886,
+       -0.223
+      ],
+      "jitter": [
+       0.032,
+       0.028
+      ],
+      "yaw_deg": 1.0,
+      "yaw_jitter_deg": 45.0,
+      "pose": {
+       "lying": 1,
+       "standing": 1
+      }
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m16"
+    }
+   ],
+   "instructions": [
+    "Insert the bolt into the hole that matches its size.",
+    "Insert the M16 bolt into the smallest hole.",
+    "Insert the bolt into the smallest hole.",
+    "Stand the bolt in its hole.",
+    "Insert the M16 bolt head up into its matching hole.",
+    "Insert the bolt into the M16 hole.",
+    "Seat the bolt in the M16 hole."
+   ]
+  },
+  {
+   "parts": [
+    {
+     "id": "bolt",
+     "part": "bolt_m24x70",
+     "spawn": {
+      "xy": [
+       0.703,
+       -0.315
+      ],
+      "jitter": [
+       0.044,
+       0.028
+      ],
+      "yaw_deg": 1.0,
+      "yaw_jitter_deg": 180.0,
+      "pose": {
+       "lying": 1,
+       "standing": 1
+      }
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m24"
+    }
+   ],
+   "instructions": [
+    "Stand the bolt in its matching hole.",
+    "Stand the M24 bolt in its matching hole.",
+    "Insert the bolt head up into its hole.",
+    "Stand the bolt in the M24 hole.",
+    "Place the bolt head up in the second-largest hole."
+   ]
+  },
+  {
+   "parts": [
+    {
+     "id": "bolt",
+     "part": "bolt_m30x100",
+     "spawn": {
+      "xy": [
+       0.61,
+       -0.155
+      ],
+      "jitter": [
+       0.022,
+       0.027
+      ],
+      "yaw_deg": -67.0,
+      "yaw_jitter_deg": 180.0,
+      "pose": {
+       "lying": 1,
+       "standing": 1
+      }
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m30"
+    }
+   ],
+   "instructions": [
+    "Insert the bolt into its matching hole.",
+    "Place the bolt head up in the M30 hole.",
+    "Stand the bolt in its matching hole.",
+    "Stand the M30 bolt in the M30 hole.",
+    "Put the M30 bolt in the largest hole.",
+    "Put the bolt in the big hole."
+   ]
+  }
+ ],
+ "ordered": false,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family variants; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

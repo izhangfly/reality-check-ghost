@@ -1,0 +1,78 @@
+{
+ "task_id": "tr033_nut_pocket",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (nut_pocket, fastseat generator). parts nut=nut_m30, decoy=nut_m30. goals nut pocket hex_m30. decoys decoy not in hex_m24,hex_m30,hex_m36.",
+ "instructions": [
+  "Place the nut flat in its hex pocket.",
+  {
+   "text": "Put the nut nearer the robot in the medium-sized hex pocket.",
+   "when": [
+    "nearest:nut:robot"
+   ]
+  },
+  "Put the nut in the medium-sized hex pocket.",
+  "Set the nut into the medium-sized hex pocket, and leave the other nut where it is.",
+  "Set the nut into the medium-sized hex pocket."
+ ],
+ "parts": [
+  {
+   "id": "nut",
+   "part": "nut_m30",
+   "spawn": {
+    "xy": [
+     0.922,
+     0.222
+    ],
+    "jitter": [
+     0.027,
+     0.015
+    ],
+    "yaw_deg": 121.0,
+    "yaw_jitter_deg": 180.0
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "nut_m30",
+   "spawn": {
+    "xy": [
+     0.923,
+     0.004
+    ],
+    "jitter": [
+     0.035,
+     0.037
+    ],
+    "yaw_deg": 104.0,
+    "yaw_jitter_deg": 90.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "nut",
+   "seat": "hex_m30"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "hex_m24",
+    "hex_m30",
+    "hex_m36"
+   ]
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "washer_m16"
+  },
+  {
+   "part": "washer_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family nut_pocket; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

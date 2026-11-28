@@ -1,0 +1,82 @@
+{
+ "task_id": "tr124_sort_mixed",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (sort_mixed, fastseat generator). parts bolt=bolt_m24x70 {'lying': 7, 'leaning': 3}, nut=nut_m24, washer=washer_m33. goals washer tray tray; nut pocket hex_m24; bolt bore bore_m24.",
+ "instructions": [
+  "Transfer the washer into the tray, place the nut flat in its hex pocket and insert the bolt head up into its hole.",
+  "Place the washer in the tray, seat the nut in the hex pocket that matches its size and insert the bolt head up into the second-largest hole.",
+  "Place the M33 washer in the tray, put the nut in the hex pocket that matches its size, and insert the M24 bolt head up into its matching hole.",
+  "Pick up the M33 washer and place it in the tray, seat the nut in its hex pocket and place the bolt head up in the medium-sized hole."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.678,
+     -0.147
+    ],
+    "jitter": [
+     0.043,
+     0.013
+    ],
+    "yaw_deg": -10.0,
+    "yaw_jitter_deg": 30.0,
+    "pose": {
+     "lying": 7,
+     "leaning": 3
+    }
+   }
+  },
+  {
+   "id": "nut",
+   "part": "nut_m24",
+   "spawn": {
+    "xy": [
+     0.887,
+     -0.246
+    ],
+    "jitter": [
+     0.047,
+     0.045
+    ],
+    "yaw_deg": 138.0,
+    "yaw_jitter_deg": 45.0
+   }
+  },
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.545,
+     -0.364
+    ],
+    "jitter": [
+     0.049,
+     0.031
+    ],
+    "yaw_deg": 2.0,
+    "yaw_jitter_deg": 180.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "tray"
+  },
+  {
+   "part": "nut",
+   "seat": "hex_m24"
+  },
+  {
+   "part": "bolt",
+   "seat": "bore_m24"
+  }
+ ],
+ "ordered": false,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family sort_mixed; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

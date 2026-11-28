@@ -1,0 +1,59 @@
+{
+ "task_id": "tr104_bolt_stand_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (bolt_stand_tray, fastseat generator). parts bolt=bolt_m30x100 {'lying': 1, 'standing': 1}. goals bolt tray_standing tray.",
+ "instructions": [
+  "Stand the bolt upright on its head inside the tray.",
+  "Place the bolt upright in the tray, head down.",
+  "Put the bolt head down in the tray so it stands.",
+  "Put the bolt in the tray standing on its head.",
+  "Put the M30 bolt in the tray standing on its head.",
+  "Stand the M30 bolt on its head in the tray."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.881,
+     -0.328
+    ],
+    "jitter": [
+     0.045,
+     0.049
+    ],
+    "yaw_deg": 6.0,
+    "yaw_jitter_deg": 45.0,
+    "pose": {
+     "lying": 1,
+     "standing": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "tray",
+   "pose": "standing"
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  },
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m16"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family bolt_stand_tray; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

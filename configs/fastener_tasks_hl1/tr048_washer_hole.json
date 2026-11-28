@@ -1,0 +1,39 @@
+{
+ "task_id": "tr048_washer_hole",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (washer_hole, fastseat generator). parts washer=washer_m33. goals washer washer_hole bore_m30.",
+ "instructions": [
+  "Center the washer over the M30 hole.",
+  "Place the washer over the largest hole.",
+  "Lay the washer flat over the big hole.",
+  "Put the washer flat on top of the M30 hole.",
+  "Place the washer over the big hole."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.654,
+     -0.364
+    ],
+    "jitter": [
+     0.03,
+     0.034
+    ],
+    "yaw_deg": 153.0,
+    "yaw_jitter_deg": 180.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "bore_m30"
+  }
+ ],
+ "ordered": false,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family washer_hole; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

@@ -1,0 +1,80 @@
+{
+ "task_id": "tr061_bolt_through",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (bolt_through, fastseat generator). parts washer=washer_m33, bolt=bolt_m30x100, nut=nut_m24. goals washer washer_hole bore_m30; bolt bolt_through bore_m30 on washer; nut pocket hex_m24.",
+ "instructions": [
+  "Lay the washer on the fixture over the M30 hole, slide the bolt through the washer down into its hole, and place the nut flat in its hex pocket.",
+  "Place the washer over the big hole, push the M30 bolt through the washer and into the hole that matches its size, and set the nut into the M24 hex pocket.",
+  "Put the M33 washer flat on top of the M30 hole, push the bolt through the washer and into the M30 hole and press the nut flat into the hex pocket that matches its size.",
+  "Center the M33 washer over the largest hole, slide the bolt through the washer down into the big hole, and press the nut flat into the smallest hex pocket.",
+  "Place the washer over the M30 hole, slide the M30 bolt through the washer down into the largest hole, and seat the nut in the M24 hex pocket."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.87,
+     -0.149
+    ],
+    "jitter": [
+     0.034,
+     0.022
+    ],
+    "yaw_deg": 115.0,
+    "yaw_jitter_deg": 15.0
+   }
+  },
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.554,
+     -0.202
+    ],
+    "jitter": [
+     0.023,
+     0.027
+    ],
+    "yaw_deg": -81.0,
+    "yaw_jitter_deg": 90.0
+   }
+  },
+  {
+   "id": "nut",
+   "part": "nut_m24",
+   "spawn": {
+    "xy": [
+     0.831,
+     -0.292
+    ],
+    "jitter": [
+     0.036,
+     0.026
+    ],
+    "yaw_deg": 162.0,
+    "yaw_jitter_deg": 15.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "bore_m30"
+  },
+  {
+   "part": "bolt",
+   "seat": "bore_m30",
+   "on": "washer"
+  },
+  {
+   "part": "nut",
+   "seat": "hex_m24"
+  }
+ ],
+ "ordered": false,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family bolt_through; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

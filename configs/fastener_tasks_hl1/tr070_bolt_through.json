@@ -1,0 +1,73 @@
+{
+ "task_id": "tr070_bolt_through",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (bolt_through, fastseat generator). parts washer=washer_m33, bolt=bolt_m30x100. goals washer washer_hole bore_m30; bolt bolt_through bore_m30 on washer. Ordered.",
+ "instructions": [
+  "Lay the washer flat over the M30 hole first, then slide the bolt through the washer down into its hole.",
+  "Put the washer flat on top of the M30 hole first, then slide the bolt through the washer down into the largest hole.",
+  "Place the M33 washer over the big hole, and only then push the M30 bolt through the washer and into its matching hole.",
+  "First lay the M33 washer on the fixture over the big hole, then insert the M30 bolt through the washer into the M30 hole.",
+  "First lay the washer on the fixture over the M30 hole, then push the M30 bolt through the washer and into the big hole.",
+  "First lay the washer on the fixture over the M30 hole, then slide the bolt through the washer down into its hole.",
+  "Place the washer over the M30 hole first, then insert the bolt into the M30 hole through the washer."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.939,
+     0.004
+    ],
+    "jitter": [
+     0.023,
+     0.031
+    ],
+    "yaw_deg": -165.0,
+    "yaw_jitter_deg": 45.0
+   }
+  },
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.547,
+     -0.207
+    ],
+    "jitter": [
+     0.017,
+     0.04
+    ],
+    "yaw_deg": 176.0,
+    "yaw_jitter_deg": 30.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "bore_m30"
+  },
+  {
+   "part": "bolt",
+   "seat": "bore_m30",
+   "on": "washer"
+  }
+ ],
+ "ordered": true,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family bolt_through; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

@@ -1,0 +1,1613 @@
+[
+ {
+  "task": "tr000_bolt_bore",
+  "seed": 1007001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 94.3,
+  "weight": 0.7
+ },
+ {
+  "task": "tr003_bolt_bore",
+  "seed": 1037000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 96.17,
+  "weight": 1.0
+ },
+ {
+  "task": "tr004_bolt_bore",
+  "seed": 1047000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 101.22,
+  "weight": 0.4
+ },
+ {
+  "task": "tr004_bolt_bore",
+  "seed": 1047001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 90.74,
+  "weight": 0.4
+ },
+ {
+  "task": "tr006_bolt_bore",
+  "seed": 1067000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "phantom_or_wrong_instance|step_limit:grasp_miss",
+  "lost": 80.82,
+  "weight": 1.0
+ },
+ {
+  "task": "tr007_bolt_bore",
+  "seed": 1077000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|low:grasp_miss",
+  "lost": 22.66,
+  "weight": 0.7
+ },
+ {
+  "task": "tr010_bolt_bore",
+  "seed": 1107000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 80.33,
+  "weight": 1.0
+ },
+ {
+  "task": "tr012_bolt_bore",
+  "seed": 1127001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "phantom_or_wrong_instance|step_limit:grasp_miss",
+  "lost": 82.61,
+  "weight": 0.7
+ },
+ {
+  "task": "tr017_bolt_bore",
+  "seed": 1177000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 79.37,
+  "weight": 1.0
+ },
+ {
+  "task": "tr017_bolt_bore",
+  "seed": 1177001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 102.05,
+  "weight": 1.0
+ },
+ {
+  "task": "tr018_bolt_bore",
+  "seed": 1187000,
+  "profile": "public",
+  "class": "planner",
+  "subclass": "wrong_seat",
+  "lost": 81.8,
+  "weight": 0.15
+ },
+ {
+  "task": "tr019_bolt_bore",
+  "seed": 1197000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 74.81,
+  "weight": 1.0
+ },
+ {
+  "task": "tr019_bolt_bore",
+  "seed": 1197001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "target_kit_absent|step_limit:repeated_attempts",
+  "lost": 70.15,
+  "weight": 1.0
+ },
+ {
+  "task": "tr021_bolt_bore",
+  "seed": 1217000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:slow_step_limit",
+  "lost": 89.26,
+  "weight": 1.0
+ },
+ {
+  "task": "tr021_bolt_bore",
+  "seed": 1217001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 91.78,
+  "weight": 1.0
+ },
+ {
+  "task": "tr022_nut_pocket",
+  "seed": 1227000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:insert_place_fail",
+  "lost": 78.76,
+  "weight": 1.0
+ },
+ {
+  "task": "tr022_nut_pocket",
+  "seed": 1227001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:insert_place_fail",
+  "lost": 78.88,
+  "weight": 1.0
+ },
+ {
+  "task": "tr023_nut_pocket",
+  "seed": 1237000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "low_quality|low:placed_out_of_tolerance",
+  "lost": 26.4,
+  "weight": 0.7
+ },
+ {
+  "task": "tr023_nut_pocket",
+  "seed": 1237001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:grasp_miss",
+  "lost": 98.9,
+  "weight": 0.7
+ },
+ {
+  "task": "tr024_nut_pocket",
+  "seed": 1247000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "kit_confusion|step_limit:grasp_miss",
+  "lost": 97.63,
+  "weight": 1.0
+ },
+ {
+  "task": "tr025_nut_pocket",
+  "seed": 1257000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:grasp_miss",
+  "lost": 92.33,
+  "weight": 0.7
+ },
+ {
+  "task": "tr026_nut_pocket",
+  "seed": 1267000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "target_kit_absent|low:insert_place_fail",
+  "lost": 30.14,
+  "weight": 1.0
+ },
+ {
+  "task": "tr026_nut_pocket",
+  "seed": 1267001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:grasp_miss",
+  "lost": 98.06,
+  "weight": 1.0
+ },
+ {
+  "task": "tr027_nut_pocket",
+  "seed": 1277000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "low_quality|low:insert_place_fail",
+  "lost": 21.39,
+  "weight": 0.4
+ },
+ {
+  "task": "tr027_nut_pocket",
+  "seed": 1277001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "low_quality|low:insert_place_fail",
+  "lost": 22.58,
+  "weight": 0.4
+ },
+ {
+  "task": "tr028_nut_pocket",
+  "seed": 1287001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:insert_place_fail",
+  "lost": 75.6,
+  "weight": 1.0
+ },
+ {
+  "task": "tr029_nut_pocket",
+  "seed": 1297000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 80.68,
+  "weight": 1.0
+ },
+ {
+  "task": "tr029_nut_pocket",
+  "seed": 1297001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 81.98,
+  "weight": 1.0
+ },
+ {
+  "task": "tr030_nut_pocket",
+  "seed": 1307000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:push_loop",
+  "lost": 94.55,
+  "weight": 0.15
+ },
+ {
+  "task": "tr031_nut_pocket",
+  "seed": 1317000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 94.44,
+  "weight": 0.4
+ },
+ {
+  "task": "tr032_nut_pocket",
+  "seed": 1327000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 91.69,
+  "weight": 0.7
+ },
+ {
+  "task": "tr032_nut_pocket",
+  "seed": 1327001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 101.82,
+  "weight": 0.7
+ },
+ {
+  "task": "tr033_nut_pocket",
+  "seed": 1337000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 95.37,
+  "weight": 0.15
+ },
+ {
+  "task": "tr034_nut_pocket",
+  "seed": 1347000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 87.3,
+  "weight": 0.7
+ },
+ {
+  "task": "tr034_nut_pocket",
+  "seed": 1347001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:grasp_miss",
+  "lost": 92.11,
+  "weight": 0.7
+ },
+ {
+  "task": "tr035_nut_pocket",
+  "seed": 1357000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "kit_confusion|low:insert_place_fail",
+  "lost": 23.6,
+  "weight": 1.0
+ },
+ {
+  "task": "tr036_nut_pocket",
+  "seed": 1367000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 101.59,
+  "weight": 1.0
+ },
+ {
+  "task": "tr036_nut_pocket",
+  "seed": 1367001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 101.82,
+  "weight": 1.0
+ },
+ {
+  "task": "tr037_nut_pocket",
+  "seed": 1377000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 87.25,
+  "weight": 1.0
+ },
+ {
+  "task": "tr037_nut_pocket",
+  "seed": 1377001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 88.86,
+  "weight": 1.0
+ },
+ {
+  "task": "tr038_nut_pocket",
+  "seed": 1387000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 96.05,
+  "weight": 0.15
+ },
+ {
+  "task": "tr039_nut_pocket",
+  "seed": 1397001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "low_quality|low:insert_place_fail",
+  "lost": 21.52,
+  "weight": 0.4
+ },
+ {
+  "task": "tr040_nut_pocket",
+  "seed": 1407000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 83.86,
+  "weight": 1.0
+ },
+ {
+  "task": "tr040_nut_pocket",
+  "seed": 1407001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 78.62,
+  "weight": 1.0
+ },
+ {
+  "task": "tr041_nut_pocket",
+  "seed": 1417000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "low_quality|low:insert_place_fail",
+  "lost": 24.12,
+  "weight": 0.4
+ },
+ {
+  "task": "tr042_nut_pocket",
+  "seed": 1427000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|low:insert_place_fail",
+  "lost": 29.27,
+  "weight": 1.0
+ },
+ {
+  "task": "tr043_nut_pocket",
+  "seed": 1437000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 102.13,
+  "weight": 0.7
+ },
+ {
+  "task": "tr044_washer_hole",
+  "seed": 1447001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 96.22,
+  "weight": 1.0
+ },
+ {
+  "task": "tr045_washer_hole",
+  "seed": 1457000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:insert_place_fail",
+  "lost": 74.38,
+  "weight": 1.0
+ },
+ {
+  "task": "tr045_washer_hole",
+  "seed": 1457001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:insert_place_fail",
+  "lost": 68.51,
+  "weight": 1.0
+ },
+ {
+  "task": "tr046_washer_hole",
+  "seed": 1467000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 74.39,
+  "weight": 0.4
+ },
+ {
+  "task": "tr046_washer_hole",
+  "seed": 1467001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 100.13,
+  "weight": 0.4
+ },
+ {
+  "task": "tr047_washer_hole",
+  "seed": 1477000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 82.28,
+  "weight": 0.4
+ },
+ {
+  "task": "tr048_washer_hole",
+  "seed": 1487000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 96.34,
+  "weight": 0.4
+ },
+ {
+  "task": "tr048_washer_hole",
+  "seed": 1487001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 74.13,
+  "weight": 0.4
+ },
+ {
+  "task": "tr049_washer_hole",
+  "seed": 1497000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 100.51,
+  "weight": 1.0
+ },
+ {
+  "task": "tr049_washer_hole",
+  "seed": 1497001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 80.62,
+  "weight": 1.0
+ },
+ {
+  "task": "tr050_washer_hole",
+  "seed": 1507000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 84.2,
+  "weight": 1.0
+ },
+ {
+  "task": "tr050_washer_hole",
+  "seed": 1507001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 89.84,
+  "weight": 1.0
+ },
+ {
+  "task": "tr051_washer_hole",
+  "seed": 1517000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 92.51,
+  "weight": 0.4
+ },
+ {
+  "task": "tr051_washer_hole",
+  "seed": 1517001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 71.37,
+  "weight": 0.4
+ },
+ {
+  "task": "tr052_washer_hole",
+  "seed": 1527000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 99.02,
+  "weight": 0.4
+ },
+ {
+  "task": "tr052_washer_hole",
+  "seed": 1527001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 99.93,
+  "weight": 0.4
+ },
+ {
+  "task": "tr053_washer_hole",
+  "seed": 1537000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 94.02,
+  "weight": 1.0
+ },
+ {
+  "task": "tr053_washer_hole",
+  "seed": 1537001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 100.98,
+  "weight": 1.0
+ },
+ {
+  "task": "tr054_washer_hole",
+  "seed": 1547000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 88.72,
+  "weight": 1.0
+ },
+ {
+  "task": "tr054_washer_hole",
+  "seed": 1547001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:grasp_miss",
+  "lost": 87.22,
+  "weight": 1.0
+ },
+ {
+  "task": "tr055_washer_hole",
+  "seed": 1557000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "low_quality|low:placed_out_of_tolerance",
+  "lost": 33.65,
+  "weight": 0.4
+ },
+ {
+  "task": "tr055_washer_hole",
+  "seed": 1557001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 100.23,
+  "weight": 0.4
+ },
+ {
+  "task": "tr056_washer_hole",
+  "seed": 1567000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 99.29,
+  "weight": 0.4
+ },
+ {
+  "task": "tr056_washer_hole",
+  "seed": 1567001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 96.75,
+  "weight": 0.4
+ },
+ {
+  "task": "tr057_bolt_through",
+  "seed": 1577000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 77.33,
+  "weight": 1.0
+ },
+ {
+  "task": "tr057_bolt_through",
+  "seed": 1577001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:push_loop",
+  "lost": 82.57,
+  "weight": 1.0
+ },
+ {
+  "task": "tr058_bolt_through",
+  "seed": 1587000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "goal_part_not_detected|step_limit:grasp_miss",
+  "lost": 67.85,
+  "weight": 1.0
+ },
+ {
+  "task": "tr059_bolt_through",
+  "seed": 1597000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "phantom_or_wrong_instance|step_limit:grasp_miss",
+  "lost": 72.23,
+  "weight": 1.0
+ },
+ {
+  "task": "tr060_bolt_through",
+  "seed": 1607000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 77.5,
+  "weight": 1.0
+ },
+ {
+  "task": "tr060_bolt_through",
+  "seed": 1607001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 75.29,
+  "weight": 1.0
+ },
+ {
+  "task": "tr061_bolt_through",
+  "seed": 1617000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 74.61,
+  "weight": 1.0
+ },
+ {
+  "task": "tr061_bolt_through",
+  "seed": 1617002,
+  "profile": "public",
+  "class": "crash",
+  "subclass": "policy_errors=1",
+  "lost": 70.65,
+  "weight": 1.0
+ },
+ {
+  "task": "tr061_bolt_through",
+  "seed": 1617003,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:push_loop",
+  "lost": 74.27,
+  "weight": 1.0
+ },
+ {
+  "task": "tr062_bolt_through",
+  "seed": 1627001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 73.96,
+  "weight": 1.0
+ },
+ {
+  "task": "tr063_bolt_through",
+  "seed": 1637000,
+  "profile": "public",
+  "class": "planner",
+  "subclass": "decoy_picked+n_goals 3 vs 2",
+  "lost": 74.64,
+  "weight": 1.0
+ },
+ {
+  "task": "tr064_bolt_through",
+  "seed": 1647000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 70.88,
+  "weight": 1.0
+ },
+ {
+  "task": "tr064_bolt_through",
+  "seed": 1647001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "phantom_or_wrong_instance|step_limit:push_loop",
+  "lost": 75.48,
+  "weight": 1.0
+ },
+ {
+  "task": "tr065_bolt_through",
+  "seed": 1657000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 65.76,
+  "weight": 1.0
+ },
+ {
+  "task": "tr065_bolt_through",
+  "seed": 1657001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:push_loop",
+  "lost": 71.78,
+  "weight": 1.0
+ },
+ {
+  "task": "tr066_bolt_through",
+  "seed": 1667001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:push_loop",
+  "lost": 71.47,
+  "weight": 1.0
+ },
+ {
+  "task": "tr067_bolt_through",
+  "seed": 1677000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 67.38,
+  "weight": 1.0
+ },
+ {
+  "task": "tr067_bolt_through",
+  "seed": 1677001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 72.37,
+  "weight": 1.0
+ },
+ {
+  "task": "tr068_bolt_through",
+  "seed": 1687000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 80.32,
+  "weight": 1.0
+ },
+ {
+  "task": "tr068_bolt_through",
+  "seed": 1687001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:slow_step_limit",
+  "lost": 82.6,
+  "weight": 1.0
+ },
+ {
+  "task": "tr069_bolt_through",
+  "seed": 1697000,
+  "profile": "public",
+  "class": "planner",
+  "subclass": "decoy_picked+n_goals 3 vs 2",
+  "lost": 75.32,
+  "weight": 0.15
+ },
+ {
+  "task": "tr070_bolt_through",
+  "seed": 1707000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 77.15,
+  "weight": 1.0
+ },
+ {
+  "task": "tr070_bolt_through",
+  "seed": 1707001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 70.51,
+  "weight": 1.0
+ },
+ {
+  "task": "tr071_bolt_through",
+  "seed": 1717001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "goal_part_not_detected|step_limit:grasp_miss",
+  "lost": 79.67,
+  "weight": 1.0
+ },
+ {
+  "task": "tr072_bolt_through",
+  "seed": 1727000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 66.14,
+  "weight": 1.0
+ },
+ {
+  "task": "tr072_bolt_through",
+  "seed": 1727001,
+  "profile": "public",
+  "class": "controller",
+  "subclass": "truth:insert_place_fail",
+  "lost": 70.84,
+  "weight": 1.0
+ },
+ {
+  "task": "tr073_bolt_through",
+  "seed": 1737000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 82.14,
+  "weight": 1.0
+ },
+ {
+  "task": "tr073_bolt_through",
+  "seed": 1737001,
+  "profile": "public",
+  "class": "planner",
+  "subclass": "decoy_picked+n_goals 3 vs 2",
+  "lost": 88.97,
+  "weight": 1.0
+ },
+ {
+  "task": "tr074_bolt_through",
+  "seed": 1747000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 77.54,
+  "weight": 1.0
+ },
+ {
+  "task": "tr074_bolt_through",
+  "seed": 1747001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 77.75,
+  "weight": 1.0
+ },
+ {
+  "task": "tr075_bolt_through",
+  "seed": 1757000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 72.74,
+  "weight": 1.0
+ },
+ {
+  "task": "tr075_bolt_through",
+  "seed": 1757001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 79.0,
+  "weight": 1.0
+ },
+ {
+  "task": "tr077_washer_on_bolt",
+  "seed": 1777001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:insert_place_fail",
+  "lost": 77.49,
+  "weight": 1.0
+ },
+ {
+  "task": "tr079_washer_on_bolt",
+  "seed": 1797000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 63.29,
+  "weight": 1.0
+ },
+ {
+  "task": "tr079_washer_on_bolt",
+  "seed": 1797001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "kit_confusion|step_limit:grasp_miss",
+  "lost": 69.27,
+  "weight": 1.0
+ },
+ {
+  "task": "tr081_washer_on_bolt",
+  "seed": 1817000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "goal_part_not_detected|step_limit:grasp_miss",
+  "lost": 97.04,
+  "weight": 1.0
+ },
+ {
+  "task": "tr081_washer_on_bolt",
+  "seed": 1817001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 97.72,
+  "weight": 1.0
+ },
+ {
+  "task": "tr082_washer_on_bolt",
+  "seed": 1827001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:insert_place_fail",
+  "lost": 80.28,
+  "weight": 1.0
+ },
+ {
+  "task": "tr084_washer_on_bolt",
+  "seed": 1847000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 79.11,
+  "weight": 0.15
+ },
+ {
+  "task": "tr085_washer_on_bolt",
+  "seed": 1857000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 91.35,
+  "weight": 1.0
+ },
+ {
+  "task": "tr086_washer_on_bolt",
+  "seed": 1867000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "target_kit_absent|step_limit:grasp_miss",
+  "lost": 81.8,
+  "weight": 1.0
+ },
+ {
+  "task": "tr087_washer_on_bolt",
+  "seed": 1877000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 97.6,
+  "weight": 0.15
+ },
+ {
+  "task": "tr088_washer_on_bolt",
+  "seed": 1887000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 93.42,
+  "weight": 1.0
+ },
+ {
+  "task": "tr089_washer_on_bolt",
+  "seed": 1897001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:insert_place_fail",
+  "lost": 95.81,
+  "weight": 1.0
+ },
+ {
+  "task": "tr090_washer_on_bolt",
+  "seed": 1907001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "goal_part_not_detected|step_limit:grasp_miss",
+  "lost": 82.28,
+  "weight": 1.0
+ },
+ {
+  "task": "tr091_washer_on_bolt",
+  "seed": 1917000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 78.04,
+  "weight": 1.0
+ },
+ {
+  "task": "tr092_washer_on_bolt",
+  "seed": 1927000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:insert_place_fail",
+  "lost": 91.54,
+  "weight": 1.0
+ },
+ {
+  "task": "tr092_washer_on_bolt",
+  "seed": 1927001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 94.23,
+  "weight": 1.0
+ },
+ {
+  "task": "tr094_washer_on_bolt",
+  "seed": 1947000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:insert_place_fail",
+  "lost": 94.2,
+  "weight": 0.15
+ },
+ {
+  "task": "tr098_bolt_stand_tray",
+  "seed": 1987000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:slow_step_limit",
+  "lost": 84.88,
+  "weight": 0.7
+ },
+ {
+  "task": "tr101_bolt_stand_tray",
+  "seed": 2017001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|low:placed_out_of_tolerance",
+  "lost": 27.83,
+  "weight": 0.4
+ },
+ {
+  "task": "tr102_bolt_stand_tray",
+  "seed": 2027000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "bolt_axis_error|low:grasp_miss",
+  "lost": 31.89,
+  "weight": 0.15
+ },
+ {
+  "task": "tr103_bolt_stand_tray",
+  "seed": 2037000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 105.79,
+  "weight": 1.0
+ },
+ {
+  "task": "tr104_bolt_stand_tray",
+  "seed": 2047000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 104.34,
+  "weight": 0.4
+ },
+ {
+  "task": "tr108_part_tray",
+  "seed": 2087001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 86.3,
+  "weight": 1.0
+ },
+ {
+  "task": "tr110_part_tray",
+  "seed": 2107000,
+  "profile": "eval",
+  "class": "planner",
+  "subclass": "wrong_seat",
+  "lost": 90.78,
+  "weight": 0.4
+ },
+ {
+  "task": "tr110_part_tray",
+  "seed": 2107001,
+  "profile": "public",
+  "class": "planner",
+  "subclass": "wrong_seat",
+  "lost": 89.27,
+  "weight": 0.4
+ },
+ {
+  "task": "tr113_part_tray",
+  "seed": 2137000,
+  "profile": "public",
+  "class": "planner",
+  "subclass": "wrong_seat",
+  "lost": 79.69,
+  "weight": 1.0
+ },
+ {
+  "task": "tr113_part_tray",
+  "seed": 2137003,
+  "profile": "eval",
+  "class": "planner",
+  "subclass": "wrong_seat",
+  "lost": 84.79,
+  "weight": 1.0
+ },
+ {
+  "task": "tr119_sort_mixed",
+  "seed": 2197000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 75.31,
+  "weight": 1.0
+ },
+ {
+  "task": "tr119_sort_mixed",
+  "seed": 2197001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:insert_place_fail",
+  "lost": 75.63,
+  "weight": 1.0
+ },
+ {
+  "task": "tr120_sort_mixed",
+  "seed": 2207000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 79.16,
+  "weight": 1.0
+ },
+ {
+  "task": "tr120_sort_mixed",
+  "seed": 2207001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "target_kit_absent|step_limit:push_loop",
+  "lost": 66.6,
+  "weight": 1.0
+ },
+ {
+  "task": "tr121_sort_mixed",
+  "seed": 2217000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 69.88,
+  "weight": 1.0
+ },
+ {
+  "task": "tr121_sort_mixed",
+  "seed": 2217001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "target_kit_absent|step_limit:grasp_miss",
+  "lost": 69.09,
+  "weight": 1.0
+ },
+ {
+  "task": "tr123_sort_mixed",
+  "seed": 2237001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 78.07,
+  "weight": 1.0
+ },
+ {
+  "task": "tr124_sort_mixed",
+  "seed": 2247002,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:grasp_miss",
+  "lost": 70.57,
+  "weight": 1.0
+ },
+ {
+  "task": "tr124_sort_mixed",
+  "seed": 2247003,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:insert_place_fail",
+  "lost": 75.16,
+  "weight": 1.0
+ },
+ {
+  "task": "tr127_sort_mixed",
+  "seed": 2277000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "goal_part_not_detected|step_limit:insert_place_fail",
+  "lost": 71.4,
+  "weight": 1.0
+ },
+ {
+  "task": "tr127_sort_mixed",
+  "seed": 2277001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:push_loop",
+  "lost": 75.27,
+  "weight": 1.0
+ },
+ {
+  "task": "tr128_sort_mixed",
+  "seed": 2287000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:slow_step_limit",
+  "lost": 66.44,
+  "weight": 1.0
+ },
+ {
+  "task": "tr128_sort_mixed",
+  "seed": 2287001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:slow_step_limit",
+  "lost": 65.0,
+  "weight": 1.0
+ },
+ {
+  "task": "tr129_sort_mixed",
+  "seed": 2297000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 92.69,
+  "weight": 1.0
+ },
+ {
+  "task": "tr129_sort_mixed",
+  "seed": 2297001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "bolt_axis_error|step_limit:grasp_miss",
+  "lost": 78.68,
+  "weight": 1.0
+ },
+ {
+  "task": "tr131_sort_mixed",
+  "seed": 2317000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:insert_place_fail",
+  "lost": 82.95,
+  "weight": 1.0
+ },
+ {
+  "task": "tr131_sort_mixed",
+  "seed": 2317001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 85.22,
+  "weight": 1.0
+ },
+ {
+  "task": "tr132_sort_mixed",
+  "seed": 2327000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 73.46,
+  "weight": 1.0
+ },
+ {
+  "task": "tr132_sort_mixed",
+  "seed": 2327002,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:insert_place_fail",
+  "lost": 73.04,
+  "weight": 1.0
+ },
+ {
+  "task": "tr132_sort_mixed",
+  "seed": 2327003,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 71.81,
+  "weight": 1.0
+ },
+ {
+  "task": "tr134_sort_mixed",
+  "seed": 2347000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 80.15,
+  "weight": 1.0
+ },
+ {
+  "task": "tr134_sort_mixed",
+  "seed": 2347001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:insert_place_fail",
+  "lost": 77.09,
+  "weight": 1.0
+ },
+ {
+  "task": "tr135_variants",
+  "seed": 2357000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "low_quality|low:insert_place_fail",
+  "lost": 21.02,
+  "weight": 0.7
+ },
+ {
+  "task": "tr135_variants",
+  "seed": 2357001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 98.71,
+  "weight": 0.7
+ },
+ {
+  "task": "tr137_variants",
+  "seed": 2377000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "low_quality|low:placed_out_of_tolerance",
+  "lost": 22.27,
+  "weight": 0.7
+ },
+ {
+  "task": "tr137_variants",
+  "seed": 2377001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 76.18,
+  "weight": 0.7
+ },
+ {
+  "task": "tr138_variants",
+  "seed": 2387000,
+  "profile": "eval",
+  "class": "controller",
+  "subclass": "truth:insert_place_fail",
+  "lost": 98.13,
+  "weight": 0.7
+ },
+ {
+  "task": "tr141_variants",
+  "seed": 2417000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error_8_50mm|step_limit:grasp_miss",
+  "lost": 94.39,
+  "weight": 0.15
+ },
+ {
+  "task": "tr142_variants",
+  "seed": 2427000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "goal_part_not_detected|low:placed_out_of_tolerance",
+  "lost": 24.14,
+  "weight": 0.4
+ },
+ {
+  "task": "tr144_variants",
+  "seed": 2447001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 77.19,
+  "weight": 0.7
+ },
+ {
+  "task": "tr145_public_like",
+  "seed": 2457000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 82.53,
+  "weight": 1.0
+ },
+ {
+  "task": "tr145_public_like",
+  "seed": 2457001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 83.27,
+  "weight": 1.0
+ },
+ {
+  "task": "tr148_public_like",
+  "seed": 2487000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 68.04,
+  "weight": 1.0
+ },
+ {
+  "task": "tr148_public_like",
+  "seed": 2487001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 76.52,
+  "weight": 1.0
+ },
+ {
+  "task": "tr149_public_like",
+  "seed": 2497000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:grasp_miss",
+  "lost": 74.53,
+  "weight": 1.0
+ },
+ {
+  "task": "tr150_public_like",
+  "seed": 2507000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 67.97,
+  "weight": 1.0
+ },
+ {
+  "task": "tr150_public_like",
+  "seed": 2507001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:insert_place_fail",
+  "lost": 73.84,
+  "weight": 1.0
+ },
+ {
+  "task": "tr151_public_like",
+  "seed": 2517000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 74.59,
+  "weight": 1.0
+ },
+ {
+  "task": "tr151_public_like",
+  "seed": 2517001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 72.39,
+  "weight": 1.0
+ },
+ {
+  "task": "tr152_public_like",
+  "seed": 2527000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:insert_place_fail",
+  "lost": 65.31,
+  "weight": 1.0
+ },
+ {
+  "task": "tr152_public_like",
+  "seed": 2527001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "kit_confusion|step_limit:grasp_miss",
+  "lost": 77.63,
+  "weight": 1.0
+ },
+ {
+  "task": "tr153_public_like",
+  "seed": 2537000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "target_kit_absent|step_limit:push_loop",
+  "lost": 81.08,
+  "weight": 1.0
+ },
+ {
+  "task": "tr153_public_like",
+  "seed": 2537001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 81.44,
+  "weight": 1.0
+ },
+ {
+  "task": "tr154_public_like",
+  "seed": 2547000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 79.55,
+  "weight": 1.0
+ },
+ {
+  "task": "tr155_public_like",
+  "seed": 2557000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 81.92,
+  "weight": 1.0
+ },
+ {
+  "task": "tr155_public_like",
+  "seed": 2557001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:insert_place_fail",
+  "lost": 67.86,
+  "weight": 1.0
+ },
+ {
+  "task": "tr158_public_like",
+  "seed": 2587001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 90.73,
+  "weight": 1.0
+ },
+ {
+  "task": "tr159_public_like",
+  "seed": 2597000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "near_miss_seat_offset|step_limit:grasp_miss",
+  "lost": 70.96,
+  "weight": 1.0
+ },
+ {
+  "task": "tr159_public_like",
+  "seed": 2597001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_ok|step_limit:insert_place_fail",
+  "lost": 69.19,
+  "weight": 1.0
+ }
+]

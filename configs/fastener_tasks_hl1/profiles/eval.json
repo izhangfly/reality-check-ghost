@@ -1,0 +1,1899 @@
+{
+ "profile": "eval",
+ "light": {
+  "azimuth_deg": 50,
+  "elevation_deg": [
+   48,
+   82
+  ],
+  "intensity": [
+   0.78,
+   1.22
+  ],
+  "kelvin": [
+   4300,
+   7300
+  ],
+  "ambient": [
+   0.85,
+   1.15
+  ]
+ },
+ "table_tint": 0.09,
+ "fixture_shade": 0.09,
+ "part_shade": 0.06,
+ "camera_jitter": {
+  "pos_m": 0.025,
+  "rot_deg": 2.5
+ },
+ "sky_rotation": true,
+ "fixture_pose": {
+  "xy_m": 0.045,
+  "yaw_deg": 22
+ },
+ "clutter": {
+  "max": 3,
+  "touching": false
+ },
+ "nudge": {
+  "window_s": [
+   1.5,
+   3.5
+  ],
+  "shift_m": [
+   0.03,
+   0.06
+  ],
+  "yaw_deg": 45
+ },
+ "notes": "Harder scene profile for the hidden-like stand-ins (Alex's generator 'train' ranges): mounted as the engine's eval profile. fastseat 'train' ranges mounted as the eval profile. fastseat train profile: public ranges plus a moderate extension. Dev/sealed evaluate beyond it (stress).",
+ "instructions": {
+  "bolt_and_nut_to_fixture": [
+   "Place the smaller bolt head up in its matching hole, and then press the nut flat into its matching hex pocket.",
+   "Place the M16 bolt head up in its matching hole and seat the nut in the M30 hex pocket.",
+   "Stand the smaller bolt in the hole that matches its size, and then set the nut into the M30 hex pocket.",
+   "Insert the smaller of the two bolts head up into the smallest hole, and then put the nut in its hex pocket.",
+   "Seat the smaller bolt in the smallest hole and press the M30 nut flat into the medium-sized hex pocket.",
+   "Put the M16 bolt in the smallest hole, then place the nut flat in its hex pocket; do not use the M24 bolt."
+  ],
+  "bolt_to_tray#0": [
+   "Transfer the bolt into the tray.",
+   "Put the M30 bolt in the tray.",
+   "Move the bolt to the tray.",
+   "Transfer the M30 bolt into the tray.",
+   "Pick up the M30 bolt and put it in the tray."
+  ],
+  "bolt_to_tray#1": [
+   "Drop the washer into the tray.",
+   "Pick up the M33 washer and put it in the tray.",
+   "Pick up the washer and place it in the tray.",
+   "Transfer the M33 washer into the tray.",
+   "Place the washer in the tray.",
+   "Put the M33 washer in the tray."
+  ],
+  "tr000_bolt_bore": [
+   "Insert the smaller of the two bolts into its hole.",
+   {
+    "text": "Place the bolt nearer the tray head up in the M16 hole.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Stand the smaller bolt in the M16 hole."
+  ],
+  "tr001_bolt_bore": [
+   "Insert the smaller bolt head up into the hole that matches its size.",
+   "Insert the M16 bolt head up into the M16 hole.",
+   {
+    "text": "Insert the bolt nearest the tray head up into its hole, and leave the other bolt where it is.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   }
+  ],
+  "tr002_bolt_bore": [
+   "Stand the smaller of the two bolts in its matching hole.",
+   "Place the bolt head up in its hole.",
+   "Put the bolt in the smallest hole.",
+   "Put the bolt in the smallest hole, and leave the larger of the two bolts where it is.",
+   "Put the bolt in the M16 hole."
+  ],
+  "tr003_bolt_bore": [
+   "Insert the bolt head up into its matching hole.",
+   {
+    "text": "Stand the bolt nearer the tray in its matching hole.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Insert the bolt head up into the smallest hole; do not use the other bolt.",
+   "Seat the bolt in its matching hole."
+  ],
+  "tr004_bolt_bore": [
+   "Stand the bolt in its hole.",
+   "Insert the bolt into the big hole.",
+   "Insert the bolt head up into its hole.",
+   "Place the M30 bolt head up in the M30 hole."
+  ],
+  "tr005_bolt_bore": [
+   "Seat the smaller bolt in its matching hole.",
+   "Stand the bolt in the M16 hole.",
+   {
+    "text": "Insert the bolt nearer the tray head up into the hole that matches its size.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Stand the smaller of the two bolts in the smallest hole.",
+   "Stand the M16 bolt in the hole that matches its size.",
+   "Insert the M16 bolt head up into its hole, and leave the bigger bolt where it is."
+  ],
+  "tr006_bolt_bore": [
+   "Seat the larger of the two bolts in its matching hole.",
+   {
+    "text": "Seat the bolt nearer the tray in the second-largest hole.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Stand the M24 bolt in its matching hole.",
+   "Insert the bigger bolt head up into the hole that matches its size.",
+   "Insert the bolt head up into the second-largest hole, and leave the M16 bolt where it is.",
+   "Put the bolt in the M24 hole."
+  ],
+  "tr007_bolt_bore": [
+   "Insert the bolt head up into its hole.",
+   "Seat the M16 bolt in the hole that matches its size.",
+   "Insert the M16 bolt into the smallest hole.",
+   "Insert the M16 bolt head up into its matching hole.",
+   "Insert the bolt head up into its matching hole.",
+   "Seat the bolt in the hole that matches its size."
+  ],
+  "tr008_bolt_bore": [
+   "Insert the smaller of the two bolts head up into the hole that matches its size.",
+   {
+    "text": "Seat the bolt nearest the tray in the M16 hole.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Insert the M16 bolt into the smallest hole."
+  ],
+  "tr009_bolt_bore": [
+   "Insert the smaller bolt into the hole that matches its size.",
+   {
+    "text": "Seat the bolt nearest the tray in its matching hole.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Stand the smaller of the two bolts in the smallest hole, and leave the larger bolt where it is.",
+   "Stand the M16 bolt in the smallest hole.",
+   "Seat the M16 bolt in the hole that matches its size; do not use the M24 bolt."
+  ],
+  "tr010_bolt_bore": [
+   "Place the larger of the two bolts head up in its matching hole.",
+   "Insert the M30 bolt into the largest hole, and leave the other bolt where it is.",
+   "Insert the larger bolt into the M30 hole.",
+   "Stand the M30 bolt in its matching hole.",
+   "Seat the bolt in the M30 hole."
+  ],
+  "tr011_bolt_bore": [
+   "Stand the smaller bolt in its hole.",
+   {
+    "text": "Place the bolt nearest the tray head up in the M24 hole, and leave the larger of the two bolts where it is.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   {
+    "text": "Stand the bolt nearer the tray in the second-largest hole.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Stand the bolt in the second-largest hole.",
+   "Place the M24 bolt head up in the second-largest hole."
+  ],
+  "tr012_bolt_bore": [
+   "Insert the smaller bolt into the hole that matches its size.",
+   "Put the M16 bolt in the smallest hole.",
+   "Place the smaller bolt head up in its matching hole; do not use the other bolt.",
+   "Place the M16 bolt head up in the hole that matches its size."
+  ],
+  "tr013_bolt_bore": [
+   "Put the bolt in the hole that matches its size.",
+   "Put the bolt in the M16 hole.",
+   "Place the bolt head up in the smallest hole.",
+   "Insert the bolt head up into the hole that matches its size.",
+   "Insert the bolt into its matching hole."
+  ],
+  "tr014_bolt_bore": [
+   "Stand the smaller of the two bolts in its matching hole.",
+   {
+    "text": "Seat the bolt nearer the tray in the M16 hole; do not use the larger bolt.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Put the M16 bolt in the M16 hole.",
+   "Seat the smaller of the two bolts in the smallest hole.",
+   "Insert the smaller of the two bolts into the M16 hole.",
+   "Put the bolt in the M16 hole."
+  ],
+  "tr015_bolt_bore": [
+   "Place the bolt head up in its matching hole.",
+   "Put the bolt in the medium-sized hole.",
+   "Insert the M24 bolt head up into the medium-sized hole.",
+   "Put the bolt in the M24 hole."
+  ],
+  "tr016_bolt_bore": [
+   "Insert the smaller bolt head up into the hole that matches its size.",
+   "Place the M24 bolt head up in its hole.",
+   {
+    "text": "Put the bolt nearer the tray in its matching hole.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Seat the bolt in the second-largest hole.",
+   "Seat the M24 bolt in the second-largest hole."
+  ],
+  "tr017_bolt_bore": [
+   "Seat the bolt in its matching hole.",
+   {
+    "text": "Put the bolt nearer the robot in the M24 hole; do not use the other bolt.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   {
+    "text": "Put the bolt nearest the robot in the medium-sized hole.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   "Insert the bolt into the hole that matches its size.",
+   "Place the bolt head up in the M24 hole."
+  ],
+  "tr018_bolt_bore": [
+   "Insert the smaller bolt head up into the hole that matches its size.",
+   "Stand the M24 bolt in the M24 hole.",
+   "Insert the bolt head up into the second-largest hole."
+  ],
+  "tr019_bolt_bore": [
+   "Stand the bigger bolt in the M30 hole.",
+   "Place the M24 bolt head up in the largest hole.",
+   "Stand the bolt in the big hole."
+  ],
+  "tr020_bolt_bore": [
+   "Seat the bolt in its matching hole.",
+   "Stand the bolt in the hole that matches its size.",
+   "Stand the bolt in its hole."
+  ],
+  "tr021_bolt_bore": [
+   "Stand the largest bolt in its matching hole.",
+   "Place the biggest bolt head up in its matching hole.",
+   {
+    "text": "Insert the bolt nearest the robot head up into its hole.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   {
+    "text": "Insert the bolt nearer the robot head up into the hole that matches its size.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   "Insert the bolt into the M30 hole."
+  ],
+  "tr022_nut_pocket": [
+   "Place the smaller nut flat in the hex pocket that matches its size and press the larger nut flat into the hex pocket that matches its size.",
+   "Put the M24 nut in the smallest hex pocket, then put the nut in the M36 hex pocket.",
+   "Set the smaller of the two nuts into the hex pocket that matches its size, and then press the larger nut flat into the hex pocket that matches its size.",
+   "Seat the nut in the hex pocket that matches its size and seat the nut in the M36 hex pocket."
+  ],
+  "tr023_nut_pocket": [
+   "Put the nut in its matching hex pocket.",
+   "Set the nut into the M24 hex pocket.",
+   "Set the M24 nut into the smallest hex pocket.",
+   "Set the nut into the smallest hex pocket."
+  ],
+  "tr024_nut_pocket": [
+   "Press the smaller nut flat into its matching hex pocket.",
+   {
+    "text": "Seat the nut nearest the tray in the smallest hex pocket.",
+    "when": [
+     "nearest:nut:tray"
+    ]
+   },
+   "Set the nut into the M24 hex pocket.",
+   "Put the M24 nut in the hex pocket that matches its size.",
+   {
+    "text": "Set the nut nearest the robot into the smallest hex pocket, and leave the other nut where it is.",
+    "when": [
+     "nearest:nut:robot"
+    ]
+   }
+  ],
+  "tr025_nut_pocket": [
+   "Put the nut in its matching hex pocket.",
+   "Seat the M24 nut in the M24 hex pocket.",
+   "Put the nut in the M24 hex pocket.",
+   "Put the nut in the smallest hex pocket."
+  ],
+  "tr026_nut_pocket": [
+   "Put the smaller nut in the hex pocket that matches its size.",
+   "Set the nut into the smallest hex pocket.",
+   "Put the M24 nut in its matching hex pocket.",
+   {
+    "text": "Place the nut nearest the tray flat in the M24 hex pocket.",
+    "when": [
+     "nearest:nut:tray"
+    ]
+   }
+  ],
+  "tr027_nut_pocket": [
+   "Seat the nut in its hex pocket.",
+   "Press the nut flat into its matching hex pocket."
+  ],
+  "tr028_nut_pocket": [
+   "Seat each nut in the hex pocket that matches its size.",
+   {
+    "text": "Press the nut nearest the tray flat into the smallest hex pocket, and then put the larger nut in the medium-sized hex pocket.",
+    "when": [
+     "nearest:nut1:tray"
+    ]
+   },
+   "Press the M24 nut flat into its hex pocket and press the nut flat into its matching hex pocket.",
+   {
+    "text": "Put the nut nearer the tray in the M24 hex pocket, then press the nut nearest the tray flat into its matching hex pocket.",
+    "when": [
+     "nearest:nut1:tray",
+     "nearest:nut2:tray"
+    ]
+   },
+   "Set the smaller of the two nuts into the M24 hex pocket and place the nut flat in the M30 hex pocket."
+  ],
+  "tr029_nut_pocket": [
+   "Press the smaller nut flat into its hex pocket and set the larger nut into the hex pocket that matches its size.",
+   {
+    "text": "Put the nut nearer the robot in the M24 hex pocket and press the nut nearer the robot flat into the medium-sized hex pocket.",
+    "when": [
+     "nearest:nut1:robot",
+     "nearest:nut2:robot"
+    ]
+   },
+   "Seat the nut in the smallest hex pocket, and then seat the M30 nut in the M30 hex pocket.",
+   {
+    "text": "Put the smaller nut in the M24 hex pocket, then press the nut nearer the robot flat into the hex pocket that matches its size.",
+    "when": [
+     "nearest:nut2:robot"
+    ]
+   },
+   "Set the smaller nut into the smallest hex pocket, then set the nut into the M30 hex pocket.",
+   "Set the nut into the M24 hex pocket and seat the M30 nut in the M30 hex pocket.",
+   "Seat the M24 nut in the M24 hex pocket and put the M30 nut in the M30 hex pocket."
+  ],
+  "tr030_nut_pocket": [
+   "Seat the nut in the hex pocket that matches its size.",
+   "Place the nut flat in the smallest hex pocket.",
+   "Press the M24 nut flat into its hex pocket."
+  ],
+  "tr031_nut_pocket": [
+   "Set the nut into its hex pocket.",
+   "Set the M30 nut into the M30 hex pocket.",
+   "Put the M30 nut in the M30 hex pocket.",
+   "Seat the nut in the medium-sized hex pocket.",
+   "Put the nut in the medium-sized hex pocket."
+  ],
+  "tr032_nut_pocket": [
+   "Place the nut flat in its hex pocket.",
+   "Place the nut flat in the M24 hex pocket.",
+   "Put the M24 nut in the smallest hex pocket.",
+   "Seat the nut in the smallest hex pocket.",
+   "Press the nut flat into the M24 hex pocket."
+  ],
+  "tr033_nut_pocket": [
+   "Seat the nut in its hex pocket.",
+   "Put the nut in the medium-sized hex pocket, and leave the other nut where it is.",
+   "Set the nut into the hex pocket that matches its size; do not use the other nut.",
+   "Place the nut flat in the medium-sized hex pocket, and leave the other nut where it is.",
+   "Put the nut in the M30 hex pocket."
+  ],
+  "tr034_nut_pocket": [
+   "Set the nut into the hex pocket that matches its size.",
+   "Press the nut flat into its hex pocket.",
+   "Put the M24 nut in the M24 hex pocket.",
+   "Place the nut flat in the M24 hex pocket."
+  ],
+  "tr035_nut_pocket": [
+   "Put the nut in the hex pocket that matches its size.",
+   {
+    "text": "Place the nut nearest the tray flat in the M30 hex pocket.",
+    "when": [
+     "nearest:nut:tray"
+    ]
+   },
+   "Put the nut in the M30 hex pocket.",
+   "Place the nut flat in the hex pocket that matches its size.",
+   "Press the nut flat into the medium-sized hex pocket.",
+   "Place the nut flat in the M30 hex pocket; do not use the other nut."
+  ],
+  "tr036_nut_pocket": [
+   "Press the bigger nut flat into its matching hex pocket.",
+   {
+    "text": "Place the nut nearer the robot flat in the M36 hex pocket; do not use the M24 nut.",
+    "when": [
+     "nearest:nut:robot"
+    ]
+   },
+   "Seat the larger of the two nuts in the M36 hex pocket."
+  ],
+  "tr037_nut_pocket": [
+   "First put the smaller nut in its hex pocket, then place the larger nut flat in the hex pocket that matches its size.",
+   {
+    "text": "Press the nut nearest the tray flat into the M24 hex pocket, and only then press the M36 nut flat into the largest hex pocket.",
+    "when": [
+     "nearest:nut1:tray"
+    ]
+   },
+   "First seat the M24 nut in the M24 hex pocket, then press the nut flat into the largest hex pocket."
+  ],
+  "tr038_nut_pocket": [
+   "Put the smaller of the two nuts in the hex pocket that matches its size.",
+   {
+    "text": "Set the nut nearer the tray into its hex pocket, and leave the other nut where it is.",
+    "when": [
+     "nearest:nut:tray"
+    ]
+   },
+   {
+    "text": "Seat the nut nearest the tray in the medium-sized hex pocket.",
+    "when": [
+     "nearest:nut:tray"
+    ]
+   },
+   "Place the smaller of the two nuts flat in its hex pocket."
+  ],
+  "tr039_nut_pocket": [
+   "Place the nut flat in its matching hex pocket.",
+   "Set the nut into the M30 hex pocket.",
+   "Place the nut flat in the M30 hex pocket.",
+   "Press the nut flat into its hex pocket."
+  ],
+  "tr040_nut_pocket": [
+   "First seat the smaller of the two nuts in its hex pocket, then set the larger nut into its hex pocket.",
+   {
+    "text": "Put the nut nearest the robot in its hex pocket first, then set the larger of the two nuts into the medium-sized hex pocket.",
+    "when": [
+     "nearest:nut1:robot"
+    ]
+   },
+   {
+    "text": "First press the smaller nut flat into the M24 hex pocket, then seat the nut nearer the robot in the medium-sized hex pocket.",
+    "when": [
+     "nearest:nut2:robot"
+    ]
+   },
+   "Set the smaller nut into the M24 hex pocket first, then set the bigger nut into the medium-sized hex pocket.",
+   "Put the nut in its matching hex pocket first, then seat the M30 nut in its hex pocket.",
+   "Place the smaller nut flat in the M24 hex pocket first, then set the M30 nut into the medium-sized hex pocket."
+  ],
+  "tr041_nut_pocket": [
+   "Seat the nut in its matching hex pocket.",
+   "Put the nut in its hex pocket.",
+   "Place the nut flat in the hex pocket that matches its size.",
+   "Place the nut flat in the largest hex pocket."
+  ],
+  "tr042_nut_pocket": [
+   "Set the bigger nut into its hex pocket.",
+   "Put the nut in the largest hex pocket.",
+   "Set the M36 nut into the largest hex pocket."
+  ],
+  "tr043_nut_pocket": [
+   "Place the larger of the two nuts flat in its hex pocket.",
+   {
+    "text": "Seat the nut nearer the tray in the hex pocket that matches its size.",
+    "when": [
+     "nearest:nut:tray"
+    ]
+   },
+   "Press the bigger nut flat into the M30 hex pocket, and leave the other nut where it is.",
+   "Press the nut flat into the M30 hex pocket."
+  ],
+  "tr044_washer_hole": [
+   "Put the washer flat on top of the largest hole.",
+   "Place the washer over the M30 hole, and leave the bolt where it is.",
+   "Put the washer flat on top of the big hole.",
+   "Place the washer over the M30 hole."
+  ],
+  "tr045_washer_hole": [
+   "Put the nut in the hex pocket that matches its size first, then lay the washer on the fixture over the largest hole.",
+   "Set the M30 nut into the M30 hex pocket, and only then lay the M33 washer on the fixture over the big hole.",
+   "Put the M30 nut in the M30 hex pocket first, then put the M33 washer flat on top of the M30 hole.",
+   "Seat the nut in the medium-sized hex pocket first, then place the washer over the M30 hole."
+  ],
+  "tr046_washer_hole": [
+   "Lay the washer flat over the M30 hole.",
+   "Lay the M33 washer on the fixture over the M30 hole.",
+   "Lay the washer flat over the largest hole."
+  ],
+  "tr047_washer_hole": [
+   "Place the washer over the big hole.",
+   "Center the washer over the M30 hole.",
+   "Lay the M33 washer on the fixture over the M30 hole.",
+   "Lay the M33 washer on the fixture over the largest hole."
+  ],
+  "tr048_washer_hole": [
+   "Lay the washer flat over the largest hole.",
+   "Put the M33 washer flat on top of the M30 hole.",
+   "Lay the M33 washer on the fixture over the big hole.",
+   "Lay the washer on the fixture over the M30 hole."
+  ],
+  "tr049_washer_hole": [
+   "Put the washer flat on top of the M30 hole.",
+   "Lay the washer on the fixture over the big hole.",
+   "Lay the washer on the fixture over the M30 hole.",
+   "Center the washer over the largest hole; do not use the M30 bolt.",
+   "Place the washer over the M30 hole.",
+   "Center the washer over the M30 hole, and leave the M30 bolt where it is."
+  ],
+  "tr050_washer_hole": [
+   "Lay the washer on the fixture over the smallest hole.",
+   "Center the M33 washer over the smallest hole, and leave the M24 bolt where it is.",
+   "Lay the washer on the fixture over the M16 hole, and leave the M24 bolt where it is."
+  ],
+  "tr051_washer_hole": [
+   "Lay the washer flat over the M16 hole.",
+   "Lay the M33 washer flat over the smallest hole.",
+   "Place the washer over the smallest hole.",
+   "Put the washer flat on top of the M16 hole."
+  ],
+  "tr052_washer_hole": [
+   "Lay the washer flat over the M30 hole.",
+   "Lay the M33 washer on the fixture over the M30 hole."
+  ],
+  "tr053_washer_hole": [
+   "Put the washer flat on top of the big hole.",
+   "Lay the washer on the fixture over the largest hole, and leave the bolt where it is.",
+   "Put the washer flat on top of the M30 hole; do not use the M24 bolt.",
+   "Place the washer over the M30 hole."
+  ],
+  "tr054_washer_hole": [
+   "Lay the washer flat over the big hole, then press the nut flat into the hex pocket that matches its size.",
+   "Lay the M33 washer on the fixture over the M30 hole and press the nut flat into the hex pocket that matches its size.",
+   "Lay the M33 washer on the fixture over the M30 hole and put the M24 nut in its hex pocket."
+  ],
+  "tr055_washer_hole": [
+   "Center the washer over the big hole.",
+   "Put the washer flat on top of the M30 hole.",
+   "Lay the washer on the fixture over the largest hole."
+  ],
+  "tr056_washer_hole": [
+   "Put the washer flat on top of the M30 hole.",
+   "Lay the washer on the fixture over the largest hole."
+  ],
+  "tr057_bolt_through": [
+   "Place the washer over the M30 hole, then put the bolt through the washer into its hole.",
+   "Lay the washer flat over the M30 hole and put the bolt through the washer into the big hole."
+  ],
+  "tr058_bolt_through": [
+   "Put the washer flat on top of the largest hole, then insert the bolt into the hole that matches its size through the washer.",
+   "Put the M33 washer flat on top of the big hole, and then put the M30 bolt through the washer into its hole.",
+   "Put the washer flat on top of the big hole and insert the M30 bolt into the hole that matches its size through the washer.",
+   "Put the washer flat on top of the M30 hole and slide the bolt through the washer down into the largest hole.",
+   "Put the M33 washer flat on top of the M30 hole and put the bolt through the washer into its hole."
+  ],
+  "tr059_bolt_through": [
+   "Lay the washer flat over the M30 hole and insert the bolt into its hole through the washer.",
+   "Put the washer flat on top of the big hole and insert the bolt through the washer into the M30 hole.",
+   "Put the washer flat on top of the largest hole and push the bolt through the washer and into the largest hole.",
+   "Place the washer over the largest hole, then insert the M30 bolt through the washer into the big hole.",
+   "Lay the washer on the fixture over the M30 hole and insert the bolt through the washer into the M30 hole."
+  ],
+  "tr060_bolt_through": [
+   "Lay the washer flat over the largest hole and push the bolt through the washer and into its hole.",
+   "Center the washer over the M30 hole and insert the bolt into the big hole through the washer.",
+   "Lay the washer on the fixture over the big hole and put the M30 bolt through the washer into the largest hole.",
+   "Center the washer over the largest hole and put the bolt through the washer into the big hole."
+  ],
+  "tr061_bolt_through": [
+   "Put the washer flat on top of the M30 hole, insert the bolt through the washer into its hole, and put the nut in its matching hex pocket.",
+   "Lay the washer flat over the M30 hole, put the M30 bolt through the washer into its hole and press the nut flat into the smallest hex pocket.",
+   "Put the washer flat on top of the M30 hole, push the bolt through the washer and into the big hole and seat the nut in the smallest hex pocket."
+  ],
+  "tr062_bolt_through": [
+   "Lay the washer on the fixture over the M30 hole first, then put the bolt through the washer into the hole that matches its size.",
+   "Put the washer flat on top of the M30 hole first, then push the bolt through the washer and into the hole that matches its size.",
+   "Place the washer over the M30 hole, and only then push the bolt through the washer and into its matching hole.",
+   "Lay the washer on the fixture over the M30 hole first, then insert the bolt into its matching hole through the washer."
+  ],
+  "tr063_bolt_through": [
+   "First center the washer over the M30 hole, then push the larger bolt through the washer and into its matching hole.",
+   "Center the washer over the largest hole, and only then insert the bolt through the washer into the largest hole.",
+   {
+    "text": "Lay the washer flat over the big hole, and only then insert the bolt nearest the tray into the big hole through the washer, and leave the other bolt where it is.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Center the washer over the largest hole, and only then slide the bolt through the washer down into the M30 hole.",
+   "Place the washer over the largest hole, and only then insert the M30 bolt into the M30 hole through the washer."
+  ],
+  "tr064_bolt_through": [
+   "Place the washer over the M30 hole and put the bolt through the washer into its hole.",
+   "Lay the M33 washer on the fixture over the M30 hole, then insert the bolt into the largest hole through the washer.",
+   "Lay the M33 washer flat over the M30 hole and insert the M30 bolt into the largest hole through the washer."
+  ],
+  "tr065_bolt_through": [
+   "Center the washer over the largest hole first, then insert the bolt through the washer into the hole that matches its size.",
+   "Place the washer over the big hole first, then insert the bolt through the washer into the big hole.",
+   "First put the washer flat on top of the M30 hole, then put the bolt through the washer into the M30 hole.",
+   "Put the washer flat on top of the largest hole, and only then insert the bolt into the big hole through the washer."
+  ],
+  "tr066_bolt_through": [
+   "Place the washer over the big hole first, then put the bolt through the washer into the hole that matches its size.",
+   "Center the washer over the M30 hole first, then insert the M30 bolt into the largest hole through the washer."
+  ],
+  "tr067_bolt_through": [
+   "Place the washer over the M30 hole, and only then slide the bolt through the washer down into its matching hole.",
+   "Lay the M33 washer flat over the largest hole first, then insert the bolt into the largest hole through the washer.",
+   "First put the washer flat on top of the largest hole, then push the bolt through the washer and into the largest hole.",
+   "First lay the M33 washer flat over the big hole, then put the bolt through the washer into its matching hole.",
+   "Place the washer over the M30 hole first, then insert the M30 bolt through the washer into its hole."
+  ],
+  "tr068_bolt_through": [
+   "Place the washer over the M30 hole first, then insert the bolt through the washer into its hole.",
+   "Lay the washer on the fixture over the M30 hole, and only then push the M30 bolt through the washer and into the M30 hole.",
+   "Place the M33 washer over the big hole, and only then insert the M30 bolt through the washer into the M30 hole."
+  ],
+  "tr069_bolt_through": [
+   "First lay the washer flat over the M30 hole, then put the larger bolt through the washer into its matching hole.",
+   "First put the M33 washer flat on top of the M30 hole, then put the M30 bolt through the washer into its matching hole; do not use the other bolt."
+  ],
+  "tr070_bolt_through": [
+   "Place the washer over the M30 hole first, then push the bolt through the washer and into its hole.",
+   "Center the washer over the big hole, and only then insert the M30 bolt through the washer into the hole that matches its size.",
+   "First center the M33 washer over the M30 hole, then insert the bolt into the largest hole through the washer.",
+   "Put the M33 washer flat on top of the big hole first, then slide the bolt through the washer down into the M30 hole."
+  ],
+  "tr071_bolt_through": [
+   "Center the washer over the M30 hole first, then insert the bolt through the washer into the hole that matches its size.",
+   "Put the washer flat on top of the big hole first, then slide the M30 bolt through the washer down into its matching hole.",
+   "Place the M33 washer over the M30 hole first, then insert the bolt through the washer into the M30 hole."
+  ],
+  "tr072_bolt_through": [
+   "Lay the washer on the fixture over the M30 hole, and only then insert the bolt through the washer into the hole that matches its size.",
+   "Center the washer over the M30 hole first, then insert the bolt into the largest hole through the washer.",
+   "Lay the washer flat over the big hole first, then slide the bolt through the washer down into the M30 hole."
+  ],
+  "tr073_bolt_through": [
+   "Put the washer flat on top of the largest hole, and only then insert the bigger bolt into its hole through the washer.",
+   "Lay the washer on the fixture over the largest hole, and only then insert the larger of the two bolts through the washer into the largest hole.",
+   {
+    "text": "Place the washer over the largest hole first, then slide the bolt nearer the robot through the washer down into the M30 hole.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   "First center the washer over the big hole, then insert the M30 bolt through the washer into its hole.",
+   "Lay the washer on the fixture over the big hole, and only then slide the bolt through the washer down into the M30 hole.",
+   "First place the M33 washer over the big hole, then push the larger of the two bolts through the washer and into its matching hole."
+  ],
+  "tr074_bolt_through": [
+   "First put the washer flat on top of the M30 hole, then slide the bolt through the washer down into the hole that matches its size.",
+   "First place the washer over the M30 hole, then insert the M30 bolt into the M30 hole through the washer.",
+   "First put the washer flat on top of the largest hole, then insert the bolt through the washer into the largest hole."
+  ],
+  "tr075_bolt_through": [
+   "Lay the washer flat over the big hole, and then insert the larger bolt into its hole through the washer.",
+   "Center the washer over the big hole and insert the bigger bolt through the washer into the big hole."
+  ],
+  "tr076_washer_on_bolt": [
+   "Put the washer onto the bolt.",
+   "Slide the M33 washer down onto the bolt."
+  ],
+  "tr077_washer_on_bolt": [
+   "Drop the washer onto the bolt and press the nut flat into its hex pocket.",
+   "Place the washer over the shank of the M30 bolt, and then put the nut in the M24 hex pocket.",
+   "Slide the washer down onto the standing bolt and set the M24 nut into the smallest hex pocket.",
+   "Slide the M33 washer down onto the M30 bolt, then put the nut in its hex pocket."
+  ],
+  "tr078_washer_on_bolt": [
+   "Slide the washer over the bolt.",
+   "Place the washer over the shank of the bolt.",
+   "Slide the washer over the standing bolt.",
+   "Drop the washer onto the bolt."
+  ],
+  "tr079_washer_on_bolt": [
+   "Slide the washer down onto the standing bolt, and then seat the nut in its hex pocket.",
+   "Place the washer over the shank of the bolt, then press the nut flat into the smallest hex pocket.",
+   "Slide the M33 washer down onto the bolt and put the nut in the smallest hex pocket.",
+   "Put the washer onto the bolt, and then put the M24 nut in its hex pocket."
+  ],
+  "tr080_washer_on_bolt": [
+   "Slide the washer down onto the bolt.",
+   "Place the M33 washer over the shank of the standing bolt."
+  ],
+  "tr081_washer_on_bolt": [
+   "Drop the washer onto the bolt standing on its head.",
+   "Slide the washer down onto the bolt.",
+   "Put the washer onto the bolt.",
+   "Slide the M33 washer over the bolt.",
+   "Put the washer onto the M24 bolt.",
+   "Put the washer onto the bolt standing on its head."
+  ],
+  "tr082_washer_on_bolt": [
+   "Slide the washer down onto the standing bolt and seat the nut in its matching hex pocket.",
+   "Put the washer onto the standing bolt and put the nut in the hex pocket that matches its size."
+  ],
+  "tr083_washer_on_bolt": [
+   "Put the washer onto the bolt.",
+   "Drop the M33 washer onto the bolt standing on its head.",
+   "Put the M33 washer onto the bolt.",
+   "Slide the M33 washer down onto the bolt."
+  ],
+  "tr084_washer_on_bolt": [
+   "Slide the washer down onto the bolt standing on its head.",
+   "Slide the washer down onto the M24 bolt.",
+   "Slide the M33 washer over the bolt.",
+   "Place the M33 washer over the shank of the bolt.",
+   "Put the washer onto the bolt."
+  ],
+  "tr085_washer_on_bolt": [
+   "Place the washer over the shank of the bolt.",
+   "Drop the washer onto the standing bolt.",
+   "Slide the washer down onto the bolt standing on its head.",
+   "Put the washer onto the bolt."
+  ],
+  "tr086_washer_on_bolt": [
+   "Drop the washer onto the bolt standing on its head.",
+   "Place the M33 washer over the shank of the bolt.",
+   "Slide the washer over the bolt.",
+   "Slide the M33 washer down onto the M30 bolt."
+  ],
+  "tr087_washer_on_bolt": [
+   "Slide the washer over the standing bolt.",
+   "Drop the M33 washer onto the bolt.",
+   "Put the washer onto the bolt standing on its head.",
+   "Slide the washer over the bolt."
+  ],
+  "tr088_washer_on_bolt": [
+   "Drop the washer onto the bolt.",
+   "Place the M33 washer over the shank of the M30 bolt.",
+   "Drop the washer onto the standing bolt."
+  ],
+  "tr089_washer_on_bolt": [
+   "Slide the washer down onto the bolt.",
+   "Slide the M33 washer over the standing bolt.",
+   "Put the washer onto the M24 bolt.",
+   "Slide the washer over the bolt standing on its head."
+  ],
+  "tr090_washer_on_bolt": [
+   "Drop the washer onto the standing bolt.",
+   "Put the washer onto the M30 bolt.",
+   "Slide the washer down onto the bolt standing on its head.",
+   "Place the M33 washer over the shank of the M30 bolt.",
+   "Put the washer onto the bolt standing on its head."
+  ],
+  "tr091_washer_on_bolt": [
+   "Slide the washer down onto the bolt.",
+   "Drop the washer onto the bolt.",
+   "Put the washer onto the bolt.",
+   "Put the washer onto the M30 bolt."
+  ],
+  "tr092_washer_on_bolt": [
+   "Slide the washer over the bolt.",
+   "Drop the washer onto the standing bolt.",
+   "Drop the M33 washer onto the bolt.",
+   "Put the washer onto the bolt."
+  ],
+  "tr093_washer_on_bolt": [
+   "Put the washer onto the bolt, and then put the nut in its hex pocket.",
+   "Put the washer onto the M24 bolt and place the M30 nut flat in its matching hex pocket."
+  ],
+  "tr094_washer_on_bolt": [
+   "Slide the washer down onto the bolt.",
+   "Drop the washer onto the standing bolt."
+  ],
+  "tr095_bolt_stand_tray": [
+   "Stand the bolt on its head in the tray.",
+   "Place the M16 bolt upright in the tray, head down."
+  ],
+  "tr096_bolt_stand_tray": [
+   "Place the bolt upright in the tray, head down.",
+   "Put the bolt in the tray standing on its head.",
+   "Place the M30 bolt upright in the tray, head down."
+  ],
+  "tr097_bolt_stand_tray": [
+   "Put the bolt head down in the tray so it stands.",
+   "Put the bolt in the tray standing on its head.",
+   "Put the M24 bolt head down in the tray so it stands."
+  ],
+  "tr098_bolt_stand_tray": [
+   "Put the bolt in the tray standing on its head and place the washer in the tray.",
+   "Stand the bolt upright on its head inside the tray, and then move the M33 washer to the tray.",
+   "Place the bolt upright in the tray, head down and pick up the M33 washer and put it in the tray."
+  ],
+  "tr099_bolt_stand_tray": [
+   "Stand the smaller bolt on its head in the tray.",
+   "Stand the smaller bolt on its head in the tray; do not use the larger bolt.",
+   "Put the bolt head down in the tray so it stands.",
+   "Stand the smaller of the two bolts upright on its head inside the tray.",
+   "Stand the M16 bolt upright on its head inside the tray; do not use the other bolt."
+  ],
+  "tr100_bolt_stand_tray": [
+   "Stand the bolt upright on its head inside the tray.",
+   "Stand the M16 bolt on its head in the tray."
+  ],
+  "tr101_bolt_stand_tray": [
+   "Put the bolt in the tray standing on its head.",
+   "Place the bolt upright in the tray, head down.",
+   "Stand the M16 bolt on its head in the tray."
+  ],
+  "tr102_bolt_stand_tray": [
+   "Stand the bolt on its head in the tray.",
+   "Stand the M16 bolt upright on its head inside the tray.",
+   "Place the M16 bolt upright in the tray, head down.",
+   "Put the M16 bolt head down in the tray so it stands."
+  ],
+  "tr103_bolt_stand_tray": [
+   "Stand the smaller bolt upright on its head inside the tray.",
+   {
+    "text": "Stand the bolt nearest the tray upright on its head inside the tray; do not use the M24 bolt.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Place the smaller of the two bolts upright in the tray, head down."
+  ],
+  "tr104_bolt_stand_tray": [
+   "Stand the bolt on its head in the tray.",
+   "Put the bolt in the tray standing on its head."
+  ],
+  "tr105_bolt_stand_tray": [
+   "Put the bolt head down in the tray so it stands.",
+   "Stand the bolt on its head in the tray.",
+   "Put the M30 bolt in the tray standing on its head.",
+   "Place the bolt upright in the tray, head down."
+  ],
+  "tr106_bolt_stand_tray": [
+   "Stand the bolt upright on its head inside the tray.",
+   "Stand the bolt on its head in the tray.",
+   "Put the bolt head down in the tray so it stands.",
+   "Place the M24 bolt upright in the tray, head down."
+  ],
+  "tr107_bolt_stand_tray": [
+   "Stand the bolt on its head in the tray.",
+   "Stand the M24 bolt upright on its head inside the tray.",
+   "Put the bolt head down in the tray so it stands.",
+   "Place the bolt upright in the tray, head down."
+  ],
+  "tr108_part_tray": [
+   "Pick up the bolt and put it in the tray, then place the nut in the tray.",
+   "Transfer the M30 bolt into the tray, and then transfer the nut into the tray.",
+   "Transfer the bolt into the tray and move the M36 nut to the tray.",
+   "Place the bolt and the nut in the tray; do not use the washer.",
+   "Transfer the bolt into the tray and pick up the nut and place it in the tray."
+  ],
+  "tr109_part_tray": [
+   "Move the bolt to the tray.",
+   "Transfer the bolt into the tray.",
+   "Pick up the M16 bolt and put it in the tray."
+  ],
+  "tr110_part_tray": [
+   "Drop the bolt into the tray, then place the washer in the tray.",
+   "Drop the bolt into the tray and place the washer in the tray.",
+   "Put the M16 bolt and the M33 washer in the tray."
+  ],
+  "tr111_part_tray": [
+   "Move the nut to the tray and move the washer to the tray.",
+   "Pick up the M24 nut and place it in the tray, then move the M33 washer to the tray.",
+   "Pick up the nut and put it in the tray and move the M33 washer to the tray.",
+   "Put the M24 nut in the tray, and then pick up the washer and place it in the tray; do not use the bolt."
+  ],
+  "tr112_part_tray": [
+   "Transfer the bigger nut into the tray.",
+   "Place the M30 nut in the tray, and leave the smaller nut where it is.",
+   "Move the M30 nut to the tray.",
+   {
+    "text": "Put the nut nearer the robot in the tray.",
+    "when": [
+     "nearest:nut:robot"
+    ]
+   },
+   {
+    "text": "Pick up the nut nearest the tray and place it in the tray.",
+    "when": [
+     "nearest:nut:tray"
+    ]
+   },
+   "Place the larger of the two nuts in the tray.",
+   "Drop the M30 nut into the tray."
+  ],
+  "tr113_part_tray": [
+   "Put the bolt in the tray, move the nut to the tray, and transfer the washer into the tray.",
+   "Drop the bolt into the tray, place the nut in the tray and place the washer in the tray.",
+   "Put the bolt, the M24 nut and the washer in the tray.",
+   "Move the M16 bolt, the nut and the M33 washer to the tray.",
+   "Place the M16 bolt, the nut and the washer in the tray."
+  ],
+  "tr114_part_tray": [
+   "Put the larger of the two nuts in the tray.",
+   "Drop the larger of the two nuts into the tray."
+  ],
+  "tr115_part_tray": [
+   "Transfer the larger bolt into the tray.",
+   {
+    "text": "Transfer the bolt nearest the robot into the tray.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   "Drop the bolt into the tray.",
+   "Transfer the M30 bolt into the tray.",
+   "Drop the larger bolt into the tray, and leave the smaller bolt where it is."
+  ],
+  "tr116_part_tray": [
+   "Pick up the washer and put it in the tray.",
+   "Pick up the M33 washer and place it in the tray.",
+   "Place the M33 washer in the tray.",
+   "Put the M33 washer in the tray.",
+   "Place the washer in the tray."
+  ],
+  "tr117_part_tray": [
+   "First pick up the bolt and place it in the tray, then pick up the washer and put it in the tray.",
+   "Put the bolt in the tray first, then drop the washer into the tray.",
+   "First move the bolt to the tray, then place the washer in the tray.",
+   "Put the M24 bolt in the tray, and only then drop the washer into the tray.",
+   "Drop the M24 bolt into the tray, and only then put the M33 washer in the tray."
+  ],
+  "tr118_part_tray": [
+   "Move the smaller bolt to the tray.",
+   {
+    "text": "Move the bolt nearer the robot to the tray.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   "Drop the M16 bolt into the tray; do not use the larger bolt.",
+   "Pick up the bolt and put it in the tray."
+  ],
+  "tr119_sort_mixed": [
+   "Place the bolt head up in its hole and press the nut flat into its hex pocket.",
+   "Put the bolt in its hole, then put the nut in the medium-sized hex pocket.",
+   "Seat the bolt in the big hole, then put the M30 nut in its matching hex pocket.",
+   "Insert the bolt into the M30 hole and seat the nut in the medium-sized hex pocket."
+  ],
+  "tr120_sort_mixed": [
+   "Insert the larger of the two bolts head up into its matching hole, then pick up the nut and place it in the tray.",
+   "Insert the bolt head up into the big hole, then pick up the nut and place it in the tray, and leave the other bolt where it is.",
+   {
+    "text": "Place the bolt nearest the tray head up in the M30 hole, then put the nut in the tray; do not use the smaller of the two bolts.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Seat the bigger bolt in the big hole and transfer the nut into the tray, and leave the M24 bolt where it is.",
+   "Insert the M30 bolt head up into its hole, then pick up the nut and put it in the tray."
+  ],
+  "tr121_sort_mixed": [
+   "Seat the bolt in its hole, and then move the nut to the tray.",
+   "Put the M30 bolt in the M30 hole and pick up the M24 nut and place it in the tray.",
+   "Seat the bolt in its hole, and then move the M24 nut to the tray.",
+   "Insert the M30 bolt head up into the largest hole and pick up the nut and place it in the tray."
+  ],
+  "tr122_sort_mixed": [
+   "Insert the smaller bolt into its matching hole first, then move the washer to the tray.",
+   "Insert the smaller of the two bolts head up into the M24 hole, and only then place the washer in the tray."
+  ],
+  "tr123_sort_mixed": [
+   "Drop the nut into the tray and place the bolt head up in its matching hole.",
+   "Drop the M24 nut into the tray and place the M16 bolt head up in the hole that matches its size.",
+   "Transfer the M24 nut into the tray and insert the bolt into the M16 hole."
+  ],
+  "tr124_sort_mixed": [
+   "Drop the washer into the tray, seat the nut in its hex pocket, and seat the bolt in its hole.",
+   "Drop the M33 washer into the tray, set the nut into its matching hex pocket, and put the bolt in the M24 hole.",
+   "Pick up the M33 washer and place it in the tray, seat the nut in the hex pocket that matches its size, and put the bolt in its matching hole."
+  ],
+  "tr125_sort_mixed": [
+   "Put the nut in the tray, then place the bolt head up in its matching hole.",
+   "Place the nut in the tray, then stand the bolt in its hole.",
+   "Transfer the nut into the tray and stand the M16 bolt in the M16 hole."
+  ],
+  "tr126_sort_mixed": [
+   "Pick up the washer and place it in the tray and insert the smaller bolt into its hole.",
+   "Pick up the washer and put it in the tray and insert the smaller bolt into the hole that matches its size, and leave the larger bolt where it is.",
+   "Drop the washer into the tray, and then put the smaller of the two bolts in the M16 hole."
+  ],
+  "tr127_sort_mixed": [
+   "Seat the bolt in the hole that matches its size and put the nut in its matching hex pocket.",
+   "Put the M30 bolt in the M30 hole and place the M24 nut flat in the M24 hex pocket.",
+   "Insert the M30 bolt head up into its hole and seat the nut in the M24 hex pocket.",
+   "Insert the bolt into its hole, and then seat the M24 nut in the smallest hex pocket."
+  ],
+  "tr128_sort_mixed": [
+   "Pick up the washer and put it in the tray, and only then put the larger bolt in the hole that matches its size.",
+   "First transfer the washer into the tray, then stand the M30 bolt in the largest hole.",
+   "Pick up the washer and place it in the tray, and only then stand the bigger bolt in the M30 hole."
+  ],
+  "tr129_sort_mixed": [
+   "Move the nut to the tray, then place the smaller bolt head up in its matching hole.",
+   "Place the nut in the tray and insert the bolt head up into the M16 hole, and leave the other bolt where it is.",
+   "Pick up the nut and place it in the tray and put the smaller bolt in its matching hole.",
+   "Pick up the nut and put it in the tray, and then place the M16 bolt head up in the M16 hole.",
+   "Place the nut in the tray, then put the M16 bolt in the smallest hole, and leave the other bolt where it is."
+  ],
+  "tr130_sort_mixed": [
+   "Pick up the nut and put it in the tray and stand the bolt in the hole that matches its size.",
+   "Transfer the nut into the tray and seat the M16 bolt in its hole.",
+   "Put the nut in the tray and insert the M16 bolt head up into the smallest hole.",
+   "Put the M24 nut in the tray, and then insert the bolt head up into the M16 hole.",
+   "Transfer the M24 nut into the tray, then insert the bolt head up into its matching hole."
+  ],
+  "tr131_sort_mixed": [
+   "Center the washer over the smallest hole, then seat the nut in its matching hex pocket.",
+   "Lay the washer on the fixture over the smallest hole and set the nut into the hex pocket that matches its size.",
+   "Place the washer over the M16 hole and put the nut in the M24 hex pocket."
+  ],
+  "tr132_sort_mixed": [
+   "Place the bolt in the tray, lay the washer on the fixture over the M30 hole and place the nut flat in its hex pocket.",
+   "Pick up the bolt and put it in the tray, center the washer over the M30 hole, and seat the nut in the hex pocket that matches its size.",
+   "Move the bolt to the tray, lay the washer flat over the largest hole and press the nut flat into the largest hex pocket.",
+   "Pick up the M24 bolt and put it in the tray, center the washer over the M30 hole and put the nut in the M36 hex pocket.",
+   "Drop the bolt into the tray, lay the M33 washer on the fixture over the M30 hole, and place the nut flat in the M36 hex pocket."
+  ],
+  "tr133_sort_mixed": [
+   "First set the nut into its matching hex pocket, then center the washer over the M16 hole.",
+   "Seat the nut in the largest hex pocket, and only then center the washer over the smallest hole.",
+   "First set the nut into the largest hex pocket, then lay the washer on the fixture over the smallest hole."
+  ],
+  "tr134_sort_mixed": [
+   "Put the nut in its hex pocket and place the washer over the M30 hole.",
+   "Put the nut in its matching hex pocket, then put the washer flat on top of the big hole.",
+   "Place the M30 nut flat in the M30 hex pocket, and then lay the washer on the fixture over the big hole.",
+   "Seat the nut in its matching hex pocket, then lay the M33 washer on the fixture over the largest hole."
+  ],
+  "tr135_variants#0": [
+   "Seat the nut in its matching hex pocket.",
+   "Put the M30 nut in its hex pocket.",
+   "Put the M30 nut in the medium-sized hex pocket.",
+   "Put the nut in the medium-sized hex pocket."
+  ],
+  "tr135_variants#1": [
+   "Put the nut in the hex pocket that matches its size.",
+   "Set the nut into the M36 hex pocket.",
+   "Press the M36 nut flat into its hex pocket.",
+   "Seat the M36 nut in its matching hex pocket.",
+   "Place the nut flat in the M36 hex pocket."
+  ],
+  "tr136_variants#0": [
+   "Seat the smaller bolt in the hole that matches its size.",
+   {
+    "text": "Place the bolt nearer the tray head up in the M16 hole.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Insert the bolt into the M16 hole.",
+   "Stand the M16 bolt in the smallest hole, and leave the other bolt where it is.",
+   "Seat the smaller bolt in the M16 hole, and leave the other bolt where it is.",
+   "Insert the bolt into the smallest hole."
+  ],
+  "tr136_variants#1": [
+   "Put the larger bolt in its matching hole.",
+   {
+    "text": "Insert the bolt nearer the robot head up into the hole that matches its size.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   "Stand the bolt in its hole."
+  ],
+  "tr136_variants#2": [
+   "Put the bigger bolt in the hole that matches its size.",
+   "Insert the larger of the two bolts into the largest hole, and leave the other bolt where it is.",
+   {
+    "text": "Put the bolt nearest the tray in the largest hole.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Stand the bolt in the largest hole.",
+   {
+    "text": "Insert the bolt nearest the tray head up into the big hole.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   }
+  ],
+  "tr137_variants#0": [
+   "Insert the bolt head up into its hole.",
+   "Stand the bolt in the smallest hole.",
+   "Seat the M16 bolt in the M16 hole.",
+   "Put the M16 bolt in its matching hole."
+  ],
+  "tr137_variants#1": [
+   "Insert the bolt into its hole.",
+   "Place the M24 bolt head up in the medium-sized hole.",
+   "Place the M24 bolt head up in the second-largest hole."
+  ],
+  "tr137_variants#2": [
+   "Stand the bolt in its matching hole.",
+   "Insert the bolt head up into its hole.",
+   "Insert the bolt head up into the big hole.",
+   "Place the M30 bolt head up in its hole.",
+   "Insert the bolt into the M30 hole."
+  ],
+  "tr138_variants#0": [
+   "Stand the bolt in its hole.",
+   "Put the bolt in the smallest hole.",
+   "Seat the bolt in its matching hole.",
+   "Put the M16 bolt in the M16 hole.",
+   "Put the bolt in its hole."
+  ],
+  "tr138_variants#1": [
+   "Insert the bolt into its hole.",
+   "Insert the bolt into the M24 hole.",
+   "Seat the M24 bolt in the M24 hole.",
+   "Insert the bolt head up into the medium-sized hole.",
+   "Place the M24 bolt head up in its matching hole.",
+   "Insert the M24 bolt into its hole.",
+   "Seat the bolt in the hole that matches its size."
+  ],
+  "tr138_variants#2": [
+   "Put the bolt in the hole that matches its size.",
+   "Insert the bolt head up into the largest hole.",
+   "Insert the bolt into the M30 hole.",
+   "Put the bolt in its hole.",
+   "Seat the M30 bolt in the hole that matches its size.",
+   "Stand the bolt in its hole."
+  ],
+  "tr139_variants#0": [
+   "Set the nut into the hex pocket that matches its size.",
+   "Put the nut in the smallest hex pocket.",
+   "Place the nut flat in the smallest hex pocket.",
+   "Set the nut into the M24 hex pocket."
+  ],
+  "tr139_variants#1": [
+   "Press the nut flat into its matching hex pocket.",
+   "Place the nut flat in the M30 hex pocket.",
+   "Put the nut in the medium-sized hex pocket."
+  ],
+  "tr140_variants#0": [
+   "Seat the bolt in the hole that matches its size.",
+   "Seat the bolt in the smallest hole.",
+   "Seat the M16 bolt in the smallest hole.",
+   "Seat the bolt in its hole.",
+   "Stand the bolt in the smallest hole."
+  ],
+  "tr140_variants#1": [
+   "Set the nut into its hex pocket.",
+   "Press the nut flat into the smallest hex pocket.",
+   "Set the nut into the M24 hex pocket.",
+   "Press the M24 nut flat into the M24 hex pocket.",
+   "Place the M24 nut flat in the hex pocket that matches its size.",
+   "Put the M24 nut in the smallest hex pocket."
+  ],
+  "tr141_variants#0": [
+   "Place the smaller bolt head up in the hole that matches its size.",
+   {
+    "text": "Insert the bolt nearest the tray head up into its hole.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Seat the bolt in the smallest hole.",
+   "Seat the smaller of the two bolts in the smallest hole.",
+   "Insert the M16 bolt into its matching hole.",
+   "Put the M16 bolt in its hole."
+  ],
+  "tr141_variants#1": [
+   "Insert the larger of the two bolts head up into its matching hole.",
+   "Put the M24 bolt in the M24 hole.",
+   "Place the M24 bolt head up in the M24 hole.",
+   "Insert the bolt head up into the second-largest hole."
+  ],
+  "tr142_variants#0": [
+   "Place the bolt head up in its matching hole.",
+   "Place the bolt head up in the M16 hole.",
+   "Seat the M16 bolt in the smallest hole."
+  ],
+  "tr142_variants#1": [
+   "Place the nut flat in its hex pocket.",
+   "Press the nut flat into its matching hex pocket.",
+   "Press the nut flat into the medium-sized hex pocket.",
+   "Seat the nut in the M30 hex pocket.",
+   "Set the nut into the medium-sized hex pocket."
+  ],
+  "tr143_variants#0": [
+   "Put the nut in its hex pocket.",
+   "Place the nut flat in the M24 hex pocket.",
+   "Put the nut in the M24 hex pocket."
+  ],
+  "tr143_variants#1": [
+   "Place the nut flat in its matching hex pocket.",
+   "Press the nut flat into the largest hex pocket.",
+   "Place the M36 nut flat in the largest hex pocket.",
+   "Put the nut in the M36 hex pocket."
+  ],
+  "tr144_variants#0": [
+   "Insert the bolt into its hole.",
+   "Stand the bolt in the M16 hole.",
+   "Place the M16 bolt head up in the smallest hole."
+  ],
+  "tr144_variants#1": [
+   "Place the bolt head up in its hole.",
+   "Put the bolt in its matching hole."
+  ],
+  "tr145_public_like": [
+   "Seat the smaller bolt in the hole that matches its size and set the nut into its matching hex pocket.",
+   "Put the M16 bolt in the M16 hole and set the M30 nut into the medium-sized hex pocket, and leave the other bolt where it is.",
+   "Seat the M16 bolt in the M16 hole, and then press the M30 nut flat into its matching hex pocket, and leave the M24 bolt where it is.",
+   "Seat the smaller bolt in the smallest hole and place the nut flat in the M30 hex pocket.",
+   "Insert the smaller of the two bolts into the M16 hole and seat the M30 nut in the medium-sized hex pocket, and leave the M24 bolt where it is."
+  ],
+  "tr146_public_like": [
+   "First put the smaller bolt in its matching hole, then place the nut flat in its matching hex pocket.",
+   {
+    "text": "First insert the bolt nearest the tray head up into its hole, then seat the nut in its matching hex pocket; do not use the M24 bolt.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Insert the bolt head up into the smallest hole first, then place the M36 nut flat in the M36 hex pocket."
+  ],
+  "tr147_public_like": [
+   "Insert the larger of the two bolts head up into the hole that matches its size and set the nut into its matching hex pocket.",
+   "Insert the M24 bolt into its matching hole and set the nut into the M24 hex pocket.",
+   "Insert the M24 bolt into the M24 hole and place the nut flat in the hex pocket that matches its size."
+  ],
+  "tr148_public_like": [
+   "Seat the smaller bolt in its matching hole, then seat the nut in its matching hex pocket.",
+   "Seat the smaller of the two bolts in the M16 hole and press the nut flat into its hex pocket.",
+   "Insert the bolt head up into the M16 hole and put the M30 nut in the medium-sized hex pocket.",
+   "Seat the smaller of the two bolts in the smallest hole and seat the M30 nut in its hex pocket."
+  ],
+  "tr149_public_like": [
+   "Put the nut in its matching hex pocket and seat the larger of the two bolts in its matching hole.",
+   "Put the nut in the smallest hex pocket and insert the bolt head up into the M30 hole.",
+   {
+    "text": "Put the nut in the M24 hex pocket and place the bolt nearest the robot head up in its matching hole.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   "Press the nut flat into the smallest hex pocket and insert the M30 bolt head up into the big hole.",
+   "Press the M24 nut flat into the M24 hex pocket and insert the bolt into its hole.",
+   {
+    "text": "Set the nut into the M24 hex pocket and put the bolt nearer the robot in the big hole.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   }
+  ],
+  "tr150_public_like": [
+   "Insert the larger of the two bolts into its hole and set the nut into the hex pocket that matches its size.",
+   "Stand the bigger bolt in the M24 hole, and then press the nut flat into the M24 hex pocket.",
+   {
+    "text": "Place the bolt nearer the tray head up in its hole, then set the M24 nut into the hex pocket that matches its size.",
+    "when": [
+     "nearest:bolt:tray"
+    ]
+   },
+   "Put the bolt in the M24 hole and seat the nut in its matching hex pocket.",
+   "Put the M24 bolt in the second-largest hole and put the nut in its matching hex pocket; do not use the smaller of the two bolts.",
+   "Insert the M24 bolt head up into the hole that matches its size, then put the nut in the smallest hex pocket."
+  ],
+  "tr151_public_like": [
+   "Put the smaller of the two bolts in the hole that matches its size, and then set the nut into its matching hex pocket.",
+   {
+    "text": "Put the bolt nearest the robot in the hole that matches its size and place the nut flat in the medium-sized hex pocket.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   "Seat the M16 bolt in its matching hole and put the nut in its hex pocket.",
+   "Place the bolt head up in the M16 hole and put the nut in the medium-sized hex pocket.",
+   "Place the bolt head up in the smallest hole, then put the nut in the medium-sized hex pocket."
+  ],
+  "tr152_public_like": [
+   "Press the nut flat into the hex pocket that matches its size, and then place the larger bolt head up in its hole.",
+   {
+    "text": "Place the M30 nut flat in the M30 hex pocket and insert the bolt nearest the robot head up into the largest hole; do not use the M16 bolt.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   "Place the M30 nut flat in the M30 hex pocket and stand the M30 bolt in the hole that matches its size.",
+   "Seat the nut in the M30 hex pocket, and then insert the larger bolt head up into the big hole."
+  ],
+  "tr153_public_like": [
+   "Seat the smaller bolt in its hole and press the nut flat into its hex pocket.",
+   "Insert the M24 bolt into the medium-sized hole, and then press the nut flat into the smallest hex pocket.",
+   "Place the bolt head up in the medium-sized hole, then press the nut flat into the M24 hex pocket.",
+   "Insert the smaller bolt into its hole and place the M24 nut flat in the hex pocket that matches its size.",
+   {
+    "text": "Put the bolt nearer the robot in the second-largest hole, then put the nut in the smallest hex pocket.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   "Stand the bolt in the second-largest hole, then set the nut into the hex pocket that matches its size; do not use the bigger bolt."
+  ],
+  "tr154_public_like": [
+   "Seat the smaller bolt in its matching hole and place the nut flat in the hex pocket that matches its size.",
+   "Seat the bolt in the medium-sized hole and press the nut flat into the M24 hex pocket; do not use the other bolt.",
+   {
+    "text": "Seat the bolt nearer the robot in its hole, then place the M24 nut flat in the M24 hex pocket.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   "Put the bolt in the M24 hole, then set the nut into the smallest hex pocket; do not use the M30 bolt.",
+   "Stand the smaller of the two bolts in its hole, then seat the nut in its matching hex pocket.",
+   "Stand the bolt in the M24 hole, then place the nut flat in the M24 hex pocket."
+  ],
+  "tr155_public_like": [
+   "Put the smaller of the two bolts in its matching hole, then seat the nut in its matching hex pocket.",
+   "Place the M16 bolt head up in the hole that matches its size and place the nut flat in the smallest hex pocket.",
+   "Put the bolt in the M16 hole and place the nut flat in the smallest hex pocket.",
+   "Place the smaller of the two bolts head up in the M16 hole, then seat the nut in the smallest hex pocket."
+  ],
+  "tr156_public_like": [
+   "Stand the larger of the two bolts in its hole, and then place the nut flat in the hex pocket that matches its size.",
+   {
+    "text": "Put the bolt nearer the robot in its hole, then press the M30 nut flat into the M30 hex pocket.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   "Insert the bolt into its matching hole, then seat the M30 nut in the M30 hex pocket.",
+   "Insert the bolt head up into the M24 hole and set the nut into the hex pocket that matches its size.",
+   "Seat the M24 bolt in the second-largest hole and set the M30 nut into its matching hex pocket.",
+   "Insert the bolt into the M24 hole, and then set the M30 nut into the hex pocket that matches its size."
+  ],
+  "tr157_public_like": [
+   "Place the smaller bolt head up in its hole, and only then place the nut flat in its matching hex pocket.",
+   {
+    "text": "First seat the bolt nearer the robot in its matching hole, then put the M30 nut in the medium-sized hex pocket, and leave the bigger bolt where it is.",
+    "when": [
+     "nearest:bolt:robot"
+    ]
+   },
+   "Insert the M24 bolt head up into the second-largest hole first, then place the nut flat in its matching hex pocket.",
+   "Seat the bolt in its matching hole first, then put the M30 nut in its hex pocket."
+  ],
+  "tr158_public_like": [
+   "Stand the smaller bolt in the hole that matches its size, then set the nut into the hex pocket that matches its size.",
+   "Insert the M16 bolt into the M16 hole and set the nut into the M36 hex pocket."
+  ],
+  "tr159_public_like": [
+   "Insert the smaller of the two bolts head up into its hole, then place the nut flat in the hex pocket that matches its size.",
+   "Seat the M16 bolt in its matching hole and put the nut in the smallest hex pocket."
+  ]
+ },
+ "clutter_parts": {
+  "tr000_bolt_bore": [
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr002_bolt_bore": [
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr004_bolt_bore": [
+   {
+    "part": "nut_m12"
+   },
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr005_bolt_bore": [
+   {
+    "part": "washer_m12"
+   },
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr006_bolt_bore": [
+   {
+    "part": "nut_m16"
+   }
+  ],
+  "tr007_bolt_bore": [
+   {
+    "part": "nut_m12"
+   }
+  ],
+  "tr008_bolt_bore": [
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr010_bolt_bore": [
+   {
+    "part": "nut_m16"
+   },
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr011_bolt_bore": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr012_bolt_bore": [
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr013_bolt_bore": [
+   {
+    "part": "nut_m16"
+   }
+  ],
+  "tr014_bolt_bore": [
+   {
+    "part": "washer_m12"
+   },
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr016_bolt_bore": [
+   {
+    "part": "nut_m12"
+   },
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr017_bolt_bore": [
+   {
+    "part": "washer_m12"
+   },
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr018_bolt_bore": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr019_bolt_bore": [
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr020_bolt_bore": [
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr021_bolt_bore": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr022_nut_pocket": [
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr025_nut_pocket": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr027_nut_pocket": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr029_nut_pocket": [
+   {
+    "part": "washer_m16"
+   },
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr033_nut_pocket": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr035_nut_pocket": [
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr037_nut_pocket": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr038_nut_pocket": [
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr039_nut_pocket": [
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr042_nut_pocket": [
+   {
+    "part": "washer_m16"
+   },
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr043_nut_pocket": [
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr048_washer_hole": [
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr049_washer_hole": [
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr056_washer_hole": [
+   {
+    "part": "nut_m16"
+   },
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr058_bolt_through": [
+   {
+    "part": "nut_m12"
+   }
+  ],
+  "tr060_bolt_through": [
+   {
+    "part": "nut_m12"
+   },
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr064_bolt_through": [
+   {
+    "part": "nut_m12"
+   },
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr065_bolt_through": [
+   {
+    "part": "nut_m12"
+   },
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr066_bolt_through": [
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr068_bolt_through": [
+   {
+    "part": "nut_m12"
+   }
+  ],
+  "tr071_bolt_through": [
+   {
+    "part": "nut_m12"
+   },
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr075_bolt_through": [
+   {
+    "part": "nut_m16"
+   }
+  ],
+  "tr078_washer_on_bolt": [
+   {
+    "part": "nut_m12"
+   },
+   {
+    "part": "nut_m16"
+   }
+  ],
+  "tr080_washer_on_bolt": [
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr081_washer_on_bolt": [
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr083_washer_on_bolt": [
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr085_washer_on_bolt": [
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr086_washer_on_bolt": [
+   {
+    "part": "nut_m16"
+   }
+  ],
+  "tr091_washer_on_bolt": [
+   {
+    "part": "nut_m16"
+   }
+  ],
+  "tr094_washer_on_bolt": [
+   {
+    "part": "nut_m12"
+   },
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr095_bolt_stand_tray": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr096_bolt_stand_tray": [
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr097_bolt_stand_tray": [
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr099_bolt_stand_tray": [
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr100_bolt_stand_tray": [
+   {
+    "part": "nut_m12"
+   },
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr102_bolt_stand_tray": [
+   {
+    "part": "nut_m16"
+   }
+  ],
+  "tr106_bolt_stand_tray": [
+   {
+    "part": "nut_m12"
+   },
+   {
+    "part": "nut_m16"
+   }
+  ],
+  "tr107_bolt_stand_tray": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr109_part_tray": [
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr110_part_tray": [
+   {
+    "part": "nut_m16"
+   }
+  ],
+  "tr112_part_tray": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr114_part_tray": [
+   {
+    "part": "washer_m16"
+   },
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr115_part_tray": [
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr118_part_tray": [
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr119_sort_mixed": [
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr121_sort_mixed": [
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr122_sort_mixed": [
+   {
+    "part": "nut_m12"
+   },
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr123_sort_mixed": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr127_sort_mixed": [
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr129_sort_mixed": [
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr130_sort_mixed": [
+   {
+    "part": "washer_m12"
+   },
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr135_variants": [
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr136_variants": [
+   {
+    "part": "nut_m12"
+   }
+  ],
+  "tr137_variants": [
+   {
+    "part": "nut_m20"
+   }
+  ],
+  "tr138_variants": [
+   {
+    "part": "nut_m12"
+   },
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr139_variants": [
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr140_variants": [
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr141_variants": [
+   {
+    "part": "nut_m16"
+   }
+  ],
+  "tr142_variants": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr143_variants": [
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr144_variants": [
+   {
+    "part": "nut_m16"
+   }
+  ],
+  "tr147_public_like": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr149_public_like": [
+   {
+    "part": "washer_m12"
+   },
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr150_public_like": [
+   {
+    "part": "washer_m12"
+   }
+  ],
+  "tr151_public_like": [
+   {
+    "part": "washer_m16"
+   },
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr152_public_like": [
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr155_public_like": [
+   {
+    "part": "washer_m16"
+   },
+   {
+    "part": "washer_m20"
+   }
+  ],
+  "tr157_public_like": [
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr158_public_like": [
+   {
+    "part": "washer_m12"
+   },
+   {
+    "part": "washer_m16"
+   }
+  ],
+  "tr159_public_like": [
+   {
+    "part": "washer_m12"
+   },
+   {
+    "part": "washer_m20"
+   }
+  ]
+ }
+}
