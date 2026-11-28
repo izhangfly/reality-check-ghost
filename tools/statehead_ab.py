@@ -46,7 +46,7 @@ app = modal.App(os.environ.get("RC_AB_APP", "alex-statehead-ab"), image=image)
 _READY: dict = {}
 ARM_KEYS = ("RC_STATEHEAD", "RC_STATEHEAD_KIT", "RC_STATEHEAD_CLS_MIN", "RC_STATEHEAD_KIT_MIN", "RC_STATEHEAD_V2",
             "RC_STATEHEAD_PATH", "RC_STATEHEAD_LYING_GATE_M", "RC_STATEHEAD_CTR_MIN_VIEWS", "RC_STATEHEAD_CTR_MAX_M", "RC_STATEHEAD_KIT_ONEDGE",
-            "RC_STATEHEAD_KIT_WASHER")
+            "RC_STATEHEAD_KIT_WASHER", "RC_STATEHEAD_V2_RELOOK")
 
 
 def parse_arms(text: str) -> list[tuple[str, dict]]:

@@ -123,6 +123,16 @@ MEASURE_WASHER_SIZE = False   # fraction of a lying bolt's full length its wrist
 # fit only when it wins by a margin (below); a nut read on edge is never re-sized from the flat-hexagon
 # across-flats reading; and the tripod refreshes keep the measured axis while the nut stays where it was measured.
 ONEDGE_FIX = os.environ.get("RC_ONEDGE_FIX", "1") == "1"   # on since sub5 (#105)
+
+
+def _sh_v2() -> bool:
+    """statehead v2 (RC_STATEHEAD=1 and RC_STATEHEAD_V2=1, read per call): the wrist re-look also takes the head's
+    flat / on-edge class for a nut on the table (the push loop's "still on edge?" input) and, for an on-edge nut the
+    silhouette fit did not measure, the axis from the head's 2D centre -> axis-point line."""
+    return (os.environ.get("RC_STATEHEAD", "1") == "1" and os.environ.get("RC_STATEHEAD_V2", "0") == "1"
+            and os.environ.get("RC_STATEHEAD_V2_RELOOK", "1") == "1")
+
+
 ONEDGE_MIN_IOU = 0.45            # an on-edge fit below this says nothing about the axis
 ONEDGE_FG_BRIGHTER = os.environ.get("RC_ONEDGE_FG_BRIGHTER", "1") != "0"   # foreground must be brighter than the table
 # Re-class margins (IoU), from 166 wrist re-looks on coverage cells x train seeds 100-102: on edge when the on-edge
@@ -834,6 +844,32 @@ class Estimator:
                     dz = 0.5 * (kit.across_flats - kit.thickness) * (1.0 if cls == FS.ON_EDGE else -1.0)
                     zs = [z + dz for z in zs]
                     pts = {k: hit(d, k) for k in (0, 1, 2)}
+        head_axis = None
+        sh = getattr(d, "sh", None)
+        if _sh_v2() and cur.shape == "nut" and sh is not None and cur.pos[2] < self.state.table_z + 0.05:
+            pf = np.asarray(sh.get("flat_p"), float)
+            cls_h = FS.ON_EDGE if pf[1] >= 0.9 else (FS.FLAT if pf[0] >= 0.9 else None)
+            if cls_h is not None and cls_h != cls:
+                self.log.append({"step": step, "kind": "sh_relook_cls", "part": name, "from": cls, "to": cls_h})
+                dz = 0.5 * (kit.across_flats - kit.thickness) * (1.0 if cls_h == FS.ON_EDGE else -1.0)
+                if (cls == FS.ON_EDGE) != (cls_h == FS.ON_EDGE):
+                    zs = [z + dz for z in zs]
+                    pts = {k: hit(d, k) for k in (0, 1, 2)}
+                cls = cls_h
+            if cls == FS.ON_EDGE:
+                try:            # the head's ctr -> ax line on the wrist image, cast on the on-edge centre plane
+                    z_c = self.state.table_z + 0.5 * kit.across_flats
+                    q = []
+                    for key in ("ctr", "ax"):
+                        o, v = cam.unproject_ray(float(sh[key][0]), float(sh[key][1]))
+                        o, v = np.asarray(o, float), np.asarray(v, float)
+                        q.append(o + (z_c - o[2]) / v[2] * v if abs(v[2]) > 1e-6 else None)
+                    if q[0] is not None and q[1] is not None:
+                        a = np.array([q[1][0] - q[0][0], q[1][1] - q[0][1], 0.0])
+                        if np.linalg.norm(a) > 0.004:
+                            head_axis = a / np.linalg.norm(a)
+                except Exception:  # noqa: BLE001
+                    head_axis = None
         if cur.shape == "bolt" and cls == FS.LYING:
             H, T = pts[1], pts[2]
             if H is not None and T is not None and np.linalg.norm(H[:2] - T[:2]) > 0.3 * (kit.length + kit.head_height):
@@ -896,6 +932,10 @@ class Estimator:
                 pos = np.array([pts[0][0], pts[0][1], zs[0]])
                 R = self._rot("nut", fit["axis"])
                 self._edge_axis[name] = (R[:, 2].copy(), pos[:2].copy())
+            elif head_axis is not None and cls == FS.ON_EDGE and pts[0] is not None:
+                pos = np.array([pts[0][0], pts[0][1], zs[0]])
+                R = self._rot("nut", head_axis)
+                self._edge_axis[name] = (R[:, 2].copy(), pos[:2].copy())
             elif cls != cls0 and pts[0] is not None:
                 pos = np.array([pts[0][0], pts[0][1], zs[0]])
                 R = self._rot("nut", np.array([0.0, 0.0, 1.0]), 0.0)
@@ -929,7 +969,8 @@ class Estimator:
             if cls != FS.ON_EDGE:
                 self._edge_axis.pop(name, None)
             self.log.append({"step": step, "kind": "nut_reclass", "part": name, "from": cls0, "to": cls,
-                             "edge_iou": round(fit["edge_iou"], 3), "flat_iou": round(fit["flat_iou"], 3)})
+                             "edge_iou": round(fit["edge_iou"], 3) if fit else None,
+                             "flat_iou": round(fit["flat_iou"], 3) if fit else None})
         goals = self.state.goals
         if new_kit != cur.kit_id:
             # a "matching" seat follows the measured size: bolt -> bore_mNN, nut -> hex_mNN
