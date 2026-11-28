@@ -11,6 +11,7 @@ error of a workspace grid through the estimated tripod cameras, per perception r
 from __future__ import annotations
 
 import argparse
+import hashlib
 import inspect
 import json
 import os
@@ -43,7 +44,7 @@ def setup(pack: str = "", profile: str = "public", cfg: str = "") -> None:
     import policy.teacher as PT
     T: dict = {}
     _S["wrapped"] = True
-    _S.update(m=m, T=T, cams=[], step=[-1])
+    _S.update(m=m, T=T, cams=[], step=[-1], acts=[])
 
     def wrap(mod, name, key, post=None):
         f = getattr(mod, name)
@@ -68,6 +69,26 @@ def setup(pack: str = "", profile: str = "public", cfg: str = "") -> None:
     wrap(V, "_wrist_fixture_hint", "hint")
     wrap(D, "estimate_scene_from_detector", "det")
     wrap(V, "_calibrate_side_camera", "calib")
+    try:        # sub9+: the learned state head and the 3-D reconstruction, the teacher's IK / collision search
+        if hasattr(D, "_statehead_annotate"):
+            wrap(D, "_statehead_annotate", "statehead")
+        wrap(D, "reconstruct_scene_3d", "reconstruct")
+        import ghost.fastener_teacher as FT
+        import ghost.arm as GA
+        for cls, names in ((FT.Teacher, ("orient_part",)), (GA.NumpyArm, ("solve", "collisions"))):
+            for nm in names:
+                f0 = getattr(cls, nm)
+
+                def mk(f0, key):
+                    def g(*a, **kw):
+                        t = time.perf_counter()
+                        r = f0(*a, **kw)
+                        T.setdefault(key, []).append((_S["step"][0], time.perf_counter() - t))
+                        return r
+                    return g
+                setattr(cls, nm, mk(f0, nm))
+    except Exception as exc:  # noqa: BLE001
+        print("[prof] extra wrappers skipped:", repr(exc))
     pv = D._YOLOPartDetector.predict_views
 
     def pv2(self, imgs):
@@ -83,6 +104,7 @@ def setup(pack: str = "", profile: str = "public", cfg: str = "") -> None:
         t = time.perf_counter()
         r = act(self, obs)
         T.setdefault("act", []).append((_S["step"][0], time.perf_counter() - t))
+        _S["acts"].append(hashlib.sha1(json.dumps(r, sort_keys=True, default=str).encode()).hexdigest()[:12])
         return r
     PT.TeacherPolicy.act = act2
 
@@ -164,6 +186,7 @@ def run(task: str, seed: int) -> dict:
     for k in list(T):
         T[k] = []
     _S["cams"].clear()
+    _S["acts"].clear()
     _S["step"][0] = -1
     r = m.run_one((task, seed, False))
     truth = _truth_cams(m._W["cell"])
@@ -172,7 +195,8 @@ def run(task: str, seed: int) -> dict:
             "end_reason": r.get("end_reason"), "protective_stop": r.get("protective_stop"), "steps": r.get("steps"),
             "error": r.get("error"), "stats": {k: _stats(v) for k, v in T.items()},
             "act_top": [(s, round(1000 * d, 1)) for s, d in sorted(acts, key=lambda x: -x[1])[:8]],
-            "full_steps": [s for s, _ in T.get("full", [])], "tri_err_mm": tri_errors(_S["cams"], truth),
+            "full_steps": [s for s, _ in T.get("full", [])], "act_hashes": list(_S["acts"]),
+            "act_digest": hashlib.sha1("".join(_S["acts"]).encode()).hexdigest()[:16], "tri_err_mm": tri_errors(_S["cams"], truth),
             "env": {k: v for k, v in os.environ.items() if k.startswith("RC_") and k not in ("RC_STORE",)}}
 
 
@@ -189,7 +213,7 @@ def main() -> None:
     setup(a.pack, a.profile, a.cfg)
     out = run(a.task, a.seed)
     print(json.dumps({k: out[k] for k in ("task", "seed", "success", "points", "end_reason", "steps", "error", "stats",
-                                          "act_top", "tri_err_mm")}, indent=1))
+                                          "act_top", "act_digest")}, indent=1))
     if a.out:
         Path(a.out).write_text(json.dumps(out, default=str))
 
