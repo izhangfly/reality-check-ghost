@@ -125,6 +125,10 @@ class TeacherConfig:
     lean_face_reach: float = 0.045  # ... centre at most this far out from the face
     plan_soft_s: float = 0.6    # orient_part search: keep the best pose found once past this (s, per call)
     plan_hard_s: float = 2.0    # ... and stop searching past this, found or not
+    plan_step_s: float = 2.0    # all orient_part searches of ONE control step (one /act) share this much wall clock
+                                # (several calls in one step each had their own plan_hard_s: 3.8-4.2 s single /act
+                                # calls on the official runner); 0 = per-call bounds only (the previous behaviour)
+    plan_min_s: float = 0.25    # ... but every call still gets this much, so it can find a checked pose
     pocket_probe: bool = False  # (sub4 candidate) camera sources: centre the nut in its pocket by touching three walls (probe_pocket)
     probe_v: float = 0.02       # probe slide speed (m/s)
     probe_lag: float = 0.003    # live wrist this far behind the command along the probe = wall contact (m)
@@ -548,26 +552,44 @@ class Teacher:
                     if ok and self._box_ok(q):
                         return Rp, Rs
             return cands[0][1], cands[0][2]
-        best, best_cost = None, 1e9
         w = np.array([1.0, 1.0, 1.0, 0.4, 0.4, 0.2])
         q_cur = self.q
         seeds = [q_cur, q_cur + np.array([0, 0, 0, 0, 0, math.pi]), q_cur + np.array([0, 0, 0, 0, 0, -math.pi])]
         # wall-clock bound: this runs inside one /act call (up to 4 s seen on a laptop). Past plan_soft_s keep the
-        # best found so far; past plan_hard_s stop searching whatever was found.
+        # best found so far; past plan_hard_s stop searching whatever was found. With plan_step_s, the searches of
+        # one control step share one budget, and the clock is also checked between IK seeds of a candidate.
         t0 = time.perf_counter()
+        soft_s, hard_s = self.cfg.plan_soft_s, self.cfg.plan_hard_s
+        if self.cfg.plan_step_s > 0:
+            if getattr(self, "_orient_step", None) != self.step:
+                self._orient_step, self._orient_spent = self.step, 0.0
+            left = max(self.cfg.plan_min_s, self.cfg.plan_step_s - self._orient_spent)
+            hard_s = min(hard_s, left)
+            soft_s = min(soft_s, hard_s)
+        try:
+            return self._orient_search(cands, seeds, w, q_cur, p_part, check_down, t0, soft_s, hard_s)
+        finally:
+            if self.cfg.plan_step_s > 0:
+                self._orient_spent += time.perf_counter() - t0
+
+    def _orient_search(self, cands, seeds, w, q_cur, p_part, check_down, t0, soft_s, hard_s):
+        best, best_cost = None, 1e9
         out_of_time = False
+        inner = self.cfg.plan_step_s > 0
         for limit, window in ((0.35, cands[:12]), (2.0, cands[12:]), (9.0, cands)):
             for zc, Rp, Rs in window:
                 if zc > cands[0][0] + limit:
                     break
                 el = time.perf_counter() - t0
-                if (best is not None and el > self.cfg.plan_soft_s) or el > self.cfg.plan_hard_s:
+                if (best is not None and el > soft_s) or el > hard_s:
                     out_of_time = True
                     self.trace.events.append(f"{self.step}: orient search stopped at {el:.2f} s "
                                              f"({'kept best' if best is not None else 'nothing found'})")
                     break
                 ps, _ = self.site_for_part(p_part, Rp)
                 for sd in seeds:
+                    if inner and sd is not seeds[0] and time.perf_counter() - t0 > hard_s:
+                        break
                     q, ok = self.arm.solve(sd, ps, Rs, iters=150)
                     if not ok:
                         continue
