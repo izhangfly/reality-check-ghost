@@ -66,7 +66,8 @@ Rules that make this safe:
    it for another worker. On multiple machines, the same dataset/init name must mean bit-for-bit the same input;
    otherwise the result depends on which worker claims it.
 2. **Use unique worker names.** The portal claim itself is atomic, and the worker name is now part of heartbeat/finish
-   ownership. Duplicate names defeat that protection and make the logs ambiguous.
+   ownership once the portal is redeployed with this server change. Duplicate names defeat that protection and make the
+   logs ambiguous.
 3. **Use unique detector `out` names globally.** Same-machine parallel claims are blocked by the atomic output claim;
    cross-machine claims are not.
 4. **Do not mutate inputs.** Dataset folders, init weights and pre-staged policy `dataset_volume_path`s must be
