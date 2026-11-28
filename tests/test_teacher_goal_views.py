@@ -91,3 +91,9 @@ def test_tray_swap_takes_the_planners_label():
     out, kits, _ = GV.cross_check([FS.GoalState("p3", "tray", pose="standing")], False, parts, {},
                                   _gv(moved=("p2",), still=("p3",)), FS)
     assert [(g.part, g.seat, g.pose) for g in out] == [("p2", "tray", "standing")] and kits == {"p2": "bolt_m16x50"}
+
+
+def test_fallback_washer_over_a_filled_bore():
+    parts = {"p0": _part("p0", "washer_m33", 0.0), "p1": _part("p1", "nut_m12", 0.1)}
+    out, kits, _ = GV.cross_check([], False, parts, {}, _gv(moved=("p0",), still=("p1",), filled=("bore_m30",)), FS)
+    assert [(g.part, g.seat) for g in out] == [("p0", "bore_m30")] and not kits

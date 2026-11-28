@@ -264,11 +264,17 @@ def cross_check(goals: list, ordered: bool, parts: dict, seats: dict, gv: dict, 
             want = FS.KIT[SEAT_KIT[sid]]
             cands = [n for n in free if parts[n].shape == shape]
             if not cands:
+                if t == "bore":                     # a filled bore no bolt goes to: a washer lies over it
+                    washers = sorted(n for n in free if parts[n].shape == "washer")
+                    if washers:
+                        free.discard(washers[0])
+                        out.append(FS.GoalState(washers[0], sid))
+                        notes.append(f"fallback {washers[0]} -> over {sid}")
                 continue
             n = min(cands, key=lambda c, w=want: abs(parts[c].kit.across_flats - w.across_flats))
             free.discard(n)
             out.append(FS.GoalState(n, sid))
-            if parts[n].kit_id != SEAT_KIT[sid]:
+            if parts[n].kit_id != SEAT_KIT[sid] and not (shape == "bolt" and parts[n].kit.diameter <= want.diameter):
                 kits[n] = SEAT_KIT[sid]
             notes.append(f"fallback {n} -> {sid}")
         for n in sorted(free):
