@@ -248,6 +248,7 @@ class TeacherConfig:
     ordered_look_first: bool = False
     ordered_look_max: int = 2
     ordered_look_unmoved: float = 0.02   # the part counts as unmoved within this of its step-0 xy (m)
+    ordered_look_h: float = 0.22         # wrist height over the table for the survey looks (m)
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     # grasp-miss loops (hc-loop; camera sources; all off = the previous behaviour)
     miss_refutes_push_pred: bool = True   # sub7b-build: on. a grasp that missed while aimed at a pushed nut's predicted landing spot
@@ -2922,19 +2923,51 @@ class Teacher:
             return 0
 
     def _find_missing_goals(self) -> Iterator[Action]:
-        """ordered_look_first: full re-detection with every camera, then the source plans the instruction again on
-        what it sees. At most ordered_look_max looks (each ~15 steps); then whatever plan there is stands."""
-        for k in range(max(1, self.cfg.ordered_look_max)):
-            n0 = self._plan_missing()
-            yield from self._request_redetect(f"plan has {n0} unresolved mention(s): look {k + 1}")
-            self._last_redetect = self.step
-            self.src.hint("replan", "", self.step)
-            yield from self.hold(3)
-            n1 = self._plan_missing()
-            self.trace.events.append(f"{self.step}: ordered: look {k + 1} for the missing goal part(s): unresolved "
-                                     f"{n0} -> {n1}, {len(self.s.goals)} goal(s)")
-            if n1 == 0:
+        """ordered_look_first: a full re-detection from the start pose (the source plans the instruction again on what
+        it sees), then up to ordered_look_max wrist looks from above (an unclaimed part of the missing kind first: a
+        size misread or a phantom; then the middle of the scene), each followed by the same re-plan."""
+        n0 = self._plan_missing()
+        yield from self._request_redetect(f"plan has {n0} unresolved mention(s)")
+        self._last_redetect = self.step
+        self.src.hint("replan", "", self.step)
+        yield from self.hold(3)
+        n1 = self._plan_missing()
+        self.trace.events.append(f"{self.step}: ordered: tripod look for the missing goal part(s): unresolved {n0} -> "
+                                 f"{n1}, {len(self.s.goals)} goal(s)")
+        for k in range(max(0, self.cfg.ordered_look_max)):
+            if n1 == 0 or self._ep_left() < 600:
                 break
+            spot = self._missing_spot(k)
+            if spot is None:
+                break
+            yield from self._survey_look(spot)
+            n2 = self._plan_missing()
+            self.trace.events.append(f"{self.step}: ordered: wrist look {k + 1} at {np.round(spot, 3).tolist()}: "
+                                     f"unresolved {n1} -> {n2}, {len(self.s.goals)} goal(s)")
+            n1 = n2
+
+    def _missing_spot(self, k: int):
+        """xy to look at for the k-th wrist look: unclaimed parts of the missing kind (least confident first), then
+        the centroid of every tracked part."""
+        extra = getattr(self.s, "extra", None) or {}
+        kinds = set(extra.get("plan_missing_kinds") or [])
+        used = {g.part for g in self.s.goals} | set(self.alias.values())
+        cand = sorted((p.confidence, n) for n, p in self.s.parts.items() if n not in used and p.shape in kinds)
+        spots = [np.asarray(self.s.parts[n].pos[:2], float) for _c, n in cand]
+        if self.s.parts:
+            spots.append(np.mean([np.asarray(p.pos[:2], float) for p in self.s.parts.values()], axis=0))
+        return spots[k] if k < len(spots) else None
+
+    def _survey_look(self, xy: np.ndarray) -> Iterator[Action]:
+        """Wrist camera above (x, y) at ordered_look_h over the table, then the source's re-detect + re-plan."""
+        self._set_phase("relook:survey")
+        _p, Rn = self.site_cmd()
+        Rs = self._topdown_R(Rn[:, 1])
+        above = np.array([float(xy[0]), float(xy[1]), self.s.table_z + self.cfg.ordered_look_h])
+        yield from self.go_high(self.grip, above, Rs)
+        yield from self.move((above, Rs), self.cfg.v_fast, tol_p=0.01, tol_r=0.08, max_steps=80)
+        self.src.hint("replan", "", self.step)
+        yield from self.hold(max(self.cfg.look_steps, 5))
 
     def _look_first(self, goal) -> bool:
         """ordered_look_first: a soft order, a 2-goal task, this goal is unmet and its part is unseen (no estimate) or

@@ -85,10 +85,11 @@ def test_plan_missing_and_replan():
             self.plans = list(plans)
             self.state = St({"p0": 1, "p1": 2}, {}, [G("p0")], True, {"plan_missing": 1})
             self._plan_missing, self._plan_instr = 1, "Put the nut in the tray, then the bolt in its hole."
+            self._plan_missing_kinds = ["nut"]
 
         def _plan(self, obs, parts, seats):
             goals, missing = self.plans.pop(0)
-            self._plan_missing = missing
+            self._plan_missing, self._plan_missing_kinds = missing, ["nut"] * missing
             return goals, True
 
     f = Fake([([G("p1"), G("p0")], 0)])                 # the nut is found now; the bolt's goal object is kept
