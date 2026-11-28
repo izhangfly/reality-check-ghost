@@ -106,3 +106,22 @@ def test_policy_runs_on_truth_state():
     E._init("truth", "", False, "official")
     r = E.run_one(("bolt_to_tray", 100, True))
     assert r.get("success"), r
+
+
+def test_policy_survives_odd_requests():
+    """Warm-up without images, schema-v3 goal dict, missing proprio, a repeated step: always a valid action."""
+    from policy.teacher import TeacherPolicy
+    pol = TeacherPolicy()
+    pol.load()
+    reqs = [
+        {"episode_id": "w", "step": 0},
+        {"episode_id": "e", "step": 0, "task_id": "1", "instruction": "Put the bolt in the tray.",
+         "goal": {"left": "", "right": "", "wrist": ""}, "images": {}, "proprio": {}},
+        {"episode_id": "e", "step": 1, "proprio": {"joint_pos": [float("nan")] * 6, "gripper": "x"}},
+        {"episode_id": "e", "step": 1, "proprio": {"joint_pos": [float("nan")] * 6, "gripper": "x"}},
+        "not a dict",
+    ]
+    for r in reqs:
+        a = pol.act(r)
+        assert a["type"] == "joint_delta" and len(a["values"]) == 6 and 0.0 <= a["gripper"] <= 1.0
+        assert all(abs(v) <= 0.15708 for v in a["values"])

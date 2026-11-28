@@ -96,3 +96,9 @@ the teacher keeps grasping the ghost (perception's tripod refresh does not move 
 | tracker on (default) | (12/12, same tray path) | **4/12** | 8/12 | 7/12 |
 Remaining failures: small bolt never picked (3, ~17 cm), insertion missed and bolt resting on block (~3.5 cm);
 nut released on the pocket rim (5-12 mm off). Truth state through the same package: 8/8.
+
+## 03:25 stand-in hidden pack through the package
+- Truth, seeds 0-7: **149/152** (teacher now has washer skills); M30 hole 6/8, M24 hole 7/8.
+- Real perception, seeds 0-1: **17/38**. 0/2: bolt-to-hole (all sizes), M30/M36 nut pockets, three nuts, 3-part,
+  washer over hole (6 mm off; even with truth the teacher's washer placement is 4.2-4.9 mm off on first attempts).
+- PR: https://github.com/izhangfly/reality-check-ghost/pull/2 (left for Ian; contains B-fastener-teacher).
