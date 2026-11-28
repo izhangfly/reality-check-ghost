@@ -562,6 +562,10 @@ def evaluate_slices(rep: dict, plan: dict, *, min_success: float, act_budget_s: 
             row["slice"] = ("eval-like" if row.get("profile") == "eval" else "public") if name == "public" \
                 else "standins"
         rows_all += r.get("rows") or []
+        gpu = str(ev["summary"].get("gpu") or "")
+        if gpu and "RTX PRO 6000" not in gpu:
+            st["warnings"].append(f"[{name}] ran on {gpu}, not the judging RTX PRO 6000 (Modal fallback): /act timing "
+                                  "and policy_timeout results may differ from a judged run")
         st["slices"][name] = {k: ev["summary"].get(k) for k in ("runner_score", "act_overall", "startup", "memory",
                                                                 "gpu", "mujoco_gl", "selfcheck_rc", "end_classes")}
         st["slices"][name]["policy_log_tail"] = (r.get("policy_log_tail") or "")[-6000:]
