@@ -157,6 +157,12 @@ class TeacherPolicy(Policy):
                       f"err={self.errors - tr.get('err0', 0)} restarts={self.restarts} act_s={self.ep_compute:.1f}")
 
     def load(self) -> None:
+        if TRACE:
+            try:                        # a crash in native code (no Python exception) leaves its stack on stderr
+                import faulthandler
+                faulthandler.enable()
+            except Exception:  # noqa: BLE001
+                pass
         pdir = str(HERE / "ghost" / "perception")       # vendored vlm_local (perception) imports as top level
         if pdir not in sys.path:
             sys.path.insert(0, pdir)
