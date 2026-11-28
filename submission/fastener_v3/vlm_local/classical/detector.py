@@ -1202,6 +1202,9 @@ def reconstruct_parts(
     # Reconstruct 3D pose & material for each cluster
     parts_raw: list[dict[str, Any]] = []
     fill_fix = tall_bolt_fix()
+    # sub-switch for the coarsest part (a standing bolt stood up through its shank point: 5-13 mm, enough to grasp
+    # it, maybe not to drop a washer over it); RC_TALL_BOLT_VERTICAL=0 keeps the rest of the fix without it
+    stand_fill = os.environ.get("RC_TALL_BOLT_VERTICAL", "1") != "0"
     if fill_fix:
         clusters = _pair_cross_size_bolts(clusters, cams)
     for cmap, anchor_3d in clusters:
@@ -1257,7 +1260,7 @@ def reconstruct_parts(
                                 kpts_3d[ki] = alt
                         break
             full = float(dims.get("length", 0.050)) + float(dims.get("head_height", 0.010))
-            if fill_fix and kind == "bolt" and tri0 and kpts_3d[0] is not None and not (tri[1] and tri[2]) \
+            if fill_fix and stand_fill and kind == "bolt" and tri0 and kpts_3d[0] is not None and not (tri[1] and tri[2]) \
                     and TALL_K0_Z < float(kpts_3d[0][2]) < 0.8 * full:
                 # the shank keypoint triangulates well above any lying bolt (axis height <= 23 mm) and below one lying
                 # on the block (z > 0.115): the bolt stands. With an end seen by one view only, its height is
