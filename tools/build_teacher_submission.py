@@ -134,7 +134,7 @@ def build_weights(src: Path, out: Path) -> None:
     if missing:
         raise SystemExit(f"weights source {src} lacks {missing}")
     out.mkdir(parents=True, exist_ok=True)
-    for n in need + ["perception/cell.json", "perception/statehead.ts", "perception/statehead.json", "LICENSE", "NOTICE.md"]:
+    for n in need + ["perception/cell.json", "perception/statehead.ts", "perception/statehead.json", "perception/seatcheck.pt", "perception/seatcheck.json", "LICENSE", "NOTICE.md"]:
         if (src / n).is_file():
             (out / n).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src / n, out / n)
