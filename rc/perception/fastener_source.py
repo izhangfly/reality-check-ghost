@@ -35,7 +35,13 @@ def _imports():
     try:
         from ghost import fastener_state as FS  # type: ignore
     except ImportError:
-        from rc.oracle import fastener_state as FS  # type: ignore
+        try:
+            from rc.oracle import fastener_state as FS  # type: ignore
+        except ImportError:                      # dev: the teacher branch checked out elsewhere
+            d = os.environ.get("RC_FASTENER_STATE_DIR")
+            if d and d not in sys.path:
+                sys.path.insert(0, d)
+            import fastener_state as FS  # type: ignore
     try:
         from ghost import planner as PL  # type: ignore
     except ImportError:
@@ -227,7 +233,7 @@ class Estimator:
         if not det:
             return
         cur = self.state.parts[name]
-        best, bd = None, 0.05
+        best, bd = None, 0.08
         for i, r in enumerate(det.get("parts") or []):
             r = dict(r)
             r["kind"] = r.get("class_name", r.get("kind"))
@@ -239,6 +245,12 @@ class Estimator:
                 best, bd = p, d
         if best is not None:
             parts = dict(self.state.parts)
+            upright = cur.shape == "bolt" and cur.cls() in (self.FS.STANDING, self.FS.TILTED)
+            if upright:
+                # From above, a standing or leaning bolt is a hexagon: the single-view ray-plane estimate gets its
+                # axis and height wrong. Keep the multi-view pose; nothing here beats the tripods for it.
+                self.log.append({"step": step, "kind": "relook_skipped_upright", "part": name})
+                return
             # keep the size class from the multi-view estimate (more pixels across the part from the tripods)
             parts[name] = replace(best, kit_id=cur.kit_id, material=cur.material or best.material)
             self.state = replace(self.state, parts=parts)
