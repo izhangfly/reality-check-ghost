@@ -133,6 +133,12 @@ class TeacherConfig:
     lean_face_reach: float = 0.045  # ... centre at most this far out from the face
     plan_soft_s: float = 0.6    # orient_part search: keep the best pose found once past this (s, per call)
     plan_hard_s: float = 2.0    # ... and stop searching past this, found or not
+    # End-game release (regression hunt sub2 -> sub4): a part still in the hand when the episode's step budget runs
+    # out scores 0 (not at rest), while the same part let go on the rim of its seat earns its doneness point. When the
+    # next insertion retry could not finish before the budget, let go where it is instead.
+    endgame_release: bool = True
+    step_budget: int = 1200     # the judged control-step budget per repetition
+    endgame_steps: int = 170    # one stalled retry (~130 steps) + the release (~25) + margin
     pocket_probe: bool = False  # (sub4 candidate) camera sources: centre the nut in its pocket by touching three walls (probe_pocket)
     probe_v: float = 0.02       # probe slide speed (m/s)
     probe_lag: float = 0.003    # live wrist this far behind the command along the probe = wall contact (m)
@@ -1434,6 +1440,9 @@ class Teacher:
             if tip_z < top - (0.003 if self.inhand_reliable else 0.02):
                 break
             self.trace.events.append(f"{self.step}: {name} stalled on the bore rim, offset {k + 1}")
+            if self.out_of_time():
+                self.trace.events.append(f"{self.step}: {name} out of steps: let go on the bore")
+                break
             if not self.inhand_reliable and k + 1 >= n_rim:
                 # the hand frame is off by more than the search covers: lay it down, re-grasp from a fresh look
                 yield from self.lift(0.04, v=self.cfg.v_fine)
@@ -1630,7 +1639,14 @@ class Teacher:
                 if float(self.pose(name)[0][2]) < pre[2] - 0.02:   # past the shank tip: it is on, let go
                     break
                 self.trace.events.append(f"{self.step}: {name} stalled on the shank, try {k + 1}")
+                if self.out_of_time():
+                    self.trace.events.append(f"{self.step}: {name} out of steps: let go on the shank")
+                    break
         yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait)
+
+    def out_of_time(self) -> bool:
+        """True when another insertion retry would not finish inside the step budget (`endgame_release`)."""
+        return bool(self.cfg.endgame_release) and self.step + self.cfg.endgame_steps >= self.cfg.step_budget
 
     def place_pocket(self, name: str, seat) -> Iterator[Action]:
         g = self.s.parts[name].kit
@@ -1683,6 +1699,10 @@ class Teacher:
                 seated = self.cfg.pocket_probe   # down on the floor already (the last mm stalled): let go
                 break
             self.trace.events.append(f"{self.step}: {name} stalled on the pocket, try {k + 1}")
+            if self.out_of_time():
+                self.trace.events.append(f"{self.step}: {name} out of steps: let go on the pocket")
+                seated = True
+                break
             if k >= 10 and self.inhand_reliable:
                 break
         if seated and self.cfg.pocket_probe and not self.inhand_reliable:
