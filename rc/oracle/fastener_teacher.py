@@ -36,7 +36,7 @@ from typing import Any, Callable, Iterator
 import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
-from .fastener_safety import contact_excess, govern, path_safe, snap_speed, violation
+from .fastener_safety import contact_excess, govern, path_safe, servo_filter_step, snap_speed, violation
 from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
@@ -201,6 +201,13 @@ class TeacherConfig:
                                 # snap_speed) before the same back-off; the cap also drops to 0.55 - that (0 = off)
     soft_steps: int = 10        # ... and the next steps run at soft_vmax
     soft_vmax: float = 0.15
+    servo_guard: bool = True    # #137: model the engine's servo setpoint filter (fastener_safety.servo_speed) and keep
+                                # the flange speed the servo will drive (feed-forward + setpoint error / tau, i.e. a
+                                # contact-held error released) under servo_vmax while nothing is held (a held part
+                                # pressed into a contact stays with snap_tol / snap_v). False = the governor before #137
+    servo_vmax: float = 0.65    # m/s of that first-order model, which reads ~1.3-1.6x the engine's peak (no inertia):
+                                # the three #137 stops read 0.81-1.14 one step before, free motion at 0.5 m/s 0.46-0.51
+    servo_floor: float = 0.0    # m/s: the servo-model guard never slows a step under this commanded flange speed
     small_grasp_min_gap: float = 0.003  # washers and nuts under 20 mm across: any reading above this is a hold
     soft_close_depth: float = 0.008  # thin washers: close to a gap this far under the OD (a full squeeze flips
                                      # it onto its edge between the pads); 0 = close fully
@@ -268,6 +275,7 @@ class Teacher:
         self._noise_vec = np.zeros(6)
         self._soft_left = 0
         self._dq_sent = np.zeros((4, 6))      # the last steps sent (servo lag for the governor's contact check)
+        self._qf = np.asarray(self.q, float).copy()   # the engine's servo setpoint (servo_guard, #137)
         self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
         self.pushed: dict[str, tuple[np.ndarray, np.ndarray]] = {}   # part -> (pose before the push, predicted xy)
         self._pred_refuted: set[str] = set()  # pushed parts whose predicted landing spot a missed grasp refuted
@@ -328,7 +336,9 @@ class Teacher:
             vmax = cfg.flange_vmax if self._soft_left <= 0 else min(cfg.flange_vmax, cfg.soft_vmax)
             self._soft_left -= 1
             dq = govern(self.q, dq, vmax, cfg.box_margin, cfg.joint_margin_deg, STEP_SAFE,
-                        q_live=q_live, dq_prev=prev, snap_tol=cfg.snap_tol, snap_v=cfg.snap_v)
+                        q_live=q_live, dq_prev=prev, snap_tol=cfg.snap_tol, snap_v=cfg.snap_v,
+                        q_filt=self._qf if cfg.servo_guard and self.held is None else None,
+                        servo_vmax=cfg.servo_vmax, servo_floor=cfg.servo_floor)
             self._dq_sent = np.vstack([self._dq_sent[1:], np.asarray(dq, float)])
         if cfg.endgame_release and self.held is not None and self._ep_left() <= cfg.endgame_hold_steps:
             # the budget ends in a few steps with a part still in the hand (mid-carry, a retry, a ladder attempt):
@@ -342,6 +352,9 @@ class Teacher:
         self.grip = float(grip)
         yield np.asarray(dq, float), float(grip)
         self.q = self.r.q_cmd()      # the commanded target after the (clamped, scaled) step
+        self._qf = servo_filter_step(self._qf, self.q)
+        if float(np.max(np.abs(self._qf - self.q))) > 0.5:     # the command was resynced: restart the model
+            self._qf = np.asarray(self.q, float).copy()
         self.step += 1
         if self._cal_reads is not None:
             self._cal_reads.append(self._reading())
