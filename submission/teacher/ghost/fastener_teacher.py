@@ -141,9 +141,10 @@ class TeacherConfig:
     lean_face_reach: float = 0.045  # ... centre at most this far out from the face
     plan_soft_s: float = 0.6    # orient_part search: keep the best pose found once past this (s, per call)
     plan_hard_s: float = 2.0    # ... and stop searching past this, found or not
-    # Camera sources, a lying bolt grasped by the shank (M30x100) for a hole: with the hand square to the bolt, the
-    # release-depth pose (pads 4 mm over the block top, hand horizontal) puts the gripper into the table / block for
-    # every heading, so the insert search finds nothing, the bolt is laid down and re-grasped the same way. On: before
+    # Camera sources, a lying bolt shank-held by design (longer than head_grasp_max_len: the M30x100) for a hole: with
+    # the hand square to the bolt, the release-depth pose (pads 4 mm over the block top, hand horizontal) puts the
+    # gripper into the table / block for every heading, so the insert search finds nothing, the bolt is laid down
+    # and re-grasped the same way. On: before
     # the grasp, check that an insert pose exists for the planned hand frame; if not, pitch the top-down hand about
     # the closing axis (head toward the palm: the wrist then sits higher at the release) by the first of
     # feas_pitch_deg that keeps an insert pose, also feas_pitch_margin_deg less (in-hand pivot error); after an
@@ -1419,7 +1420,7 @@ class Teacher:
             # side-held (it was leaning): no hand pose reaches the release depth clear of the table. Lay it down
             # lying, clear of the fixture; the next attempt grasps it by the head.
             if self.cfg.insert_feasible_grasp and not self.inhand_reliable and \
-                    getattr(self, "_picked_state", "") == "lying":
+                    getattr(self, "_picked_state", "") == "lying" and g.length > self.cfg.head_grasp_max_len + 1e-6:
                 # the square shank grasp has no insert pose: the next grasp of it is pitched (_feasible_pitch)
                 self._pitch_forced = getattr(self, "_pitch_forced", set()) | {name}
             yield from self.lay_down(name)
@@ -2067,7 +2068,10 @@ class Teacher:
                         self.grasp_kind = "head"
                     pitch = 0.0
                     if self.cfg.insert_feasible_grasp and not on_head and goal.pose != "standing" and \
-                            seat is not None and seat.kind == HOLE and not self.inhand_reliable:
+                            seat is not None and seat.kind == HOLE and not self.inhand_reliable and \
+                            g.length > self.cfg.head_grasp_max_len + 1e-6:
+                        # shank-held by design (M30x100) only: a pitched shank grasp of a short bolt after a head
+                        # miss (M16 / M24) misses the shank (A/B: b&n M16 81 -> 9)
                         pitch = yield from self._feasible_pitch(name, seat, goal.on or "")
                     yield from self.pick_lying_bolt(name, near_tip=(goal.pose == "standing"), on_head=on_head,
                                                     pitch=pitch)
