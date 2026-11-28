@@ -325,7 +325,11 @@ def jacobian(q: np.ndarray, fk: FKResult | None = None) -> np.ndarray:
     res = forward_kinematics(q) if fk is None else fk
     J = np.empty((6, 6), dtype=np.float64)
     axes = res.joint_axes_world
-    J[:3, :] = np.cross(axes, res.ee_pos - res.joint_pos_world).T     # one call for all six columns (bitwise same)
+    r = res.ee_pos - res.joint_pos_world
+    # cross(axes, r) per row, written out (bitwise the same as np.cross, which spends more time in its dispatch)
+    J[0, :] = axes[:, 1] * r[:, 2] - axes[:, 2] * r[:, 1]
+    J[1, :] = axes[:, 2] * r[:, 0] - axes[:, 0] * r[:, 2]
+    J[2, :] = axes[:, 0] * r[:, 1] - axes[:, 1] * r[:, 0]
     J[3:, :] = axes.T
     return J
 
