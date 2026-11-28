@@ -143,6 +143,9 @@ Truth succeeds on all of them.
 
 ## 6. Fixes ranked by recoverable points (likelihood-weighted, #42 hl1)
 
+Fix 1 is already measured: PR #36 + det_real_v3 gives +15.4 [10.6, 20.2] paired on hl1 (section 8). After it, the
+order is part pose at grasp, then camera-run grasp loops, then identity, then planner.
+
 1. **Seat and fixture localisation, plus verify-before-done (+10 to +19).** The near-miss seat offset is worth +10.3,
    plus the seat-driven part of "pose_ok" insert failures and the unused-seat gap (27.6 vs 61.4). Seat error at plan
    time is a uniform 5-6.5 mm (`plan.seat_err_mm`). PR #36 (fixture from keypoints, rims off: 5.0 -> 1.6 mm) targets
@@ -188,7 +191,54 @@ See `/home/deploy/team/results/sub3_gate_g42_9f24855.md`.
 
 **GO on the stop criterion.**
 
-## 8. Stress slice and the next perception (filled in below when the runs finish)
+## 8. Stress slice and the next perception (#42 on 60b22ac, hl1, camera)
+
+| run | n | success | mean pts [95% CI] | n<=2-goal pts (n) | 3+-goal pts (n) | hidden-like weighted (n<=2) | protective stops (by limit) | step_limit | exceptions |
+|---|---|---|---|---|---|---|---|---|---|
+| hl1 clean #42 camera | 305 | 139/305 | 41.9 [37.2, 46.5] | 42.1 (289) | 38.4 (16) | 38.8 | 0  | 166 | 0 |
+| hl1 clean #42 truth | 305 | 299/305 | 88.6 [86.8, 90.3] | 89.0 (289) | 82.1 (16) | 87.3 | 0  | 6 | 0 |
+| hl1 STRESSED #42 (stress 1 + noise 12 + blur 2.5 + table_z 1cm) camera | 305 | 6/305 | 2.3 [0.9, 3.9] | 2.3 (289) | 0.8 (16) | 1.5 | 2 {'plane:front': 2} | 297 | 0 |
+| hl1 STRESSED #42 (stress 1 + noise 12 + blur 2.5 + table_z 1cm) truth | 305 | 279/305 | 82.5 [79.4, 85.2] | 83.1 (289) | 72.9 (16) | 81.3 | 0  | 26 | 0 |
+| hl1 clean #42+PR36+det_real_v3 camera | 305 | 191/305 | 57.3 [52.7, 62.0] | 58.0 (289) | 44.2 (16) | 53.7 | 0  | 114 | 0 |
+
+**Next perception, PR #36 (ac891b7) + det_real_v3, stacked on #42 (same 305 jobs, paired):**
+- camera 191/305, 57.3 [52.7, 62.0] vs 139/305, 41.9 for #42 with det_real_v2;
+- paired difference +15.4 [10.6, 20.2] (n=305);
+- hidden-like weighted (n<=2 goals) 53.7 vs 38.8.
+
+Goal-seat error at plan time falls from 5.9 mm median (p90 7.2) to 1.6 mm (p90 3.2). As a result:
+- near_miss_seat_offset falls from 38 to 6 reps;
+- decoy_picked from 19 to 10;
+- wrong_size_id from 13 to 5.
+
+What remains with #36 + v3 (`notes/hl1_60b22ac_pr42_pr36_detv3.md`):
+- perception +30.0 on the weighted mean;
+- pose_error_8_50mm at the first grasp +9.2 (33 reps);
+- pose_ok skill loops +6.1;
+- decoy +3.0, target_kit_absent +2.4, planner +1.9, controller +1.3.
+
+So with #36 the ranking becomes: (1) part pose at grasp, (2) camera-run grasp loops, (3) identity/decoy, (4) planner.
+
+**Stress (PR #20 layer: `--stress 1.0 --perturb noise:1,blur:1,table_z:1`):**
+- Hidden-like weighted (n<=2): **clean 38.8 vs stressed 1.5** on camera. Truth: clean 87.3 vs stressed 81.3.
+- The scenes remain feasible, but the camera path collapses: 170/305 plans come back empty, i.e. no goal part is
+  detected.
+
+Per-axis ablation (every 8th job, paired with the clean run):
+
+| slice (hl1 every 8th job, camera, #42 / 60b22ac) | n | clean pts (success) | perturbed pts (success) | empty plans (no goal parts detected) |
+|---|---|---|---|---|
+| scene stress 1.0 only (fixture +-6 cm/+-25 deg, cams +-3 cm, 4 touching clutter, spawn jitter x2) | 39 | 44.6 (19) | 40.7 (17) | 0 |
+| table_z only (+-1 cm) | 39 | 44.6 (19) | 36.6 (16) | 0 |
+| noise only (sigma 12) | 39 | 44.6 (19) | 16.3 (6) | 12 |
+| blur only (2.5 px) | 39 | 44.6 (19) | 25.9 (10) | 2 |
+| ALL: stress 1 + noise + blur + table_z (all 305) | 305 | 41.9 (139) | 2.3 (6) | 170 |
+
+- The image corruption kills the detector (noise sigma 12: 12/39 empty plans; blur 2.5 px: 2/39 and -19 points).
+- Scene stress costs only -4 points and table_z -8 points.
+- det_real_v2 was not trained with sensor noise or blur augmentation. Whether the judged/real cameras are that noisy
+  is unknown, but the real-arm final will be. Augmenting the detector with noise and blur is the cheapest guard.
+  This was measured with det_real_v2; det_real_v3 under stress was not run.
 
 ## 9. Reproduce
 
