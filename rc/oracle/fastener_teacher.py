@@ -99,6 +99,9 @@ class TeacherConfig:
     seatcheck: bool = False
     seatcheck_accept: float = 0.9
     seatcheck_retry: float = 0.1
+    # seatcheck_through=False: no verdict on a seat that a bolt-through-washer goal uses (the washer over the bore and
+    # the bolt through it): that layout was held out of seatcheck_v1's training families and reads as empty
+    seatcheck_through: bool = False
     tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
                                     # grasp), or "side" (side grasp, turned head-up in the air)
     push_nut_depth: float = 0.004   # on-edge nut: pad tips this far below its top edge while pushing
@@ -2771,6 +2774,8 @@ class Teacher:
         """seatcheck_v1 verdict on this goal's seat from a look made after the part's last release: True (seated),
         False (empty / near-miss: not placed) or None (no fresh verdict, flag off, or unsure)."""
         if not self.cfg.seatcheck or self.inhand_reliable or not goal.seat or goal.part not in self.placed:
+            return None
+        if not self.cfg.seatcheck_through and any(g.seat == goal.seat and g.on for g in getattr(self.s, "goals", ())):
             return None
         e = (self.s.extra or {}).get("seat_filled", {}).get(goal.seat)
         if not e or e.get("part") != goal.part or int(e.get("step", -1)) < self.placed[goal.part][0]:
