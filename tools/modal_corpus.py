@@ -9,8 +9,8 @@ i.e. the same layout `rc.data.import_episodes --src` reads.
     modal run tools/modal_corpus.py                           # the whole recipe (1,128 attempts)
     modal run tools/modal_corpus.py --batches public__clean   # one batch id from corpus_plan.json
 
-Existing tars are skipped, so a rerun resumes. Env: RC_ENGINE (local engine folder baked into the image, default
-the f864e36 event pack), RC_CORPUS_VOLUME (default ghost-store), RC_MODAL_MAX (parallel containers, default 64).
+Existing tars are skipped, so a rerun resumes. Env: RC_PACK (a4979fc default, or f864e36) or RC_ENGINE (engine
+folder baked into the image); the default root is teacher/fastener_corpus_v1_<pack>, RC_CORPUS_VOLUME (default ghost-store), RC_MODAL_MAX (parallel containers, default 64).
 Spend: https://modal.com/settings/usage.
 """
 from __future__ import annotations
@@ -26,7 +26,8 @@ import modal
 
 ROOT = Path(__file__).resolve().parents[1]
 STORE = Path(os.environ.get("RC_STORE", str(Path.home() / "rc_store")))
-ENGINE = Path(os.environ.get("RC_ENGINE", str(STORE / "org" / "reality-check-practice-f864e36" / "engine")))
+PACK = os.environ.get("RC_PACK", "a4979fc")      # contestant pack: a4979fc (safety box, judged now) or f864e36
+ENGINE = Path(os.environ.get("RC_ENGINE", str(STORE / "org" / f"reality-check-practice-{PACK}" / "engine")))
 VOLUME = os.environ.get("RC_CORPUS_VOLUME", "ghost-store")
 IGNORE = [".git", "**/__pycache__", "**/*.pyc", ".venv", "results", "_plan", "**/.DS_Store", "**/*.mp4"]
 
@@ -51,22 +52,29 @@ def record(job: dict) -> dict:
     tar = out / job["task"] / f"{job['seed']}.tar"
     if tar.exists():
         return {**job, "status": "exists"}
-    cmd = [sys.executable, "/repo/tools/teacher_fastener.py", "record", "--tasks", job["task"],
-           "--seeds", str(job["seed"]), "--workers", "1", "--out", str(out), "--state", "truth", "--no-nudge",
-           "--noise", str(job["noise_std"]), "--noise-prob", str(job["noise_prob"])]
-    if job["pack"]:
-        cmd += ["--pack", f"/repo/{job['pack']}"]
+    # in-process, exactly tools/teacher_fastener.py record for one (task, seed), so the engine's state stays readable
+    os.chdir("/repo")
+    for p in ("/repo", "/repo/tools"):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    import teacher_fastener as tf
+    pack = f"/repo/{job['pack']}" if job["pack"] else None
     t0 = time.time()
-    p = subprocess.run(cmd, cwd="/repo", capture_output=True, text=True)
+    r = tf._job((job["task"], job["seed"], False, "record", str(out), job["noise_std"], job["noise_prob"], pack,
+                 "truth", {}))
     vol.commit()
-    line = next((ln for ln in p.stdout.splitlines() if ln.startswith("[1/1]")), "")
-    return {**job, "status": "ok" if tar.exists() else "failed", "rc": p.returncode, "line": line,
+    cell = getattr(tf, "_CELL", None)
+    stop = getattr(getattr(cell, "env", None), "protective_stop", None)
+    return {**job, "status": "ok" if tar.exists() else "failed", "success": bool(r.get("success")),
+            "points": round(float(r.get("score", 0.0)), 1), "steps": r.get("steps"),
+            "protective_stop": dict(stop) if stop else None,
             "mb": round(tar.stat().st_size / 1e6, 1) if tar.exists() else 0.0, "s": round(time.time() - t0, 1),
-            "err": "" if p.returncode == 0 else p.stderr[-600:]}
+            "err": r.get("error") or ""}
 
 
 @app.local_entrypoint()
-def main(root: str = "teacher/fastener_corpus_v1", limit: int = 0, batches: str = ""):
+def main(root: str = "", limit: int = 0, batches: str = ""):
+    root = root or f"teacher/fastener_corpus_v1_{PACK}"     # one corpus per engine pack, never mixed
     plan_dir = ROOT / "_plan" / root
     subprocess.run([sys.executable, str(ROOT / "tools" / "gen_fastener_corpus.py"), "plan", "--root", str(plan_dir)],
                    check=True, capture_output=True)
@@ -93,9 +101,15 @@ def main(root: str = "teacher/fastener_corpus_v1", limit: int = 0, batches: str 
             continue
         rows.append(r)
         print(f"[{len(rows)}/{len(jobs)}] {r['batch']:28s} {r['task']:28s} s{r['seed']} {r['status']:7s} "
-              f"{r.get('mb', '')} MB {r.get('s', '')} s {r.get('line', '')[-60:]} {r.get('err', '')}", flush=True)
+              f"{r.get('mb', '')} MB {r.get('s', '')} s {r.get('points', '')} pts {r.get('steps', '')} st "
+              f"{'PSTOP ' + str(r['protective_stop']) if r.get('protective_stop') else ''} {r.get('err', '')}", flush=True)
     ok = sum(r["status"] in ("ok", "exists") for r in rows)
     mb = sum(r.get("mb", 0) for r in rows)
+    stops = [r for r in rows if r.get("protective_stop")]
+    by = {}
+    for r in stops:
+        by[r["protective_stop"]["limit"]] = by.get(r["protective_stop"]["limit"], 0) + 1
+    print(f"[modal-corpus] protective stops {len(stops)}/{len(rows)} {by} (pack {ENGINE.parent.name})")
     print(f"[modal-corpus] {ok}/{len(jobs)} tars present, {mb / 1000:.2f} GB new, {time.time() - t0:.0f} s")
     log = STORE / "runs" / "corpus" / f"modal_corpus_{int(time.time())}.json"
     log.parent.mkdir(parents=True, exist_ok=True)
