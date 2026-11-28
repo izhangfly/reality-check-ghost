@@ -134,7 +134,7 @@ class TeacherConfig:
     rim_wide_cam: float = 0.006
     through_top_from_seat: bool = True    # sub4-build: on. bolt through a washer over a hole: the washer's top from the seat (block
                                           # top + thickness), not its camera z (a table-height z -> no insert pose)
-    lying_rest_tilt: bool = False   # camera sources: a lying bolt rests tilted head-up on its wider head (M16 4.6,
+    lying_rest_tilt: bool = True    # camera sources: a lying bolt rests tilted head-up on its wider head (M16 4.6,
                                     # M24 4.9, M30 4.6 deg), not level at the head's radius: aim and fix the hand
                                     # frame on that pose (off: level axis, the hand frame is ~4.7 deg off; #69)
     lean_deg: float = 33.0      # camera sources: a 'standing' bolt next to a block face leans this far on it

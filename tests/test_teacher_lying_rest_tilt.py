@@ -22,8 +22,8 @@ def _teacher(tilt: bool, kit: str = "bolt_m30x100", reliable: bool = False):
     return t, a
 
 
-def test_default_off_keeps_level_axis():
-    assert TeacherConfig().lying_rest_tilt is False
+def test_off_keeps_level_axis():
+    assert TeacherConfig().lying_rest_tilt is True     # build default since sub6
     t, a = _teacher(False)
     pos, R = t.pose("p0")
     assert abs(pos[2] - KIT["bolt_m30x100"].lying_radius) < 1e-12
