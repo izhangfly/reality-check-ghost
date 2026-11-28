@@ -14,3 +14,26 @@ Work per /act call: unchanged. A re-detection is one full tripod look, the same 
 ## Evidence and A/B
 
 See the PR description for the numbers (camera path, engine a4979fc, det_real_v3).
+
+## Later flags
+
+| Flag | What it does |
+|---|---|
+| `insert_search` | Rim/lead-in stall: coarse rings at the seat's capture radius (bore 4.5/8.5 mm, pocket 7 mm x 6 and 10 mm x 12). A nut that tips into the lead-in steps further out that way, but not when `pocket_probe` is on (the wall probe handles it). The search resumes where the last insertion at that seat stopped. A found offset shifts later seats (`search_learn`) and is undone if verify re-opens the goal. |
+| `search_line` (off) | Bolts held from the side can only pivot about the pad axis, so probe 6/12/18 mm both ways along the approach direction first. |
+| `staged_release` (off) | Washers and small nuts: crack open, rise 1 cm, then open. **Camera -3.7: keep off.** |
+| `press_seat` (off) | Closed pads press a let-go bolt head 1.5 mm down. No effect on truth. |
+| `endgame_release` (#101, on) | Retry loops let go when another retry cannot finish, and any phase lets go of a held part 15 steps before the end. |
+| 3b / 3c (on) | `RuntimeView.site_pose()` uses FK(joint_pos) first; gripper waits 20 (push close) / 16 (re-open after a miss). Sim-identical. |
+
+## Measured (camera unless noted; a4979fc, det_real_v3, paired task+seed)
+
+- bore_probe + pocket_probe vs off, 9 tasks x 6: +3.0 [+0.4, +6.3], 42 -> 44/54.
+- On the probes-ON base, 8 tasks x 12 (b0d546a): ladder +0.05; insert_search -0.6 (fixed since); verify_seat +1.2; all +1.5.
+- Full set @59bd36b (ladder, hold_check, verify_seat, insert_search, staged_release): +2.5 [-1.7, +6.7], 68 -> 71/96, episodes over 150 N TCP force 10 -> 7.
+- staged_release alone, 8 washer tasks x 8: -3.7 [-7.6, -0.5].
+- M30 stress cells x4, corrections vs off: +3.5 [+0.1, +8.8]. M30 root cause (handed to hc-m30-loop): the held bolt is 18-30 deg off the hand frame at the insert.
+- Truth testbed with the fixture estimate shifted 0-11 mm, n=180: +5.6 [+3.1, +8.4].
+- 0 protective stops in every arm; max single /act <= 3.6 s.
+
+**Recommended:** ladder, hold_check, verify_seat, insert_search ON; staged_release, search_line, press_seat OFF.
