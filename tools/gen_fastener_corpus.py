@@ -330,7 +330,8 @@ def retire_failed_archives(batch: dict[str, Any], episodes_root: Path) -> list[P
             target = superseded_root / task / f"{seed}.tar"
             target.parent.mkdir(parents=True, exist_ok=True)
             if target.exists():
-                target.unlink()
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+                target = superseded_root / task / f"{seed}.{stamp}.tar"
             source.rename(target)
             retired.append(source)
     return retired

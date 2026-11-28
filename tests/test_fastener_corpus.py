@@ -164,7 +164,15 @@ def test_failed_report_retires_stale_archive(tmp_path):
 
     assert retired == [archive]
     assert not archive.exists()
-    assert (tmp_path / "superseded" / batch["id"] / task / f"{seed}.tar").read_bytes() == b"stale successful recording"
+    first_copy = tmp_path / "superseded" / batch["id"] / task / f"{seed}.tar"
+    assert first_copy.read_bytes() == b"stale successful recording"
+
+    archive.write_bytes(b"newer stale recording")
+    retired = corpus.retire_failed_archives(batch, tmp_path / "episodes")
+    assert retired == [archive]
+    copies = sorted((tmp_path / "superseded" / batch["id"] / task).glob(f"{seed}*.tar"))
+    assert len(copies) == 2
+    assert first_copy.read_bytes() == b"stale successful recording"
 
 
 def test_audit_reports_actual_balance_and_storage(tmp_path):
