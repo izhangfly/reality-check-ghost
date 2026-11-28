@@ -1,0 +1,39 @@
+{
+ "task_id": "cov3_nut_m20_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Stand-in: the M20 nut (often on edge) into the tray.",
+ "instructions": [
+  "Put the M20 nut in the tray.",
+  "Move the nut to the tray."
+ ],
+ "parts": [
+  {
+   "id": "nut",
+   "part": "nut_m20",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.15
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30,
+    "pose": {
+     "lying": 1,
+     "on_edge": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "nut",
+   "seat": "tray"
+  }
+ ],
+ "notes": "Stand-in hidden task (not organiser content): a small part package part the public tasks never move (tools/teacher_touch_cal.py calibrates touch sizing on these). Real-cell engine layout as tools/port_pack_v3.py."
+}

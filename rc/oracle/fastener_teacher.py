@@ -35,9 +35,11 @@ from typing import Any, Callable, Iterator
 import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
-from .fastener_state import HOLE, POCKET, TRAY, FastenerState, Hint, StateSource
+from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
+# touch: pad gap reading = a * width + b while squeezing, per (shape, grasp kind); fitted by tools/teacher_touch_cal.py
+TOUCH_FIT: dict[tuple[str, str], tuple[float, float]] = {}
 UP = np.array([0.0, 0.0, 1.0])
 
 Action = tuple[np.ndarray, float]
@@ -84,6 +86,8 @@ class TeacherConfig:
     centre_drag_nut: float = 0.00075    # in-hand offset the last squeeze leaves along the pads, per turn sign
     centre_drag_washer: float = 0.00055
     centre_open: float = 0.022          # pad gap over the part width while turning between squeezes
+    touch_check: bool = True    # size check by touch: the closed pad gap must match the goal part's size
+    touch_tol: float = 0.0035   # |reading - expected| beyond this, and nearer another kit's reading: wrong part
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
@@ -122,6 +126,10 @@ class Teacher:
         self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
         self.pushed: dict[str, tuple[np.ndarray, np.ndarray]] = {}   # part -> (pose before the push, predicted xy)
         self.head_missed: set[str] = set()      # bolts whose head grasp missed once: shank grasp from then on
+        self.want_kit: dict[str, str] = {}
+        self.touch_kit: dict[str, str] = {}     # part -> kit measured by touch (overrides the source's label)
+        self.alias: dict[str, str] = {}         # goal part -> the part that touch says really is it
+        self.touch_log: list[tuple[int, str, str, str, float]] = []   # (step, part, kit, grasp kind, gap)
 
     # ================================================================ low level
     @property
@@ -150,6 +158,68 @@ class Teacher:
         self.q = self.r.q_cmd()      # the commanded target after the (clamped, scaled) step
         self.step += 1
         self.s = self.src.observe(self.step)
+        if self.touch_kit:
+            self._apply_touch_kits()
+
+    def _apply_touch_kits(self) -> None:
+        from dataclasses import replace as _replace
+        parts = self.s.parts
+        for n, k in self.touch_kit.items():
+            if n in parts and parts[n].kit_id != k and KIT[k].shape == parts[n].shape:
+                parts[n] = _replace(parts[n], kit_id=k)
+
+    # ---------------------------------------------------------------- size by touch
+    @staticmethod
+    def touch_expected(kit_id: str, kind: str) -> float:
+        """Pad gap reading while squeezing a part of this kit (engine f864e36, `tools/teacher_touch_cal.py`): the
+        2F-140 linkage gives under load, so the reading sits ~10 mm under the true width."""
+        k = KIT[kit_id]
+        w = k.across_flats * 2 / math.sqrt(3) if kind == "head" else k.width
+        key = (k.shape, (kind or "shank") if k.shape == "bolt" else "")
+        a, b = TOUCH_FIT.get(key, (1.0, -0.010))
+        return a * w + b
+
+    def touch_classify(self, name: str, gap: float) -> tuple[str, float, float]:
+        """(best kit of this part's shape for the reading, its residual, the current label's residual)."""
+        cur = self.s.parts[name].kit_id
+        kind = getattr(self, "grasp_kind", "") if KIT[cur].shape == "bolt" else ""
+        res = {kid: abs(gap - self.touch_expected(kid, kind)) for kid, k in KIT.items() if k.shape == KIT[cur].shape}
+        best = min(res, key=res.get)
+        return best, res[best], res[cur]
+
+    def touch_mismatch(self, name: str, want: str) -> str | None:
+        """After a successful close: the kit touch says this is, if it is clearly not `want`; else None."""
+        gap = float(self.r.gap())
+        kind = getattr(self, "grasp_kind", "")
+        self.touch_log.append((self.step, name, self.s.parts[name].kit_id, kind, gap))
+        if not self.cfg.touch_check:
+            return None
+        best, r_best, _ = self.touch_classify(name, gap)
+        r_want = abs(gap - self.touch_expected(want, kind if KIT[want].shape == "bolt" else ""))
+        if best != want and r_want > self.cfg.touch_tol and r_best < r_want - 0.002:
+            return best
+        if best == want:
+            self.touch_kit[name] = want
+        return None
+
+    def substitute(self, goal_part: str, wrong: str, want: str, measured: str) -> str | None:
+        """Another part to try for a goal whose aimed-at part measured as `measured` instead of `want`: first the
+        part labelled `measured` (two labels swapped), then any other part labelled `want`, then the same-shape
+        part nearest in size; never one touch already ruled out or one already in a seat."""
+        shape = KIT[want].shape
+        cands = []
+        for n, p in self.s.parts.items():
+            if n == wrong or p.shape != shape or n == goal_part and n == wrong:
+                continue
+            tk = self.touch_kit.get(n)
+            if tk is not None and tk != want:
+                continue
+            if n in self.placed:
+                continue
+            rank = 0 if p.kit_id == measured else (1 if p.kit_id == want else 2)
+            size = abs(KIT[p.kit_id].width - KIT[want].width)
+            cands.append((rank, size, n))
+        return min(cands)[2] if cands else None
 
     def hold(self, n: int, grip: float | None = None) -> Iterator[Action]:
         g = self.grip if grip is None else grip
@@ -1264,9 +1334,15 @@ class Teacher:
         return False
 
     def do_goal(self, goal) -> Iterator[Action]:
+        from dataclasses import replace as _replace
+        want = self.want_kit.get(goal.part) or self.s.parts[goal.part].kit_id   # the size the plan asked for
+        if goal.part in self.alias:
+            goal = _replace(goal, part=self.alias[goal.part])
         name = goal.part
         seat = self.s.seats[goal.seat] if goal.seat else None
         g = self.s.parts[name].kit
+        if self.touch_kit.get(name, want) != want:
+            return                                     # touch already ruled this part out and nothing replaced it
         for attempt in range(self.cfg.max_attempts):
             self.trace.attempts[name] = attempt + 1
             if self.seat_ok(goal):
@@ -1326,6 +1402,32 @@ class Teacher:
                 yield from self.gripper(self.preshape(g.width), max_steps=10)
                 yield from self.lift(0.08)
                 continue
+            wrong = self.touch_mismatch(name, want)
+            if wrong is not None:
+                # the wrong part (a size misread: an M24 for the M30): never seat it. Put it back down, tell the
+                # source, and go for the part that really is the goal's size
+                self.touch_kit[name] = wrong
+                self.trace.events.append(f"{self.step}: {name} touch reads {wrong} "
+                                         f"({self.r.gap() * 1000:.1f} mm), not {want}: put back")
+                self.src.hint(Hint.SIZE, name, self.step)
+                tell = getattr(self.src, "touch_size", None)
+                if callable(tell):
+                    tell(name, wrong, float(self.r.gap()), self.step)
+                yield from self.gripper(self.preshape(g.width), max_steps=10)
+                yield from self.lift(0.08)
+                sub = self.substitute(goal.part, name, want, wrong)
+                if sub is None:
+                    self.trace.events.append(f"{self.step}: no other {want} candidate, goal skipped")
+                    return
+                self.trace.events.append(f"{self.step}: trying {sub} as the {want}")
+                self.alias[goal.part] = sub
+                self.alias[sub] = name if self.s.parts[sub].kit_id == wrong else self.alias.get(sub, sub)
+                self.touch_kit.setdefault(sub, want) if self.s.parts[sub].kit_id == wrong else None
+                if self.s.parts[sub].kit_id == wrong:   # swapped labels: treat sub as the goal's size from now on
+                    self._apply_touch_kits()
+                goal = _replace(goal, part=sub)
+                name, g = sub, self.s.parts[sub].kit
+                continue
             self.held, self.T_sp = None, None
             self.measure_hold(name)                    # grasp frame from the estimate right after the re-look
             self._set_phase(f"lift:{name}")
@@ -1374,6 +1476,8 @@ class Teacher:
         return sorted(goals, key=key)
 
     def actions(self) -> Iterator[Action]:
+        # the size each goal asked for: the label its part was picked by, before any touch override
+        self.want_kit = {g.part: self.s.parts[g.part].kit_id for g in self.s.goals if g.part in self.s.parts}
         for goal in self.order_goals():
             for _try in range(2):
                 try:
