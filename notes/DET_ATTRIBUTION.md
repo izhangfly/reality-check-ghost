@@ -141,7 +141,7 @@ Unseen-task checks (task layouts never in the training renders):
 | jl1, eval profile | 26 | 10/26, 33.3 | 19/26, 60.4 | **+27.1 [+12.3, +41.9]** |
 | jl1, public profile | 76 | 48/76, 53.9 | 57/76, 61.2 | +7.3 [+0.5, +14.2] |
 | jl1, all | 102 | | | **+12.4 [+5.8, +19.0]** |
-| public b&n (so far) | 12 | 9/12 | 10/12 | +4.3 (n too small) |
+| public b&n (so far) | 12 | 9/12 | 10/12 | +3.7 (n too small) |
 | public tray (so far) | 6 | 6/6 | 6/6 | 0.0 |
 | HLS (jl-score, task-cluster weighted) | 102 reps / 42 tasks | 53.6 | 54.9 | dHLS +1.3 90% [-13.1, +15.9] |
 | projected total (P1 + P2 + 6 HLS) / 8 | | 61.2 | 62.6 | dTotal +1.4 90% [-9.4, +12.5] |
