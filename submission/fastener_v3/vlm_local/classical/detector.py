@@ -1241,6 +1241,9 @@ def _statehead_drop_axis_ghosts(parts: list[dict[str, Any]]) -> list[dict[str, A
                 break
     return [p for p in parts if id(p) not in drop]
 
+def _template_on() -> bool:
+    return os.environ.get("RC_TEMPLATE_STATE", "0").strip() in ("1", "shadow")
+
 
 def reconstruct_parts(
     part_dets_by_view: dict[str, list[Detection2D]],
@@ -1359,6 +1362,9 @@ def reconstruct_parts(
 
     # Reconstruct 3D pose & material for each cluster
     parts_raw: list[dict[str, Any]] = []
+    if _template_on():
+        from . import template_state as _TS
+        _TS.begin_call()
     for cmap, anchor_3d in clusters:
         sample_det = next(iter(cmap.values()))
         cls_name = sample_det.class_name
@@ -1473,6 +1479,16 @@ def reconstruct_parts(
                     _sh_count("kit_disagree")
             except Exception:  # noqa: BLE001
                 pass
+        if _template_on() and kind in ("bolt", "nut"):
+            # template-lookup pose state (template_state.py, RC_TEMPLATE_STATE: 0 off / shadow record / 1 act)
+            from . import template_state as _TS
+            # both on: RC_TEMPLATE_PREC = sh (default: the state head's confident nut call stands; the template acts
+            # only where the head abstained) | tm (the template's confident call overrides the head)
+            _sh_nut = kind == "nut" and isinstance(sh_info, dict) and "cls" in sh_info
+            _ts = _TS.step0_decide(cls_name, kind, pos, axis_t2h, pose_hint, cmap, cams, imgs_rgb, fixture_info,
+                                   defer=_sh_nut and _TS.precedence() == "sh")
+            if _ts is not None:
+                pos, axis_t2h, axis_h2t, yaw, pose_hint = _ts
 
         if not (0.25 <= float(pos[0]) <= 1.20 and -0.52 + _cell.LAYOUT_SHIFT[1] <= float(pos[1]) <= 0.50 and -0.04 <= float(pos[2]) <= 0.30):
             continue

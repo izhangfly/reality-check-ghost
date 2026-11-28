@@ -123,6 +123,11 @@ MEASURE_WASHER_SIZE = False   # fraction of a lying bolt's full length its wrist
 # fit only when it wins by a margin (below); a nut read on edge is never re-sized from the flat-hexagon
 # across-flats reading; and the tripod refreshes keep the measured axis while the nut stays where it was measured.
 ONEDGE_FIX = os.environ.get("RC_ONEDGE_FIX", "1") == "1"   # on since sub5 (#105)
+# Template-lookup pose state (vlm_local/classical/template_state.py, #144): 0 off (default) / shadow / 1; read per call
+
+
+def _tmpl_mode() -> str:
+    return os.environ.get("RC_TEMPLATE_STATE", "0").strip()
 ONEDGE_MIN_IOU = 0.45            # an on-edge fit below this says nothing about the axis
 ONEDGE_FG_BRIGHTER = os.environ.get("RC_ONEDGE_FG_BRIGHTER", "1") != "0"   # foreground must be brighter than the table
 # Re-class margins (IoU), from 166 wrist re-looks on coverage cells x train seeds 100-102: on edge when the on-edge
@@ -171,6 +176,12 @@ class Estimator:
         new_episode = self.state is None or step == 0 or step < getattr(self.state, "step", 0)
         if new_episode:
             self._size_votes = {}
+            if _tmpl_mode() in ("1", "shadow"):
+                try:
+                    import importlib
+                    importlib.import_module(self.D.__name__.rsplit(".", 1)[0] + ".template_state").reset_cache()
+                except Exception:  # noqa: BLE001
+                    pass
             self._edge_axis = {}
             self._open_claim = None
             self._full(obs, step, first=True)
@@ -476,6 +487,37 @@ class Estimator:
         f_sc = max(iou("lying", float(xy[0]), float(xy[1]), math.radians(a)) for a in range(0, 60, 3))
         return {"edge_iou": e_sc, "axis": np.array([math.cos(e_yaw), math.sin(e_yaw), 0.0]), "xy": np.array([x, y]),
                 "flat_iou": f_sc}
+
+    def _template_bolt(self, img, d, cam, name: str, cur, cls: str, step: int) -> bool:
+        """Template-lookup state of a bolt in the wrist view (template_state.relook_bolt). Shadow mode records the
+        decision only; acting mode re-classes the bolt (lying / standing / leaning on the lean face) when the template
+        decision is confident and differs, and takes the fitted pose. True when the state was replaced."""
+        import importlib
+        FS = self.FS
+        try:
+            TS = importlib.import_module(self.D.__name__.rsplit(".", 1)[0] + ".template_state")
+            fx = self.state.fixture
+            r = TS.relook_bolt(img, d, cam, cur.kit_id, cur.pos[:2], cls, (fx.x, fx.y, fx.yaw))
+        except Exception as exc:  # noqa: BLE001
+            self.log.append({"step": step, "kind": "template_error", "part": name, "error": repr(exc)})
+            return False
+        if r is None:
+            return False
+        new = {"lying": FS.LYING, "standing": FS.STANDING, "leaning": FS.TILTED}.get(r["cls"] or "")
+        TS.RELOOKS.append({"step": step, "part": name, "kit": cur.kit_id, "classical": cls, "tmpl": r["cls"],
+                           "margin": round(float(r["margin"]), 3), "iou": r["iou"], "ms": r["ms"]})
+        if _tmpl_mode() != "1" or new is None or new == cls:
+            return False
+        pos = np.asarray(r["pos"], float) + np.array([0.0, 0.0, self.state.table_z])
+        p = replace(cur, pos=pos, R=np.asarray(r["R"], float), pose_class=new, stamp=step)
+        if new == FS.TILTED:
+            p = self._snap_lean(p, self.state.fixture)
+        parts = dict(self.state.parts)
+        parts[name] = p
+        self.state = replace(self.state, parts=parts)
+        self.log.append({"step": step, "kind": "template_reclass", "part": name, "from": cls, "to": new,
+                         "margin": round(float(r["margin"]), 3)})
+        return True
 
     def _base_world(self) -> np.ndarray:
         """Observations are in the robot base frame; the policy world adds the cell's base offset (0 on the pack engine)."""
@@ -834,6 +876,11 @@ class Estimator:
                     dz = 0.5 * (kit.across_flats - kit.thickness) * (1.0 if cls == FS.ON_EDGE else -1.0)
                     zs = [z + dz for z in zs]
                     pts = {k: hit(d, k) for k in (0, 1, 2)}
+        if _tmpl_mode() in ("1", "shadow") and cur.shape == "bolt" and name != self.held \
+                and cur.pos[2] < self.state.table_z + 0.08:
+            done = self._template_bolt(img, d, cam, name, cur, cls, step)
+            if done:
+                return True
         if cur.shape == "bolt" and cls == FS.LYING:
             H, T = pts[1], pts[2]
             if H is not None and T is not None and np.linalg.norm(H[:2] - T[:2]) > 0.3 * (kit.length + kit.head_height):
