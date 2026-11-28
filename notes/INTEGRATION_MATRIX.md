@@ -341,3 +341,65 @@ HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15
 |---|---|---|---|---|
 | S95 | 82.9 | 85.3 | - | - |
 | S10 | 83.4 | 86.3 | +0.5 [+0.0, +1.2] | - |
+
+## SUB10 (8b20cf5) vs SUB11b (1605020), HF 2b16b2e, suite v11s (+48 washer-on-bolt cells), judge timing, 247/248
+hl1 washer_on_bolt reps that drop with SUB11b (step limit): tr077, tr078, tr086, tr090, tr092 (s2009); gains tr084, tr089. Dedicated on-bolt cells (v4_26-28, c_onb_*): +21.4 [+9.1, +33.5].
+Guard-fired pairs dropped: 0. Common reps (every arm has them): 247/248 (hl1 152, b&n 32, tray 16).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S10 | 88.4 | 85.8 | 84.5 | 107.9 | 215/247 | 0 | 32 | 0 | - | - | - | - | - |
+| S11b | 86.8 | 83.6 | 84.5 | 107.9 | 222/247 | 0 | 25 | 0 | -1.6 [-3.2, -0.2] | -2.2 [-4.3, -0.2] | +0.0 [+0.0, +0.0] | - | - |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- S10: 78.2 (n=188) / 79.4 (n=59)
+- S11b: 81.6 (n=188) / 80.1 (n=59)
+
+Extra cells (onbolt), n=47 paired: mean pts / success, paired d vs base [90% CI], episodes with a wrong-size part moved / with est!=true kit at a grasp:
+
+- S10: 40.9 / 23/47 | wrong-size moved 0, kit mismatch 18
+- S11b: 62.3 / 34/47 | d +21.4 [+9.1, +33.5] | wrong-size moved 0, kit mismatch 10
+
+Max single /act (ms) per arm over all rows (act_ms_max):
+
+- S10: max 4943 ms (n=247)
+- S11b: max 2192 ms (n=247)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| S10 | 83.5 | 86.7 | - | - |
+| S11b | 82.1 | 85.6 | -1.4 [-2.8, -0.2] | - |
+
+## SUB11b (1605020) vs SUB11c (8bd2a72 + HF 3e3a6a1 seatcheck), suite v11s, partial
+seatcheck loaded (SeatChecker) in 94 of 229 SUB11c rows, never in SUB11b (no attribute).
+Guard-fired pairs dropped: 0. Common reps (every arm has them): 230/248 (hl1 145, b&n 32, tray 16).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S11b | 88.8 | 86.4 | 84.2 | 107.9 | 221/230 | 0 | 9 | 0 | - | - | - | - | - |
+| S11c | 88.9 | 86.5 | 84.2 | 107.9 | 221/230 | 0 | 9 | 0 | +0.0 [+0.0, +0.1] | +0.1 [+0.0, +0.1] | +0.0 [+0.0, +0.0] | - | - |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- S11b: 86.9 (n=175) / 86.2 (n=55)
+- S11c: 86.9 (n=175) / 86.2 (n=55)
+
+Extra cells (onbolt), n=37 paired: mean pts / success, paired d vs base [90% CI], episodes with a wrong-size part moved / with est!=true kit at a grasp:
+
+- S11b: 80.9 / 35/37 | wrong-size moved 0, kit mismatch 3
+- S11c: 80.9 / 35/37 | d +0.0 [+0.0, +0.0] | wrong-size moved 0, kit mismatch 3
+
+Max single /act (ms) per arm over all rows (act_ms_max):
+
+- S11b: max 2953 ms (n=230)
+- S11c: max 4011 ms (n=230)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| S11b | 85.1 | 87.9 | - | - |
+| S11c | 85.2 | 87.9 | +0.1 [+0.0, +0.2] | - |
