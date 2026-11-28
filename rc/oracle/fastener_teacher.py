@@ -231,6 +231,8 @@ class Teacher:
         self._hold_read: float | None = None                # gripper reading right after the lift (hold_check)
         self._insert_stalled: dict[str, bool] = {}          # part -> its last insertion stalled at least once
         self._order_bailed: set[str] = set()                # ordered goals left for the later ones (ladder)
+        self._reopened: dict = {}                           # part -> placement verify_seat set aside (one grasp)
+        self._misread: set[str] = set()                     # parts whose off-seat look proved a misread
         self._search_resume: dict = {}                      # seat -> pocket search index to resume at (insert_search)
 
     # ================================================================ low level
@@ -1773,6 +1775,8 @@ class Teacher:
         let go unless a fresh estimate (newer than the release, confident) puts it clearly out of its seat."""
         if self.inhand_reliable or goal.part not in self.placed:
             return False
+        if goal.part in self._misread:
+            return True          # verify_seat: a grasp at the look that put it off its seat found nothing
         step, pp, Rp = self.placed[goal.part]
         cur = self.s.parts.get(goal.part)
         seat0 = self.s.seats.get(goal.seat) if goal.seat else None
@@ -1967,6 +1971,15 @@ class Teacher:
                 yield from self.pick_washer(name)
             if not self.grasped(name):
                 self.trace.events.append(f"{self.step}: {name} grasp missed")
+                if name in self._reopened:
+                    # verify_seat re-opened it on a look that put it off the seat, and nothing is there: that look
+                    # was a misread (a seated M16 re-associated to a detection 13 cm away). Placed after all.
+                    self.placed[name] = self._reopened.pop(name)
+                    self._misread.add(name)
+                    self.trace.events.append(f"{self.step}: {name} nothing where the re-open look put it: placed")
+                    yield from self.gripper(self.preshape(g.width), max_steps=16)
+                    yield from self.lift(0.08)
+                    return
                 if self.grasp_kind == "head":
                     self.head_missed.add(name)
                 aimed = getattr(self, "_grasp_est", None)
@@ -2033,6 +2046,7 @@ class Teacher:
                 yield from self.hold(8)
                 continue
             self._hold_read = self._reading()          # hold_check: the reading a secure hold gives
+            self._reopened.pop(name, None)             # really held: the re-open was right
             # -------- place
             try:
                 yield from self._place(goal, name, g, seat)
@@ -2179,7 +2193,7 @@ class Teacher:
                  if fresh else "not re-found")
         self.trace.events.append(f"{self.step}: {name} verify-in-seat: {where}")
         if fresh and cur.confidence >= 0.5 and not self.seat_ok(goal) and self._on_surface(cur, seat):
-            self.placed.pop(name, None)          # seen out of its seat: the hand's estimate is no longer believed
+            self._reopened[name] = self.placed.pop(name)     # seen out of its seat: the hand's estimate is set aside
             lf = getattr(self, "_learned_from", None)
             if lf is not None and lf[0] == name:
                 # the 'found' seat was a stall the hand mistook for a drop-in (the part slid up in the pads): the

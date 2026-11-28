@@ -48,6 +48,8 @@ def _teacher(ordered=False, n_goals=2, **cfg):
     t._order_bailed = set()
     t._hold_read = None
     t._insert_stalled = {}
+    t._reopened = {}
+    t._misread = set()
     t.placed = {}
     goals = [_goal(f"p{i}") for i in range(n_goals)]
     t.s = types.SimpleNamespace(goals=goals, ordered=ordered, table_z=0.0, step=0, parts={}, seats={})
@@ -239,3 +241,10 @@ def test_verify_seat_never_pulls_out_a_sunk_part():
     t.s.parts = {"p0": _nut(np.array([0.009, 0.0, -0.012]))}   # ... but the nut is down in a pocket
     list(t._verify_seat(_goal("p0"), "p0", _pocket()))
     assert "p0" in t.placed
+
+
+def test_misread_placement_is_trusted():
+    t = _teacher(verify_seat=True)
+    t._misread = {"p0"}
+    t.placed["p0"] = (10, np.zeros(3), np.eye(3))
+    assert t.trust_own_placement(_goal("p0"))
