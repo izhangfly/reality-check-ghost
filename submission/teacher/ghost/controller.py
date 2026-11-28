@@ -14,20 +14,28 @@ from .robot import JudgeRobot
 
 
 class _LatestState:
-    def __init__(self, state) -> None:
+    """StateSource for the teacher: the latest perception state; hints go on to perception (wrist re-looks)."""
+
+    def __init__(self, state, hint_fn=None) -> None:
         self.state = state
         self.hints: list = []
+        self.hint_fn = hint_fn
 
     def observe(self, step: int):
         return self.state
 
     def hint(self, event: str, part: str, step: int) -> None:
         self.hints.append((step, event, part))
+        if self.hint_fn is not None:
+            try:
+                self.hint_fn(event, part, step)
+            except Exception:  # noqa: BLE001  a perception hiccup must not stop the skills
+                pass
 
 
 class TeacherController:
-    def __init__(self, view, state, cfg: TeacherConfig | None = None, seed: int = 0) -> None:
-        self.src = _LatestState(state)
+    def __init__(self, view, state, cfg: TeacherConfig | None = None, seed: int = 0, hint_fn=None) -> None:
+        self.src = _LatestState(state, hint_fn)
         self.robot = JudgeRobot(view, lambda: self.src.state)
         self.teacher = Teacher(self.src, self.robot, cfg, rng=np.random.default_rng(seed + 7919))
         self.gen = self.teacher.actions()
@@ -52,5 +60,5 @@ class TeacherController:
         return self.src.hints
 
 
-def make_controller(view, state, cfg: TeacherConfig | None = None) -> TeacherController:
-    return TeacherController(view, state, cfg)
+def make_controller(view, state, cfg: TeacherConfig | None = None, hint_fn=None) -> TeacherController:
+    return TeacherController(view, state, cfg, hint_fn=hint_fn)

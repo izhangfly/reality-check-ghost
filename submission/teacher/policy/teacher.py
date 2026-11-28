@@ -50,6 +50,9 @@ class TeacherPolicy(Policy):
         self._goals, self._ordered, self.plan_notes = None, False, []
 
     def load(self) -> None:
+        pdir = str(HERE / "ghost" / "perception")       # vendored vlm_local (perception) imports as top level
+        if pdir not in sys.path:
+            sys.path.insert(0, pdir)
         from ghost import perception
         from ghost.arm import NumpyArm
         from ghost.runtime_view import RuntimeView
@@ -118,7 +121,8 @@ class TeacherPolicy(Policy):
                     self._plan(obs)
                 self.state.goals, self.state.ordered = list(self._goals or []), self._ordered
             if self.ctrl is None and self._make_controller is not None and self.state is not None:
-                self.ctrl = self._make_controller(self.view, self.state)
+                self.ctrl = self._make_controller(self.view, self.state,
+                                                  hint_fn=getattr(self._perception, "hint", None))
             if self.ctrl is not None:
                 dq, grip = self.ctrl.step(self.state, self.view)
         except Exception:  # noqa: BLE001  a skill bug holds this step; the next step tries again

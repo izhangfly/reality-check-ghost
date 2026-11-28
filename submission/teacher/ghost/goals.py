@@ -12,7 +12,7 @@ Runs the vendored planner (`fastener_planner.plan`, Ian's) on the state's parts 
 """
 from __future__ import annotations
 
-from .fastener_planner import plan
+from .planner import plan
 from .fastener_state import GoalState
 
 _MATERIAL = {"aluminum": "aluminium", "stainless steel": "stainless_steel", "steel": "stainless_steel"}

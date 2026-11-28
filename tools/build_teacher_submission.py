@@ -27,7 +27,17 @@ VENDOR = {
     "rc/oracle/fastener_geom.py": "fastener_geom.py",
     "rc/oracle/fastener_arm.py": "fastener_arm.py",
     "rc/oracle/fastener_teacher.py": "fastener_teacher.py",
-    "rc/planner/fastener_planner.py": "fastener_planner.py",
+    "rc/planner/fastener_planner.py": "planner.py",
+    "rc/perception/fastener_source.py": "perception/__init__.py",
+}
+# Whole folders (Ian's perception): source dir -> ghost/ dir. ghost/perception is put on sys.path by the policy so
+# `import vlm_local` resolves to the vendored copy. Licence files travel with the code they cover.
+VENDOR_DIRS = {
+    "submission/fastener_v3/vlm_local": "perception/vlm_local",
+}
+VENDOR_FILES_RAW = {          # copied byte for byte (no header): licences
+    "submission/fastener_v3/LICENSE": "perception/LICENSE",
+    "submission/fastener_v3/NOTICE": "perception/NOTICE",
 }
 FORBIDDEN = re.compile(r"^\s*(import|from)\s+(rc(\.|\s)|rc_engine|mujoco|requests|httpx|urllib\.request)", re.M)
 SKIP = {"__pycache__", ".pytest_cache", ".DS_Store"}
@@ -42,10 +52,12 @@ def build(out: Path) -> list[str]:
         p = ROOT / src
         if p.is_file():
             head = f'# Vendored from {src} by tools/build_teacher_submission.py. Do not edit here.\n'
+            (out / "ghost" / dst).parent.mkdir(parents=True, exist_ok=True)
             (out / "ghost" / dst).write_text(head + p.read_text())
             notes.append(f"vendored {src} -> ghost/{dst}")
         else:
             notes.append(f"skip {src} (not present yet)")
+    notes += _copy_dirs(out / "ghost")
     bad, lazy = check_imports(out)
     notes += [f"note: lazy (function-level) import, never run by the policy: {x}" for x in lazy]
     if bad:
@@ -84,8 +96,27 @@ def sync() -> list[str]:
         p = ROOT / src
         if p.is_file():
             head = f'# Vendored from {src} by tools/build_teacher_submission.py --sync. Do not edit here.\n'
+            (SRC / "ghost" / dst).parent.mkdir(parents=True, exist_ok=True)
             (SRC / "ghost" / dst).write_text(head + p.read_text())
             notes.append(f"synced {src} -> submission/teacher/ghost/{dst}")
+    notes += _copy_dirs(SRC / "ghost")
+    return notes
+
+
+def _copy_dirs(ghost: Path) -> list[str]:
+    notes = []
+    for src, dst in VENDOR_DIRS.items():
+        p = ROOT / src
+        if p.is_dir():
+            if (ghost / dst).exists():
+                shutil.rmtree(ghost / dst)
+            shutil.copytree(p, ghost / dst, ignore=lambda d, names: [n for n in names if n in SKIP or n.endswith(".pyc")])
+            notes.append(f"copied {src}/ -> ghost/{dst}/")
+    for src, dst in VENDOR_FILES_RAW.items():
+        p = ROOT / src
+        if p.is_file():
+            shutil.copy2(p, ghost / dst)
+            notes.append(f"copied {src} -> ghost/{dst}")
     return notes
 
 
