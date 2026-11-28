@@ -137,3 +137,22 @@ right-part reads. The first camera batch used touch_soft_big 0.7 mm, which rejec
 was measured without #128). Real gripper: unchanged (every touch_v2 path needs a sim-platform reject first).
 
 Reproduce: `python tools/teacher_touch_sweep.py --packs ... --modes swap,flat --cfg '{"touch_v2": true}'`.
+
+**Confirmation on build-sub6 + touch_v2 (this branch), packed GPU eval** (`tools/modal_eval_packed.py` from #124
+@4d183e3, `--eval-fast --deterministic`, one GPU type L40S/EGL for both arms, det_real_v3, engine 60b22ac; 60 cells:
+G2 decoy-adjacent + P3 repros, on-edge / big nuts, small parts, decoy/size/sort, public; seeds 3000-3002 public
+profile + 3003 eval profile = 25% eval-like; 248 pairs, 190 of them byte-identical trajectories, i.e. touch_v2 never
+fired):
+
+| slice | n | off | on | delta [90% CI] | zeros | goal skipped | stops / errors |
+|---|---|---|---|---|---|---|---|
+| ALL | 248 | 71.4 | 75.2 | **+3.8 [+1.5, +6.1]** | 50 -> 38 | 18 -> 2 | 0 / 0 both |
+| public profile | 186 | 73.3 | 76.8 | +3.6 [+1.0, +6.1] | 36 -> 26 | 13 -> 1 | 0 |
+| eval profile | 62 | 65.8 | 70.2 | +4.4 [-0.6, +9.4] | 14 -> 12 | 5 -> 1 | 0 |
+| on-edge / big nuts | 64 | 49.9 | 64.2 | +14.3 [+6.3, +22.3] | 21 -> 10 | 10 -> 0 | 0 |
+| decoy-adjacent / P3 (stress) | 76 | 71.1 | 71.3 | +0.2 [-2.3, +2.7] | 15 -> 14 | 8 -> 1 | 0 |
+| decoy / size / sort | 36 | 52.7 | 52.6 | -0.1 [-0.4, +0.1] | 11 -> 11 | 0 | 0 |
+| small parts | 64 | 101.0 | 101.0 | 0.0 | 3 -> 3 | 0 | 0 |
+| public tasks | 8 | 93.5 | 94.3 | +0.7 | 0 -> 0 | 0 -> 1 | 0 |
+
+14 better / 3 worse by > 5 pts (c_tray_oe_n36 s3000 97 -> 0, s1_104 eval s3003 76 -> 0, c_sort_oe_nuts s3002 73 -> 10).
