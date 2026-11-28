@@ -61,6 +61,11 @@ class JudgeRobot:
     def reach_for_gap(self, gap: float) -> float:
         return self.view.reach_for_gap(gap)
 
+    def pad_mid_y(self, gap: float) -> float:
+        """Midpoint of the two pads along the site y (closing axis) at this gap: a squeezed part centres there,
+        +0.6 mm off the site axis on the 2F-140 (calib.json pad corners)."""
+        return float(np.mean(self.view.pad_corners(gap)[:, 1]))
+
     def collisions(self, q, held: str | None = None) -> list:
         s = self._state()
         fx = (s.fixture.x, s.fixture.y, s.fixture.yaw) if s is not None and getattr(s, "fixture", None) else None

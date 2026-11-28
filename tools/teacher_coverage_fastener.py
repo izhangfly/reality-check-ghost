@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-MAX_WORKERS = 3
+MAX_WORKERS = int(os.environ.get("RC_MAX_WORKERS", "3"))
 
 _W: dict = {}
 
