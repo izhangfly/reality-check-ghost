@@ -1,7 +1,7 @@
 """Record one camera-path episode as an MP4 (left | right / wrist | goal-left), with the teacher's current
 phase, the gripper reading and the step written on every frame, so you can see where it goes wrong.
 
-usage: python record_fail.py REPO STATE TASK SEED OUT.mp4 [PACK_DIR]
+usage: python record_fail.py REPO STATE TASK SEED OUT.mp4 [PACK_DIR] [PROFILE]   (PROFILE: public | wide)
 """
 import os
 import sys
@@ -11,13 +11,14 @@ import numpy as np
 
 repo, state, task, seed, out = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5]
 pack = sys.argv[6] if len(sys.argv) > 6 else ""
+profile = sys.argv[7] if len(sys.argv) > 7 else "public"
 os.chdir(repo)
 sys.path.insert(0, repo)
 sys.path.insert(0, os.path.join(repo, "tools"))
 sys.path.insert(0, os.path.join(repo, "submission", "teacher"))
 import eval_teacher_submission as m  # noqa: E402
 
-m._init(state, pack, render=True)
+m._init(state, pack, render=True, profile=profile)
 
 from policy import teacher as T  # noqa: E402
 
