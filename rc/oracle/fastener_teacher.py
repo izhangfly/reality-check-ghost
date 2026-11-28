@@ -2727,7 +2727,8 @@ class Teacher:
                 yield from self.verify_look(name, seat)
                 if self.cfg.verify_seat:
                     yield from self._verify_seat(goal, name, seat)
-            if self.seat_ok(goal):
+            sc = self._seatcheck(goal)
+            if sc or (sc is None and self.seat_ok(goal)):
                 return
 
     def _place(self, goal, name: str, g, seat) -> Iterator[Action]:
@@ -2778,6 +2779,8 @@ class Teacher:
         if p > self.cfg.seatcheck_accept:
             return True
         if p < self.cfg.seatcheck_retry:
+            if goal.part in getattr(self, "_misread", ()):
+                return None     # verify_seat: a grasp where a look put it off its seat found nothing (physical evidence)
             if e.get("logged") != self.step:
                 self.trace.events.append(f"{self.step}: {goal.part} seatcheck says not seated (p {p:.2f})")
                 e["logged"] = self.step
@@ -2871,6 +2874,8 @@ class Teacher:
         goal through trust_own_placement's own fresh-look rule."""
         if not getattr(self, "_insert_stalled", {}).get(name) or name not in self.placed:
             return
+        if self._seatcheck(goal):
+            return          # seatcheck: the learned verdict on the look just made says seated (no re-detect, no re-open)
         step = self.placed[name][0]
         cur = self.s.parts.get(name)
         if self.seat_ok(goal) or (self._seat_seen_filled(goal, seat, step)
