@@ -19,6 +19,7 @@ Points are the engine's own (engine-v2), as in tools/eval_fastener.py.
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import sys
@@ -73,7 +74,7 @@ def _apply_cfg(text: str) -> None:
 
 
 def _init(state: str, pack: str, render: bool, limits: str = "official", phase_errors: bool = False,
-          cfg: str = "", profile: str | None = None) -> None:
+          cfg: str = "", *, profile: str | None = None) -> None:
     from eval_fastener import limit_threads
     limit_threads()
     import eval_timing
@@ -311,9 +312,9 @@ def main() -> None:
     render = a.state == "perception"
     t0 = time.time()
     rows = []
-    with get_context("spawn").Pool(max(1, min(a.workers, MAX_WORKERS)), initializer=_init,
-                                   initargs=(a.state, a.pack, render, a.limits, a.phase_errors, a.cfg,
-                                             {"wide": "eval"}.get(a.profile, a.profile) or None)) as pool:
+    init = functools.partial(_init, profile={"wide": "eval"}.get(a.profile, a.profile) or None)
+    with get_context("spawn").Pool(max(1, min(a.workers, MAX_WORKERS)), initializer=init,
+                                   initargs=(a.state, a.pack, render, a.limits, a.phase_errors, a.cfg)) as pool:
         for r in pool.imap_unordered(run_one, jobs):
             rows.append(r)
             g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else x['distance']}" for x in r.get("goals", []))
