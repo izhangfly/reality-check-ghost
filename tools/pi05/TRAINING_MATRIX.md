@@ -54,3 +54,19 @@ modal volume put ghost-store /tmp/pi05c/pi05_corpus_merged datasets/pi05_corpus_
    hand over to the truth-mode teacher and record the correction segment.
 3. Merge corrections into the corpus; retrain from the previous checkpoint
    (`init_from`), not from base.
+
+## Deployment packaging note (for the trained checkpoint)
+
+The corpus cameras are keyed `observation.images.{wrist,left,right}` (not the
+organizers' `base_0_rgb`/`left_wrist_0_rgb`/`right_wrist_0_rgb`). When packaging
+a checkpoint into `/weights`, set in the policy config:
+
+    model.camera_map = {
+      "observation.images.wrist": "wrist",
+      "observation.images.left":  "left",
+      "observation.images.right": "right",
+    }
+
+Actions are ABSOLUTE joint targets + absolute gripper (delta_absolute_dims=[-1]
+convention). Deployment emits joint_delta = pred - tracked_q_cmd (see
+tools/pi05/correction_recorder.py for the reference conversion + 0.05 clip).
