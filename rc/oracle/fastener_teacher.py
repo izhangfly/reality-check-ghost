@@ -174,6 +174,10 @@ class TeacherConfig:
     probe_reach_extra: float = 0.004  # probe travel beyond the nominal clearance (m)
     probe_lift: float = 0.001   # part lifted this far while probing (m)
     probe_debug: bool = False   # log every probe's (command, live) travel in the trace
+    trust_probed: bool = False  # camera sources: a part the bore / pocket probe found between its seat's walls and that
+                                # was let go right after is placed; a later look that puts it elsewhere is a phantom
+                                # (b&n: the verify look moves a seated M16 away, the teacher re-grasps a phantom,
+                                # and the ordered latch never starts the nut: 6 of 11 failures in 48 camera reps)
     bore_probe: bool = True     # (sub4 candidate) camera sources: centre a bolt in its bore by touch before letting go
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
@@ -255,6 +259,7 @@ class Teacher:
         self.q = robot.q_cmd()
         self._kit0: dict[str, str] = {}
         self._fix_corr = np.zeros(2)          # fixture offset learned by touch (camera sources)
+        self._probed_at: dict[str, tuple[int, str | None]] = {}   # part -> (step, seat) of its last successful probe
         self.s: FastenerState = self._observe(0)
         self.grip = 1.0
         self._soft_close: float | None = None
@@ -1549,6 +1554,7 @@ class Teacher:
             # the bore's xy is the camera fixture estimate: centre the shank in the bore by touch, and learn the
             # fixture's offset from it for the seats that come later
             reach = max(seat.radius - 0.5 * g.diameter, 0.0) + self.cfg.probe_reach_extra
+            self._probe_seat = seat.seat_id
             yield from self.probe_centre(name, [np.array([1.0, 0.0]), np.array([0.0, 1.0])], reach)
             if self._probe_moved is not None:
                 self.learn_fixture_offset(name, seat)
@@ -1849,6 +1855,7 @@ class Teacher:
             n1 = seat.flat_normal_yaw
             axes = [np.array([math.cos(n1), math.sin(n1)]), np.array([math.cos(n1 + math.pi / 3), math.sin(n1 + math.pi / 3)])]
             reach = 0.5 * max(seat.across_flats - g.across_flats, 0.0) + self.cfg.probe_reach_extra
+            self._probe_seat = seat.seat_id
             yield from self.probe_centre(name, axes, reach)
         elif seated:
             yield from self.align_part_xy(name, c[:2], c[2], Rq, steps=4)
@@ -1930,6 +1937,7 @@ class Teacher:
             self.trace.events.append(f"{self.step}: {name} probe offset {np.round(1000 * d, 2).tolist()} mm implausible")
             return
         self._probe_moved = d
+        self._probed_at[name] = (self.step, getattr(self, "_probe_seat", None))
         self.trace.events.append(f"{self.step}: {name} probe mids {[round(1000 * m, 2) for m in mids]} mm, moved "
                                  f"{np.round(1000 * d, 2).tolist()} mm")
         tgt = cmd0 + np.array([d[0], d[1], -cfg.probe_lift])
@@ -1999,6 +2007,13 @@ class Teacher:
         if goal.part in self._misread:
             return True          # verify_seat: a grasp at the look that put it off its seat found nothing
         step, pp, Rp = self.placed[goal.part]
+        if self.cfg.trust_probed and goal.seat:
+            pr = self._probed_at.get(goal.part)
+            seat_p = self.s.seats.get(goal.seat)
+            if pr is not None and seat_p is not None and pr[1] == seat_p.seat_id and 0 <= step - pr[0] <= 60:
+                # the probe touched this seat's walls on both sides with the part in it, then the hand let go:
+                # it is in the seat, whatever a later look says
+                return True
         cur = self.s.parts.get(goal.part)
         seat0 = self.s.seats.get(goal.seat) if goal.seat else None
         far = 0.15 if cur is not None and cur.shape == "bolt" else 0.06
