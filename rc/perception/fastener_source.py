@@ -144,6 +144,9 @@ class Estimator:
 
     # ----------------------------------------------------------------- public
     def hint(self, event: str, part: str, step: int) -> None:
+        if event == "strict_claims":             # teacher TeacherConfig.track_reset (issue #50): bookkeeping only
+            self.strict_claims = True
+            return
         self.pending.append((event, part, step))
         if event == "grasped":
             self.held = part
@@ -155,6 +158,7 @@ class Estimator:
         if new_episode:
             self._size_votes = {}
             self._open_claim = None
+            self.strict_claims = False
             self._full(obs, step, first=True)
         elif self.pending:
             ev, part, _ = self.pending.pop(0)
@@ -382,7 +386,9 @@ class Estimator:
                     elif cur.shape == "nut":
                         pos[2] = st.floor_z + 0.5 * k.thickness
                     break
-            parts[name] = replace(cur, pos=pos, stamp=step)
+            # with strict claims (teacher track_reset, issue #50) the track says it is not a detection: confidence 0.3
+            conf = min(float(cur.confidence), 0.3) if getattr(self, "strict_claims", False) else cur.confidence
+            parts[name] = replace(cur, pos=pos, stamp=step, confidence=conf)
             self.state = replace(self.state, parts=parts)
             self._open_claim = (name, anchor.copy(), step, set(before))
             self.log.append({"step": step, "kind": "release_unseen", "part": name,
@@ -392,7 +398,9 @@ class Estimator:
         c = parts.pop(k)
         same = c.shape == cur.shape
         parts[name] = replace(cur, pos=c.pos.copy(), R=c.R if same else cur.R,
-                              pose_class=c.pose_class if same else cur.pose_class, stamp=step)
+                              pose_class=c.pose_class if same else cur.pose_class, stamp=step,
+                              confidence=max(float(cur.confidence), float(c.confidence))
+                              if getattr(self, "strict_claims", False) else cur.confidence)
         self.state = replace(self.state, parts=parts)
         self._open_claim = None
         self.log.append({"step": step, "kind": "release_claim", "part": name, "took": k, "took_kit": c.kit_id,
