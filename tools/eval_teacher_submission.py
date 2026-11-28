@@ -229,11 +229,11 @@ def main() -> None:
         r.setdefault("instruction", "")
     summ = summarise(rows)
     print(json.dumps(summ, indent=1))
-    if a.phase_errors:
-        summ["phase_errors"] = phase_error_table(rows)
-        for k, v in summ["phase_errors"].items():
-            print(f"[phase-err] {k:40s} {v}")
     print(f"TOTAL {sum(v['success'] for v in summ.values())}/{len(rows)} in {time.time() - t0:.0f}s")
+    if a.phase_errors:
+        summ["_phase_errors"] = phase_error_table(rows)
+        for k, v in summ["_phase_errors"].items():
+            print(f"[phase-err] {k:40s} {v}")
     out = a.out or f"{os.environ.get('RC_STORE', '/tmp')}/runs/fastener/teacher_sub_{a.state}_{int(time.time())}.json"
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(json.dumps({"summary": summ, "episodes": rows, "args": vars(a)}, indent=1, default=str))
