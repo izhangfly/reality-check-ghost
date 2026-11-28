@@ -329,16 +329,22 @@ def gate_remote(data: str, model_name: str) -> dict:
     res: dict = {"n_val_crops": len(va)}
     # per-crop classes
     conf_b, conf_f, kit_ok = Counter(), Counter(), defaultdict(lambda: [0, 0])
+    conf_nut = Counter()
     for i, r in enumerate(va):
         if r["shape"] == "bolt":
             conf_b[(r["cls"], S.BOLT_CLS[int(o_b[i].argmax())])] += 1
         else:
             conf_f[(r["shape"], r["cls"], S.FLAT_CLS[int(o_f[i].argmax())])] += 1
+            if r["shape"] == "nut":
+                v = "wrist" if r["cam"] == "wrist" else "side"
+                t = "s0" if r["frame"] in ("c00", "s0000") else "late"
+                conf_nut[(r["kit"], v, t, r["profile"] == "cap", r["cls"], S.FLAT_CLS[int(o_f[i].argmax())])] += 1
         k = (r["kit"], "wrist" if r["cam"] == "wrist" else "side", "late" if r["frame"] not in ("c00", "s0000") else "s0")
         kit_ok[k][0] += int(S.KITS[int(o_kit[i].argmax())] == r["kit"])
         kit_ok[k][1] += 1
     res["bolt_confusion"] = {f"{a}->{b}": n for (a, b), n in sorted(conf_b.items())}
     res["flat_confusion"] = {f"{s}:{a}->{b}": n for (s, a, b), n in sorted(conf_f.items())}
+    res["nut_state_by_kit"] = {"/".join(str(x) for x in k): n for k, n in sorted(conf_nut.items())}
     res["kit_acc"] = {"/".join(k): [round(v[0] / v[1], 3), v[1]] for k, v in sorted(kit_ok.items())}
     lean = [(a, b, n) for (a, b), n in conf_b.items() if a == "leaning"]
     res["leaning_acc"] = round(sum(n for a, b, n in lean if b == "leaning") / max(1, sum(n for *_, n in lean)), 4)

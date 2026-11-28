@@ -1064,6 +1064,19 @@ def _sh_vote(dets: list[Detection2D], key: str) -> np.ndarray | None:
     return p / p.sum()
 
 
+def _statehead_kit_disagrees(cls_name: str, kind: str, cmap: dict[str, Detection2D]) -> str | None:
+    from . import statehead as SH
+    dets = [d for d in cmap.values() if getattr(d, "sh", None) is not None]
+    if not dets or kind not in ("bolt", "nut", "washer"):
+        return None
+    P = _sh_vote(dets, "kit_p")
+    k = int(np.argmax(P))
+    kit = SH.KITS[k]
+    if kit != cls_name and canonical_kind(kit) == kind and float(P[k]) >= 0.85:
+        return kit
+    return None
+
+
 def _sh_rays(dets: list[Detection2D], cams: dict[str, Any], key: str, kidx: int) -> list:
     rays = []
     for d in dets:
@@ -1451,6 +1464,15 @@ def reconstruct_parts(
             except Exception as exc:  # noqa: BLE001  the classical estimate stays
                 sh_info = {"error": repr(exc)}
                 _sh_count("error")
+            try:
+                kit_d = _statehead_kit_disagrees(cls_name, kind, cmap)
+                if kit_d is not None:
+                    # the head is sure this cluster is another size of the same kind: a split cluster (two cameras
+                    # sized one part differently) or a misread; let the twin with the right size win the dedups
+                    sh_info = dict(sh_info or {}, kit_disagree=kit_d)
+                    _sh_count("kit_disagree")
+            except Exception:  # noqa: BLE001
+                pass
 
         if not (0.25 <= float(pos[0]) <= 1.20 and -0.52 + _cell.LAYOUT_SHIFT[1] <= float(pos[1]) <= 0.50 and -0.04 <= float(pos[2]) <= 0.30):
             continue
@@ -1475,6 +1497,8 @@ def reconstruct_parts(
         max_conf = float(np.max([d.conf for d in cmap.values()]))
         multi_bonus = 0.06 if len(cmap) >= 2 else -0.05
         conf = float(np.clip(0.65 * max_conf + 0.35 * mean_conf + multi_bonus, 0.05, 0.99))
+        if sh_info and sh_info.get("kit_disagree"):
+            conf = max(0.05, 0.5 * conf)
 
         parts_raw.append(
             {
