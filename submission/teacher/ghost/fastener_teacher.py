@@ -29,6 +29,7 @@ Engine specifics live in `fastener_engine.py`.
 from __future__ import annotations
 
 import math
+import os
 import time
 from dataclasses import dataclass, field
 from dataclasses import replace as _dc_replace
@@ -2548,7 +2549,86 @@ class Teacher:
             self.trace.events.append(f"{self.step}: ladder {lvl}: other grasp (head/shank swapped, leaning bolt: "
                                      f"{self.cfg.tilted_to_hole})")
 
+    # ------------------------------------------------------------------ active wrist survey (#117)
+    SURVEY_CAM_H = 0.40     # wrist camera this high above the look point (m): the view spans ~0.45 x 0.8 m there
+    SURVEY_MAX_PARTS = 3
+
+    def _survey_poses(self, look: np.ndarray, pc: np.ndarray, dc: np.ndarray) -> list:
+        """Site poses (top-down, turned about z) whose wrist camera looks at `look` from SURVEY_CAM_H above it, inside
+        the safety box (with the governor's margins) and clear of the last wrist joint's limits; the first is the one
+        nearest the current pose, the second the one seeing the region from the most different side (>= 60 deg)."""
+        _p, Rn = self.site_cmd()
+        ok = []
+        for k in range(12):
+            a = k * math.pi / 6
+            R = frame(z=DOWN, y=np.array([math.cos(a), math.sin(a), 0.0]))
+            dw = R @ dc
+            if dw[2] > -0.5:
+                continue
+            ps = look - R @ pc - (self.SURVEY_CAM_H / -float(dw[2])) * dw
+            if ps[2] < self.s.table_z + 0.20 or ps[0] > 0.85 or not (-0.50 <= ps[1] <= 0.38) \
+                    or float(np.linalg.norm(ps[:2])) > 0.90 or float(np.linalg.norm(ps[:2])) < 0.30:
+                continue
+            q, solved = self.arm.solve(self.q, ps, R, iters=100)
+            if not solved or not self._box_ok(q):
+                continue
+            m = min(float(q[5]) - float(self.arm.lo[5]), float(self.arm.hi[5]) - float(q[5]))
+            if m < 0.5:
+                continue
+            ok.append((float(np.linalg.norm(rot_err(R, Rn))) + 2.0 * float(np.linalg.norm(ps - _p)), a, ps, R))
+        if not ok:
+            return []
+        first = min(ok, key=lambda t: t[0])
+        out = [(first[2], first[3])]
+        far = [t for t in ok if abs(math.remainder(t[1] - first[1], 2 * math.pi)) >= math.pi / 3 - 1e-6]
+        if far:
+            # widest baseline first, then the cheaper turn
+            sec = max(far, key=lambda t: min(abs(math.remainder(t[1] - first[1], 2 * math.pi)), 2 * math.pi / 3) - 0.1 * t[0])
+            out.append((sec[2], sec[3]))
+        return out
+
+    def wrist_survey(self) -> Iterator[Action]:
+        """RC_WRIST_SURVEY=1: before the first grasp, look at each uncertain goal part (state.extra['survey'], set by
+        the camera source at step 0) with the wrist camera from 2 poses; the source triangulates the views."""
+        if os.environ.get("RC_WRIST_SURVEY", "0") != "1" or self.inhand_reliable:
+            return
+        ex = getattr(self.s, "extra", None) or {}
+        items, cam0 = ex.get("survey") or [], ex.get("wrist_cam0")
+        if not items or cam0 is None:
+            return
+        ps0, Rs0 = self.arm.fk(np.asarray(self.r.joint_pos(), float))     # the pose the step-0 wrist image was taken at
+        pc = Rs0.T @ (np.asarray(cam0[0], float) - ps0)
+        dc = (Rs0.T @ np.asarray(cam0[1], float).reshape(3, 3)) @ np.array([0.0, 0.0, -1.0])
+        t0 = self.step
+        for it in items[: self.SURVEY_MAX_PARTS]:
+            name = it.get("part")
+            if name not in self.s.parts:
+                continue
+            self._set_phase(f"survey:{name}")
+            poses = self._survey_poses(np.asarray(it["look"], float), pc, dc)
+            n = 0
+            for p, R in poses:
+                before = self.s.parts[name] if name in self.s.parts else None
+                yield from self.go_high(self.grip, p, R)
+                yield from self.move((p, R), self.cfg.v_fast, tol_p=0.015, tol_r=0.08, max_steps=80)
+                yield from self.hold(1)          # the image and the joint readings come from the same instant
+                self.src.hint("survey", name, self.step)
+                yield from self.hold(1)
+                n += 1
+                after = self.s.parts.get(name)
+                # a second view (stereo) only when the first one moved the part or changed its pose class: an
+                # estimate the wrist confirmed, or a part it could not find, costs one look
+                if before is None or after is None or (float(np.linalg.norm(after.pos[:2] - before.pos[:2])) < 0.02
+                                                       and after.cls() == before.cls()):
+                    break
+            self.trace.events.append(f"{self.step}: survey {name} ({','.join(it.get('why') or [])}) {n} looks")
+        self.trace.events.append(f"{self.step}: survey done in {self.step - t0} steps")
+
     def actions(self) -> Iterator[Action]:
+        try:
+            yield from self.wrist_survey()
+        except Exception as exc:  # noqa: BLE001  a survey bug must never park the arm
+            self.trace.events.append(f"{self.step}: survey error {type(exc).__name__}: {exc}")
         # the size each goal asked for: the label its part was picked by, before any touch override
         self.want_kit = {g.part: self.s.parts[g.part].kit_id for g in self.s.goals if g.part in self.s.parts}
         goals = self.order_goals()
