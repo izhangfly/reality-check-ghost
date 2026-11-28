@@ -156,3 +156,11 @@ mis-sized 1.6, mis-located 1.3, washer position precision 1.2, stale track 0.7, 
 `random-sweep-sub95` @5ecd668; 618 episodes, 5.4 min, about $1.5. Fresh 513: **422 ok (82%), 76.5 pts** (stand-ins 83.8, eval-like 79.7, G2 stress 61.0); batch 5 on the same build: 74.6, so
 scene-to-scene noise between 513-episode batches is about +-2 pts. 0 crashes, 0 stops, 5 /act > 3 s. On-edge goal nuts 90/121 (74%). Batch-5 failures re-run: 2/105 pass (the leftovers are stubborn or in the stress-only far-edge bucket).
 Top modes (pts/ep): never seen 4.8 (edge stress), grasp-miss 3.5, missed at step 0 3.2, washer position 1.2, mis-sized 0.9, false done 0.8, order violated 0.7. Rows: docs/sweep_runs/b6_fresh.json.gz.
+
+## Batch 7 (29 Nov, ~00:40), build-sub9p5 cacb762, 1539 fresh episodes (3 independent pack sets b7a/b7b/b7c)
+
+Branch `random-sweep-sub95` @0548930; 10.9 min on 12 L40S, about $3.2 on Tejas's Modal. **1217/1539 ok (79%), 73.9 pts**: stand-ins 541/648 (78.0), eval-like 400/486 (77.3), G2 stress 276/405 (63.1). 0 crashes, 0 protective stops, 5 /act > 3 s. On-edge goal nuts 287/401 (72%).
+Rows: docs/sweep_runs/b7_sub95.json.gz. Rarer modes visible at this size (pts/ep): never seen 5.4, grasp-miss 5.1 (nut->tray 21, washer->M16/M20 bore 21, washer->bolt 16, washer->tray 13), missed at step 0 3.0, washer position 1.7,
+mis-located 1.0, mis-sized 0.9, false done 0.8, order violated 0.75 (15), washer tilt 0.5, stale track 0.5.
+**Planner modes (0.5 pts/ep, 16 eps; owners Ian / Alex #45):** (a) 'washer onto / over a BOLT' read as 'washer to tray' (3: 'Drop the 33 mm washer over the 30 mm bolt' e9b_28 s98028, 'Put the 33 mm washer onto the 30 mm bolt, around its shank' e9c_28 s101136, 'Thread the washer onto the M16x50 bolt so it rests on the head' s9c_27 s99027);
+(b) 'put the washer over the hole and push the bolt through' plans the washer goal TWICE (e9a_25 s95133, e9c_24 s101132); (c) size reference resolved to the wrong part, 5 eps ('Put the medium nut in the tray' -> M24 instead of M20, e9b_35_size_nut s98035; 'First put the smaller nut ..., then carry the 20 mm nut' -> M24, s9b_45 s96207; 'the smaller of the two bolts' -> M24, s9c_29 s99191); (d) swapped washer sizes for two-hole tasks (s9a_45_multi2o_1 s93045).
