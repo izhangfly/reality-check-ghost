@@ -125,7 +125,8 @@ class TeacherConfig:
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     align_z_press_max: float = 0.003     # in-hand servo: the command may go at most this far below its target (m)
     washer_over_drop: float = 0.010      # washer over a hole: let go with its centre this far above resting (m)
-    vertical_reapproach: bool = True     # rise before crossing to a near hover pose / before a big wrist turn
+    vertical_reapproach: bool = False    # rise before crossing to a near hover pose / before a big wrist turn (off: no
+                                         # gain on truth, 651 vs 648/688, same steps; it removes the hand-block contact)
     tray_spread: bool = True             # several parts to the tray: each goes clear of those already in it
     tray_side_stand: bool = True         # a side-held bolt with no lying tray pose goes in standing on its head
     tray_side_drop: float = 0.05         # ... let go with its head at most this far above the tray floor (m)
