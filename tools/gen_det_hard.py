@@ -263,7 +263,8 @@ def _episode(task: str, seed: int, tmp: Path) -> dict:
 @app.local_entrypoint()
 def gen(name: str = "hard_v1", stress_scenes: int = 1400, hl_scenes: int = 1000, clean_scenes: int = 500,
         episodes: int = 160, chunk: int = 20, ep_chunk: int = 2, seed0: int = 700000, v4_packs: str = "",
-        v4_scenes: int = 0, seated_packs: str = "", seated_scenes: int = 0):
+        v4_scenes: int = 0, seated_packs: str = "", seated_scenes: int = 0, eval_share: float = 0.5,
+        public_share: float = 0.0, seed_offset: int = 0):
     sys.path.insert(0, str(ROOT))
     from tools.fastener_pack import pack_ids
     rng = random.Random(seed0)
@@ -294,11 +295,13 @@ def gen(name: str = "hard_v1", stress_scenes: int = 1400, hl_scenes: int = 1000,
     add("episode", 1.0, jobs, ep_chunk)
     for k, pk in enumerate(p for p in v4_packs.split(",") if p):   # size-hard: all kit sizes, decoys, wide profile
         ids = pack_ids(ROOT / pk)
-        jobs = [(rng.choice(ids), 3_000_000 + 10000 * k + i, "eval" if i % 2 else "public") for i in range(v4_scenes)]
+        jobs = [(rng.choice(public) if rng.random() < public_share else rng.choice(ids), 3_000_000 + seed_offset + 10000 * k + i,
+                 "eval" if rng.random() < eval_share else "public") for i in range(v4_scenes)]
         add(f"v4@{pk}", 0.0, jobs, chunk)
     for k, pk in enumerate(p for p in seated_packs.split(",") if p):   # goal-state scenes (parts in their seats)
         ids = pack_ids(ROOT / pk)
-        jobs = [(rng.choice(ids), 4_000_000 + 10000 * k + i, "eval" if i % 2 else "public") for i in range(seated_scenes)]
+        jobs = [(rng.choice(public) if rng.random() < public_share else rng.choice(ids), 4_000_000 + seed_offset + 10000 * k + i,
+                 "eval" if rng.random() < eval_share else "public") for i in range(seated_scenes)]
         add(f"seated@{pk}", 0.0, jobs, chunk)
     rng.shuffle(calls)
     print(f"[gen] {len(calls)} calls -> fastseat-ckpt:/team-det/data/{name}/shards", flush=True)

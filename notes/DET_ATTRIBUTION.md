@@ -151,6 +151,22 @@ jl-score decision: dHLS_lo > 0 yes, dP2 > -5 yes; promote is pending only the fi
 which this run did not include. Mean /act on the CPU containers 28.0 vs 28.6 ms (same architecture).
 "planner (no plan)" failures (the detector found no goal part): 89 -> 57.
 
+Final at 232 pairs (sub4-final): dHLS **+10.7, 90 % [+4.0, +17.4]**, dP2 +2.3 [-6.3, +11.1], projected total
+60.9 -> 69.2, **dTotal +8.3, 90 % [+3.3, +13.5]**.
+
+**It stacks on the sub5b teacher** (build-sub5b b73ce61: bore/pocket probes + soft-hold check), same plan minus
+tray, same container, 200 of 216 pairs:
+
+| slice | n | det_real_v3 | det_alex_v1 | paired delta (raw pts, 95 % CI) |
+|---|---|---|---|---|
+| jl1, eval profile | 42 | 21/42, 43.3 | 31/42, 61.4 | **+18.1 [+7.1, +29.0]** |
+| jl1, public profile | 126 | 72/126, 49.3 | 95/126, 62.8 | **+13.5 [+6.9, +20.1]** |
+| jl1, all | 168 | 93/168, 47.8 | 126/168, 62.4 | **+14.6 [+9.0, +20.3]** |
+| public b&n | 32 | 24/32, 60.9 | 29/32, 71.2 | **+10.4 [+1.4, +19.3]** |
+| HLS / P2 (jl-score) | 168 / 32 | 61.4 / 60.5 | 72.8 / 70.8 | dHLS **+11.4, 90 % [+6.3, +17.5]**; dP2 **+10.4, 90 % [+3.3, +18.8]** |
+
+Protective stops 0 / 0. With P1 = 106.3 (unchanged by the detector), projected total 66.9 -> 76.7 (+9.8).
+
 ## 5b. det_alex_v1 and the narrow follow-up
 
 - **det_alex_v1 = det_alex_v1a** (camera-path tested). /weights layout: `perception/detector.pt` (md5
