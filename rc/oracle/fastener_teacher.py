@@ -244,6 +244,8 @@ class TeacherConfig:
     # reaches (the bores are shallower than 20 mm), so it never runs. v2: any in-bore depth, every state source, and
     # probe rounds repeated (max 5) until the correction is < 0.5 mm, stopping when a correction grows (oscillation).
     bore_probe_v2: bool = False
+    bore_probe_v2_kits: str = ""       # comma list of bolt kit ids v2 applies to ("" = every bolt); others keep v1
+    bore_probe_v2_rounds: int = 5      # probe rounds at most (each ~20-30 steps)
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     goal_step_cap: int = 450      # (flag, default off; steps, e.g. 450) a goal whose first two attempts took longer than
@@ -1830,7 +1832,8 @@ class Teacher:
         if self.cfg.insert_search and k > 0 and not self.inhand_reliable and tip_z < top - 0.02 \
                 and float(np.hypot(*offsets[k])) > 0.003 and offsets[k] not in line:
             self._learn_seat_offset(name, seat)          # (a line offset is the hand's tilt, not the fixture)
-        v2 = self.cfg.bore_probe_v2
+        v2 = self.cfg.bore_probe_v2 and (not self.cfg.bore_probe_v2_kits
+                                         or g.kit_id in self.cfg.bore_probe_v2_kits.split(","))
         through_w = v2 and bool(on) and on in self.s.parts and self.s.parts[on].kit.shape == WASHER
         if self.cfg.bore_probe and (not on or through_w) and ((v2 and tip_z < top - 0.002) or
                                                (not v2 and not self.inhand_reliable and tip_z < top - 0.02)):
@@ -1843,7 +1846,7 @@ class Teacher:
                 reach = min(reach, max(0.5 * (self.s.parts[on].kit.hole - g.diameter) - 0.0005, 0.0))
             self._probe_seat = seat.seat_id
             last = None
-            for _round in range(5 if v2 else 1):
+            for _round in range(max(1, self.cfg.bore_probe_v2_rounds) if v2 else 1):
                 yield from self.probe_centre(name, [np.array([1.0, 0.0]), np.array([0.0, 1.0])], reach,
                                              live_servo=self.cfg.live_servo_bore)
                 if not v2 or self._probe_moved is None or float(np.linalg.norm(self._probe_moved)) < 0.0005:
