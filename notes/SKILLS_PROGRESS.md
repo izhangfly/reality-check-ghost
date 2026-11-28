@@ -140,3 +140,15 @@ standing bolts 0.4-0.5 m away; "placed (own estimate; perception stale)" with th
 - Kick-off runbook in `submission/teacher/README.md`.
 - HeldPartTracker on vs off on the pack's 6 hole/pocket tasks, seeds 0-1: 0/12 both (stays off).
 Checks: `pytest tests/test_teacher_submission.py` 7 passed; truth seeds 100-105 12/12; selftest ALL PASS.
+
+## FINAL 06:36 (main 0050d6a): real path, seeds 100-111, nudge on, official limits
+**bolt_to_tray 12/12, 109.8 pts, Q 1.0; bolt_and_nut 8/12, 58.0 pts, Q 0.59 on success** (small bolt 11/12, nut 9/12).
+`python tools/eval_teacher_submission.py --state perception --seeds 100-111 --workers 3`
+
+### Next (in order)
+1. Hidden-task gap with cameras: stand-in pack 14/38 vs 149/152 with truth. Bolt-to-hole 0/6 (leaning-bolt height,
+   estimates stale after release/verify, pushes without a re-look), M30/M36 pockets, washer over a hole (teacher
+   placement bias 4-5 mm even with truth).
+2. Nut precision (yaw mod 60 ~15 deg median vs 14.8 deg pocket fit), the descent re-look (fixed in the package by
+   DescentFreeze, better at the source).
+3. Kick-off: follow `submission/teacher/README.md` (re-calibrate, sync, tests, build both repos).
