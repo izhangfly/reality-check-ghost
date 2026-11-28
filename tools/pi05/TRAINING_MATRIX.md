@@ -1,0 +1,56 @@
+# pi05 overnight training matrix (Ian's Devin 2)
+
+Direction set by @izhangfly 2026-11-28 ~21:25 UTC: pi0.5 is the main line,
+scripted skills only for precision sub-motions, multiple H100s in parallel,
+credits not a constraint, RSI loop overnight (train -> rollout -> correction
+data -> retrain).
+
+## Data
+
+| source | what | where |
+|---|---|---|
+| `pi05-corpus-v1` | 72 teacher episodes, 12 hidden-shape probe tasks x seeds 0-5, truth-mode teacher (success-only), wrist/left/right 640x360 @20 Hz, action = absolute next joints+gripper | private release assets on this repo (parts <= 1.9 GB) |
+| organisers' real demos | 90 eps, 22.4k frames, same schema; use cleaned selection only (51 fully sim-compatible eps; clamp/trim the rest per `audit_real_demos.py` output) | HF `w3joe/reality-check-dataset` — Modal can pull directly |
+
+Schema contract (both sources already satisfy it): LeRobot v3, `observation.state`[7]
+joints+gripper, `action`[7] absolute next joint positions+gripper, 3 cams
+360x640, 20 fps, instruction per frame. Deployment converts absolutes to
+deltas: `joint_delta = pred - tracked_q_cmd`.
+
+## Jobs (one H100 each, parallel — answers four questions at once)
+
+| job | data | config | question |
+|---|---|---|---|
+| pi05-mixed | corpus + cleaned real demos | chunk 50, batch 32, steps 20k, augment on | does sim+real beat sim-only? |
+| pi05-sim | corpus only | same | pure-sim ceiling |
+| pi05-real | cleaned real demos only | same | real-only ceiling (Sunday final relevance) |
+| pi05-mixed-lora | corpus + cleaned real | use_peft, steps 8k | fast-iteration variant for the RSI loop |
+
+Queue shape (worker runs `tools/run_job.py`; module already allowed):
+
+```
+python -m rc.portal_client.cli queue-job --kind train --spec '{"module":"rc.train.train",
+  "args":["--backbone","pi05","--dataset","/store/datasets/pi05_corpus_v1","--steps","20000",
+          "--batch-size","32","--chunk-size","50","--augment","--out","pi05_mixed_v1"]}'
+```
+
+(`views`/`image_keys`: corpus cams are wrist/left/right — the official set, use
+`--views raw` or `--image-keys` matching the dataset; `--views ghost` is for the
+overhead/left/right ghost layout.)
+
+## Staging (worker side, e.g. Ian's Mac)
+
+```
+gh release download pi05-corpus-v1 --repo izhangfly/reality-check-ghost --dir /tmp/pi05c
+cat /tmp/pi05c/pi05_corpus_v1.tar.part_* > /tmp/pi05c/corpus.tar   # if split
+tar xf /tmp/pi05c/corpus.tar -C /tmp/pi05c
+modal volume put ghost-store /tmp/pi05c/pi05_corpus_merged datasets/pi05_corpus_v1
+```
+
+## RSI loop (after first checkpoint)
+
+1. Roll out pi05 checkpoint in the local engine on the probe pack (cameras on).
+2. For each failure: restart the episode, run pi05 until the failure state, then
+   hand over to the truth-mode teacher and record the correction segment.
+3. Merge corrections into the corpus; retrain from the previous checkpoint
+   (`init_from`), not from base.
