@@ -113,6 +113,10 @@ class TeacherConfig:
     # M12 nut / M12 / M16 washer grasp was then 'put back' as a bigger kit and the goal skipped (0 pts on camera).
     touch_soft_model: bool = True    # under a soft close expect max(soft target + touch_soft_offset, TOUCH_GAP)
     touch_soft_offset: float = 0.0005   # reading above the soft target gap (sim: +0.38..+0.57 mm)
+    soft_hold_check: bool = False    # engine gripper, soft-closed small part: held = the reading stops above the soft
+                                     # target (sim: held +0.38..+0.57 mm, empty +0.00 exactly); the full-close band
+                                     # passes an empty soft close as held, so misses and carry drops went unseen
+    soft_hold_min: float = 0.00015   # reading above the soft target that counts as a part between the pads (m)
     touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
                                      # size match) instead of skipping the goal. Off: a decoy in a seat zeroes the
                                      # whole rep, a skipped goal loses only that goal
@@ -768,6 +772,10 @@ class Teacher:
         too thin to tell from an empty close (the M12 nut) counts as held (the next look checks it)."""
         k = self.s.parts[name].kit
         kit_id = self.s.parts[name].kit_id
+        soft = getattr(self, "_soft_gap", None)
+        if self.cfg.soft_hold_check and soft is not None and getattr(self, "_soft_close", None) is not None and \
+                self.platform == "sim":
+            return float(self.r.gap()) - soft > self.cfg.soft_hold_min
         head = getattr(self, "grasp_kind", "") == "head"
         kind = "head" if head else "shank"
         r = self._reading()
