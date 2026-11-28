@@ -41,7 +41,7 @@ image = (
                  if GPU is None else None)
     .pip_install("mujoco==4.0.1", "numpy==2.5.5", "opencv-python-headless==5.1.0.95", "pillow==13.0.0",
                  "scipy==1.18.1", "pyyaml==6.0.4", "ultralytics==8.4.216")
-    .env({"RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
+    .env({"RC_PHASE_ERRORS": os.environ.get("RC_PHASE_ERRORS", "0"), "RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
           "MUJOCO_GL": "egl" if GPU else "osmesa", "PYOPENGL_PLATFORM": "egl" if GPU else "osmesa",
           "YOLO_OFFLINE": "1"})
     .add_local_dir(str(ENGINE), "/engine", ignore=IGNORE)
@@ -88,7 +88,7 @@ def episode(job: tuple, state: str, pack: str, cfg: str, profile: str = "public"
     import eval_teacher_submission as m
     key = (state, pack, cfg, profile)
     if _READY.get("key") != key:            # once per container (warm containers reuse the cell)
-        m._init(state, pack, state == "perception", "official", False, cfg, profile)
+        m._init(state, pack, state == "perception", "official", os.environ.get("RC_PHASE_ERRORS") == "1", cfg, profile)
         _READY["key"] = key
     r = m.run_one(job)
     r["host"] = os.uname().nodename

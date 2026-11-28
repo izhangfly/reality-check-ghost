@@ -147,6 +147,9 @@ def _phase_error(cell, teacher, phase: str, step: int) -> dict | None:
     elif p.shape == "nut":
         yp, yt = math.atan2(p.R[1, 0], p.R[0, 0]), math.atan2(tR[1, 0], tR[0, 0])
         out["yaw60_deg"] = round(abs((math.degrees(yp - yt) + 30) % 60 - 30), 1)
+        out["true_axis_z"] = round(float(tR[2, 2]), 2)     # +-1 flat, ~0 on edge (truth)
+        out["true_xy"] = [round(float(tp[0]), 3), round(float(tp[1]), 3)]
+        out["est_xy"] = [round(float(p.pos[0]), 3), round(float(p.pos[1]), 3)]
     return out
 
 

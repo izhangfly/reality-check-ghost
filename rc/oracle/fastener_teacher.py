@@ -174,6 +174,9 @@ class TeacherConfig:
     probe_reach_extra: float = 0.004  # probe travel beyond the nominal clearance (m)
     probe_lift: float = 0.001   # part lifted this far while probing (m)
     probe_debug: bool = False   # log every probe's (command, live) travel in the trace
+    stale_push: bool = False    # camera sources: after a nut push, a look that still puts it at the pre-push spot is
+                                # stale: no second push; the nut is grasped flat where the first push lands it (b&n:
+                                # a second push at the empty spot moved the aim another 36 mm: 4 of 11 failures)
     trust_probed: bool = False  # camera sources: a part the bore / pocket probe found between its seat's walls and that
                                 # was let go right after is placed; a later look that puts it elsewhere is a phantom
                                 # (b&n: the verify look moves a seated M16 away, the teacher re-grasps a phantom,
@@ -280,6 +283,7 @@ class Teacher:
         self._rescanned: set[str] = set()       # parts given their one suspect_unseen_rescan
         self._suspect_step: dict[str, int] = {} # part -> step it was last marked suspect
         self._stuck: dict[str, tuple[int, np.ndarray]] = {}  # goal part -> (rounds in a row suspect, spot)
+        self._push_dir: dict[str, np.ndarray] = {}   # part -> horizontal push direction (stale_push)
         self.force_flat: set[str] = set()     # nuts read on edge after pushes that should have laid them flat
         self._touch_edge: dict[str, int] = {}  # touch_onedge pushes per part
         self._lying_ax: dict[str, np.ndarray] = {}    # bolt -> last horizontal head direction seen lying
@@ -967,6 +971,11 @@ class Teacher:
         if name == self.held and self.T_sp is not None and not self.inhand_reliable:
             return self.part_from_site(*self.r.site_live())
         ps = self.s.parts[name]
+        if self._stale_after_push(name):
+            # the look has not moved since the push: the nut lies flat where the push put it, flats facing the push
+            _before, pred = self.pushed[name]
+            return (np.array([pred[0], pred[1], self.s.table_z + 0.5 * ps.kit.thickness]),
+                    frame(z=UP, x=self._push_dir[name]))
         if not self.inhand_reliable:     # a resting part's height is known from the kit: drop the camera's z
             cls = ps.cls()
             rest = None
@@ -1241,10 +1250,25 @@ class Teacher:
         self.src.hint(Hint.HOVER, name, self.step)
         yield from self.hold(max(self.cfg.look_steps, 12))
 
+    def _stale_after_push(self, name: str) -> bool:
+        """stale_push: a nut was pushed and the state still puts it within 1 cm of where it was before the push."""
+        if not self.cfg.stale_push or self.inhand_reliable or name not in self.pushed or name not in self._push_dir:
+            return False
+        if name in getattr(self, "_pred_refuted", ()):     # a grasp there missed (#132): believe the camera
+            return False
+        ps = self.s.parts.get(name)
+        if ps is None or ps.shape != "nut":
+            return False
+        return float(np.linalg.norm(ps.pos[:2] - self.pushed[name][0][:2])) < 0.01
+
     def push_over_nut(self, name: str, fallback: bool = False) -> Iterator[Action]:
         """A nut on one of its side flats: push its top edge along its axis so it falls onto a face."""
         g = self.s.parts[name].kit
         yield from self.relook(name)
+        if not fallback and self._stale_after_push(name):
+            self.trace.events.append(f"{self.step}: {name} look unchanged since the push (stale): grasp it flat at "
+                                     f"{np.round(self.pushed[name][1], 3).tolist()}")
+            return
         if not fallback and self.s.parts[name].cls() == "flat" and name not in self.pushed:
             return                       # the close look shows it flat already: the next attempt grasps it
         p, R = self.pose(name)
@@ -1259,6 +1283,7 @@ class Teacher:
         # where it should land: tipping about its far bottom edge moves the centre (t + af) / 2 along d
         self.pushed[name] = (np.array(p, float), np.array(p[:2] + 0.5 * (g.thickness + g.across_flats) * d[:2]))
         self._pred_refuted.discard(name)
+        self._push_dir[name] = np.array([float(d[0]), float(d[1]), 0.0]) / max(float(np.linalg.norm(d[:2])), 1e-9)
         top = float(p[2]) + 0.5 * g.across_flats
         yield from self._push(name, p, d, top - self.cfg.push_nut_depth, 0.5 * g.thickness + 0.03,
                               0.5 * g.thickness + self.cfg.push_nut_fwd)
@@ -1961,6 +1986,8 @@ class Teacher:
     def state_of(self, name: str) -> str:
         ps = self.s.parts[name]
         cls = ps.cls()
+        if self._stale_after_push(name):
+            return "flat"
         if cls == "standing" and not self.inhand_reliable and ps.shape == "bolt" and self._lean_face(ps) is not None:
             # cameras read a bolt leaning on a face of the raised block (head on the table, tip against the face)
             # as standing: treat it as leaning (side grasp; pose() gives it the lean)
