@@ -43,7 +43,7 @@ def _official_step(cell, action):
     return StepResult(cell._obs, bool(r.success), bool(r.done), info)
 
 
-def _init(state: str, pack: str, render: bool, limits: str = "official") -> None:
+def _init(state: str, pack: str, render: bool, limits: str = "official", phase_errors: bool = False) -> None:
     from eval_fastener import limit_threads
     limit_threads()
     from rc.sim.tabletop_env import TabletopCell
@@ -53,6 +53,7 @@ def _init(state: str, pack: str, render: bool, limits: str = "official") -> None
     _W["cell"] = TabletopCell(render=render)
     _W["state"] = state
     _W["limits"] = limits
+    _W["phase_errors"] = phase_errors
     if limits == "adapter":
         from ghost.runtime_view import RuntimeView
         from rc.common.types import MAX_JOINT_DELTA
@@ -80,6 +81,43 @@ class _TruthPerception:
         return s
 
 
+def _phase_error(cell, teacher, phase: str, step: int) -> dict | None:
+    """Pose error of the phase's target part as the teacher sees it (`teacher.pose`: the state, or for the held
+    part the palm x grasp frame) vs the nearest true part of the same kit."""
+    import math
+
+    import numpy as np
+    state = getattr(teacher, "s", None)
+    if ":" not in phase or state is None:
+        return None
+    name = phase.split(":", 1)[1]
+    p = state.parts.get(name)
+    if p is None:
+        return None
+    try:
+        pos, R = teacher.pose(name)
+        from dataclasses import replace as _rep
+        p = _rep(p, pos=np.asarray(pos, float), R=np.asarray(R, float))
+    except Exception:  # noqa: BLE001
+        pass
+    env = cell.env
+    cands = [(n, env.part_pose(n)) for n in env.part_body if env._parts[n].part.part_id == p.kit_id]
+    if not cands:
+        return {"step": step, "phase": phase.split(":")[0], "kit": p.kit_id, "cls": p.cls(), "wrong_kit": True}
+    n, (tp, tR) = min(cands, key=lambda t: float(np.linalg.norm(np.asarray(t[1][0]) - p.pos)))
+    tp, tR = np.asarray(tp, float), np.asarray(tR, float)
+    d = p.pos - tp
+    out = {"step": step, "phase": phase.split(":")[0], "kit": p.kit_id, "cls": p.cls(),
+           "xy_mm": round(float(np.linalg.norm(d[:2])) * 1000, 1), "z_mm": round(float(d[2]) * 1000, 1)}
+    if p.shape == "bolt":
+        out["along_mm"] = round(float(d @ tR[:, 0]) * 1000, 1)
+        out["axis_deg"] = round(math.degrees(math.acos(max(-1.0, min(1.0, float(p.R[:, 0] @ tR[:, 0]))))), 1)
+    elif p.shape == "nut":
+        yp, yt = math.atan2(p.R[1, 0], p.R[0, 0]), math.atan2(tR[1, 0], tR[0, 0])
+        out["yaw60_deg"] = round(abs((math.degrees(yp - yt) + 30) % 60 - 30), 1)
+    return out
+
+
 def run_one(job: tuple) -> dict:
     task, seed, nudge = job
     from eval_fastener import _actions
@@ -97,12 +135,18 @@ def run_one(job: tuple) -> dict:
             pol._perception = tp
         eid = f"{task}-{seed}-{'n' if nudge else 'p'}"
         step, res, act_s = 0, None, 0.0
+        phase_err, last_phase = [], None
         cams = ("wrist", "left", "right") if cell.render else ()
         while step < cell.episode_length:
             env_d = obs_to_envelope(obs, eid, cameras=cams, goal_camera="goal" if cell.render else None)
             t1 = time.perf_counter()
             acts = _actions(pol.act(env_d))
             act_s += time.perf_counter() - t1
+            if _W.get("phase_errors") and pol.ctrl is not None and pol.ctrl.teacher.phase != last_phase:
+                last_phase = pol.ctrl.teacher.phase
+                e = _phase_error(cell, pol.ctrl.teacher, last_phase, step)
+                if e is not None:
+                    phase_err.append(e)
             for a in acts:
                 res = _official_step(cell, a) if _W["limits"] == "official" else cell.step(a)
                 obs, step = res.obs, step + 1
@@ -120,10 +164,33 @@ def run_one(job: tuple) -> dict:
                 "steps": step, "act_ms_mean": round(1000 * act_s / max(step, 1), 2), "goals": goals,
                 "policy_errors": pol.errors, "wall_s": round(time.time() - t0, 1), "plan_notes": pol.plan_notes,
                 "planned": [(g.part, g.seat, g.on) for g in (pol._goals or [])],
-                "events": (ctrl.teacher.trace.events[-6:] if ctrl is not None else [])}
+                "events": (ctrl.teacher.trace.events[-6:] if ctrl is not None else []), "phase_errors": phase_err}
     except Exception as exc:  # noqa: BLE001
         return {"task": task, "seed": seed, "nudge": nudge, "error": f"{type(exc).__name__}: {exc}",
                 "trace": traceback.format_exc()[-1500:], "points": 0.0, "success": False, "steps": 0}
+
+
+def phase_error_table(rows: list[dict]) -> dict:
+    """Median (and p90) errors per (kit, pose class, phase) over every episode."""
+    import numpy as np
+    from collections import defaultdict
+    acc = defaultdict(lambda: defaultdict(list))
+    for r in rows:
+        for e in r.get("phase_errors") or []:
+            if e["phase"] not in ("approach", "descend", "close", "push", "insert", "release"):
+                continue
+            k = f"{e['kit']}/{e['cls']}/{e['phase']}"
+            for m in ("xy_mm", "z_mm", "along_mm", "axis_deg", "yaw60_deg"):
+                if m in e:
+                    acc[k][m].append(abs(e[m]))
+            acc[k]["n"].append(1)
+    out = {}
+    for k in sorted(acc):
+        d = acc[k]
+        out[k] = {"n": len(d.pop("n"))}
+        for m, v in d.items():
+            out[k][m] = f"{np.median(v):.1f}/{np.percentile(v, 90):.1f}"
+    return out
 
 
 def main() -> None:
@@ -137,6 +204,8 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--limits", default="official", choices=["official", "adapter"],
                     help="official: engine per-joint limits + speed scaling (judge); adapter: TabletopCell's 0.05 rad clip")
+    ap.add_argument("--phase-errors", action="store_true",
+                    help="record the target part's pose error vs truth at every teacher phase (perception diagnosis)")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     tasks = a.tasks.split(",")
@@ -148,7 +217,7 @@ def main() -> None:
     t0 = time.time()
     rows = []
     with get_context("spawn").Pool(max(1, min(a.workers, MAX_WORKERS)), initializer=_init,
-                                   initargs=(a.state, a.pack, render, a.limits)) as pool:
+                                   initargs=(a.state, a.pack, render, a.limits, a.phase_errors)) as pool:
         for r in pool.imap_unordered(run_one, jobs):
             rows.append(r)
             g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else x['distance']}" for x in r.get("goals", []))
@@ -160,6 +229,10 @@ def main() -> None:
         r.setdefault("instruction", "")
     summ = summarise(rows)
     print(json.dumps(summ, indent=1))
+    if a.phase_errors:
+        summ["phase_errors"] = phase_error_table(rows)
+        for k, v in summ["phase_errors"].items():
+            print(f"[phase-err] {k:40s} {v}")
     print(f"TOTAL {sum(v['success'] for v in summ.values())}/{len(rows)} in {time.time() - t0:.0f}s")
     out = a.out or f"{os.environ.get('RC_STORE', '/tmp')}/runs/fastener/teacher_sub_{a.state}_{int(time.time())}.json"
     Path(out).parent.mkdir(parents=True, exist_ok=True)
