@@ -19,7 +19,9 @@ import os
 
 # A/B with real perception, bolt_and_nut seeds 100-111: perception 2aa1db4 on 3/12 vs off 4/12; perception 3ee (latest,
 # second hover look) on 4/12 (small bolt seated 8/12, nut 7/12) vs off 1/12 (5/12, 5/12). On by default; RC_TEACHER_TRACKER=0 off.
-TRACKER = os.environ.get("RC_TEACHER_TRACKER", "1") != "0"
+# Teacher 8fbfb07+ tracks the held part itself (pose() = palm x grasp frame for camera sources) and checks placement
+# from fresh looks: on seeds 100-111 tracker on/off give identical results (4/12, 34.42 pts). Off: one owner.
+TRACKER = os.environ.get("RC_TEACHER_TRACKER", "0") == "1"
 
 
 class _LatestState:

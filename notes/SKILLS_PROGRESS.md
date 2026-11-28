@@ -107,3 +107,7 @@ nut released on the pocket rim (5-12 mm off). Truth state through the same packa
 bolt_to_tray 11/12 (99.9 pts), bolt_and_nut 6/12 (43.3 pts; small bolt 7/12, nut 9/12).
 Over seeds 100-123 (n=24 per task): **bolt_to_tray 23/24, bolt_and_nut 10/24**.
 `python tools/eval_teacher_submission.py --state perception --seeds 112-123 --workers 3`
+
+## 04:08 synced teacher 8fbfb07 + perception f3b7a2f (package 908158e)
+Real path seeds 100-111: **bolt_to_tray 12/12 (109.8 pts, Q 1.0), bolt_and_nut 4/12 (34.4 pts, Q 0.75 on success)**;
+small bolt 8/12, nut 6/12. HeldPartTracker on/off identical (teacher owns held parts now): default off.
