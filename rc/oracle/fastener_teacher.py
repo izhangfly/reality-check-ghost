@@ -102,6 +102,9 @@ class TeacherConfig:
     # seatcheck_through=False: no verdict on a seat that a bolt-through-washer goal uses (the washer over the bore and
     # the bolt through it): that layout was held out of seatcheck_v1's training families and reads as empty
     seatcheck_through: bool = False
+    # seatcheck_mouth=False: a washer over a bore that it barely covers (outer diameter <= bore + both chamfers + 4 mm,
+    # e.g. M20 over the M16 bore) looks like the open bore when seated: its 'not seated' verdicts are ignored
+    seatcheck_mouth: bool = False
     tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
                                     # grasp), or "side" (side grasp, turned head-up in the air)
     push_nut_depth: float = 0.004   # on-edge nut: pad tips this far below its top edge while pushing
@@ -2904,8 +2907,21 @@ class Teacher:
         if p < self.cfg.seatcheck_retry:
             if goal.part in getattr(self, "_misread", ()):
                 return None     # verify_seat: a grasp where a look put it off its seat found nothing (physical evidence)
+            if not self.cfg.seatcheck_mouth and Teacher._sc_mouth_washer(self, goal):
+                return None
             return False
         return None
+
+    def _sc_mouth_washer(self, goal) -> bool:
+        """seatcheck_mouth: the goal is a washer over a bore whose mouth (bore + chamfers) it barely covers."""
+        try:
+            k = self.s.parts[goal.part].kit
+            seat = self.s.seats[goal.seat]
+        except (AttributeError, KeyError, TypeError):
+            return False
+        if k.shape != "washer" or seat.kind != HOLE or not seat.diameter:
+            return False
+        return float(k.outer_diameter) <= float(seat.diameter) + 2.0 * float(seat.chamfer) + 0.004
 
     def order_goals(self) -> list:
         goals = list(self.s.goals)
