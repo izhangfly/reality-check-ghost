@@ -1,0 +1,15 @@
+rows 145  paired keys (all arms) 47
+  sub3     paired mean  44.32 (n=47) | all 44.01 (n=50) | zero 9 first-mech {'other:None': 1, 'a:touch_goal_skipped': 5, 'c:compute_cap': 2, 'b:ordered_stuck': 1} any {'other:None': 1, 'a:touch_goal_skipped': 6, 'b:ordered_stuck': 3, 'c:compute_cap': 2}
+           end {'None': 50} fc {'None': 48, 'policy_timeout': 2}
+           max single /act ms p50 1005.4 p95 2637.7 max 2963.7 | reps >1s 25 >2s 10 >3s 0 >5s 0 >10s 0 | /act total s p50 13.87 p95 39.492 max 41.932
+           probe2 n=50: pre_act(accept->act, TLS incl) max 0.092 s | GIL gap in-call max 0.364 idle max 0.142 | gc pause max 0.274 | threads max 53.0 | cpu_count 40.0 torch_threads 24.0
+  sub3@tls paired mean  44.31 (n=47) | all 43.38 (n=48) | zero 9 first-mech {'other:None': 1, 'a:touch_goal_skipped': 5, 'c:compute_cap': 2, 'b:ordered_stuck': 1} any {'other:None': 1, 'a:touch_goal_skipped': 6, 'b:ordered_stuck': 3, 'c:compute_cap': 2}
+           end {'None': 48} fc {'None': 46, 'policy_timeout': 1, 'policy_crashed': 1}
+           max single /act ms p50 1047.7 p95 2653.6 max 2737.7 | reps >1s 24 >2s 8 >3s 0 >5s 0 >10s 0 | /act total s p50 15.86 p95 42.766 max 45.891
+           probe2 n=48: pre_act(accept->act, TLS incl) max 0.114 s | GIL gap in-call max 0.314 idle max 0.157 | gc pause max 0.284 | threads max 53.0 | cpu_count 40.0 torch_threads 24.0
+  sub3dl@tls paired mean  42.38 (n=47) | all 42.38 (n=47) | zero 10 first-mech {'other:None': 1, 'a:touch_goal_skipped': 6, 'c:compute_cap': 1, 'b:ordered_stuck': 1, 'f:act>10s/timeout': 1} any {'other:None': 1, 'a:touch_goal_skipped': 6, 'b:ordered_stuck': 3, 'c:compute_cap': 1, 'f:act>10s/timeout': 1}
+           end {'None': 47} fc {'None': 44, 'policy_timeout': 3}
+           max single /act ms p50 981.0 p95 2647.0 max 2660.6 | reps >1s 23 >2s 7 >3s 0 >5s 0 >10s 0 | /act total s p50 15.272 p95 42.082 max 45.906
+           probe2 n=47: pre_act(accept->act, TLS incl) max 0.182 s | GIL gap in-call max 0.212 idle max 0.109 | gc pause max 0.266 | threads max 54.0 | cpu_count 40.0 torch_threads 24.0
+  paired sub3dl@tls - sub3@tls: -1.9 [-5.5, +1.7] n=47 better 0 worse 2
+  paired sub3@tls - sub3: -2.2 [-6.6, +2.1] n=48 better 0 worse 1

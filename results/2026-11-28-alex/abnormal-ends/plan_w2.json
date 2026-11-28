@@ -1,0 +1,628 @@
+{
+ "slices": {
+  "t00": [
+   {
+    "task": "c_onb_st_w33b30_decoy",
+    "seed": 3460,
+    "profile": "public"
+   },
+   {
+    "task": "tr062_bolt_through",
+    "seed": 3472,
+    "profile": "public"
+   },
+   {
+    "task": "tr024_nut_pocket",
+    "seed": 3484,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3464,
+    "profile": "public"
+   },
+   {
+    "task": "c_thru_st_b24w33",
+    "seed": 3468,
+    "profile": "public"
+   },
+   {
+    "task": "c_thru_ly_b24w33",
+    "seed": 3480,
+    "profile": "public"
+   },
+   {
+    "task": "tr027_nut_pocket",
+    "seed": 3492,
+    "profile": "public"
+   },
+   {
+    "task": "tr052_washer_hole",
+    "seed": 3464,
+    "profile": "public"
+   },
+   {
+    "task": "v4_42_multi2_5",
+    "seed": 3476,
+    "profile": "public"
+   },
+   {
+    "task": "tr145_public_like",
+    "seed": 3488,
+    "profile": "public"
+   }
+  ],
+  "t01": [
+   {
+    "task": "tr090_washer_on_bolt",
+    "seed": 3461,
+    "profile": "public"
+   },
+   {
+    "task": "tr043_nut_pocket",
+    "seed": 3473,
+    "profile": "public"
+   },
+   {
+    "task": "tr150_public_like",
+    "seed": 3485,
+    "profile": "public"
+   },
+   {
+    "task": "tr127_sort_mixed",
+    "seed": 3497,
+    "profile": "public"
+   },
+   {
+    "task": "v4_39_multi2_2",
+    "seed": 3469,
+    "profile": "public"
+   },
+   {
+    "task": "v4_47_multi2o_3",
+    "seed": 3481,
+    "profile": "public"
+   },
+   {
+    "task": "c_tray_ly_w16",
+    "seed": 3493,
+    "profile": "public"
+   },
+   {
+    "task": "tr060_bolt_through",
+    "seed": 3465,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3479,
+    "profile": "public"
+   },
+   {
+    "task": "v4_04_tray_nut_m16",
+    "seed": 3489,
+    "profile": "public"
+   }
+  ],
+  "t02": [
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3460,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_to_tray",
+    "seed": 3460,
+    "profile": "public"
+   },
+   {
+    "task": "c_onb_st_w16b16",
+    "seed": 3486,
+    "profile": "public"
+   },
+   {
+    "task": "tr120_sort_mixed",
+    "seed": 3498,
+    "profile": "public"
+   },
+   {
+    "task": "tr110_part_tray",
+    "seed": 3470,
+    "profile": "public"
+   },
+   {
+    "task": "tr121_sort_mixed",
+    "seed": 3482,
+    "profile": "public"
+   },
+   {
+    "task": "tr046_washer_hole",
+    "seed": 3494,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3475,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_to_tray",
+    "seed": 3466,
+    "profile": "public"
+   },
+   {
+    "task": "tr065_bolt_through",
+    "seed": 3490,
+    "profile": "public"
+   }
+  ],
+  "t03": [
+   {
+    "task": "tr068_bolt_through",
+    "seed": 3463,
+    "profile": "eval"
+   },
+   {
+    "task": "tr123_sort_mixed",
+    "seed": 3475,
+    "profile": "eval"
+   },
+   {
+    "task": "tr078_washer_on_bolt",
+    "seed": 3487,
+    "profile": "eval"
+   },
+   {
+    "task": "tr082_washer_on_bolt",
+    "seed": 3499,
+    "profile": "eval"
+   },
+   {
+    "task": "tr015_bolt_bore",
+    "seed": 3471,
+    "profile": "eval"
+   },
+   {
+    "task": "tr031_nut_pocket",
+    "seed": 3483,
+    "profile": "eval"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3472,
+    "profile": "eval"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3476,
+    "profile": "eval"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3480,
+    "profile": "eval"
+   },
+   {
+    "task": "tr118_part_tray",
+    "seed": 3491,
+    "profile": "eval"
+   }
+  ],
+  "t04": [
+   {
+    "task": "tr040_nut_pocket",
+    "seed": 3464,
+    "profile": "public"
+   },
+   {
+    "task": "tr050_washer_hole",
+    "seed": 3476,
+    "profile": "public"
+   },
+   {
+    "task": "tr058_bolt_through",
+    "seed": 3488,
+    "profile": "public"
+   },
+   {
+    "task": "tr112_part_tray",
+    "seed": 3460,
+    "profile": "public"
+   },
+   {
+    "task": "v4_25_through_bolt_m30x100_washe",
+    "seed": 3472,
+    "profile": "public"
+   },
+   {
+    "task": "tr101_bolt_stand_tray",
+    "seed": 3484,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3473,
+    "profile": "public"
+   },
+   {
+    "task": "tr114_part_tray",
+    "seed": 3468,
+    "profile": "public"
+   },
+   {
+    "task": "tr006_bolt_bore",
+    "seed": 3480,
+    "profile": "public"
+   },
+   {
+    "task": "tr056_washer_hole",
+    "seed": 3492,
+    "profile": "public"
+   }
+  ],
+  "t05": [
+   {
+    "task": "tr126_sort_mixed",
+    "seed": 3465,
+    "profile": "public"
+   },
+   {
+    "task": "v4_37_multi2_0",
+    "seed": 3477,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_to_tray",
+    "seed": 3461,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_to_tray",
+    "seed": 3462,
+    "profile": "public"
+   },
+   {
+    "task": "c_thru_st_b30w33",
+    "seed": 3473,
+    "profile": "public"
+   },
+   {
+    "task": "tr083_washer_on_bolt",
+    "seed": 3485,
+    "profile": "public"
+   },
+   {
+    "task": "tr055_washer_hole",
+    "seed": 3497,
+    "profile": "public"
+   },
+   {
+    "task": "v4_36_size_washer",
+    "seed": 3469,
+    "profile": "public"
+   },
+   {
+    "task": "tr158_public_like",
+    "seed": 3481,
+    "profile": "public"
+   },
+   {
+    "task": "tr106_bolt_stand_tray",
+    "seed": 3493,
+    "profile": "public"
+   }
+  ],
+  "t06": [
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3461,
+    "profile": "public"
+   },
+   {
+    "task": "tr134_sort_mixed",
+    "seed": 3478,
+    "profile": "public"
+   },
+   {
+    "task": "tr073_bolt_through",
+    "seed": 3490,
+    "profile": "public"
+   },
+   {
+    "task": "tr033_nut_pocket",
+    "seed": 3462,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3466,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3469,
+    "profile": "public"
+   },
+   {
+    "task": "tr039_nut_pocket",
+    "seed": 3498,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3477,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3481,
+    "profile": "public"
+   },
+   {
+    "task": "tr017_bolt_bore",
+    "seed": 3494,
+    "profile": "public"
+   }
+  ],
+  "t07": [
+   {
+    "task": "tr075_bolt_through",
+    "seed": 3467,
+    "profile": "eval"
+   },
+   {
+    "task": "c_over_ly_w33h24",
+    "seed": 3479,
+    "profile": "eval"
+   },
+   {
+    "task": "tr045_washer_hole",
+    "seed": 3491,
+    "profile": "eval"
+   },
+   {
+    "task": "tr103_bolt_stand_tray",
+    "seed": 3463,
+    "profile": "eval"
+   },
+   {
+    "task": "tr115_part_tray",
+    "seed": 3475,
+    "profile": "eval"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3470,
+    "profile": "eval"
+   },
+   {
+    "task": "tr038_nut_pocket",
+    "seed": 3499,
+    "profile": "eval"
+   },
+   {
+    "task": "bolt_to_tray",
+    "seed": 3465,
+    "profile": "eval"
+   },
+   {
+    "task": "tr096_bolt_stand_tray",
+    "seed": 3483,
+    "profile": "eval"
+   },
+   {
+    "task": "tr047_washer_hole",
+    "seed": 3495,
+    "profile": "eval"
+   }
+  ],
+  "t08": [
+   {
+    "task": "c_tray_ly_w12",
+    "seed": 3468,
+    "profile": "public"
+   },
+   {
+    "task": "tr079_washer_on_bolt",
+    "seed": 3480,
+    "profile": "public"
+   },
+   {
+    "task": "tr048_washer_hole",
+    "seed": 3492,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3465,
+    "profile": "public"
+   },
+   {
+    "task": "c_stand_ly_b16",
+    "seed": 3476,
+    "profile": "public"
+   },
+   {
+    "task": "tr154_public_like",
+    "seed": 3488,
+    "profile": "public"
+   },
+   {
+    "task": "tr085_washer_on_bolt",
+    "seed": 3460,
+    "profile": "public"
+   },
+   {
+    "task": "tr009_bolt_bore",
+    "seed": 3472,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3482,
+    "profile": "public"
+   },
+   {
+    "task": "tr014_bolt_bore",
+    "seed": 3496,
+    "profile": "public"
+   }
+  ],
+  "t09": [
+   {
+    "task": "tr156_public_like",
+    "seed": 3469,
+    "profile": "public"
+   },
+   {
+    "task": "v4_44_multi2o_0",
+    "seed": 3481,
+    "profile": "public"
+   },
+   {
+    "task": "tr070_bolt_through",
+    "seed": 3493,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_to_tray",
+    "seed": 3463,
+    "profile": "public"
+   },
+   {
+    "task": "tr004_bolt_bore",
+    "seed": 3477,
+    "profile": "public"
+   },
+   {
+    "task": "c_thru_ly_b16w20",
+    "seed": 3489,
+    "profile": "public"
+   },
+   {
+    "task": "tr100_bolt_stand_tray",
+    "seed": 3461,
+    "profile": "public"
+   },
+   {
+    "task": "tr080_washer_on_bolt",
+    "seed": 3473,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_to_tray",
+    "seed": 3467,
+    "profile": "public"
+   },
+   {
+    "task": "tr064_bolt_through",
+    "seed": 3497,
+    "profile": "public"
+   }
+  ],
+  "t10": [
+   {
+    "task": "tr116_part_tray",
+    "seed": 3470,
+    "profile": "public"
+   },
+   {
+    "task": "tr028_nut_pocket",
+    "seed": 3482,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3463,
+    "profile": "public"
+   },
+   {
+    "task": "c_thru_le_b24w33",
+    "seed": 3466,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3467,
+    "profile": "public"
+   },
+   {
+    "task": "v4_29_stand_bolt_m16x50",
+    "seed": 3490,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3474,
+    "profile": "public"
+   },
+   {
+    "task": "tr059_bolt_through",
+    "seed": 3474,
+    "profile": "public"
+   },
+   {
+    "task": "tr054_washer_hole",
+    "seed": 3486,
+    "profile": "public"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3483,
+    "profile": "public"
+   }
+  ],
+  "t11": [
+   {
+    "task": "tr013_bolt_bore",
+    "seed": 3471,
+    "profile": "eval"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3462,
+    "profile": "eval"
+   },
+   {
+    "task": "tr007_bolt_bore",
+    "seed": 3495,
+    "profile": "eval"
+   },
+   {
+    "task": "tr153_public_like",
+    "seed": 3467,
+    "profile": "eval"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3468,
+    "profile": "eval"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3471,
+    "profile": "eval"
+   },
+   {
+    "task": "bolt_to_tray",
+    "seed": 3464,
+    "profile": "eval"
+   },
+   {
+    "task": "bolt_and_nut_to_fixture",
+    "seed": 3478,
+    "profile": "eval"
+   },
+   {
+    "task": "tr125_sort_mixed",
+    "seed": 3487,
+    "profile": "eval"
+   },
+   {
+    "task": "tr077_washer_on_bolt",
+    "seed": 3499,
+    "profile": "eval"
+   }
+  ]
+ }
+}

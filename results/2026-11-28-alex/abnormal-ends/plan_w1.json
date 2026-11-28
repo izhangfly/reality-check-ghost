@@ -1,0 +1,324 @@
+{
+ "slices": {
+  "s00": [
+   {
+    "task": "v4_25_through_bolt_m30x100_washe",
+    "seed": 3400,
+    "profile": "public"
+   },
+   {
+    "task": "tr026_nut_pocket",
+    "seed": 3410,
+    "profile": "public"
+   },
+   {
+    "task": "tr122_sort_mixed",
+    "seed": 3420,
+    "profile": "public"
+   },
+   {
+    "task": "v4_27_onbolt_washer_m20_bolt_m16",
+    "seed": 3430,
+    "profile": "public"
+   },
+   {
+    "task": "v4_37_multi2_0",
+    "seed": 3440,
+    "profile": "public"
+   },
+   {
+    "task": "tr111_part_tray",
+    "seed": 3450,
+    "profile": "public"
+   }
+  ],
+  "s01": [
+   {
+    "task": "tr011_bolt_bore",
+    "seed": 3401,
+    "profile": "public"
+   },
+   {
+    "task": "v4_24_through_bolt_m24x70_washer",
+    "seed": 3411,
+    "profile": "eval"
+   },
+   {
+    "task": "tr071_bolt_through",
+    "seed": 3421,
+    "profile": "public"
+   },
+   {
+    "task": "v4_42_multi2_5",
+    "seed": 3431,
+    "profile": "eval"
+   },
+   {
+    "task": "v4_00_tray_bolt_m16x50",
+    "seed": 3441,
+    "profile": "public"
+   },
+   {
+    "task": "v4_41_multi2_4",
+    "seed": 3451,
+    "profile": "eval"
+   }
+  ],
+  "s02": [
+   {
+    "task": "c_tray_ly_w20",
+    "seed": 3402,
+    "profile": "public"
+   },
+   {
+    "task": "c_stand_ly_b16",
+    "seed": 3412,
+    "profile": "public"
+   },
+   {
+    "task": "v4_36_size_washer",
+    "seed": 3422,
+    "profile": "public"
+   },
+   {
+    "task": "v4_21_over_washer_m33_bore_m30",
+    "seed": 3432,
+    "profile": "public"
+   },
+   {
+    "task": "c_thru_le_b24w33",
+    "seed": 3442,
+    "profile": "public"
+   },
+   {
+    "task": "c_thru_st_b24w33",
+    "seed": 3452,
+    "profile": "public"
+   }
+  ],
+  "s03": [
+   {
+    "task": "c_traym_mx_set0",
+    "seed": 3403,
+    "profile": "eval"
+   },
+   {
+    "task": "c_traym_mx_set1",
+    "seed": 3413,
+    "profile": "public"
+   },
+   {
+    "task": "v4_19_over_washer_m33_bore_m16",
+    "seed": 3423,
+    "profile": "eval"
+   },
+   {
+    "task": "c_tray_ly_w16",
+    "seed": 3433,
+    "profile": "public"
+   },
+   {
+    "task": "tr148_public_like",
+    "seed": 3443,
+    "profile": "eval"
+   },
+   {
+    "task": "c_over_ly_w33h24",
+    "seed": 3453,
+    "profile": "public"
+   }
+  ],
+  "s04": [
+   {
+    "task": "c_thru_le_b30w33",
+    "seed": 3404,
+    "profile": "public"
+   },
+   {
+    "task": "c_thru_ly_b16w20",
+    "seed": 3414,
+    "profile": "public"
+   },
+   {
+    "task": "v4_44_multi2o_0",
+    "seed": 3424,
+    "profile": "public"
+   },
+   {
+    "task": "v4_11_tray_washer_m20",
+    "seed": 3434,
+    "profile": "public"
+   },
+   {
+    "task": "c_thru_st_b16w20",
+    "seed": 3444,
+    "profile": "public"
+   },
+   {
+    "task": "c_thru_ly_b24w33",
+    "seed": 3454,
+    "profile": "public"
+   }
+  ],
+  "s05": [
+   {
+    "task": "c_thru_ly_b30w33",
+    "seed": 3405,
+    "profile": "public"
+   },
+   {
+    "task": "c_onb_st_w20b16_decoy",
+    "seed": 3415,
+    "profile": "eval"
+   },
+   {
+    "task": "c_bore_ly_b16",
+    "seed": 3425,
+    "profile": "public"
+   },
+   {
+    "task": "c_onb_st_w33b30_decoy",
+    "seed": 3435,
+    "profile": "eval"
+   },
+   {
+    "task": "c_over_ly_w33h30",
+    "seed": 3445,
+    "profile": "public"
+   },
+   {
+    "task": "tr063_bolt_through",
+    "seed": 3455,
+    "profile": "eval"
+   }
+  ],
+  "s06": [
+   {
+    "task": "c_onb_st_w16b16",
+    "seed": 3406,
+    "profile": "public"
+   },
+   {
+    "task": "v4_39_multi2_2",
+    "seed": 3416,
+    "profile": "public"
+   },
+   {
+    "task": "c_stand_le_b16",
+    "seed": 3426,
+    "profile": "public"
+   },
+   {
+    "task": "c_over_ly_w20h16",
+    "seed": 3436,
+    "profile": "public"
+   },
+   {
+    "task": "v4_23_through_bolt_m16x50_washer",
+    "seed": 3446,
+    "profile": "public"
+   },
+   {
+    "task": "tr069_bolt_through",
+    "seed": 3456,
+    "profile": "public"
+   }
+  ],
+  "s07": [
+   {
+    "task": "v4_29_stand_bolt_m16x50",
+    "seed": 3407,
+    "profile": "eval"
+   },
+   {
+    "task": "v4_47_multi2o_3",
+    "seed": 3417,
+    "profile": "public"
+   },
+   {
+    "task": "tr072_bolt_through",
+    "seed": 3427,
+    "profile": "eval"
+   },
+   {
+    "task": "tr157_public_like",
+    "seed": 3437,
+    "profile": "public"
+   },
+   {
+    "task": "v4_09_tray_washer_m12",
+    "seed": 3447,
+    "profile": "eval"
+   },
+   {
+    "task": "tr131_sort_mixed",
+    "seed": 3457,
+    "profile": "public"
+   }
+  ],
+  "s08": [
+   {
+    "task": "v4_04_tray_nut_m16",
+    "seed": 3408,
+    "profile": "public"
+   },
+   {
+    "task": "c_tray_ly_b16",
+    "seed": 3418,
+    "profile": "public"
+   },
+   {
+    "task": "tr089_washer_on_bolt",
+    "seed": 3428,
+    "profile": "public"
+   },
+   {
+    "task": "c_thru_le_b16w20",
+    "seed": 3438,
+    "profile": "public"
+   },
+   {
+    "task": "v4_40_multi2_3",
+    "seed": 3448,
+    "profile": "public"
+   },
+   {
+    "task": "v4_46_multi2o_2",
+    "seed": 3458,
+    "profile": "public"
+   }
+  ],
+  "s09": [
+   {
+    "task": "c_tray_ly_w12",
+    "seed": 3409,
+    "profile": "public"
+   },
+   {
+    "task": "v4_45_multi2o_1",
+    "seed": 3419,
+    "profile": "eval"
+   },
+   {
+    "task": "v4_43_multi2_6",
+    "seed": 3429,
+    "profile": "public"
+   },
+   {
+    "task": "v4_48_multi2o_4",
+    "seed": 3439,
+    "profile": "eval"
+   },
+   {
+    "task": "v4_38_multi2_1",
+    "seed": 3449,
+    "profile": "public"
+   },
+   {
+    "task": "c_thru_st_b30w33",
+    "seed": 3459,
+    "profile": "eval"
+   }
+  ]
+ }
+}

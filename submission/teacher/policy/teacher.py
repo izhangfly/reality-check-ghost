@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import math
 import os
+import queue
 import sys
+import threading
 import time
 import traceback
 from collections import deque
@@ -38,6 +40,21 @@ DEBUG = os.environ.get("RC_TEACHER_DEBUG") == "1"
 # last state); past EP_HOLD_S the policy only holds still, so the episode can never run out of /act budget.
 EP_LEAN_S = float(os.environ.get("RC_TEACHER_LEAN_S", "35"))
 EP_HOLD_S = float(os.environ.get("RC_TEACHER_HOLD_S", "50"))
+# Per-call deadline (#92), OFF by default: DO NOT ENABLE for a submission. The work of a call runs on one worker
+# thread; when it is not done within CALL_DEADLINE_S, the call answers a hold (zero delta, the last gripper command)
+# and the finished action goes out on a later call. Measured on the official runner + rc-policy-v13 image over TLS
+# (the judged transport), it ended 2 of 36 reps as policy_timeout while the same reps without it had 0 of 35, with
+# every call far under the deadline (it never fired). Kept only as an experiment; 0 = off (the inline path).
+CALL_DEADLINE_S = float(os.environ.get("RC_TEACHER_CALL_DEADLINE_S", "0"))
+
+
+class _Job:
+    __slots__ = ("key", "obs", "done", "result")
+
+    def __init__(self, key: tuple, obs: dict) -> None:
+        self.key, self.obs = key, obs
+        self.done = threading.Event()
+        self.result: Any = None
 
 
 def weights_dir() -> Path:
@@ -56,6 +73,11 @@ class TeacherPolicy(Policy):
         self.ep_compute = 0.0           # this episode's act() seconds (the judge's /act budget is 90 s per episode)
         self.lean = False               # over EP_LEAN_S: skip perception, keep the last state
         self._goals, self._ordered, self.plan_notes = None, False, []
+        self._jobs: queue.Queue | None = None   # per-call deadline: the worker's queue (started on first use)
+        self._job: _Job | None = None           # the request the worker is on, or finished but not yet sent
+        self._sent: tuple = (None, 1.0)         # (episode id, gripper) of the last action answered
+        self.overruns = 0                       # calls answered with a hold because the work passed the deadline
+        self.late = 0                           # finished actions sent on a later call
 
     def load(self) -> None:
         pdir = str(HERE / "ghost" / "perception")       # vendored vlm_local (perception) imports as top level
@@ -102,7 +124,10 @@ class TeacherPolicy(Policy):
         `policy_timeout`. Any failure answers with a hold (zero delta, last gripper command)."""
         t0 = time.perf_counter()
         try:
-            return self._act(obs)
+            action = self._act_deadline(obs) if CALL_DEADLINE_S > 0 else self._act(obs)
+            if isinstance(obs, dict) and isinstance(action, dict):
+                self._sent = (obs.get("episode_id"), action.get("gripper", 1.0))
+            return action
         except BaseException:  # noqa: BLE001
             self.errors += 1
             if DEBUG:
@@ -117,6 +142,59 @@ class TeacherPolicy(Policy):
             dt = time.perf_counter() - t0
             self.act_times.append(dt)
             self.ep_compute += dt
+
+    # ------------------------------------------------------------ per-call deadline
+    def _work(self) -> None:
+        while True:
+            job = self._jobs.get()
+            try:
+                job.result = self._act(job.obs)
+            except BaseException as exc:  # noqa: BLE001  handed to the caller, never kills the worker
+                job.result = exc
+            finally:
+                job.done.set()
+
+    def _hold(self, key: tuple) -> dict[str, Any]:
+        """Zero delta with the gripper as last sent in this episode (open at the start of a new one)."""
+        ep, grip = self._sent
+        action = self._wire(np.zeros(6), grip if ep == key[0] else 1.0)
+        return action
+
+    def _act_deadline(self, obs: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(obs, dict):
+            return self._wire(np.zeros(6), 1.0)
+        key = (obs.get("episode_id"), obs.get("step", 0))
+        t_end = time.perf_counter() + CALL_DEADLINE_S      # one deadline for the whole call
+        job = self._job
+        if job is None and self._last is not None and self._last[0] == key:
+            return self._last[1]                       # memoised: the same request gets the same answer
+        if self._jobs is None:
+            self._jobs = queue.Queue()
+            threading.Thread(target=self._work, daemon=True, name="teacher-act").start()
+        if job is not None:                            # the worker is still on (or just finished) an older request
+            if not job.done.wait(max(0.0, t_end - time.perf_counter())):
+                self.overruns += 1
+                return self._hold(key)
+            self._job = None
+            if job.key[0] == key[0] and isinstance(job.result, dict):
+                # the arm held while this was computed: send it now (its delta is relative to the held target)
+                self.late += 1
+                self._last = (key, job.result)
+                return job.result
+            # an earlier episode's or a failed request: drop it and answer this one
+        job = _Job(key, obs)
+        self._job = job
+        self._jobs.put(job)
+        if not job.done.wait(max(0.0, t_end - time.perf_counter())):
+            self.overruns += 1
+            if self.overruns == 1 or DEBUG:
+                print(f"[teacher] /act step {key[1]} passed the {CALL_DEADLINE_S:g} s call deadline: holding while "
+                      "it finishes", flush=True)
+            return self._hold(key)
+        self._job = None
+        if isinstance(job.result, BaseException):
+            raise job.result
+        return job.result
 
     def _act(self, obs: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(obs, dict):
