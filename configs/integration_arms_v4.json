@@ -41,6 +41,18 @@
    "cfg": "lying_rest_tilt=true",
    "parent": "S6B_SUB6",
    "note": "C = SUB6 + det_alex_v1 weights"
+  },
+  {
+   "name": "S7B_SUB7",
+   "base": "e2e6e6e",
+   "merge": [],
+   "weights": "alex1",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1"
+   },
+   "parent": "S6C_alex",
+   "note": "SUB7 build-sub7 e2e6e6e (sub6 + #100 corrections + #115 ordered_retry + soft_hold_min) + det_alex_v1"
   }
  ]
 }

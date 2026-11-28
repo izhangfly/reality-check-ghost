@@ -449,9 +449,13 @@ def report2(names: list[str], base: str) -> str:
     cfg = load_arms()
     data = {n: _rows2(n) for n in names}
     common = [k for k in keys if all(k in data[n] for n in names)]
+    # judge timing (#120): drop a pair when a wall-clock guard fired in any arm's row (rows without the field kept)
+    fired = [k for k in common if any((data[n][k].get("guard_fires") or {}).get("any") for n in names)]
+    if os.environ.get("IM_KEEP_GUARDS") != "1":
+        common = [k for k in common if k not in set(fired)]
     kb = {c: [k for k in ks if k in set(common)] for c, ks in keys_by.items()}
     f = lambda t: f"{t[0]:+.1f} [{t[1]:+.1f}, {t[2]:+.1f}]"  # noqa: E731
-    L = [f"Common reps (every arm has them): {len(common)}/{len(keys)} "
+    L = [f"Guard-fired pairs dropped: {len(fired)}. Common reps (every arm has them): {len(common)}/{len(keys)} "
          f"(hl1 {len(kb['hl1'])}, b&n {len(kb['bn'])}, tray {len(kb['tray'])}).", "",
          "| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | "
          "d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |",
