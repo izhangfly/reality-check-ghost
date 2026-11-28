@@ -234,33 +234,71 @@ class TabletopCell:
             z = s.top_z
         return np.array([[*s.world(p), z] for p in loc])
 
-    def masks(self) -> dict[str, dict[str, np.ndarray]]:
-        """cam -> name -> HxW bool. Names: every active part, "seat:<id>" for every seat, "fixture", "robot"."""
+    def masks(self, cams: tuple[str, ...] | list[str] | None = None, names=None,
+              shared_renderer: bool = False) -> dict[str, dict[str, np.ndarray]]:
+        """cam -> name -> HxW bool. Names: every active part, "seat:<id>" for every seat, "fixture", "robot".
+
+        Defaults (cams=None, names=None, shared_renderer=False) are the original behaviour. Optional, for data
+        generation: `cams` limits the cameras rendered, `names` limits the masks built (any of "robot", "fixture",
+        "seat:<id>", part names; parts must still be active), and `shared_renderer=True` segments with the
+        engine's own renderer of this size (e._renderer) instead of a second mujoco.Renderer (one GL context
+        fewer per model; RGB rendering on that renderer is unchanged afterwards)."""
+        import mujoco
+        env, m = self.env, self.env.model
+        h, w = self.mask_size
+        cams = CAMS if cams is None else tuple(cams)
+        want = None if names is None else set(names)
+        if shared_renderer:
+            r = env._renderer(w, h)
+            r.enable_segmentation_rendering()
+            try:
+                return self._segment(r, *self._seg_bodies(), cams, want)
+            finally:
+                r.disable_segmentation_rendering()
+        if self._seg is None or self._seg[0] is not m:
+            r = mujoco.Renderer(m, h, w)
+            r.enable_segmentation_rendering()
+            self._seg = (m, r, *self._seg_bodies())
+        _, r, robot_bodies, fixture_body = self._seg
+        return self._segment(r, robot_bodies, fixture_body, cams, want)
+
+    def _seg_bodies(self) -> tuple[set[int], int]:
+        """(robot body ids, fixture body id) of the current engine model (cached per model)."""
+        env, m = self.env, self.env.model
+        cached = getattr(self, "_seg_bodies_cache", None)
+        if cached is not None and cached[0] is m:
+            return cached[1]
+        root = int(m.body_rootid[m.site_bodyid[env.tip]])
+        robot_bodies = {b for b in range(m.nbody) if int(m.body_rootid[b]) == root and b != 0}
+        fixture_body = int(m.body(getattr(sys.modules[type(env).__module__], "FIXTURE_BODY", "fixture")).id)
+        self._seg_bodies_cache = (m, (robot_bodies, fixture_body))
+        return robot_bodies, fixture_body
+
+    def _segment(self, r, robot_bodies, fixture_body, cams, want) -> dict[str, dict[str, np.ndarray]]:
         import cv2
         import mujoco
         env, m = self.env, self.env.model
         h, w = self.mask_size
-        if self._seg is None or self._seg[0] is not m:
-            r = mujoco.Renderer(m, h, w)
-            r.enable_segmentation_rendering()
-            root = int(m.body_rootid[m.site_bodyid[env.tip]])
-            robot_bodies = {b for b in range(m.nbody) if int(m.body_rootid[b]) == root and b != 0}
-            fixture_body = int(m.body(getattr(sys.modules[type(env).__module__], "FIXTURE_BODY", "fixture")).id)
-            self._seg = (m, r, robot_bodies, fixture_body)
-        _, r, robot_bodies, fixture_body = self._seg
         body_of_geom = np.asarray(m.geom_bodyid)
         active = [n for n in env.part_body if env.part_pose(n)[0][2] > -0.1]
         out: dict[str, dict[str, np.ndarray]] = {}
-        for cam in CAMS:
+        for cam in cams:
             r.update_scene(env.data, camera=cam)
             seg = r.render()
             gid = seg[..., 0].astype(np.int64)
             is_geom = (seg[..., 1] == int(mujoco.mjtObj.mjOBJ_GEOM)) & (gid >= 0)
             body = np.where(is_geom, body_of_geom[np.clip(gid, 0, m.ngeom - 1)], -1)
-            cm: dict[str, np.ndarray] = {"robot": np.isin(body, list(robot_bodies)), "fixture": body == fixture_body}
+            cm: dict[str, np.ndarray] = {}
+            if want is None or "robot" in want:
+                cm["robot"] = np.isin(body, list(robot_bodies))
+            if want is None or "fixture" in want:
+                cm["fixture"] = body == fixture_body
             for n in active:
-                cm[n] = body == env.part_body[n]
+                if want is None or n in want:
+                    cm[n] = body == env.part_body[n]
             for sid, s in env.seats.items():
+                if want is not None and f"seat:{sid}" not in want:
+                    continue
                 uv, ok = self.project(cam, self._seat_outline(s))
                 mk = np.zeros((h, w), np.uint8)
                 if ok.all():
