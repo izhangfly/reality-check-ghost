@@ -1354,8 +1354,8 @@ class Teacher:
             # the hand let it go at the seat and the look sees a part of this size there, or the contrary estimate
             # is further than a dropped part can go (a phantom / re-assigned detection): it is placed
             return True
-        if self.cfg.track_reset and seat0 is not None and seat0.kind != TRAY and \
-                self._missed_after.get(goal.part) == step and self._released_at_seat(goal, pp):
+        if self.cfg.track_reset and seat0 is not None and cur is not None and self._misread_seated(cur, seat0, step) \
+                and self._released_at_seat(goal, pp):
             # let go at the seat, and a grasp at the later (re-associated) estimate found nothing: that estimate is
             # the seated part misread (public bolt_and_nut: the M16 in its bore read as lying 3 cm away)
             return True
@@ -1472,12 +1472,19 @@ class Teacher:
 
     def _fresh_off_seat(self, cur, seat, step: int) -> bool:
         """track_reset: a confident estimate newer than the release puts the part off its seat: believe it (the part
-        fell or was dropped in the carry; truth repros c_thru_st_b16w20 s1/s7, c_thru_ly_b30w33 s5, c_tray_ly_w20 s1/s3
-        were 'placed' 6-25 cm off) instead of taking it for a phantom. Believed once only: if a grasp at it then misses,
-        it was a misread of the seated part (public bolt_and_nut: the seated M16 read as lying next to its bore; the
-        washer on the block re-read 27-37 cm away at table height) and trust_own_placement accepts the release."""
-        return (self.cfg.track_reset and cur.stamp > step + 2 and cur.confidence >= 0.5
-                and self._missed_after.get(cur.name) != step)
+        fell or was dropped in the carry; truth repros c_thru_st_b16w20 s1/s7, c_tray_ly_w20 s1/s3 were 'placed'
+        6-20 cm off) instead of taking it for a phantom, except
+        - beyond 25 cm (further than a dropped part lands; a washer on the block re-read 27-37 cm away at table height),
+        - within 6 cm of a hole/pocket once a grasp at it has missed: the seated part misread (public bolt_and_nut: the
+          M16 in its bore read as lying 3 cm away), see _misread_seated."""
+        if not (self.cfg.track_reset and cur.stamp > step + 2 and cur.confidence >= 0.5):
+            return False
+        d = float(np.linalg.norm(cur.pos[:2] - seat.xy))
+        return d < 0.25 and not self._misread_seated(cur, seat, step)
+
+    def _misread_seated(self, cur, seat, step: int) -> bool:
+        return (self._missed_after.get(cur.name) == step and seat.kind != TRAY
+                and float(np.linalg.norm(cur.pos[:2] - seat.xy)) < 0.06)
 
     def _confirm_look(self, goal, seat) -> Iterator[Action]:
         """track_reset: a part let go at its seat whose estimate no look has refreshed since gets one more forced look
