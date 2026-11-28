@@ -36,7 +36,7 @@ or augmentation only).
 | `alex-models-detectors` / `det-old-engine` | `det-v1-r34`, `det-v1f-r34`, `det-v2a2-r34`, `det-v2b-r34s2` (old best), `det-v3-cnxt` (`out/` without `last.pt`) | old | 0.85 GB | 5 models | warm starts only |
 | `alex-models-detectors` / `submission-ours-v2` | our packed v2 submission bundle (repo + weights) | ne | 0.15 GB | 1 | reference / comparison |
 | `alex-data-tasks` / `tasks-train` | task packs: `tasks/pack8eda78f` (new-engine train pack used by ne1/ne3), 16 `tasks/<hash>` builds (train, public_check, robustness, profiles, unseen_v2, fresh splits), `tasks/train`, `tune-tasks/*` | both | 0.07 GB | 160 train tasks per build | stand-in tasks, eval suites |
-| `alex-data-tasks` / `tasks-heldout-EVAL-ONLY` | the `dev`, `holdout2` and `sealed` splits of the same builds | both | 0.02 GB | 45 dev / 40 sealed / holdout2 per build | **evaluation only: never train, tune or debug on these** |
+| `alex-data-tasks` / held-out splits | `dev`, `holdout2`, `sealed` | both | - | - | **not shared**: they are Alex's unseen selection pools; ask Alex for an eval run instead |
 | `alex-data-textures` / `textures` | `textures/bank-v1` (FLUX-generated table / floor / wall / background textures + sheets, used with p=0.5-0.7 in all label sets) and `datasets/flux_labels_v1` (small FLUX-restyled labelled set) | - | 0.6 GB | bank-v1 ~540 files | domain randomisation |
 | `alex-data-pose_wA` / `pose_wA` | perception labels wave A (train profile 0.6 / public 0.4; `merged/` full copy omitted, use `index/`) | old | 3.73 GB | 1,800 eps (2000000-2001799), 44k imgs | pretraining |
 | `alex-data-pose_wB` / `pose_wB-a,-b,-c` | wave B (uniform task mix, 70 % FLUX textures) | old | 24.07 GB | 11,000 eps (2010000-2020999), ~276k imgs | pretraining |
