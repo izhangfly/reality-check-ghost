@@ -53,7 +53,7 @@ def run_episode(cell, task_id: str, seed: int, nudge: bool = True, cfg: TeacherC
            "score": float(info.get("score", 0.0)), "quality": float(info.get("quality", 0.0)),
            "quality_limit": info.get("quality_limit"), "steps": steps,
            "goals_met": [bool(gs.met) for gs in ev.goals], "goal_parts": [gs.goal.part for gs in ev.goals],
-           "start_state": start, "materials": {k: v for k, v in cell.env.materials.items() if k in start},
+           "start_state": start, "materials": {k: v for k, v in getattr(cell.env, "materials", {}).items() if k in start},
            "clutter": list(cell.env.active_clutter), "nudged": getattr(cell.env, "nudged", None),
            "violations": list(ev.violations), "attempts": dict(teacher.trace.attempts),
            "events": teacher.trace.events[-12:], "error": error, "wall_s": round(time.time() - t0, 2),

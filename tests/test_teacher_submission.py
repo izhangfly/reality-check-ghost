@@ -30,7 +30,7 @@ def test_numpy_arm_matches_mujoco_arm():
     from rc.oracle.fastener_engine import MujocoArm as Arm
     from rc.oracle.fastener_engine import EngineView
     v = EngineView(cell.env)
-    ref, arm = Arm(v.model, v.site, v.robot_body), NumpyArm()
+    ref, arm = Arm(v.model, v.site, v.robot_body, v.base), NumpyArm()   # both in the observation (base) frame
     rng = np.random.default_rng(1)
     q0 = v.target()
     for _ in range(50):
@@ -50,7 +50,7 @@ def test_collisions_agree_with_engine_mostly():
     from rc.oracle.fastener_engine import MujocoArm as Arm
     from rc.oracle.fastener_engine import EngineView
     v = EngineView(cell.env)
-    ref, arm = Arm(v.model, v.site, v.robot_body), NumpyArm()
+    ref, arm = Arm(v.model, v.site, v.robot_body, v.base), NumpyArm()   # both in the observation (base) frame
     fp = cell.env.fixture_pose
     part_bodies = set(cell.env.part_body.values())
     rng = np.random.default_rng(2)

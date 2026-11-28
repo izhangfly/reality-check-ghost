@@ -68,7 +68,8 @@ def _load() -> dict:
         base = dict(PROFILES.get(cfg.get("extends", ""), {}))
         base.update(cfg)
         return base
-    return dict(PROFILES["pack"])
+    # default: the real-arm cell, the engine the judges run since the 28 Nov pack (8eda78f). RC_CELL=pack for 742e99b.
+    return dict(PROFILES["real"])
 
 
 CELL = _load()

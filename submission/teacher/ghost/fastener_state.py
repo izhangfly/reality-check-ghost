@@ -266,11 +266,17 @@ class TruthSource:
             from rc_engine.tasks.fixture import FIXTURE_SPEC as spec  # type: ignore
         mm = 0.001
         fp = env.fixture_pose
+        # observation frame (robot base frame) like the judged request: world minus the base_link position
+        try:
+            self._base = np.asarray(env.data.xpos[env.model.body("base_link").id], float).copy()
+        except (KeyError, AttributeError):
+            self._base = np.zeros(3)
+        b = self._base
         self._fixture_spec = spec
-        self._fixture = FixtureState(fp.x, fp.y, fp.yaw, float(spec["block"]["top_z"]) * mm,
+        self._fixture = FixtureState(fp.x - b[0], fp.y - b[1], fp.yaw, float(spec["block"]["top_z"]) * mm,
                                      (spec["block"]["x"][0] * mm, spec["block"]["x"][1] * mm),
                                      (0.5 * spec["footprint"][0] * mm, 0.5 * spec["footprint"][1] * mm))
-        self._seats = {sid: SeatState(sid, s.kind, np.array(s.xy, float), float(s.top_z), float(s.floor_z),
+        self._seats = {sid: SeatState(sid, s.kind, np.array(s.xy, float) - b[:2], float(s.top_z) - b[2], float(s.floor_z) - b[2],
                                       float(s.yaw), float(s.diameter), float(s.chamfer), float(s.across_flats),
                                       float(s.flat_normal_yaw), tuple(s.half), s.intended_part)
                        for sid, s in env.seats.items()}
@@ -311,13 +317,14 @@ class TruthSource:
         parts = {}
         for n in env.part_body:
             p, R = env.part_pose(n)
-            if p[2] < -0.1:           # parked clutter, not in this episode
+            if p[2] < -0.1:           # parked clutter (world z), not in this episode
                 continue
             kit = self._kit[n]
-            parts[n] = PartState(n, kit, np.asarray(p, float), np.asarray(R, float), classify(KIT[kit].shape, R),
-                                 1.0, step, env.materials.get(n, ""))
+            parts[n] = PartState(n, kit, np.asarray(p, float) - self._base, np.asarray(R, float), classify(KIT[kit].shape, R),
+                                 1.0, step, getattr(env, "materials", {}).get(n, ""))
         return FastenerState(step, env.task.task_id, parts, self._seats, self._fixture, self._goals,
-                             getattr(self, "_ordered", bool(env.task.ordered)))
+                             getattr(self, "_ordered", bool(env.task.ordered)),
+                             table_z=-float(self._base[2]))      # world table top is z = 0 in both engines
 
     def hint(self, event: str, part: str, step: int) -> None:
         self.hints.append((step, event, part))

@@ -19,8 +19,7 @@ from .kin import forward_kinematics, jacobian
 
 ARM_DOF = 6
 CONTROL_DT = 0.05
-STEP_LIMIT = np.array([0.10472, 0.10472, 0.15708, 0.15708, 0.15708, 0.15708])
-STEP_SAFE = 0.92 * STEP_LIMIT
+from .fastener_geom import STEP_LIMIT, STEP_SAFE  # noqa: E402  per cell (real: 0.05 rad on every joint)
 JOINT_LO = np.array([-6.28319, -6.28319, -2.7925268, -6.28319, -6.28319, -6.28319])
 JOINT_HI = -JOINT_LO
 # Table height comes from the teacher's fastener_geom.TABLE_Z (read at call time), so one constant moves the table for

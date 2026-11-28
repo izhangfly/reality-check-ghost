@@ -19,7 +19,8 @@ NUM_JOINTS = 6
 BASE_WORLD = np.zeros(3, dtype=np.float64)
 
 # Home joint configuration (rad) from embodiment.py / docs/api.md
-HOME_Q = np.array([-0.2055, -1.1091, 1.6007, -1.9708, -1.5708, 1.5708], dtype=np.float64)
+from .fastener_geom import HOME_Q as _HOME_Q  # noqa: E402  the engine's start pose for this cell
+HOME_Q = np.asarray(_HOME_Q, dtype=np.float64)
 
 # Protocol limits (docs/api.md, RULES.md)
 PROTOCOL_JOINT_LO = np.array(

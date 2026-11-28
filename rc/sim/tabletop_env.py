@@ -189,7 +189,7 @@ class TabletopCell:
         cams = {c: self._camera(c) for c in CAMS}
         pv = Privileged(objects=objects, spec=spec, stage="done" if ev.success_now else f"goals_met_{met}",
                         stage_index=met, masks={}, cameras=cams,
-                        extra={"goals": goals, "materials": dict(env.materials), "seats": env.seats,
+                        extra={"goals": goals, "materials": dict(getattr(env, "materials", {})), "seats": env.seats,
                                "evaluation": ev, "active_clutter": tuple(env.active_clutter)})
         if masks:
             pv.masks = self.masks()

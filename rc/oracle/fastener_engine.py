@@ -78,6 +78,9 @@ class EngineView:
         for name, b in env.part_body.items():
             self.part_geoms[name] = {g for g in range(m.ngeom) if int(m.geom_bodyid[g]) == b}
         self.grip_table = calibrate_gripper(env)
+        # Everything this view returns is in the OBSERVATION frame (the robot base frame), like the judged /act
+        # request: world minus the base_link position (0 in the pack engine, z 0.187 in the real-cell engine).
+        self.base = base_offset(env)
 
     # ------------------------------------------------------------ state
     @property
@@ -100,14 +103,14 @@ class EngineView:
 
     def pose(self, name: str) -> tuple[np.ndarray, np.ndarray]:
         p, R = self.env.part_pose(name)
-        return np.asarray(p, float), np.asarray(R, float)
+        return np.asarray(p, float) - self.base, np.asarray(R, float)
 
     def vel(self, name: str) -> float:
         return float(np.linalg.norm(self.env.data.cvel[self.env.part_body[name]][3:]))
 
     def site_pose(self) -> tuple[np.ndarray, np.ndarray]:
         d = self.env.data
-        return d.site_xpos[self.site].copy(), d.site_xmat[self.site].reshape(3, 3).copy()
+        return d.site_xpos[self.site] - self.base, d.site_xmat[self.site].reshape(3, 3).copy()
 
     def seats(self) -> dict:
         return self.env.seats
@@ -116,13 +119,13 @@ class EngineView:
         return list(self.env.task.goals)
 
     def active_parts(self) -> list[str]:
-        return [n for n in self.env.part_body if self.env.part_pose(n)[0][2] > TABLE_Z - 0.1]
+        return [n for n in self.env.part_body if self.env.part_pose(n)[0][2] - self.base[2] > TABLE_Z - 0.1]
 
     def fixture_pose(self):
         return self.env.fixture_pose
 
     def block_top(self) -> float:
-        return max(s.top_z for s in self.env.seats.values() if s.kind != TRAY)
+        return max(s.top_z for s in self.env.seats.values() if s.kind != TRAY) - float(self.base[2])
 
     def goal_ok(self, goal) -> bool:
         return bool(self.env._goal_ok(goal))
@@ -172,7 +175,7 @@ class SimRobot:
     def __init__(self, env):
         self.view = EngineView(env)
         self.env = env
-        self.arm = MujocoArm(env.model, self.view.site, self.view.robot_body)
+        self.arm = MujocoArm(env.model, self.view.site, self.view.robot_body, self.view.base)
         self.pad_half = self.view.pad_half
 
     def q_cmd(self) -> np.ndarray:
@@ -207,6 +210,14 @@ class SimRobot:
         elif held:      # a perception name ("p0"): ignore whatever the pads are holding
             ignore |= {self.env.part_body[n] for n in self.env.part_body if self.view.pad_contacts(n) > 0}
         return self.arm.collisions(self.env.data, q, ignore)
+
+
+def base_offset(env) -> np.ndarray:
+    """World position of the robot base (body base_link): world minus this is the observation frame."""
+    try:
+        return np.asarray(env.data.xpos[env.model.body("base_link").id], float).copy()
+    except (KeyError, AttributeError):
+        return np.zeros(3)
 
 
 def pad_gap_reach(m, d, site: int, pads) -> tuple[float, float]:
@@ -250,8 +261,9 @@ class MujocoArm(ArmBase):
     """Exact kinematics on a scratch MjData of the engine's own model, plus collision checks against the live
     scene (simulator only)."""
 
-    def __init__(self, model, site: int, robot_body: np.ndarray):
+    def __init__(self, model, site: int, robot_body: np.ndarray, base: np.ndarray | None = None):
         self.m = model
+        self.base = np.zeros(3) if base is None else np.asarray(base, float)   # world -> observation frame
         self.d = mujoco.MjData(model)
         self.site = site
         self.robot_body = robot_body
@@ -264,7 +276,7 @@ class MujocoArm(ArmBase):
         self.d.qpos[:ARM_DOF] = q
         mujoco.mj_kinematics(self.m, self.d)
         mujoco.mj_comPos(self.m, self.d)
-        return self.d.site_xpos[self.site].copy(), self.d.site_xmat[self.site].reshape(3, 3).copy()
+        return self.d.site_xpos[self.site] - self.base, self.d.site_xmat[self.site].reshape(3, 3).copy()
 
     def jac(self) -> np.ndarray:
         mujoco.mj_jacSite(self.m, self.d, self._jp, self._jr, self.site)
