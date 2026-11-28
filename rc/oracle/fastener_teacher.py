@@ -165,6 +165,15 @@ class TeacherConfig:
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
+    # grasp-miss loops (hc-loop; camera sources; all off = the previous behaviour)
+    miss_refutes_push_pred: bool = False  # a grasp that missed while aimed at a pushed nut's predicted landing spot
+                                          # refutes that prediction: aim at the camera's estimate from then on
+    suspect_unseen_rescan: bool = False   # two misses at one spot and the wrist re-look there sees nothing new (the
+                                          # estimate's stamp did not move: the miss knocked the part out of view):
+                                          # one full re-detection from the start pose (#103's rescan) before 'suspect'
+    ordered_skip_stuck: int = 0           # ordered task: after this many rounds in a row that left a goal's part
+                                          # 'suspect' at the same spot (the identical plan failing again), do the
+                                          # later goals too instead of parking (0 = off: never skip ahead)
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
     # real-arm safety box (contestants/SAFETY.md, fastener_safety.py): every step is governed before it is sent
@@ -247,6 +256,11 @@ class Teacher:
         self._dq_sent = np.zeros((4, 6))      # the last steps sent (servo lag for the governor's contact check)
         self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
         self.pushed: dict[str, tuple[np.ndarray, np.ndarray]] = {}   # part -> (pose before the push, predicted xy)
+        self._pred_refuted: set[str] = set()  # pushed parts whose predicted landing spot a missed grasp refuted
+        self._q0 = self.q.copy()                # start pose: the step-0 views (rescan looks from here)
+        self._rescanned: set[str] = set()       # parts given their one suspect_unseen_rescan
+        self._suspect_step: dict[str, int] = {} # part -> step it was last marked suspect
+        self._stuck: dict[str, tuple[int, np.ndarray]] = {}  # goal part -> (rounds in a row suspect, spot)
         self.force_flat: set[str] = set()     # nuts read on edge after pushes that should have laid them flat
         self._lying_ax: dict[str, np.ndarray] = {}    # bolt -> last horizontal head direction seen lying
         self.head_missed: set[str] = set()      # bolts whose head grasp missed once: shank grasp from then on
@@ -904,7 +918,7 @@ class Teacher:
                     ax[2] = 0.0
                     x = ax / np.linalg.norm(ax) if float(np.linalg.norm(ax)) > 0.3 else np.array([1.0, 0.0, 0.0])
                     return np.array([pos[0], pos[1], self.s.table_z + 0.5 * ps.kit.thickness]), frame(z=UP, x=x)
-            if name in self.pushed and cls == "flat":
+            if name in self.pushed and cls == "flat" and name not in self._pred_refuted:
                 before, pred = self.pushed[name]
                 if float(np.linalg.norm(pos[:2] - before[:2])) < 0.01:   # estimate still at the pre-push spot
                     pos = np.array([pred[0], pred[1], pos[2]])
@@ -1179,6 +1193,7 @@ class Teacher:
             d = self._free_dir(name, 0.03, [ax, -ax])
         # where it should land: tipping about its far bottom edge moves the centre (t + af) / 2 along d
         self.pushed[name] = (np.array(p, float), np.array(p[:2] + 0.5 * (g.thickness + g.across_flats) * d[:2]))
+        self._pred_refuted.discard(name)
         top = float(p[2]) + 0.5 * g.across_flats
         yield from self._push(name, p, d, top - self.cfg.push_nut_depth, 0.5 * g.thickness + 0.03,
                               0.5 * g.thickness + self.cfg.push_nut_fwd)
@@ -2034,6 +2049,32 @@ class Teacher:
                     and err < fit + math.radians(3))
         return False
 
+    def rescan(self, name: str) -> Iterator[Action]:
+        """Hook (from #103, 50-stale-track-sub4): back to the start pose (the step-0 views, arm out of the tripod
+        images) and hint VERIFY there, so the source runs a full re-detection with every camera; ~30-60 steps of
+        motion, one full estimate."""
+        self._set_phase(f"rescan:{name}")
+        p, R = self.site_cmd()
+        yield from self.move((np.array([p[0], p[1], max(float(p[2]), self.transit_z)]), R), self.cfg.v_near,
+                             tol_p=0.01, tol_r=0.1, max_steps=80)
+        if self._box_ok(self._q0):
+            yield from self.move_joint(self._q0, 0.6)
+        self.src.hint(Hint.VERIFY, name, self.step)
+        yield from self.hold(max(self.cfg.verify_steps, 8))
+
+    def _stuck_rounds(self, goal, since: int) -> int:
+        """ordered_skip_stuck: rounds in a row that ended with this goal's part marked 'suspect' (in that round,
+        i.e. at or after step `since`) at the same spot."""
+        name = self.alias.get(goal.part, goal.part)
+        if name not in self.suspect or self._suspect_step.get(name, -1) < since:
+            self._stuck.pop(goal.part, None)
+            return 0
+        spot = self.suspect[name]
+        n, prev = self._stuck.get(goal.part, (0, None))
+        n = n + 1 if prev is not None and float(np.linalg.norm(prev - spot)) < 0.01 else 1
+        self._stuck[goal.part] = (n, spot.copy())
+        return n
+
     def do_goal(self, goal, want: str = "", depth: int = 0) -> Iterator[Action]:
         from dataclasses import replace as _replace
         if not want:
@@ -2126,6 +2167,16 @@ class Teacher:
                     yield from self.gripper(self.preshape(g.width), max_steps=16)
                     yield from self.lift(0.08)
                     return
+                aim0 = getattr(self, "_grasp_est", None)
+                if self.cfg.miss_refutes_push_pred and name in self.pushed and name not in self._pred_refuted and \
+                        aim0 is not None and aim0[0] == name and \
+                        float(np.linalg.norm(np.asarray(aim0[1][:2]) - self.pushed[name][1][:2])) < 0.005:
+                    # pose() aimed at where the push should have rolled it, because the estimate stayed at the
+                    # pre-push spot. A miss there says the push did not move it (it was flat already, or the push
+                    # passed above it): the camera's estimate is the one to believe (b&n s7000: 44 mm off, x7)
+                    self._pred_refuted.add(name)
+                    self.trace.events.append(f"{self.step}: {name} not where the push should have put it: "
+                                             f"aim at the estimate")
                 if self.grasp_kind == "head":
                     self.head_missed.add(name)
                 aimed = getattr(self, "_grasp_est", None)
@@ -2137,10 +2188,21 @@ class Teacher:
                     # a full refresh with the wrist look); if it still says the same spot, try the other goals first
                     yield from self.gripper(self.preshape(g.width), max_steps=16)
                     yield from self.lift(0.08)
+                    stamp0 = self.s.parts[name].stamp
                     yield from self.relook(name, force=True)
                     now = self.pose(name)[0][:2]
+                    if self.cfg.suspect_unseen_rescan and float(np.linalg.norm(now - spot)) < 0.01 and \
+                            self.s.parts[name].stamp <= stamp0 and name not in self._rescanned:
+                        # the close look at the spot detected nothing (s1_016_pose s0: the miss flung the M20 nut
+                        # 25 cm, its track stayed at the old spot for the rest of the episode): look with every camera
+                        self._rescanned.add(name)
+                        yield from self.rescan(name)
+                        now = self.pose(name)[0][:2]
+                        self.trace.events.append(f"{self.step}: {name} nothing seen at the miss spot, rescan: "
+                                                 f"{1000 * float(np.linalg.norm(now - spot)):.0f} mm")
                     if float(np.linalg.norm(now - spot)) < 0.01:
                         self.suspect[name] = spot.copy()
+                        self._suspect_step[name] = self.step
                         self.trace.events.append(f"{self.step}: {name} estimate suspect at the same spot, next goal")
                         return
                     continue
@@ -2429,6 +2491,14 @@ class Teacher:
                     if self._order_skip(goal):
                         self.trace.events.append(f"{self.step}: ordered: {goal.part} not done with "
                                                  f"{self._ep_left()} steps left, the later goals for partial credit")
+                        continue
+                    stuck = self._stuck_rounds(goal, step0) if self.cfg.ordered_skip_stuck > 0 else 0
+                    if stuck >= self.cfg.ordered_skip_stuck > 0:
+                        # the same failed grasp again at the same spot: waiting earns nothing (the arm parks after
+                        # round 7). A later goal placed first forfeits only a completion that this goal blocks
+                        # anyway, and adds its doneness point (score.py: incomplete credit)
+                        self.trace.events.append(f"{self.step}: ordered: {goal.part} stuck {stuck} rounds at the same "
+                                                 f"spot, the later goals too")
                         continue
                     # an ordered task latches failure if a later goal lands first: come back to this one (next
                     # round) rather than skip ahead
