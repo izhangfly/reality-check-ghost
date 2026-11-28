@@ -208,6 +208,7 @@ class TeacherConfig:
                                 # pressed into a contact stays with snap_tol / snap_v). False = the governor before #137
     servo_vmax: float = 0.65    # m/s of that first-order model, which reads ~1.3-1.6x the engine's peak (no inertia):
                                 # the three #137 stops read 0.81-1.14 one step before, free motion at 0.5 m/s 0.46-0.51
+    servo_floor: float = 0.0    # m/s: the servo-model guard never slows a step under this commanded flange speed
     small_grasp_min_gap: float = 0.003  # washers and nuts under 20 mm across: any reading above this is a hold
     soft_close_depth: float = 0.008  # thin washers: close to a gap this far under the OD (a full squeeze flips
                                      # it onto its edge between the pads); 0 = close fully
@@ -338,7 +339,7 @@ class Teacher:
             dq = govern(self.q, dq, vmax, cfg.box_margin, cfg.joint_margin_deg, STEP_SAFE,
                         q_live=q_live, dq_prev=prev, snap_tol=cfg.snap_tol, snap_v=cfg.snap_v,
                         q_filt=self._qf if cfg.servo_guard and self.held is None else None,
-                        servo_vmax=cfg.servo_vmax)
+                        servo_vmax=cfg.servo_vmax, servo_floor=cfg.servo_floor)
             self._dq_sent = np.vstack([self._dq_sent[1:], np.asarray(dq, float)])
         if cfg.endgame_release and self.held is not None and self._ep_left() <= cfg.endgame_hold_steps:
             # the budget ends in a few steps with a part still in the hand (mid-carry, a retry, a ladder attempt):

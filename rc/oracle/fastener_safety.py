@@ -196,7 +196,8 @@ def govern(q0: np.ndarray, dq: np.ndarray, vmax: float = 0.50, box_margin: float
            joint_margin_deg: float = 2.0, step_max: np.ndarray | float | None = None,
            near_band: float = 0.03, vmax_near: float = 0.12, q_live: np.ndarray | None = None,
            dq_prev: np.ndarray | None = None, snap_tol: float = 0.08, snap_v: float = 0.30,
-           stop_v: float = 0.55, q_filt: np.ndarray | None = None, servo_vmax: float = 0.65) -> np.ndarray:
+           stop_v: float = 0.55, q_filt: np.ndarray | None = None, servo_vmax: float = 0.65,
+           servo_floor: float = 0.0) -> np.ndarray:
     """The safe version of the joint step dq from the commanded target q0 (see the module docstring).
     `step_max`: per-joint step bound to respect after the barrier projection (common scale).
     Within `near_band` of the margin the flange speed cap falls linearly to `vmax_near`: the live arm trails the
@@ -217,7 +218,8 @@ def govern(q0: np.ndarray, dq: np.ndarray, vmax: float = 0.50, box_margin: float
     `q_filt` (the engine's servo setpoint, `servo_filter_step` over every target sent) with `q_live`: the servo-model
     guard (#137). If the setpoint error alone would drive the flange over `servo_vmax` (`servo_speed` with no step),
     the command steps halfway back toward the live pose; otherwise the step is scaled so that `servo_speed` stays
-    under `servo_vmax`. None = off (the behaviour before #137)."""
+    under `servo_vmax`, though never under `servo_floor` m/s of commanded flange speed (a slow press into a contact
+    keeps moving). None = off (the behaviour before #137)."""
     q0 = np.asarray(q0, float)
     dq = np.nan_to_num(np.asarray(dq, float))
     jm = math.radians(joint_margin_deg)
@@ -268,6 +270,10 @@ def govern(q0: np.ndarray, dq: np.ndarray, vmax: float = 0.50, box_margin: float
             aa, ab, bb = float(A @ A), float(A @ B), float(B @ B)
             disc = ab * ab - aa * (bb - servo_vmax * servo_vmax)
             a = max(0.0, min(1.0, (-ab + math.sqrt(max(disc, 0.0))) / aa)) if aa > 1e-12 else 1.0
+            if servo_floor > 0:
+                vs = flange_speed(q0, dq)
+                if vs > 1e-9:
+                    a = max(a, min(1.0, servo_floor / vs))
             dq = dq * a
             HARDEN["acted"] += 1
             HARDEN["scaled"] += 1
