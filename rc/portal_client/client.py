@@ -345,14 +345,16 @@ class PortalClient:
     def claim_job(self, kinds: Iterable[str], worker: str) -> dict | None:
         return self.request("POST", "/api/jobs/claim", json_body={"kinds": list(kinds), "worker": worker})
 
-    def heartbeat(self, job_id: int, log_tail: str | None = None, progress: Any = None) -> dict:
+    def heartbeat(self, job_id: int, log_tail: str | None = None, progress: Any = None,
+                  worker: str | None = None) -> dict:
         return self.request("POST", f"/api/jobs/{job_id}/heartbeat",
-                            json_body=_clean({"log_tail": log_tail, "progress": progress}))
+                            json_body=_clean({"log_tail": log_tail, "progress": progress, "worker": worker}))
 
     def finish_job(self, job_id: int, status: str = "done", result: dict | None = None, log_tail: str | None = None,
-                   run_id: int | None = None) -> dict:
+                   run_id: int | None = None, worker: str | None = None) -> dict:
         return self.request("POST", f"/api/jobs/{job_id}/finish",
-                            json_body=_clean({"status": status, "result": result, "log_tail": log_tail, "run_id": run_id}))
+                            json_body=_clean({"status": status, "result": result, "log_tail": log_tail, "run_id": run_id,
+                                              "worker": worker}))
 
     def cancel_job(self, job_id: int) -> dict:
         return self.request("POST", f"/api/jobs/{job_id}/cancel")

@@ -338,10 +338,12 @@ def claim_job(request: Request, payload: Any = Body(None), actor: dict = Depends
     return _get(conn, JOBS, row["id"])
 
 
-def _own_job(conn, jid: int, actor: dict) -> dict:
+def _own_job(conn, jid: int, actor: dict, worker: str | None = None) -> dict:
     job = _get(conn, JOBS, jid)
     if job["status"] in ("claimed", "running") and job["claimed_by"] != actor["name"] and actor["role"] != "admin":
         raise HTTPException(status_code=403, detail=f"job {jid} is claimed by {job['claimed_by']}")
+    if worker and job["worker"] and worker != job["worker"]:
+        raise HTTPException(status_code=403, detail=f"job {jid} is claimed by worker {job['worker']}")
     return job
 
 
@@ -349,7 +351,8 @@ def _own_job(conn, jid: int, actor: dict) -> dict:
 def heartbeat(jid: int, payload: Any = Body(None), actor: dict = Depends(api_actor),
               conn: sqlite3.Connection = Depends(get_db)):
     payload = payload if isinstance(payload, dict) else {}
-    job = _own_job(conn, jid, actor)
+    worker = str(payload.get("worker") or "")[:100] or None
+    job = _own_job(conn, jid, actor, worker=worker)
     if job["status"] == "cancelled":
         return {"id": jid, "status": "cancelled", "cancel": True}
     if job["status"] in ("done", "failed"):
@@ -371,7 +374,8 @@ def heartbeat(jid: int, payload: Any = Body(None), actor: dict = Depends(api_act
 def finish_job(jid: int, payload: Any = Body(None), actor: dict = Depends(api_actor),
                conn: sqlite3.Connection = Depends(get_db)):
     payload = payload if isinstance(payload, dict) else {}
-    job = _own_job(conn, jid, actor)
+    worker = str(payload.get("worker") or "")[:100] or None
+    job = _own_job(conn, jid, actor, worker=worker)
     status = payload.get("status", "done")
     if status not in ("done", "failed"):
         raise HTTPException(status_code=422, detail="status must be done or failed")

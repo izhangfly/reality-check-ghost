@@ -23,12 +23,15 @@ import os
 import re
 import subprocess
 import sys
+import time
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 GPUS = ("H100", "A100", "A100-80GB", "L40S", "L4", "A10G")
 MODAL = str(Path(sys.executable).parent / "modal")     # the modal CLI next to the Python running this
+LOCK_NAME = ".modal-job.json"
 
 
 def fail(msg: str, result: Path | None) -> None:
@@ -55,7 +58,13 @@ def _num(spec: dict, key: str, default, lo, hi, cast, result: Path | None):
     return v
 
 
-def detector(spec: dict, store: Path, result: Path | None) -> dict:
+def _run_key(doc: dict) -> str:
+    jid = doc.get("id") if isinstance(doc, dict) else None
+    prefix = f"job{jid}" if isinstance(jid, int) else "manual"
+    return f"{prefix}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{uuid.uuid4().hex[:8]}"
+
+
+def detector(spec: dict, store: Path, result: Path | None, run_key: str, job_id: int | None) -> dict:
     data = store / "det" / _name(spec, "data", result)
     init_name = _name(spec, "init", result, "det_real_v1")
     init = store / "weights" / init_name / "perception" / "detector.pt"
@@ -71,29 +80,45 @@ def detector(spec: dict, store: Path, result: Path | None) -> dict:
         fail(f"dataset {data} has no data.yaml/classes.json on this worker (make it with tools/gen_det_data.py)", result)
     if not init.is_file():
         fail(f"init weights {init} not found on this worker", result)
-    if out.exists():
+    try:
+        out.mkdir(parents=True)                 # atomic local claim: a second worker loses here even before Modal starts
+    except FileExistsError:
         fail(f"output {out} already exists: pick a new 'out' name", result)
+    marker = out / LOCK_NAME
+    marker.write_text(json.dumps({"job_id": job_id, "run_key": run_key, "pid": os.getpid(),
+                                  "claimed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, indent=2))
     cmd = [MODAL, "run", str(ROOT / "rc" / "train" / "modal_det.py"), "--data", str(data), "--init", str(init),
-           "--out", str(out), "--epochs", str(epochs), "--batch", str(batch), "--imgsz", str(imgsz), "--lr0", str(lr0)]
+           "--out", str(out), "--epochs", str(epochs), "--batch", str(batch), "--imgsz", str(imgsz), "--lr0", str(lr0),
+           "--remote-run-key", run_key]
+    print(f"[modal_job] job_id={job_id or '-'} run_key={run_key} output_claim={out}", flush=True)
     print("[modal_job] " + " ".join(cmd), flush=True)
     rc = subprocess.call(cmd, cwd=ROOT, env=dict(os.environ, RC_MODAL_GPU=gpu, PYTHONUNBUFFERED="1"))
     info = out / "train_info.json"
     if rc != 0 or not info.is_file():
-        fail(f"modal run exited {rc}; see the log above", result)
+        fail(f"modal run exited {rc}; see the log above (output claim left in {out})", result)
+    marker.unlink(missing_ok=True)
     res = json.loads(info.read_text())
-    res.update({"trainer": "detector", "weights_dir": str(out), "gpu": gpu})
+    res.update({"trainer": "detector", "weights_dir": str(out), "gpu": gpu, "modal_run_key": run_key})
+    if job_id is not None:
+        res["job_id"] = job_id
     return res
 
 
-def policy(spec: dict, spec_file: Path, result: Path | None) -> dict:
+def policy(spec: dict, spec_file: Path, result: Path | None, run_key: str, job_id: int | None) -> dict:
     tmp = spec_file.with_name("policy_spec.json")
-    tmp.write_text(json.dumps({k: v for k, v in spec.items() if k != "trainer"}))
+    payload = {k: v for k, v in spec.items() if k != "trainer"}
+    payload["_run_key"] = run_key
+    tmp.write_text(json.dumps(payload))
     cmd = [MODAL, "run", str(ROOT / "rc" / "train" / "modal_app.py"), "--spec-file", str(tmp)]
+    print(f"[modal_job] job_id={job_id or '-'} run_key={run_key}", flush=True)
     print("[modal_job] " + " ".join(cmd), flush=True)
     rc = subprocess.call(cmd, cwd=ROOT, env=dict(os.environ, PYTHONUNBUFFERED="1"))
     if rc != 0:
         fail(f"modal run exited {rc} (policy training is experimental; it needs the Modal secret rc-hf)", result)
-    return {"trainer": "policy", "exit": rc}
+    out = {"trainer": "policy", "exit": rc, "modal_run_key": run_key}
+    if job_id is not None:
+        out["job_id"] = job_id
+    return out
 
 
 def main() -> None:
@@ -108,10 +133,12 @@ def main() -> None:
         fail("spec must be a JSON object", result)
     store = Path(os.environ.get("RC_STORE", "/Volumes/YES/rc"))
     trainer = spec.get("trainer")
+    run_key = _run_key(doc if isinstance(doc, dict) else {})
+    job_id = doc.get("id") if isinstance(doc, dict) and isinstance(doc.get("id"), int) else None
     if trainer == "detector":
-        res = detector(spec, store, result)
+        res = detector(spec, store, result, run_key, job_id)
     elif trainer == "policy":
-        res = policy(spec, Path(a.spec_file), result)
+        res = policy(spec, Path(a.spec_file), result, run_key, job_id)
     else:
         fail("spec 'trainer' must be 'detector' or 'policy' (see tools/modal_job.py and docs/MODAL_TRAINING.md)", result)
     if result:
