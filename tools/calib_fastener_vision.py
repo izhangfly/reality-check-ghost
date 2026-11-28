@@ -35,7 +35,11 @@ def _init():
 
 
 def one(job):
-    task, seed = job
+    task, seed, pack = job
+    if pack and not _W.get("pack"):
+        from fastener_pack import register_pack
+        register_pack(pack)
+        _W["pack"] = True
     from eval_fastener import truth_parts
     from rc.common.types import obs_to_envelope
     from vlm_local.classical import vision as V
@@ -82,9 +86,15 @@ def main():
     ap.add_argument("--seeds", default="0-29")
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--out", default="")
+    ap.add_argument("--pack", default="", help="also measure the stand-in tasks in this folder (configs/fastener_tasks)")
+    ap.add_argument("--only-pack", action="store_true", help="stand-in tasks only")
     a = ap.parse_args()
     from eval_fastener import parse_seeds
-    jobs = [(t, s) for t in ("bolt_to_tray", "bolt_and_nut_to_fixture") for s in parse_seeds(a.seeds)]
+    tasks = [] if a.only_pack else ["bolt_to_tray", "bolt_and_nut_to_fixture"]
+    if a.pack:
+        from fastener_pack import pack_ids
+        tasks += pack_ids(a.pack)
+    jobs = [(t, s, a.pack) for t in tasks for s in parse_seeds(a.seeds)]
     with get_context("spawn").Pool(min(a.workers, MAX_WORKERS), initializer=_init) as pool:
         res = list(pool.imap_unordered(one, jobs))
     rows = [r for x in res for r in x["rows"] if r.get("match")]
