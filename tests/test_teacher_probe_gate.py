@@ -5,5 +5,5 @@ from __future__ import annotations
 from rc.oracle.fastener_teacher import TeacherConfig
 
 
-def test_default_off():
-    assert TeacherConfig().probe_gate == 0.0
+def test_default_on_in_sub8():
+    assert TeacherConfig().probe_gate == 0.005

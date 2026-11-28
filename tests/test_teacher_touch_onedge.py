@@ -36,8 +36,8 @@ def _teacher(gap: float, parts: dict[str, str] | None = None, closing=(1.0, 0.0)
     return t
 
 
-def test_default_on_in_sub7b():
-    assert TeacherConfig().touch_onedge is True and TeacherConfig().touch_head_keep is False
+def test_default_off_in_sub8():
+    assert TeacherConfig().touch_onedge is False and TeacherConfig().touch_head_keep is False  # touch_v2 instead
 
 
 def test_thickness_hold_gives_the_closing_axis():
