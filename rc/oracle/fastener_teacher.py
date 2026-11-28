@@ -34,9 +34,8 @@ from typing import Any, Callable, Iterator
 
 import numpy as np
 
-from .fastener_arm import exp_rot
-from .fastener_engine import TABLE_Z, SimRobot, frame, rot_err, rot_z
-from .fastener_state import HOLE, POCKET, TRAY, FastenerState, Hint, StateSource, TruthSource
+from .fastener_geom import STEP_SAFE, TABLE_Z, exp_rot, frame, rot_err, rot_z
+from .fastener_state import HOLE, POCKET, TRAY, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
 UP = np.array([0.0, 0.0, 1.0])
@@ -73,7 +72,7 @@ class Trace:
 class Teacher:
     """One episode's controller. `actions()` is a generator of (joint_delta[6], gripper) for every step."""
 
-    def __init__(self, source: StateSource, robot: "SimRobot", cfg: TeacherConfig | None = None,
+    def __init__(self, source: StateSource, robot: "RobotIO", cfg: TeacherConfig | None = None,
                  rng: np.random.Generator | None = None):
         self.src = source
         self.r = robot
@@ -235,7 +234,6 @@ class Teacher:
     def move_joint(self, q_goal: np.ndarray, frac: float = 0.6, grip: float | None = None,
                    max_steps: int = 200) -> Iterator[Action]:
         """Straight line in joint space at `frac` of the step limits (all joints arrive together)."""
-        from .fastener_engine import STEP_SAFE
         g = self.grip if grip is None else grip
         for _ in range(max_steps):
             dq = q_goal - self.q
@@ -715,50 +713,24 @@ class Teacher:
             yield from self.hold(1)
 
 
-# ==================================================================== episode runner
-def run_episode(cell, task_id: str, seed: int, nudge: bool = True, cfg: TeacherConfig | None = None,
-                max_steps: int = 1200, recorder: Any = None, stop_on_success: bool = True,
-                verbose: bool = False, source: str | Callable[[Any], StateSource] = "truth") -> dict:
-    """Run the teacher on `cell` (a TabletopCell) for one seed. Returns success, official score, steps, trace."""
-    from rc.common.types import JointDelta
+# ==================================================================== robot interface
+class RobotIO:
+    """What the teacher needs from the robot side (simulator: `fastener_engine.SimRobot`; judge time: the same
+    methods from the /act request's proprio plus a tracked command).
 
-    t0 = time.time()
-    obs = cell.reset(task_id, seed, nudge=nudge)
-    truth = TruthSource(cell)
-    src = truth if source == "truth" else source(cell)
-    teacher = Teacher(src, SimRobot(cell.env), cfg, rng=np.random.default_rng(seed + 7919))
-    gen = teacher.actions()
-    res = None
-    error = None
-    s0 = truth.observe(0)
-    start = {g.part: s0.parts[g.part].cls() for g in s0.goals}
-    if recorder is not None:
-        recorder.begin(cell, obs, task_id, seed)
-    steps = 0
-    try:
-        for steps in range(1, max_steps + 1):
-            dq, g = next(gen)
-            res = cell.step(JointDelta(np.asarray(dq, float), float(g)))
-            if recorder is not None:
-                recorder.add(dq, g, res, teacher.phase, dq_clean=teacher.last_clean)
-            if res.done and (stop_on_success or steps >= max_steps):
-                break
-    except Exception as exc:  # noqa: BLE001  a skill bug ends the episode, recorded as a failure
-        import traceback
-        error = f"{type(exc).__name__}: {exc}"
-        if verbose:
-            traceback.print_exc()
-    ev = cell.env.evaluate()
-    info = res.info if res is not None else {}
-    out = {"task": task_id, "seed": seed, "nudge": nudge, "success": bool(res.success) if res else False,
-           "score": float(info.get("score", 0.0)), "quality": float(info.get("quality", 0.0)),
-           "quality_limit": info.get("quality_limit"), "steps": steps,
-           "goals_met": [bool(gs.met) for gs in ev.goals], "goal_parts": [gs.goal.part for gs in ev.goals],
-           "start_state": start, "materials": {k: v for k, v in cell.env.materials.items() if k in start},
-           "clutter": list(cell.env.active_clutter), "nudged": getattr(cell.env, "nudged", None),
-           "violations": list(ev.violations), "attempts": dict(teacher.trace.attempts),
-           "events": teacher.trace.events[-12:], "error": error, "wall_s": round(time.time() - t0, 2),
-           "noise": {"std": teacher.cfg.noise_std, "prob": teacher.cfg.noise_prob, "burst": teacher.cfg.noise_burst}}
-    if recorder is not None:
-        recorder.end(out)
-    return out
+      arm                    ArmBase: fk(q) -> (p, R) of the gripperframe site, jac(), step_toward(), solve()
+      q_cmd()                commanded joint target after the last step (HOME_Q + every applied delta)
+      joint_pos()            live joints (proprio joint_pos)
+      site_live()            live site pose (proprio ee_pos, ee_quat as a 3x3)
+      gap()                  pad inner gap (m) from the proprio gripper reading
+      grip_for_gap(gap)      gripper command 0..1 for a free pad gap
+      reach_for_gap(gap)     pad-centre distance along the site z at that gap
+      pad_half               pad box half sizes (x width, z length, y thickness)
+      collisions(q, held)    list of robot-vs-scene contacts at arm pose q (may be approximate; [] = clear)
+    """
+
+
+def run_episode(*args, **kwargs) -> dict:
+    """Simulator episode runner (lives in `fastener_sim`; imported lazily so this module stays judge-safe)."""
+    from .fastener_sim import run_episode as _run
+    return _run(*args, **kwargs)

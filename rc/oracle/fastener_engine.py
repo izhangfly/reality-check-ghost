@@ -18,13 +18,10 @@ from dataclasses import dataclass
 import mujoco
 import numpy as np
 
-# ---------------------------------------------------------------- frame and limits (re-check on a new engine)
-TABLE_Z = 0.0                    # table top in the engine's world frame (v3-cell engine: -0.187 in base frame)
-ARM_DOF = 6                      # arm joints are qpos[0:6] and dof[0:6]
-STEP_LIMIT = np.array([0.10472, 0.10472, 0.15708, 0.15708, 0.15708, 0.15708])  # rad per 20 Hz step (RULES)
-STEP_SAFE = 0.92 * STEP_LIMIT    # stay clear of the clamp (float32 margin)
-TCP_SPEED_LIMIT = 1.5            # m/s, the engine scales steps above this
-CONTROL_DT = 0.05
+from .fastener_arm import ArmBase
+from .fastener_geom import ARM_DOF, CONTROL_DT, STEP_LIMIT, STEP_SAFE, TABLE_Z, frame, rot_err, rot_z, wrap  # noqa: F401
+
+# ---------------------------------------------------------------- names (re-check on a new engine)
 PAD_GEOMS = ("gripper/right_pad1", "gripper/left_pad1")
 SITE = "gripperframe"
 
@@ -173,10 +170,9 @@ class SimRobot:
     kinematics and collision checks. A judge-time robot offers the same methods from the /act request."""
 
     def __init__(self, env):
-        from .fastener_arm import Arm
         self.view = EngineView(env)
         self.env = env
-        self.arm = Arm(env.model, self.view.site, self.view.robot_body)
+        self.arm = MujocoArm(env.model, self.view.site, self.view.robot_body)
         self.pad_half = self.view.pad_half
 
     def q_cmd(self) -> np.ndarray:
@@ -243,45 +239,47 @@ def calibrate_gripper(env) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return out
 
 
-# ---------------------------------------------------------------- small rotation helpers
-def rot_z(a: float) -> np.ndarray:
-    c, s = math.cos(a), math.sin(a)
-    return np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+class MujocoArm(ArmBase):
+    """Exact kinematics on a scratch MjData of the engine's own model, plus collision checks against the live
+    scene (simulator only)."""
 
+    def __init__(self, model, site: int, robot_body: np.ndarray):
+        self.m = model
+        self.d = mujoco.MjData(model)
+        self.site = site
+        self.robot_body = robot_body
+        self.lo = model.jnt_range[:ARM_DOF, 0].copy()
+        self.hi = model.jnt_range[:ARM_DOF, 1].copy()
+        self._jp = np.zeros((3, model.nv))
+        self._jr = np.zeros((3, model.nv))
 
-def rot_err(R_des: np.ndarray, R: np.ndarray) -> np.ndarray:
-    """World-frame axis-angle vector taking R to R_des."""
-    E = R_des @ R.T
-    q = np.empty(4)
-    mujoco.mju_mat2Quat(q, E.reshape(-1))
-    if q[0] < 0:
-        q = -q
-    v = q[1:]
-    s = float(np.linalg.norm(v))
-    if s < 1e-12:
-        return np.zeros(3)
-    return v / s * 2.0 * math.atan2(s, q[0])
+    def fk(self, q: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        self.d.qpos[:ARM_DOF] = q
+        mujoco.mj_kinematics(self.m, self.d)
+        mujoco.mj_comPos(self.m, self.d)
+        return self.d.site_xpos[self.site].copy(), self.d.site_xmat[self.site].reshape(3, 3).copy()
 
+    def jac(self) -> np.ndarray:
+        mujoco.mj_jacSite(self.m, self.d, self._jp, self._jr, self.site)
+        return np.vstack([self._jp[:, :ARM_DOF], self._jr[:, :ARM_DOF]])
 
-def frame(x: np.ndarray | None = None, y: np.ndarray | None = None, z: np.ndarray | None = None) -> np.ndarray:
-    """Right-handed rotation from two of its column axes (the first given is kept exactly)."""
-    if z is not None and y is not None:
-        z = z / np.linalg.norm(z)
-        y = y - (y @ z) * z
-        y /= np.linalg.norm(y)
-        return np.column_stack([np.cross(y, z), y, z])
-    if z is not None and x is not None:
-        z = z / np.linalg.norm(z)
-        x = x - (x @ z) * z
-        x /= np.linalg.norm(x)
-        return np.column_stack([x, np.cross(z, x), z])
-    if x is not None and y is not None:
-        x = x / np.linalg.norm(x)
-        y = y - (y @ x) * x
-        y /= np.linalg.norm(y)
-        return np.column_stack([x, y, np.cross(x, y)])
-    raise ValueError("need two axes")
-
-
-def wrap(a: float) -> float:
-    return (a + math.pi) % (2 * math.pi) - math.pi
+    def collisions(self, live_data, q: np.ndarray, ignore_bodies: set[int] = frozenset(),
+                   margin: float = 0.0) -> list[tuple[str, str, float]]:
+        """Robot geoms in contact with anything else at arm pose q, the rest of the scene as in `live_data`."""
+        m, d = self.m, self.d
+        mujoco.mj_copyData(d, m, live_data)
+        d.qpos[:ARM_DOF] = q
+        mujoco.mj_kinematics(m, d)
+        mujoco.mj_collision(m, d)
+        out = []
+        for c in d.contact[:d.ncon]:
+            b1, b2 = int(m.geom_bodyid[c.geom1]), int(m.geom_bodyid[c.geom2])
+            r1, r2 = self.robot_body[b1], self.robot_body[b2]
+            if r1 == r2:
+                continue
+            other = b2 if r1 else b1
+            if other in ignore_bodies:
+                continue
+            if c.dist < -margin:
+                out.append((m.geom(int(c.geom1)).name, m.geom(int(c.geom2)).name, float(c.dist)))
+        return out
