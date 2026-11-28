@@ -290,7 +290,8 @@ class TeacherConfig:
                                 # (sweep b2/b3: right_follower / right_coupler vs fixture_box, the descend stalls
                                 # 4-40 mm above and 13-28 mm aside for its 120 steps, the close misses, and every
                                 # retry repeats the same turn: 'estimate suspect at the same spot')
-    grasp_clear_m: float = 0.015    # ... clearance (m) from the finger footprint to the fixture footprint that needs no turn
+    grasp_clear_m: float = -0.005   # ... turn only when a finger footprint reaches this far into the fixture footprint (m;
+                                    # A/B 28 Nov: turns at 0-15 mm clearance only cost steps, the rescues were at -16..-31 mm)
     grasp_finger_out: float = 0.03  # ... finger links beyond the inner pad face, along the closing axis (m)
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
@@ -1196,9 +1197,10 @@ class Teacher:
 
     def _clear_R(self, name: str, p: np.ndarray, Rs: np.ndarray, gap: float, sym: float) -> np.ndarray:
         """grasp_clear_fixture: keep the top-down site rotation Rs unless the part lies on the table outside the
-        fixture footprint and a finger would come down on (or within grasp_clear_m of) it; then the turn about the vertical (by multiples of `sym`, the part's
-        symmetry, in 15-deg steps for a washer) with the most clearance and a wrist margin >= 0.3 rad. Chosen once
-        per phase (IK checks are not free); an event records each turn."""
+        fixture footprint and a finger would come down more than -grasp_clear_m inside that footprint; then the turn
+        about the vertical (by multiples of `sym`, the part's symmetry, in 15-deg steps for a washer) with the most
+        clearance and a wrist margin >= 0.3 rad. Chosen once per phase (IK checks are not free); an event records
+        each turn."""
         if not self.cfg.grasp_clear_fixture or self.s.fixture is None:
             return Rs
         key = (self.phase, name)
