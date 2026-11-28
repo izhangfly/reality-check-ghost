@@ -11,9 +11,9 @@ def _teacher(cap: int, reliable: bool = False):
     return t
 
 
-def test_defaults_off():
+def test_defaults_sub4_on():
     c = TeacherConfig()
-    assert c.laydown_cap == 0 and c.through_top_from_seat is False
+    assert c.laydown_cap == 2 and c.through_top_from_seat is True   # sub4-build turns #62 on
     t = _teacher(0)
     t._laydowns = {"p0": 50}
     assert not t._laydown_capped("p0")
