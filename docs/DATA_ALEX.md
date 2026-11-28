@@ -30,22 +30,22 @@ or augmentation only).
 
 | Release / asset | What | Engine | Size | Count | Useful for |
 |---|---|---|---|---|---|
-| `alex-data-pose_ne3` / `pose_ne3` | perception labels, hard-weighted tasks, profiles public 0.4 / moderate 0.4 / eval 0.2, 20 % perturbations, 50 % FLUX textures, label frames 6-10 per episode + goal renders | ne | 7.3 GB | 3,000 eps (seeds 2206000-2208999), 81,117 imgs (77,250 train / 3,867 val), 119,169 wrist crops | detector / keypoint training (best set) |
-| `alex-data-pose_ne1` / `pose_ne1` | as ne3, public profile only (the `train` profile did not exist in 8eda78f, so only 40 % of episodes survived) | ne | 3.0 GB | seeds 2200000-2202999, 33,411 imgs (31,575 / 1,836), 48,715 crops | detector training |
+| `alex-data-pose_ne3` / `pose_ne3` | perception labels, hard-weighted tasks, profiles public 0.4 / moderate 0.4 / eval 0.2, 20 % perturbations, 50 % FLUX textures, label frames 6-10 per episode + goal renders | ne | 7.51 GB | 3,000 eps (seeds 2206000-2208999), 81,117 imgs (77,250 train / 3,867 val), 119,169 wrist crops | detector / keypoint training (best set) |
+| `alex-data-pose_ne1` / `pose_ne1` | as ne3, public profile only (the `train` profile did not exist in 8eda78f, so only 40 % of episodes survived) | ne | 3.10 GB | seeds 2200000-2202999, 33,411 imgs (31,575 / 1,836), 48,715 crops | detector training |
 | `alex-models-detectors` / `det-ne` | `det-ne-b-cnxts2/out` (**best**: convnext_tiny stride 2, trained on ne1+ne3) and `det-ne-a-r34s2/out` (resnet34 s2): `export/{detector.json,detector.safetensors}`, `last.pt`, `summary.json`, `eval3d.json`, `bench.json`, `metrics.jsonl`, `train_log.jsonl` | ne | 1.26 GB | 2 models | perception on 8eda78f side cams; wrist needs re-check on f864e36+ |
 | `alex-models-detectors` / `det-old-engine` | `det-v1-r34`, `det-v1f-r34`, `det-v2a2-r34`, `det-v2b-r34s2` (old best), `det-v3-cnxt` (`out/` without `last.pt`) | old | 0.85 GB | 5 models | warm starts only |
 | `alex-models-detectors` / `submission-ours-v2` | our packed v2 submission bundle (repo + weights) | ne | 0.15 GB | 1 | reference / comparison |
 | `alex-data-tasks` / `tasks-train` | task packs: `tasks/pack8eda78f` (new-engine train pack used by ne1/ne3), 16 `tasks/<hash>` builds (train, public_check, robustness, profiles, unseen_v2, fresh splits), `tasks/train`, `tune-tasks/*` | both | 0.07 GB | 160 train tasks per build | stand-in tasks, eval suites |
 | `alex-data-tasks` / `tasks-heldout-EVAL-ONLY` | the `dev`, `holdout2` and `sealed` splits of the same builds | both | 0.02 GB | 45 dev / 40 sealed / holdout2 per build | **evaluation only: never train, tune or debug on these** |
 | `alex-data-textures` / `textures` | `textures/bank-v1` (FLUX-generated table / floor / wall / background textures + sheets, used with p=0.5-0.7 in all label sets) and `datasets/flux_labels_v1` (small FLUX-restyled labelled set) | - | 0.6 GB | bank-v1 ~540 files | domain randomisation |
-| `alex-data-pose_wA` / `pose_wA` | perception labels wave A (train profile 0.6 / public 0.4; `merged/` full copy omitted, use `index/`) | old | 3.2 GB | 1,800 eps (2000000-2001799), 44k imgs | pretraining |
-| `alex-data-pose_wB` / `pose_wB-a,-b,-c` | wave B (uniform task mix, 70 % FLUX textures) | old | 20.7 GB | 11,000 eps (2010000-2020999), ~276k imgs | pretraining |
-| `alex-data-pose_wC_hard` / `pose_wC_hard-a,-b` | wave C, hard-weighted task mix | old | 11.3 GB | 6,000 eps (2030000-2035999), ~150k imgs | pretraining |
-| `alex-data-vla_v1` / `vla_v1` | LeRobot v3 dataset (`merged/`), privileged-expert demos, uniform task mix, 10 fps, 180x320 images, side + wrist + goal views, state q7ee, h264 video | old | 5.2 GB | 4,531 eps, 426,729 frames, 162 tasks | ACT / SmolVLA side track |
-| `alex-data-vla_v2_hard` / `vla_v2_hard` | as vla_v1, hard-weighted mix | old | 4.0 GB | 3,161 eps, 326,092 frames | ACT / SmolVLA side track |
-| `alex-data-index` | this file, `inventory.json` (sizes, sha256 of every part), `leakage-manifests.tar.gz` (per-episode `manifest.jsonl` of every set: seed, task, profile, template), `fastseat-code-snapshot.tar.gz` (loader / label code, see below) | - | small | - | start here |
+| `alex-data-pose_wA` / `pose_wA` | perception labels wave A (train profile 0.6 / public 0.4; `merged/` full copy omitted, use `index/`) | old | 3.73 GB | 1,800 eps (2000000-2001799), 44k imgs | pretraining |
+| `alex-data-pose_wB` / `pose_wB-a,-b,-c` | wave B (uniform task mix, 70 % FLUX textures) | old | 24.07 GB | 11,000 eps (2010000-2020999), ~276k imgs | pretraining |
+| `alex-data-pose_wC_hard` / `pose_wC_hard-a,-b` | wave C, hard-weighted task mix | old | 13.18 GB | 6,000 eps (2030000-2035999), ~150k imgs | pretraining |
+| `alex-data-vla_v1` / `vla_v1` | LeRobot v3 dataset (`merged/`), privileged-expert demos, uniform task mix, 10 fps, 180x320 images, side + wrist + goal views, state q7ee, h264 video | old | 5.43 GB | 4,531 eps, 426,729 frames, 162 tasks | ACT / SmolVLA side track |
+| `alex-data-vla_v2_hard` / `vla_v2_hard` | as vla_v1, hard-weighted mix | old | 4.17 GB | 3,161 eps, 326,092 frames | ACT / SmolVLA side track |
+| `alex-data-index` | this file (`DATA_ALEX.md`), `inventory.json` (sizes, sha256 of every part), `leakage-manifests.tar.gz` (per-episode `manifest.jsonl` of every set: seed, task, profile, template), `fastseat-code-snapshot.tar.gz` (loader / label code, see below) | - | small | - | start here |
 
-Exact byte sizes and sha256 of every part: `inventory.json` in `alex-data-index`, and `<asset>.sha256` next to
+Total about 64 GB in 43 parts. Exact byte sizes and sha256 of every part: `inventory.json` in `alex-data-index`, and `<asset>.sha256` next to
 each asset.
 
 Not shared (and why): `merged/` full copies of pose_wA (duplicate of shards), VLA per-shard LeRobot dirs (duplicate
