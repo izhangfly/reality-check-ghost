@@ -17,9 +17,9 @@ from .robot import JudgeRobot
 
 import os
 
-# Off by default since the teacher fixes the held-part frame itself (de8fd02) and perception refreshes after release:
-# A/B on seeds 100-111 with real perception, bolt_and_nut 3/12 (on) vs 4/12 (off), tray 9/12 both.
-TRACKER = os.environ.get("RC_TEACHER_TRACKER", "0") == "1"
+# A/B with real perception, bolt_and_nut seeds 100-111: perception 2aa1db4 on 3/12 vs off 4/12; perception 3ee (latest,
+# second hover look) on 4/12 (small bolt seated 8/12, nut 7/12) vs off 1/12 (5/12, 5/12). On by default; RC_TEACHER_TRACKER=0 off.
+TRACKER = os.environ.get("RC_TEACHER_TRACKER", "1") != "0"
 
 
 class _LatestState:

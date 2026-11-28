@@ -88,3 +88,11 @@ Per-phase pose error vs truth (dev/p2 trace, seed 101 and tray 100): hover wrist
 nut 28 -> 6 mm, nut yaw60 23 -> 12 deg); in-hand re-looks on the `grasped` hint are 3-5 cm off (now ignored while held).
 M30 bolt (tray): a standing bolt knocked over by a missed coaxial grasp leaves a stale "ghost" part at the old spot;
 the teacher keeps grasping the ghost (perception's tripod refresh does not move the old name; Ian).
+
+## 03:07 latest (perception from main 3ee.., teacher de8fd02), seeds 100-111, n=12 per task, nudge on, official limits
+| package | bolt_to_tray | bolt_and_nut | small bolt seated | nut seated |
+|---|---|---|---|---|
+| tracker off | **12/12, 107.9 pts** | 1/12, 13.2 | 5/12 | 5/12 |
+| tracker on (default) | (12/12, same tray path) | **4/12** | 8/12 | 7/12 |
+Remaining failures: small bolt never picked (3, ~17 cm), insertion missed and bolt resting on block (~3.5 cm);
+nut released on the pocket rim (5-12 mm off). Truth state through the same package: 8/8.
