@@ -43,17 +43,17 @@ snapshot mapped onto the true parts, full teacher event trace, end_reason, prote
 
 - Section C's "truth state" goal column is the BASE truth subset (no stressed truth run): read it as a reference.
 
-## Summary (first report, 28 Nov ~17:20 London; runs still streaming, regenerate with the commands at the end)
+## Summary (final, 28 Nov ~18:00 London; shards stopped early on the coordinator's call, tables use every row collected)
 
 Numbers are stand-in (hidden-LIKE) data, not hidden-task scores. Every number below has its n in the tables.
 
 1. **Small parts are a hard controller hole on main.** Goals on nut_m12, washer_m12, washer_m16 (tray) and washer_m20
    (over a hole / on a bolt) are met 0-10% on the camera path AND 0-7% under truth state. The teacher loops
    `grasp missed` -> `estimate suspect at the same spot` -> `round N` until the 1200-step limit (key event
-   `grasp_miss`, 3+ misses). Episodes with any such goal: camera 10.5% success, truth 6.7%. Owner: Tejas G1
+   `grasp_miss`, 3+ misses). Episodes with any such goal: camera 9.7% success (n=1744), truth 6.7% (n=193). Owner: Tejas G1
    (small-part grasp; PR #43 teacher-small-parts is not in ce1f7b5) + Alex watchdog (stop looping and spend the time
    on the other goals: multi-goal tasks lose every goal queued behind a stuck small part).
-2. **Without small-part goals, truth state is ~98% but the camera path is ~56%** (section A2). The remaining loss is
+2. **Without small-part goals, truth state is 98.3% (n=407) but the camera path is 54.4% (n=3442)** (section A2). The remaining loss is
    the camera path, ranked:
    - washer_m33 over a hole, `placed (own estimate; perception stale)`: the washer is released a few mm off
      (e.g. 7.4 mm), the teacher declares done on its own estimate and idles to the step limit. Truth succeeds on
@@ -64,212 +64,213 @@ Numbers are stand-in (hidden-LIKE) data, not hidden-task scores. Every number be
      time (the perceived nut kit or the goal binding is wrong). Owner: Ian (perception: nut size) and planner.
    - washer_m33 + bolt through washer (v4 through_* tasks): `wrong_seat` / `no_ik` at plan time, truth ok.
      Owner: planner (Ian) for the through-washer goal mapping; Tejas G1 for the insertion skill.
-3. **Hard scenes (section C)** cut camera success from ~41% to ~28%; noise sigma 12 is the worst axis (~8% success),
+3. **Hard scenes (section C)** cut camera success from 39.4% (n=5186) to 24.9% (n=2016); noise sigma 12 is the worst axis (10.0%, n=259),
    blur 2.5 px and table_z +-1 cm next. The difference is perception at plan time: the plan-time part list matches
-   truth in 17% of hard episodes vs 65% of base episodes (n=624 vs 3299); `dup_track` (one part tracked twice)
-   28% vs 6%, `goal_missing` 17% vs 8%, `wrong_kit` 17% vs 10%, `pos_err>25mm` 13% vs 5%. Clusters that grow most
+   truth in 18% of hard episodes vs 64% of base episodes (n=2016 vs 5186); `dup_track` (one part tracked twice)
+   23% vs 6%, `goal_missing` 19% vs 9%, `wrong_kit` 20% vs 10%, `pos_err>25mm` 11% vs 5%. Clusters that grow most
    under stress: bolt_m16x50-in-hole grasp misses (x4.5 per episode), nut_m12 on-edge not flipped (x2.3), washer_m33
-   over-hole grasp misses / goal missing (x2). Stress-only clusters are small (goal_missing on single tray goals under
-   noise/blur, a few drops under table_z): the hard quarter mostly amplifies the base clusters through perception.
+   over-hole grasp misses / goal missing (x2). Stress-only clusters (31, 6541 pts lost, each n<=9: goal_missing on single goals under
+   noise/blur, small-washer drops): the hard quarter mostly amplifies the base clusters through perception.
    Owner: Ian (perception: de-duplicate tracks, robust kit sizing under noise/blur).
-4. Protective stops are rare on main ce1f7b5 (13 of 3273 camera episodes): the governor works.
+4. Protective stops are rare on main ce1f7b5 (18 of 5186 camera episodes): the governor works.
+5. The hard/noise/blur shards are weight 0 in the newer HLS hidden score: section C is robustness context only.
 
 ## A. Base census: main ce1f7b5, camera path, hidden-like stand-ins
 
-- camera episodes: 3304; success 1349/3304 (40.8%); mean points 41.4 [39.8, 43.0] (95% CI, n=3304)
-- failures (unsuccessful or < 0.6 x reference points): 1955; points lost 189076 (57.2 per episode)
-- end_reason: {'step_limit': 1942, 'success': 1349, 'protective_stop': 13}
-- truth rows joined: 299 (truth success 208/299)
+- camera episodes: 5186; success 2043/5186 (39.4%); mean points 40.0 [38.7, 41.3] (95% CI, n=5186)
+- failures (unsuccessful or < 0.6 x reference points): 3143; points lost 303792 (58.6 per episode)
+- end_reason: {'step_limit': 3125, 'success': 2043, 'protective_stop': 18}
+- truth rows joined: 464 (truth success 324/464)
 
 Factor breakdown:
 
 | factor | n | success | mean pts |
 |---|---|---|---|
-| class=1goal | 664 | 56.6% | 56.9 |
-| class=1goal+decoy | 1327 | 58.8% | 58.5 |
-| class=2goal-ordered | 310 | 12.3% | 13.4 |
-| class=2goal-ordered+decoy | 171 | 12.3% | 13.1 |
-| class=2goal-unordered | 167 | 24.0% | 24.3 |
-| class=2goal-unordered+decoy | 245 | 20.8% | 21.1 |
-| class=3goal-ordered | 154 | 7.8% | 10.7 |
-| class=3goal-ordered+decoy | 20 | 10.0% | 12.5 |
-| class=3goal-unordered | 182 | 9.9% | 14.0 |
-| class=3goal-unordered+decoy | 64 | 17.2% | 17.8 |
-| pack=v3 | 137 | 64.2% | 60.3 |
-| pack=v4 | 3167 | 39.8% | 40.5 |
-| profile=eval | 1075 | 41.9% | 42.3 |
-| profile=public | 2229 | 40.3% | 40.9 |
-| small_part_goal=no | 2201 | 56.1% | 55.8 |
-| small_part_goal=yes | 1103 | 10.4% | 12.4 |
+| class=1goal | 1054 | 54.8% | 55.0 |
+| class=1goal+decoy | 2058 | 56.9% | 56.8 |
+| class=2goal-ordered | 501 | 12.6% | 13.6 |
+| class=2goal-ordered+decoy | 264 | 12.9% | 13.7 |
+| class=2goal-unordered | 255 | 21.6% | 22.5 |
+| class=2goal-unordered+decoy | 392 | 18.9% | 19.6 |
+| class=3goal-ordered | 241 | 6.2% | 9.5 |
+| class=3goal-ordered+decoy | 26 | 11.5% | 13.8 |
+| class=3goal-unordered | 294 | 12.2% | 15.7 |
+| class=3goal-unordered+decoy | 101 | 12.9% | 14.9 |
+| pack=v3 | 201 | 61.2% | 57.4 |
+| pack=v4 | 4985 | 38.5% | 39.3 |
+| profile=eval | 1608 | 40.2% | 40.6 |
+| profile=public | 3578 | 39.0% | 39.7 |
+| small_part_goal=no | 3442 | 54.4% | 54.3 |
+| small_part_goal=yes | 1744 | 9.7% | 11.8 |
 
 Goal-level met rate (worst first):
 
 | goal kind | kit | goals (camera) | met (camera) | goals (truth state) | met (truth state) |
 |---|---|---|---|---|---|
-| tray | nut_m12 | 233 | 0% | 49 | 0% |
-| tray | washer_m12 | 242 | 0% | 47 | 0% |
-| washer_over_hole | washer_m20 | 193 | 0% | 35 | 0% |
-| bolt_through_washer | bolt_m24x70 | 66 | 0% | 11 | 100% |
-| bolt_through_washer | bolt_m16x50 | 55 | 0% | 8 | 0% |
-| washer_on_bolt | washer_m16 | 58 | 0% | 5 | 0% |
-| tray | washer_m16 | 244 | 7% | 43 | 0% |
-| washer_on_bolt | washer_m20 | 58 | 10% | 14 | 0% |
-| bolt_in_hole | bolt_m30x100 | 296 | 14% | 54 | 98% |
-| bolt_through_washer | bolt_m30x100 | 62 | 18% | 13 | 85% |
-| washer_over_hole | washer_m33 | 486 | 38% | 94 | 97% |
-| nut_in_pocket | nut_m24 | 255 | 42% | 51 | 100% |
-| washer_on_bolt | washer_m33 | 61 | 46% | 13 | 100% |
-| nut_in_pocket | nut_m30 | 272 | 50% | 47 | 100% |
-| nut_in_pocket | nut_m36 | 286 | 60% | 48 | 100% |
-| tray | nut_m16 | 255 | 67% | 58 | 97% |
-| tray | nut_m30 | 113 | 73% | 18 | 100% |
-| tray | nut_m20 | 229 | 74% | 37 | 97% |
-| bolt_in_hole | bolt_m24x70 | 314 | 75% | 49 | 100% |
-| tray | bolt_m24x70 | 110 | 78% | 16 | 100% |
-| tray | washer_m20 | 162 | 78% | 23 | 70% |
-| tray | nut_m36 | 104 | 83% | 14 | 100% |
-| bolt_in_hole | bolt_m16x50 | 286 | 85% | 58 | 100% |
-| tray | nut_m24 | 96 | 88% | 19 | 100% |
-| tray | bolt_m30x100 | 124 | 88% | 31 | 97% |
-| tray_standing | bolt_m16x50 | 65 | 89% | 18 | 100% |
-| tray | bolt_m16x50 | 122 | 93% | 18 | 100% |
-| tray_standing | bolt_m30x100 | 68 | 97% | 10 | 100% |
-| tray | washer_m33 | 117 | 97% | 18 | 100% |
-| tray_standing | bolt_m24x70 | 5 | 100% | 2 | 100% |
+| tray | nut_m12 | 363 | 0% | 49 | 0% |
+| tray | washer_m12 | 369 | 0% | 47 | 0% |
+| washer_over_hole | washer_m20 | 321 | 0% | 35 | 0% |
+| bolt_through_washer | bolt_m24x70 | 100 | 0% | 11 | 100% |
+| bolt_through_washer | bolt_m16x50 | 88 | 0% | 8 | 0% |
+| washer_on_bolt | washer_m16 | 89 | 0% | 5 | 0% |
+| tray | washer_m16 | 404 | 5% | 43 | 0% |
+| washer_on_bolt | washer_m20 | 96 | 9% | 14 | 0% |
+| bolt_in_hole | bolt_m30x100 | 461 | 15% | 54 | 98% |
+| bolt_through_washer | bolt_m30x100 | 102 | 21% | 13 | 85% |
+| washer_over_hole | washer_m33 | 773 | 37% | 94 | 97% |
+| washer_on_bolt | washer_m33 | 99 | 38% | 13 | 100% |
+| nut_in_pocket | nut_m24 | 426 | 39% | 51 | 100% |
+| nut_in_pocket | nut_m30 | 427 | 48% | 47 | 100% |
+| nut_in_pocket | nut_m36 | 456 | 60% | 48 | 100% |
+| tray | nut_m16 | 393 | 65% | 58 | 97% |
+| tray | nut_m20 | 349 | 74% | 37 | 97% |
+| bolt_in_hole | bolt_m24x70 | 477 | 74% | 49 | 100% |
+| tray | nut_m30 | 167 | 75% | 18 | 100% |
+| tray | washer_m20 | 245 | 78% | 23 | 70% |
+| tray | bolt_m24x70 | 166 | 80% | 16 | 100% |
+| tray | nut_m36 | 160 | 84% | 14 | 100% |
+| bolt_in_hole | bolt_m16x50 | 449 | 85% | 58 | 100% |
+| tray | nut_m24 | 153 | 86% | 19 | 100% |
+| tray | bolt_m30x100 | 204 | 86% | 31 | 97% |
+| tray_standing | bolt_m24x70 | 8 | 88% | 2 | 100% |
+| tray_standing | bolt_m16x50 | 109 | 89% | 18 | 100% |
+| tray | bolt_m16x50 | 178 | 94% | 18 | 100% |
+| tray | washer_m33 | 191 | 96% | 18 | 100% |
+| tray_standing | bolt_m30x100 | 99 | 98% | 10 | 100% |
 
 ### Top 10 clusters by points lost (goal kind x part kit x end_reason x key event; perception@plan as a column)
 
 | # | goal kind | part | end_reason | key event | perception@plan (top) | n | pts lost | % of lost | truth label | last phase (top) | start pose | owner | repro (task seed) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | tray | washer_m16 | step_limit | grasp_miss | ok 119, wrong_kit 11 | 153 | 14935 | 7.9 | CONTROLLER (truth fails 13/13) | done 136, relook 6 | flat 153 | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c31_10_tray_washer_m16 s3003 wide; c30_10_tray_washer_m16 s3000; c31_36_size_washer s3000 |
-| 2 | tray | washer_m12 | step_limit | grasp_miss | ok 110, pos_err>25mm 13 | 150 | 14616 | 7.7 | CONTROLLER (truth fails 13/13) | done 132, close 7 | flat 149, ? 1 | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c30_09_tray_washer_m12 s3001; c31_09_tray_washer_m12 s3002; c30_47_multi2o_3 s3000 |
-| 3 | washer_over_hole | washer_m33 | step_limit | placed_stale | ok 89, wrong_seat 26 | 132 | 12565 | 6.6 | PERCEPTION (truth ok 13/13) | done 131, push 1 | flat 126, ? 6 | Alex (stale-track reset) | c34_19_over_washer_m33_bore_m16 s3001; cov_washer_over_bore_m30 s3000; c31_19_over_washer_m33_bore_m16 s3000 |
-| 4 | tray | nut_m12 | step_limit | grasp_miss | ok 99, pos_err>25mm 12 | 128 | 12486 | 6.6 | CONTROLLER (truth fails 14/14) | done 102, close 7 | flat 127, on_edge 1 | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c31_03_tray_nut_m12 s3000; c32_03_tray_nut_m12 s3001; c39_03_tray_nut_m12 s3003 wide |
-| 5 | bolt_in_hole | bolt_m30x100 | step_limit | regrasp_laydown | ok 100, pos_err>25mm 8 | 125 | 12068 | 6.4 | PERCEPTION (truth ok 13/13) | approach 35, laydown 19 | lying 69, standing 45 | Alex (M30 lying bolt) / Ian (perception) | c35_15_bore_bolt_m30x100 s3000; c41_15_bore_bolt_m30x100 s3003 wide; c47_41_multi2_4 s3003 wide |
-| 6 | washer_over_hole | washer_m20 | step_limit | placed_stale | ok 31, goal_missing 20 | 61 | 5838 | 3.1 | CONTROLLER (truth fails 4/4) | done 61 | flat 59, ? 2 | Alex (stale-track reset) | c30_22_over_washer_m20_bore_m16 s3003 wide; c33_22_over_washer_m20_bore_m16 s3003 wide; c41_22_over_washer_m20_bore_m16 s3003 wide |
-| 7 | nut_in_pocket | nut_m30 | step_limit | pocket_stall | wrong_kit 48, goal_missing 5 | 60 | 5744 | 3.0 | PERCEPTION (truth ok 1/1) | done 41, approach 5 | flat 40, on_edge 20 | Ian (perception) | c37_17_hex_nut_m30 s3001; c54_34_size_nut s3001; c50_35_size_nut s3001 |
-| 8 | washer_on_bolt | washer_m16 | step_limit | grasp_miss | ok 47, dup_track 5 | 56 | 5596 | 3.0 | CONTROLLER (truth fails 2/2) | done 55, close 1 | flat 55, ? 1 | Alex (washer-on-bolt) | c30_26_onbolt_washer_m16_bolt_m1 s3002; c31_26_onbolt_washer_m16_bolt_m1 s3000; c47_26_onbolt_washer_m16_bolt_m1 s3003 wide |
-| 9 | nut_in_pocket | nut_m24 | step_limit | pocket_stall | ok 22, goal_missing 18 | 51 | 4817 | 2.5 | PERCEPTION (truth ok 3/3) | done 18, insert 9 | flat 47, on_edge 4 | Ian (perception) | c33_16_hex_nut_m24 s3003 wide; c43_46_multi2o_2 s3003 wide; c49_32_sort_nuts s3003 wide |
-| 10 | washer_on_bolt | washer_m20 | step_limit | grasp_miss | ok 27, wrong_kit 5 | 39 | 3866 | 2.0 | CONTROLLER (truth fails 6/6) | done 37, descend 2 | flat 35, ? 4 | Alex (washer-on-bolt) | c30_27_onbolt_washer_m20_bolt_m1 s3000; c43_27_onbolt_washer_m20_bolt_m1 s3003 wide; c35_27_onbolt_washer_m20_bolt_m1 s3000 |
+| 1 | tray | washer_m16 | step_limit | grasp_miss | ok 198, pos_err>25mm 18 | 257 | 25004 | 8.2 | CONTROLLER (truth fails 23/23) | done 233, relook 8 | flat 256, ? 1 | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c31_10_tray_washer_m16 s3003 wide; c30_10_tray_washer_m16 s3000; c31_36_size_washer s3000 |
+| 2 | tray | washer_m12 | step_limit | grasp_miss | ok 169, pos_err>25mm 20 | 236 | 23038 | 7.6 | CONTROLLER (truth fails 24/24) | done 208, approach 9 | flat 235, ? 1 | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c30_09_tray_washer_m12 s3001; c31_09_tray_washer_m12 s3002; c30_47_multi2o_3 s3000 |
+| 3 | washer_over_hole | washer_m33 | step_limit | placed_stale | ok 130, wrong_seat 49 | 208 | 19839 | 6.5 | PERCEPTION (truth ok 19/19) | done 207, push 1 | flat 201, ? 7 | Alex (stale-track reset) | c34_19_over_washer_m33_bore_m16 s3001; cov_washer_over_bore_m30 s3000; c31_19_over_washer_m33_bore_m16 s3000 |
+| 4 | tray | nut_m12 | step_limit | grasp_miss | ok 143, pos_err>25mm 16 | 190 | 18469 | 6.1 | CONTROLLER (truth fails 25/25) | done 148, close 12 | flat 187, on_edge 3 | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c31_03_tray_nut_m12 s3000; c32_03_tray_nut_m12 s3001; c39_03_tray_nut_m12 s3003 wide |
+| 5 | bolt_in_hole | bolt_m30x100 | step_limit | regrasp_laydown | ok 136, pos_err>25mm 15 | 182 | 17550 | 5.8 | PERCEPTION (truth ok 19/19) | approach 50, laydown 32 | lying 101, standing 64 | Alex (M30 lying bolt) / Ian (perception) | c35_15_bore_bolt_m30x100 s3000; c41_15_bore_bolt_m30x100 s3003 wide; c47_41_multi2_4 s3003 wide |
+| 6 | nut_in_pocket | nut_m30 | step_limit | pocket_stall | wrong_kit 76, goal_missing 12 | 98 | 9372 | 3.1 | PERCEPTION (truth ok 4/4) | done 66, approach 10 | flat 67, on_edge 30 | Ian (perception) | c37_17_hex_nut_m30 s3001; c54_34_size_nut s3001; c50_35_size_nut s3001 |
+| 7 | washer_over_hole | washer_m20 | step_limit | placed_stale | ok 44, goal_missing 35 | 96 | 9215 | 3.0 | CONTROLLER (truth fails 8/8) | done 96 | flat 93, ? 3 | Alex (stale-track reset) | c30_22_over_washer_m20_bore_m16 s3003 wide; c33_22_over_washer_m20_bore_m16 s3003 wide; c41_22_over_washer_m20_bore_m16 s3003 wide |
+| 8 | washer_on_bolt | washer_m16 | step_limit | grasp_miss | ok 68, dup_track 6 | 86 | 8592 | 2.8 | CONTROLLER (truth fails 3/3) | done 85, close 1 | flat 84, ? 2 | Alex (washer-on-bolt) | c30_26_onbolt_washer_m16_bolt_m1 s3002; c31_26_onbolt_washer_m16_bolt_m1 s3000; c47_26_onbolt_washer_m16_bolt_m1 s3003 wide |
+| 9 | nut_in_pocket | nut_m24 | step_limit | pocket_stall | goal_missing 33, ok 33 | 91 | 8550 | 2.8 | PERCEPTION (truth ok 6/6) | done 36, approach 17 | flat 79, on_edge 11 | Ian (perception) | c33_16_hex_nut_m24 s3003 wide; c33_34_size_nut s3002; c34_34_size_nut s3000 |
+| 10 | washer_on_bolt | washer_m20 | step_limit | grasp_miss | ok 45, wrong_kit 11 | 68 | 6758 | 2.2 | CONTROLLER (truth fails 9/9) | done 64, descend 3 | flat 63, ? 5 | Alex (washer-on-bolt) | c30_27_onbolt_washer_m20_bolt_m1 s3000; c43_27_onbolt_washer_m20_bolt_m1 s3003 wide; c35_27_onbolt_washer_m20_bolt_m1 s3000 |
 
 ### Fine clusters (top 20: + start pose x last phase x perception@plan)
 
 | # | signature | n | pts lost | truth label | owner | repro |
 |---|---|---|---|---|---|---|
-| 1 | tray x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m16 | 106 | 10349 | CONTROLLER (truth fails 11/11) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c31_10_tray_washer_m16 s3003 wide; c30_10_tray_washer_m16 s3000; c31_36_size_washer s3000 |
-| 2 | tray x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m12 | 99 | 9629 | CONTROLLER (truth fails 10/10) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c30_09_tray_washer_m12 s3001; c31_09_tray_washer_m12 s3002; c30_47_multi2o_3 s3000 |
-| 3 | washer_over_hole x washer x flat x step_limit x done x placed_stale x perc_ok x washer_m33 | 88 | 8356 | PERCEPTION (truth ok 9/9) | Alex (stale-track reset) | c34_19_over_washer_m33_bore_m16 s3001; cov_washer_over_bore_m30 s3000; c31_19_over_washer_m33_bore_m16 s3000 |
-| 4 | tray x nut x flat x step_limit x done x grasp_missx3+ x perc_ok x nut_m12 | 76 | 7412 | CONTROLLER (truth fails 10/10) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c31_03_tray_nut_m12 s3000; c32_03_tray_nut_m12 s3001; c39_03_tray_nut_m12 s3003 wide |
-| 5 | washer_on_bolt x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m16 | 46 | 4597 | CONTROLLER (truth fails 2/2) | Alex (washer-on-bolt) | c30_26_onbolt_washer_m16_bolt_m1 s3002; c31_26_onbolt_washer_m16_bolt_m1 s3000; c47_26_onbolt_washer_m16_bolt_m1 s3003 wide |
-| 6 | washer_over_hole x washer x flat x step_limit x done x placed_stale x perc_ok x washer_m20 | 31 | 2965 | CONTROLLER (truth fails 2/2) | Alex (stale-track reset) | c30_22_over_washer_m20_bore_m16 s3003 wide; c33_22_over_washer_m20_bore_m16 s3003 wide; c41_22_over_washer_m20_bore_m16 s3003 wide |
-| 7 | nut_in_pocket x nut x flat x step_limit x done x pocket_stall x wrong_kit x nut_m30 | 28 | 2685 | PERCEPTION (truth ok 1/1) | Ian (perception) | c37_17_hex_nut_m30 s3001; c54_34_size_nut s3001; c53_44_multi2o_0 s3003 wide |
-| 8 | washer_over_hole x washer x flat x step_limit x done x none x goal_missing x washer_m33 | 26 | 2593 | PERCEPTION (truth ok 6/6) | planner (Ian) | c34_19_over_washer_m33_bore_m16 s3002; c44_19_over_washer_m33_bore_m16 s3001; c46_19_over_washer_m33_bore_m16 s3000 |
-| 9 | washer_over_hole x washer x flat x step_limit x done x placed_stale x wrong_seat x washer_m33 | 26 | 2495 | PERCEPTION (truth ok 3/3) | planner (Ian) | c52_24_through_bolt_m24x70_washe s3002; c30_24_through_bolt_m24x70_washe s3002; c35_24_through_bolt_m24x70_washe s3002 |
-| 10 | washer_on_bolt x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m20 | 24 | 2377 | CONTROLLER (truth fails 2/2) | Alex (washer-on-bolt) | c30_27_onbolt_washer_m20_bolt_m1 s3000; c43_27_onbolt_washer_m20_bolt_m1 s3003 wide; c35_27_onbolt_washer_m20_bolt_m1 s3000 |
-| 11 | washer_over_hole x washer x flat x step_limit x done x none x goal_missing x washer_m20 | 21 | 2100 | CONTROLLER (truth fails 4/4) | Tejas G1 (best-effort placement) | c31_22_over_washer_m20_bore_m16 s3001; c32_22_over_washer_m20_bore_m16 s3000; c43_22_over_washer_m20_bore_m16 s3003 wide |
-| 12 | bolt_in_hole x bolt x lying x step_limit x approach x regrasp_laydown x perc_ok x bolt_m30x100 | 20 | 1926 | PERCEPTION (truth ok 1/1) | Alex (M30 lying bolt) / Ian (perception) | c41_15_bore_bolt_m30x100 s3003 wide; c47_41_multi2_4 s3003 wide; c59_33_size_bolt s3003 wide |
-| 13 | washer_over_hole x washer x flat x step_limit x done x placed_stale x goal_missing x washer_m20 | 18 | 1741 | CONTROLLER (truth fails 1/1) | Alex (stale-track reset) | c59_23_through_bolt_m16x50_washe s3003 wide; c37_23_through_bolt_m16x50_washe s3003 wide; c54_23_through_bolt_m16x50_washe s3002 |
-| 14 | washer_over_hole x washer x flat x step_limit x done x grasp_miss x perc_ok x washer_m20 | 13 | 1263 | CONTROLLER (truth fails 1/1) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c36_22_over_washer_m20_bore_m16 s3000; c46_22_over_washer_m20_bore_m16 s3000; c42_22_over_washer_m20_bore_m16 s3001 |
-| 15 | tray x nut x flat x step_limit x done x grasp_missx3+ x perc_ok x nut_m16 | 13 | 1255 | MIXED (truth ok 1/2) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c32_35_size_nut s3003 wide; c47_34_size_nut s3002; c57_04_tray_nut_m16 s3002 |
-| 16 | washer_over_hole x washer x flat x step_limit x done x no_ik x wrong_seat x washer_m33 | 13 | 1255 | PERCEPTION (truth ok 1/1) | planner (Ian) | c40_24_through_bolt_m24x70_washe s3003 wide; c56_24_through_bolt_m24x70_washe s3000; c30_24_through_bolt_m24x70_washe s3000 |
-| 17 | washer_on_bolt x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m33 | 12 | 1175 | unknown (no truth row) | Alex (washer-on-bolt) | c49_28_onbolt_washer_m33_bolt_m3 s3003 wide; c37_28_onbolt_washer_m33_bolt_m3 s3003 wide; c33_28_onbolt_washer_m33_bolt_m3 s3001 |
-| 18 | tray x washer x flat x step_limit x done x grasp_missx3+ x pos_err>25mm x washer_m12 | 12 | 1161 | CONTROLLER (truth fails 2/2) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c40_09_tray_washer_m12 s3003 wide; c34_09_tray_washer_m12 s3001; c49_09_tray_washer_m12 s3001 |
-| 19 | tray x nut x flat x step_limit x done x on_edge_unflipped x perc_ok x nut_m12 | 12 | 1150 | CONTROLLER (truth fails 2/2) | Tejas G1 (on-edge/leaning pickup) | c30_03_tray_nut_m12 s3001; c42_03_tray_nut_m12 s3003 wide; c33_03_tray_nut_m12 s3003 wide |
-| 20 | washer_over_hole x washer x flat x step_limit x done x grasp_missx3+ x wrong_kit x washer_m20 | 10 | 979 | unknown (no truth row) | Ian (perception)? (no truth twin) | c48_42_multi2_5 s3003 wide; c46_22_over_washer_m20_bore_m16 s3003 wide; c33_22_over_washer_m20_bore_m16 s3002 |
+| 1 | tray x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m16 | 179 | 17411 | CONTROLLER (truth fails 18/18) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c31_10_tray_washer_m16 s3003 wide; c30_10_tray_washer_m16 s3000; c31_36_size_washer s3000 |
+| 2 | tray x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m12 | 154 | 15019 | CONTROLLER (truth fails 16/16) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c30_09_tray_washer_m12 s3001; c31_09_tray_washer_m12 s3002; c30_47_multi2o_3 s3000 |
+| 3 | washer_over_hole x washer x flat x step_limit x done x placed_stale x perc_ok x washer_m33 | 129 | 12244 | PERCEPTION (truth ok 14/14) | Alex (stale-track reset) | c34_19_over_washer_m33_bore_m16 s3001; cov_washer_over_bore_m30 s3000; c31_19_over_washer_m33_bore_m16 s3000 |
+| 4 | tray x nut x flat x step_limit x done x grasp_missx3+ x perc_ok x nut_m12 | 108 | 10515 | CONTROLLER (truth fails 15/15) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c31_03_tray_nut_m12 s3000; c32_03_tray_nut_m12 s3001; c39_03_tray_nut_m12 s3003 wide |
+| 5 | washer_on_bolt x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m16 | 67 | 6695 | CONTROLLER (truth fails 2/2) | Alex (washer-on-bolt) | c30_26_onbolt_washer_m16_bolt_m1 s3002; c31_26_onbolt_washer_m16_bolt_m1 s3000; c47_26_onbolt_washer_m16_bolt_m1 s3003 wide |
+| 6 | washer_over_hole x washer x flat x step_limit x done x placed_stale x wrong_seat x washer_m33 | 49 | 4736 | PERCEPTION (truth ok 4/4) | planner (Ian) | c52_24_through_bolt_m24x70_washe s3002; c48_24_through_bolt_m24x70_washe s3002; c30_24_through_bolt_m24x70_washe s3002 |
+| 7 | washer_over_hole x washer x flat x step_limit x done x placed_stale x perc_ok x washer_m20 | 44 | 4212 | CONTROLLER (truth fails 3/3) | Alex (stale-track reset) | c30_22_over_washer_m20_bore_m16 s3003 wide; c33_22_over_washer_m20_bore_m16 s3003 wide; c41_22_over_washer_m20_bore_m16 s3003 wide |
+| 8 | nut_in_pocket x nut x flat x step_limit x done x pocket_stall x wrong_kit x nut_m30 | 42 | 4024 | PERCEPTION (truth ok 3/3) | Ian (perception) | c37_17_hex_nut_m30 s3001; c54_34_size_nut s3001; c53_44_multi2o_0 s3003 wide |
+| 9 | washer_on_bolt x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m20 | 40 | 3974 | CONTROLLER (truth fails 4/4) | Alex (washer-on-bolt) | c30_27_onbolt_washer_m20_bolt_m1 s3000; c43_27_onbolt_washer_m20_bolt_m1 s3003 wide; c35_27_onbolt_washer_m20_bolt_m1 s3000 |
+| 10 | washer_over_hole x washer x flat x step_limit x done x none x goal_missing x washer_m33 | 39 | 3898 | PERCEPTION (truth ok 7/7) | planner (Ian) | c45_19_over_washer_m33_bore_m16 s3001; c34_19_over_washer_m33_bore_m16 s3002; c44_19_over_washer_m33_bore_m16 s3001 |
+| 11 | washer_over_hole x washer x flat x step_limit x done x none x goal_missing x washer_m20 | 34 | 3400 | CONTROLLER (truth fails 5/5) | Tejas G1 (best-effort placement) | c31_22_over_washer_m20_bore_m16 s3001; c32_22_over_washer_m20_bore_m16 s3000; c43_22_over_washer_m20_bore_m16 s3003 wide |
+| 12 | washer_over_hole x washer x flat x step_limit x done x placed_stale x goal_missing x washer_m20 | 32 | 3099 | CONTROLLER (truth fails 4/4) | Alex (stale-track reset) | c41_43_multi2_6 s3003 wide; c59_23_through_bolt_m16x50_washe s3003 wide; c43_23_through_bolt_m16x50_washe s3003 wide |
+| 13 | bolt_in_hole x bolt x lying x step_limit x approach x regrasp_laydown x perc_ok x bolt_m30x100 | 26 | 2518 | PERCEPTION (truth ok 1/1) | Alex (M30 lying bolt) / Ian (perception) | c41_15_bore_bolt_m30x100 s3003 wide; c47_41_multi2_4 s3003 wide; c59_33_size_bolt s3003 wide |
+| 14 | washer_over_hole x washer x flat x step_limit x done x grasp_miss x perc_ok x washer_m20 | 26 | 2513 | CONTROLLER (truth fails 2/2) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c36_22_over_washer_m20_bore_m16 s3000; c47_22_over_washer_m20_bore_m16 s3003 wide; c42_22_over_washer_m20_bore_m16 s3000 |
+| 15 | nut_in_pocket x nut x flat x step_limit x done x grasp_missx3+ x perc_ok x nut_m24 | 23 | 2199 | PERCEPTION (truth ok 3/3) | Ian (perception) | c41_35_size_nut s3003 wide; c58_16_hex_nut_m24 s3003 wide; c40_16_hex_nut_m24 s3000 |
+| 16 | tray x nut x flat x step_limit x done x grasp_missx3+ x perc_ok x nut_m16 | 22 | 2145 | MIXED (truth ok 2/3) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c32_35_size_nut s3003 wide; c47_34_size_nut s3002; c57_04_tray_nut_m16 s3002 |
+| 17 | tray x nut x flat x step_limit x done x on_edge_unflipped x perc_ok x nut_m12 | 20 | 1940 | CONTROLLER (truth fails 2/2) | Tejas G1 (on-edge/leaning pickup) | c30_03_tray_nut_m12 s3001; c42_03_tray_nut_m12 s3003 wide; c34_03_tray_nut_m12 s3003 wide |
+| 18 | washer_over_hole x washer x flat x step_limit x done x no_ik x wrong_seat x washer_m33 | 20 | 1929 | PERCEPTION (truth ok 2/2) | planner (Ian) | c42_24_through_bolt_m24x70_washe s3001; c40_24_through_bolt_m24x70_washe s3003 wide; c56_24_through_bolt_m24x70_washe s3000 |
+| 19 | washer_on_bolt x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m33 | 19 | 1848 | PERCEPTION (truth ok 1/1) | Ian (perception) | c49_28_onbolt_washer_m33_bolt_m3 s3003 wide; c37_28_onbolt_washer_m33_bolt_m3 s3003 wide; c33_28_onbolt_washer_m33_bolt_m3 s3001 |
+| 20 | bolt_in_hole x bolt x lying x step_limit x done x placed_stale x perc_ok x bolt_m30x100 | 19 | 1754 | PERCEPTION (truth ok 3/3) | Alex (stale-track reset) | c37_33_size_bolt s3002; c39_47_multi2o_3 s3002; c49_15_bore_bolt_m30x100 s3003 wide |
 
 ## A2. Base census WITHOUT small-part goals (nut_m12, washer_m12/m16/m20): the camera-path clusters
 
-- camera episodes: 2202; success 1235/2202 (56.1%); mean points 55.9 [53.9, 57.8] (95% CI, n=2202)
-- failures (unsuccessful or < 0.6 x reference points): 967; points lost 92823 (42.2 per episode)
-- end_reason: {'success': 1235, 'step_limit': 957, 'protective_stop': 10}
-- truth rows joined: 207 (truth success 202/207)
+- camera episodes: 3442; success 1873/3442 (54.4%); mean points 54.3 [52.7, 55.9] (95% CI, n=3442)
+- failures (unsuccessful or < 0.6 x reference points): 1569; points lost 150395 (43.7 per episode)
+- end_reason: {'success': 1873, 'step_limit': 1554, 'protective_stop': 15}
+- truth rows joined: 321 (truth success 315/321)
 
 Factor breakdown:
 
 | factor | n | success | mean pts |
 |---|---|---|---|
-| class=1goal | 484 | 72.1% | 72.4 |
-| class=1goal+decoy | 1049 | 70.3% | 69.5 |
-| class=2goal-ordered | 180 | 15.6% | 16.5 |
-| class=2goal-ordered+decoy | 75 | 24.0% | 23.4 |
-| class=2goal-unordered | 64 | 46.9% | 42.5 |
-| class=2goal-unordered+decoy | 97 | 41.2% | 37.4 |
-| class=3goal-ordered | 91 | 13.2% | 14.8 |
-| class=3goal-ordered+decoy | 17 | 11.8% | 14.2 |
-| class=3goal-unordered | 109 | 11.9% | 15.8 |
-| class=3goal-unordered+decoy | 36 | 16.7% | 18.2 |
-| pack=v3 | 137 | 64.2% | 60.3 |
-| pack=v4 | 2065 | 55.5% | 55.6 |
-| profile=eval | 692 | 59.4% | 59.0 |
-| profile=public | 1510 | 54.6% | 54.4 |
-| small_part_goal=no | 2202 | 56.1% | 55.9 |
+| class=1goal | 766 | 69.5% | 69.5 |
+| class=1goal+decoy | 1616 | 68.8% | 68.2 |
+| class=2goal-ordered | 295 | 16.6% | 17.4 |
+| class=2goal-ordered+decoy | 121 | 24.8% | 24.2 |
+| class=2goal-unordered | 98 | 39.8% | 37.5 |
+| class=2goal-unordered+decoy | 157 | 36.9% | 34.0 |
+| class=3goal-ordered | 137 | 10.9% | 13.3 |
+| class=3goal-ordered+decoy | 21 | 14.3% | 16.3 |
+| class=3goal-unordered | 172 | 15.7% | 18.6 |
+| class=3goal-unordered+decoy | 59 | 13.6% | 16.1 |
+| pack=v3 | 201 | 61.2% | 57.4 |
+| pack=v4 | 3241 | 54.0% | 54.1 |
+| profile=eval | 1040 | 56.7% | 56.4 |
+| profile=public | 2402 | 53.4% | 53.4 |
+| small_part_goal=no | 3442 | 54.4% | 54.3 |
 
 Goal-level met rate (worst first):
 
 | goal kind | kit | goals (camera) | met (camera) | goals (truth state) | met (truth state) |
 |---|---|---|---|---|---|
-| bolt_through_washer | bolt_m24x70 | 66 | 0% | 11 | 100% |
-| bolt_in_hole | bolt_m30x100 | 235 | 16% | 54 | 98% |
-| bolt_through_washer | bolt_m30x100 | 62 | 18% | 13 | 85% |
-| washer_over_hole | washer_m33 | 424 | 39% | 94 | 97% |
-| nut_in_pocket | nut_m24 | 211 | 42% | 51 | 100% |
-| nut_in_pocket | nut_m30 | 210 | 45% | 47 | 100% |
-| washer_on_bolt | washer_m33 | 61 | 46% | 13 | 100% |
-| nut_in_pocket | nut_m36 | 226 | 60% | 48 | 100% |
-| tray | nut_m16 | 184 | 61% | 58 | 97% |
-| tray | nut_m30 | 100 | 72% | 18 | 100% |
-| tray | nut_m20 | 158 | 75% | 37 | 97% |
-| bolt_in_hole | bolt_m24x70 | 254 | 76% | 49 | 100% |
-| tray | bolt_m24x70 | 94 | 79% | 16 | 100% |
-| bolt_in_hole | bolt_m16x50 | 227 | 84% | 58 | 100% |
-| tray | nut_m36 | 91 | 85% | 14 | 100% |
-| tray | nut_m24 | 82 | 85% | 19 | 100% |
-| tray | bolt_m30x100 | 101 | 86% | 31 | 97% |
-| tray_standing | bolt_m16x50 | 65 | 89% | 18 | 100% |
-| tray | bolt_m16x50 | 98 | 94% | 18 | 100% |
-| tray_standing | bolt_m30x100 | 68 | 97% | 10 | 100% |
-| tray | washer_m33 | 102 | 98% | 18 | 100% |
-| tray_standing | bolt_m24x70 | 5 | 100% | 2 | 100% |
+| bolt_through_washer | bolt_m24x70 | 100 | 0% | 11 | 100% |
+| bolt_in_hole | bolt_m30x100 | 365 | 16% | 54 | 98% |
+| bolt_through_washer | bolt_m30x100 | 102 | 21% | 13 | 85% |
+| washer_over_hole | washer_m33 | 660 | 38% | 94 | 97% |
+| washer_on_bolt | washer_m33 | 99 | 38% | 13 | 100% |
+| nut_in_pocket | nut_m24 | 353 | 39% | 51 | 100% |
+| nut_in_pocket | nut_m30 | 338 | 44% | 47 | 100% |
+| tray | nut_m16 | 288 | 58% | 58 | 97% |
+| nut_in_pocket | nut_m36 | 367 | 61% | 48 | 100% |
+| bolt_in_hole | bolt_m24x70 | 388 | 73% | 49 | 100% |
+| tray | nut_m30 | 144 | 74% | 18 | 100% |
+| tray | nut_m20 | 242 | 75% | 37 | 97% |
+| tray | bolt_m24x70 | 139 | 80% | 16 | 100% |
+| bolt_in_hole | bolt_m16x50 | 345 | 83% | 58 | 100% |
+| tray | nut_m24 | 135 | 84% | 19 | 100% |
+| tray | nut_m36 | 142 | 85% | 14 | 100% |
+| tray | bolt_m30x100 | 164 | 85% | 31 | 97% |
+| tray_standing | bolt_m24x70 | 8 | 88% | 2 | 100% |
+| tray_standing | bolt_m16x50 | 109 | 89% | 18 | 100% |
+| tray | bolt_m16x50 | 138 | 95% | 18 | 100% |
+| tray | washer_m33 | 166 | 98% | 18 | 100% |
+| tray_standing | bolt_m30x100 | 99 | 98% | 10 | 100% |
 
 ### Top 10 clusters by points lost (goal kind x part kit x end_reason x key event; perception@plan as a column)
 
 | # | goal kind | part | end_reason | key event | perception@plan (top) | n | pts lost | % of lost | truth label | last phase (top) | start pose | owner | repro (task seed) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | washer_over_hole | washer_m33 | step_limit | placed_stale | ok 85, wrong_seat 25 | 124 | 11812 | 12.7 | PERCEPTION (truth ok 13/13) | done 123, push 1 | flat 118, ? 6 | Alex (stale-track reset) | c34_19_over_washer_m33_bore_m16 s3001; cov_washer_over_bore_m30 s3000; c31_19_over_washer_m33_bore_m16 s3000 |
-| 2 | bolt_in_hole | bolt_m30x100 | step_limit | regrasp_laydown | ok 83, pos_err>25mm 7 | 101 | 9714 | 10.5 | PERCEPTION (truth ok 12/12) | approach 30, release 15 | lying 54, standing 37 | Alex (M30 lying bolt) / Ian (perception) | c35_15_bore_bolt_m30x100 s3000; c41_15_bore_bolt_m30x100 s3003 wide; c59_33_size_bolt s3003 wide |
-| 3 | nut_in_pocket | nut_m30 | step_limit | pocket_stall | wrong_kit 40, goal_missing 4 | 51 | 4890 | 5.3 | PERCEPTION (truth ok 1/1) | done 36, approach 4 | flat 36, on_edge 15 | Ian (perception) | c37_17_hex_nut_m30 s3001; c54_34_size_nut s3001; c50_35_size_nut s3001 |
-| 4 | nut_in_pocket | nut_m24 | step_limit | pocket_stall | ok 19, goal_missing 18 | 48 | 4525 | 4.9 | PERCEPTION (truth ok 3/3) | done 15, insert 9 | flat 44, on_edge 4 | Ian (perception) | c33_16_hex_nut_m24 s3003 wide; c43_46_multi2o_2 s3003 wide; c49_32_sort_nuts s3003 wide |
-| 5 | washer_over_hole | washer_m33 | step_limit | no_ik | wrong_seat 15, ok 10 | 30 | 2870 | 3.1 | PERCEPTION (truth ok 4/4) | done 23, close 2 | flat 30 | planner (Ian) | c40_24_through_bolt_m24x70_washe s3003 wide; c56_24_through_bolt_m24x70_washe s3000; c53_24_through_bolt_m24x70_washe s3000 |
-| 6 | washer_over_hole | washer_m33 | step_limit | regrasp_laydown | ok 15, wrong_seat 6 | 29 | 2830 | 3.0 | MIXED (truth ok 1/3) | approach 7, descend 6 | flat 29 | Tejas G1 (drop-regrasp) | c31_50_multi3_1 s3001; c30_24_through_bolt_m24x70_washe s3003 wide; c55_25_through_bolt_m30x100_wash s3001 |
-| 7 | washer_over_hole | washer_m33 | step_limit | none | goal_missing 28 | 28 | 2793 | 3.0 | PERCEPTION (truth ok 6/6) | done 28 | flat 26, ? 2 | planner (Ian) | c34_19_over_washer_m33_bore_m16 s3002; c44_19_over_washer_m33_bore_m16 s3001; c46_19_over_washer_m33_bore_m16 s3000 |
-| 8 | tray | nut_m16 | step_limit | grasp_miss | ok 15, goal_missing 3 | 23 | 2186 | 2.4 | PERCEPTION (truth ok 4/5) | done 20, relook 2 | flat 22, on_edge 1 | Ian (perception) | c32_35_size_nut s3003 wide; c47_34_size_nut s3002; c57_04_tray_nut_m16 s3002 |
-| 9 | washer_on_bolt | washer_m33 | step_limit | grasp_miss | ok 12, wrong_kit 4 | 22 | 2167 | 2.3 | unknown (no truth row) | done 22 | flat 21, ? 1 | Alex (washer-on-bolt) | c49_28_onbolt_washer_m33_bolt_m3 s3003 wide; c37_28_onbolt_washer_m33_bolt_m3 s3003 wide; c33_28_onbolt_washer_m33_bolt_m3 s3001 |
-| 10 | bolt_in_hole | bolt_m30x100 | step_limit | placed_stale | ok 13, wrong_part 3 | 23 | 2143 | 2.3 | PERCEPTION (truth ok 2/2) | done 23 | lying 9, standing 8 | Alex (stale-track reset) | c30_15_bore_bolt_m30x100 s3000; c56_15_bore_bolt_m30x100 s3002; c32_15_bore_bolt_m30x100 s3001 |
+| 1 | washer_over_hole | washer_m33 | step_limit | placed_stale | ok 124, wrong_seat 48 | 195 | 18603 | 12.4 | PERCEPTION (truth ok 19/19) | done 194, push 1 | flat 188, ? 7 | Alex (stale-track reset) | c34_19_over_washer_m33_bore_m16 s3001; cov_washer_over_bore_m30 s3000; c31_19_over_washer_m33_bore_m16 s3000 |
+| 2 | bolt_in_hole | bolt_m30x100 | step_limit | regrasp_laydown | ok 116, pos_err>25mm 12 | 149 | 14325 | 9.5 | PERCEPTION (truth ok 18/18) | approach 43, laydown 25 | lying 80, standing 55 | Alex (M30 lying bolt) / Ian (perception) | c35_15_bore_bolt_m30x100 s3000; c41_15_bore_bolt_m30x100 s3003 wide; c59_33_size_bolt s3003 wide |
+| 3 | nut_in_pocket | nut_m24 | step_limit | pocket_stall | goal_missing 32, ok 29 | 86 | 8062 | 5.4 | PERCEPTION (truth ok 6/6) | done 33, approach 16 | flat 74, on_edge 11 | Ian (perception) | c33_16_hex_nut_m24 s3003 wide; c33_34_size_nut s3002; c34_34_size_nut s3000 |
+| 4 | nut_in_pocket | nut_m30 | step_limit | pocket_stall | wrong_kit 65, goal_missing 9 | 84 | 8035 | 5.3 | PERCEPTION (truth ok 4/4) | done 59, approach 7 | flat 60, on_edge 23 | Ian (perception) | c37_17_hex_nut_m30 s3001; c54_34_size_nut s3001; c50_35_size_nut s3001 |
+| 5 | washer_over_hole | washer_m33 | step_limit | no_ik | wrong_seat 22, ok 16 | 47 | 4512 | 3.0 | PERCEPTION (truth ok 5/5) | done 35, descend 5 | flat 47 | Ian (perception) | c42_24_through_bolt_m24x70_washe s3001; c40_24_through_bolt_m24x70_washe s3003 wide; c56_24_through_bolt_m24x70_washe s3000 |
+| 6 | washer_over_hole | washer_m33 | step_limit | regrasp_laydown | ok 25, wrong_seat 7 | 45 | 4357 | 2.9 | PERCEPTION (truth ok 5/7) | approach 11, verify 10 | flat 45 | Ian (perception) | c31_50_multi3_1 s3001; c35_25_through_bolt_m30x100_wash s3003 wide; c30_24_through_bolt_m24x70_washe s3003 wide |
+| 7 | washer_over_hole | washer_m33 | step_limit | none | goal_missing 41 | 41 | 4098 | 2.7 | PERCEPTION (truth ok 7/7) | done 41 | flat 39, ? 2 | planner (Ian) | c45_19_over_washer_m33_bore_m16 s3001; c34_19_over_washer_m33_bore_m16 s3002; c44_19_over_washer_m33_bore_m16 s3001 |
+| 8 | bolt_in_hole | bolt_m30x100 | step_limit | placed_stale | ok 29, dup_track 6 | 44 | 4091 | 2.7 | PERCEPTION (truth ok 4/4) | done 44 | lying 25, standing 13 | Alex (stale-track reset) | c56_15_bore_bolt_m30x100 s3002; c30_15_bore_bolt_m30x100 s3000; c56_53_multi3o_1 s3003 wide |
+| 9 | tray | nut_m16 | step_limit | grasp_miss | ok 26, goal_missing 5 | 40 | 3846 | 2.6 | PERCEPTION (truth ok 5/6) | done 35, relook 2 | flat 38, lying 1 | Ian (perception) | c32_35_size_nut s3003 wide; c47_34_size_nut s3002; c57_04_tray_nut_m16 s3002 |
+| 10 | nut_in_pocket | nut_m24 | step_limit | grasp_miss | ok 27, goal_missing 4 | 38 | 3659 | 2.4 | PERCEPTION (truth ok 4/4) | done 33, approach 2 | flat 33, on_edge 4 | Ian (perception) | c41_35_size_nut s3003 wide; c58_16_hex_nut_m24 s3003 wide; c40_16_hex_nut_m24 s3000 |
 
 ### Fine clusters (top 20: + start pose x last phase x perception@plan)
 
 | # | signature | n | pts lost | truth label | owner | repro |
 |---|---|---|---|---|---|---|
-| 1 | washer_over_hole x washer x flat x step_limit x done x placed_stale x perc_ok x washer_m33 | 84 | 7992 | PERCEPTION (truth ok 9/9) | Alex (stale-track reset) | c34_19_over_washer_m33_bore_m16 s3001; cov_washer_over_bore_m30 s3000; c31_19_over_washer_m33_bore_m16 s3000 |
-| 2 | washer_over_hole x washer x flat x step_limit x done x none x goal_missing x washer_m33 | 26 | 2593 | PERCEPTION (truth ok 6/6) | planner (Ian) | c34_19_over_washer_m33_bore_m16 s3002; c44_19_over_washer_m33_bore_m16 s3001; c46_19_over_washer_m33_bore_m16 s3000 |
-| 3 | washer_over_hole x washer x flat x step_limit x done x placed_stale x wrong_seat x washer_m33 | 25 | 2406 | PERCEPTION (truth ok 3/3) | planner (Ian) | c52_24_through_bolt_m24x70_washe s3002; c30_24_through_bolt_m24x70_washe s3002; c35_24_through_bolt_m24x70_washe s3002 |
-| 4 | nut_in_pocket x nut x flat x step_limit x done x pocket_stall x wrong_kit x nut_m30 | 25 | 2393 | PERCEPTION (truth ok 1/1) | Ian (perception) | c37_17_hex_nut_m30 s3001; c54_34_size_nut s3001; c34_17_hex_nut_m30 s3003 wide |
-| 5 | bolt_in_hole x bolt x lying x step_limit x approach x regrasp_laydown x perc_ok x bolt_m30x100 | 17 | 1626 | PERCEPTION (truth ok 1/1) | Alex (M30 lying bolt) / Ian (perception) | c41_15_bore_bolt_m30x100 s3003 wide; c59_33_size_bolt s3003 wide; c55_41_multi2_4 s3003 wide |
-| 6 | washer_over_hole x washer x flat x step_limit x done x no_ik x wrong_seat x washer_m33 | 13 | 1255 | PERCEPTION (truth ok 1/1) | planner (Ian) | c40_24_through_bolt_m24x70_washe s3003 wide; c56_24_through_bolt_m24x70_washe s3000; c30_24_through_bolt_m24x70_washe s3000 |
-| 7 | washer_on_bolt x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m33 | 12 | 1175 | unknown (no truth row) | Alex (washer-on-bolt) | c49_28_onbolt_washer_m33_bolt_m3 s3003 wide; c37_28_onbolt_washer_m33_bolt_m3 s3003 wide; c33_28_onbolt_washer_m33_bolt_m3 s3001 |
-| 8 | tray x nut x flat x step_limit x done x grasp_missx3+ x perc_ok x nut_m16 | 12 | 1158 | PERCEPTION (truth ok 1/1) | Ian (perception) | c32_35_size_nut s3003 wide; c47_34_size_nut s3002; c57_04_tray_nut_m16 s3002 |
-| 9 | nut_in_pocket x nut x flat x step_limit x done x grasp_missx3+ x perc_ok x nut_m24 | 9 | 875 | PERCEPTION (truth ok 1/1) | Ian (perception) | c41_35_size_nut s3003 wide; c58_16_hex_nut_m24 s3003 wide; c40_16_hex_nut_m24 s3000 |
-| 10 | bolt_in_hole x bolt x standing x step_limit x descend x regrasp_laydown x perc_ok x bolt_m30x100 | 9 | 874 | PERCEPTION (truth ok 2/2) | Alex (M30 lying bolt) / Ian (perception) | c44_38_multi2_1 s3003 wide; c50_15_bore_bolt_m30x100 s3001; c58_15_bore_bolt_m30x100 s3002 |
-| 11 | washer_over_hole x washer x flat x step_limit x done x no_ik x perc_ok x washer_m33 | 9 | 845 | PERCEPTION (truth ok 2/2) | Ian (perception) | c30_24_through_bolt_m24x70_washe s3001; c38_24_through_bolt_m24x70_washe s3000; c55_24_through_bolt_m24x70_washe s3003 wide |
-| 12 | nut_in_pocket x nut x on_edge x step_limit x done x pocket_stall x wrong_kit x nut_m30 | 8 | 772 | unknown (no truth row) | Ian (perception)? (no truth twin) | c50_35_size_nut s3001; c32_42_multi2_5 s3002; c55_17_hex_nut_m30 s3002 |
-| 13 | nut_in_pocket x nut x flat x step_limit x done x pocket_stall x wrong_kit x nut_m36 | 8 | 757 | PERCEPTION (truth ok 1/1) | Ian (perception) | c30_18_hex_nut_m36 s3000; c48_18_hex_nut_m36 s3001; c39_18_hex_nut_m36 s3003 wide |
-| 14 | nut_in_pocket x nut x flat x step_limit x done x pocket_stall x goal_missing x nut_m24 | 8 | 755 | PERCEPTION (truth ok 2/2) | planner (Ian) | c49_32_sort_nuts s3003 wide; c43_32_sort_nuts s3002; c47_32_sort_nuts s3001 |
-| 15 | tray x nut x flat x step_limit x done x on_edge_unflipped x perc_ok x nut_m16 | 7 | 690 | unknown (no truth row) | Tejas G1 (on-edge/leaning pickup) | c38_04_tray_nut_m16 s3003 wide; c32_04_tray_nut_m16 s3002; c32_35_size_nut s3000 |
-| 16 | bolt_in_hole x bolt x standing x step_limit x approach x regrasp_laydown x perc_ok x bolt_m30x100 | 7 | 672 | unknown (no truth row) | Alex (M30 lying bolt) | c43_41_multi2_4 s3003 wide; c33_15_bore_bolt_m30x100 s3002; c54_15_bore_bolt_m30x100 s3003 wide |
-| 17 | bolt_in_hole x bolt x lying x step_limit x laydown x regrasp_laydown x perc_ok x bolt_m30x100 | 7 | 670 | PERCEPTION (truth ok 2/2) | Alex (M30 lying bolt) / Ian (perception) | c35_15_bore_bolt_m30x100 s3000; c59_15_bore_bolt_m30x100 s3003 wide; c32_15_bore_bolt_m30x100 s3000 |
-| 18 | bolt_in_hole x bolt x standing x step_limit x done x placed_stale x perc_ok x bolt_m30x100 | 7 | 634 | PERCEPTION (truth ok 1/1) | Alex (stale-track reset) | c55_15_bore_bolt_m30x100 s3001; c55_33_size_bolt s3000; c52_43_multi2_6 s3003 wide |
-| 19 | tray x bolt x lying x step_limit x done x grasp_missx3+ x wrong_kit x bolt_m24x70 | 5 | 498 | unknown (no truth row) | Ian (perception)? (no truth twin) | c33_01_tray_bolt_m24x70 s3001; c45_01_tray_bolt_m24x70 s3000; c56_01_tray_bolt_m24x70 s3001 |
-| 20 | bolt_in_hole x bolt x standing x step_limit x laydown x regrasp_laydown x perc_ok x bolt_m30x100 | 5 | 495 | PERCEPTION (truth ok 1/1) | Alex (M30 lying bolt) / Ian (perception) | c45_15_bore_bolt_m30x100 s3001; cov_bolt_m30_hole s3002; c34_15_bore_bolt_m30x100 s3001 |
+| 1 | washer_over_hole x washer x flat x step_limit x done x placed_stale x perc_ok x washer_m33 | 123 | 11690 | PERCEPTION (truth ok 14/14) | Alex (stale-track reset) | c34_19_over_washer_m33_bore_m16 s3001; cov_washer_over_bore_m30 s3000; c31_19_over_washer_m33_bore_m16 s3000 |
+| 2 | washer_over_hole x washer x flat x step_limit x done x placed_stale x wrong_seat x washer_m33 | 48 | 4647 | PERCEPTION (truth ok 4/4) | planner (Ian) | c52_24_through_bolt_m24x70_washe s3002; c48_24_through_bolt_m24x70_washe s3002; c30_24_through_bolt_m24x70_washe s3002 |
+| 3 | washer_over_hole x washer x flat x step_limit x done x none x goal_missing x washer_m33 | 39 | 3898 | PERCEPTION (truth ok 7/7) | planner (Ian) | c45_19_over_washer_m33_bore_m16 s3001; c34_19_over_washer_m33_bore_m16 s3002; c44_19_over_washer_m33_bore_m16 s3001 |
+| 4 | nut_in_pocket x nut x flat x step_limit x done x pocket_stall x wrong_kit x nut_m30 | 39 | 3732 | PERCEPTION (truth ok 3/3) | Ian (perception) | c37_17_hex_nut_m30 s3001; c54_34_size_nut s3001; c34_17_hex_nut_m30 s3003 wide |
+| 5 | bolt_in_hole x bolt x lying x step_limit x approach x regrasp_laydown x perc_ok x bolt_m30x100 | 23 | 2218 | PERCEPTION (truth ok 1/1) | Alex (M30 lying bolt) / Ian (perception) | c41_15_bore_bolt_m30x100 s3003 wide; c59_33_size_bolt s3003 wide; c55_41_multi2_4 s3003 wide |
+| 6 | tray x nut x flat x step_limit x done x grasp_missx3+ x perc_ok x nut_m16 | 21 | 2048 | PERCEPTION (truth ok 2/2) | Ian (perception) | c32_35_size_nut s3003 wide; c47_34_size_nut s3002; c57_04_tray_nut_m16 s3002 |
+| 7 | washer_over_hole x washer x flat x step_limit x done x no_ik x wrong_seat x washer_m33 | 20 | 1929 | PERCEPTION (truth ok 2/2) | planner (Ian) | c42_24_through_bolt_m24x70_washe s3001; c40_24_through_bolt_m24x70_washe s3003 wide; c56_24_through_bolt_m24x70_washe s3000 |
+| 8 | nut_in_pocket x nut x flat x step_limit x done x grasp_missx3+ x perc_ok x nut_m24 | 20 | 1907 | PERCEPTION (truth ok 3/3) | Ian (perception) | c41_35_size_nut s3003 wide; c58_16_hex_nut_m24 s3003 wide; c40_16_hex_nut_m24 s3000 |
+| 9 | washer_on_bolt x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m33 | 19 | 1848 | PERCEPTION (truth ok 1/1) | Ian (perception) | c49_28_onbolt_washer_m33_bolt_m3 s3003 wide; c37_28_onbolt_washer_m33_bolt_m3 s3003 wide; c33_28_onbolt_washer_m33_bolt_m3 s3001 |
+| 10 | bolt_in_hole x bolt x lying x step_limit x done x placed_stale x perc_ok x bolt_m30x100 | 18 | 1663 | PERCEPTION (truth ok 3/3) | Alex (stale-track reset) | c37_33_size_bolt s3002; c39_47_multi2o_3 s3002; c49_15_bore_bolt_m30x100 s3003 wide |
+| 11 | nut_in_pocket x nut x flat x step_limit x done x pocket_stall x wrong_kit x nut_m36 | 15 | 1412 | PERCEPTION (truth ok 1/1) | Ian (perception) | c30_18_hex_nut_m36 s3000; c53_18_hex_nut_m36 s3003 wide; c39_34_size_nut s3002 |
+| 12 | nut_in_pocket x nut x flat x step_limit x done x placed_stale x perc_ok x nut_m24 | 14 | 1317 | unknown (no truth row) | Alex (stale-track reset) | c45_16_hex_nut_m24 s3001; c56_16_hex_nut_m24 s3001; c48_16_hex_nut_m24 s3001 |
+| 13 | nut_in_pocket x nut x on_edge x step_limit x done x pocket_stall x wrong_kit x nut_m30 | 13 | 1245 | PERCEPTION (truth ok 1/1) | Ian (perception) | c50_35_size_nut s3001; c54_34_size_nut s3003 wide; c37_17_hex_nut_m30 s3002 |
+| 14 | nut_in_pocket x nut x flat x step_limit x done x pocket_stall x goal_missing x nut_m24 | 13 | 1220 | PERCEPTION (truth ok 2/2) | planner (Ian) | c49_32_sort_nuts s3003 wide; c43_32_sort_nuts s3002; c47_32_sort_nuts s3001 |
+| 15 | washer_on_bolt x washer x flat x step_limit x done x none x goal_missing x washer_m33 | 11 | 1087 | PERCEPTION (truth ok 3/3) | planner (Ian) | c51_28_onbolt_washer_m33_bolt_m3 s3001; c37_28_onbolt_washer_m33_bolt_m3 s3000; c40_28_onbolt_washer_m33_bolt_m3 s3000 |
+| 16 | bolt_in_hole x bolt x standing x step_limit x laydown x regrasp_laydown x perc_ok x bolt_m30x100 | 11 | 1077 | PERCEPTION (truth ok 2/2) | Alex (M30 lying bolt) / Ian (perception) | c45_15_bore_bolt_m30x100 s3001; cov_bolt_m30_hole s3002; c44_15_bore_bolt_m30x100 s3001 |
+| 17 | washer_over_hole x washer x flat x step_limit x done x no_ik x perc_ok x washer_m33 | 11 | 1038 | PERCEPTION (truth ok 2/2) | Ian (perception) | c30_24_through_bolt_m24x70_washe s3001; c44_24_through_bolt_m24x70_washe s3000; c37_24_through_bolt_m24x70_washe s3000 |
+| 18 | bolt_in_hole x bolt x lying x step_limit x laydown x regrasp_laydown x perc_ok x bolt_m30x100 | 10 | 970 | PERCEPTION (truth ok 2/2) | Alex (M30 lying bolt) / Ian (perception) | c35_15_bore_bolt_m30x100 s3000; c59_15_bore_bolt_m30x100 s3003 wide; c32_15_bore_bolt_m30x100 s3000 |
+| 19 | bolt_in_hole x bolt x standing x step_limit x done x placed_stale x perc_ok x bolt_m30x100 | 10 | 903 | PERCEPTION (truth ok 1/1) | Alex (stale-track reset) | c55_15_bore_bolt_m30x100 s3001; c55_33_size_bolt s3000; c41_46_multi2o_2 s3003 wide |
+| 20 | tray x nut x flat x step_limit x done x on_edge_unflipped x perc_ok x nut_m16 | 9 | 882 | unknown (no truth row) | Tejas G1 (on-edge/leaning pickup) | c38_04_tray_nut_m16 s3003 wide; c32_04_tray_nut_m16 s3002; c32_35_size_nut s3000 |
 
 ## B. Truth-state subset (600 random jobs of A): controller-only failures
 
@@ -376,140 +377,142 @@ Goal-level met rate (worst first):
 
 ## C. Hard-scene census: --stress 1 + one perturbation axis per rep (PR #20 merged locally)
 
-- camera episodes: 657; success 180/657 (27.4%); mean points 28.2 [24.9, 31.5] (95% CI, n=657)
-- failures (unsuccessful or < 0.6 x reference points): 477; points lost 46763 (71.2 per episode)
-- end_reason: {'step_limit': 475, 'success': 180, 'protective_stop': 2}
+- camera episodes: 2016; success 502/2016 (24.9%); mean points 25.3 [23.5, 27.1] (95% CI, n=2016)
+- failures (unsuccessful or < 0.6 x reference points): 1514; points lost 148425 (73.6 per episode)
+- end_reason: {'step_limit': 1505, 'success': 502, 'protective_stop': 9}
 - truth rows joined: 0 (truth success 0/0)
 
 Factor breakdown:
 
 | factor | n | success | mean pts |
 |---|---|---|---|
-| class=1goal | 96 | 37.5% | 38.8 |
-| class=1goal+decoy | 310 | 40.6% | 40.5 |
-| class=2goal-ordered | 47 | 2.1% | 4.3 |
-| class=2goal-ordered+decoy | 45 | 0.0% | 3.2 |
-| class=2goal-unordered | 29 | 13.8% | 15.9 |
-| class=2goal-unordered+decoy | 53 | 18.9% | 17.7 |
-| class=3goal-ordered | 31 | 3.2% | 5.7 |
-| class=3goal-ordered+decoy | 7 | 14.3% | 13.2 |
-| class=3goal-unordered | 24 | 0.0% | 4.5 |
-| class=3goal-unordered+decoy | 15 | 6.7% | 9.8 |
-| pack=v4 | 657 | 27.4% | 28.2 |
-| perturb=blur:0.6 | 237 | 31.6% | 32.5 |
-| perturb=blur:1 | 121 | 26.4% | 27.3 |
-| perturb=noise:0.5 | 89 | 32.6% | 33.0 |
-| perturb=noise:1 | 66 | 6.1% | 7.0 |
-| perturb=table_z:1 | 144 | 27.8% | 28.8 |
-| profile=public | 657 | 27.4% | 28.2 |
-| small_part_goal=no | 423 | 38.3% | 38.5 |
-| small_part_goal=yes | 234 | 7.7% | 9.7 |
+| class=1goal | 286 | 31.1% | 31.3 |
+| class=1goal+decoy | 918 | 38.7% | 38.1 |
+| class=2goal-ordered | 162 | 6.2% | 7.5 |
+| class=2goal-ordered+decoy | 135 | 4.4% | 6.4 |
+| class=2goal-unordered | 89 | 12.4% | 13.5 |
+| class=2goal-unordered+decoy | 166 | 13.3% | 13.4 |
+| class=3goal-ordered | 81 | 3.7% | 5.8 |
+| class=3goal-ordered+decoy | 21 | 4.8% | 6.4 |
+| class=3goal-unordered | 95 | 2.1% | 5.7 |
+| class=3goal-unordered+decoy | 63 | 4.8% | 7.9 |
+| pack=v3 | 62 | 43.5% | 41.1 |
+| pack=v4 | 1954 | 24.3% | 24.8 |
+| perturb=blur:0.6 | 453 | 28.7% | 29.2 |
+| perturb=blur:1 | 453 | 24.7% | 25.1 |
+| perturb=noise:0.5 | 399 | 27.6% | 27.8 |
+| perturb=noise:1 | 259 | 10.0% | 10.5 |
+| perturb=table_z:1 | 452 | 27.4% | 27.9 |
+| profile=public | 2016 | 24.9% | 25.3 |
+| small_part_goal=no | 1321 | 34.8% | 34.5 |
+| small_part_goal=yes | 695 | 6.0% | 7.9 |
 
 Goal-level met rate (worst first):
 
 | goal kind | kit | goals (camera) | met (camera) | goals (truth state) | met (truth state) |
 |---|---|---|---|---|---|
-| washer_over_hole | washer_m20 | 44 | 0% | 35 | 0% |
-| bolt_through_washer | bolt_m16x50 | 13 | 0% | 8 | 0% |
-| tray | nut_m12 | 59 | 0% | 49 | 0% |
-| tray | washer_m12 | 44 | 0% | 47 | 0% |
-| bolt_through_washer | bolt_m24x70 | 12 | 0% | 11 | 100% |
-| bolt_through_washer | bolt_m30x100 | 11 | 0% | 13 | 85% |
-| washer_on_bolt | washer_m16 | 11 | 0% | 5 | 0% |
-| bolt_in_hole | bolt_m30x100 | 53 | 2% | 54 | 98% |
-| tray | washer_m16 | 51 | 4% | 43 | 0% |
-| washer_on_bolt | washer_m20 | 12 | 8% | 14 | 0% |
-| washer_over_hole | washer_m33 | 80 | 18% | 94 | 97% |
-| nut_in_pocket | nut_m30 | 61 | 26% | 47 | 100% |
-| nut_in_pocket | nut_m36 | 46 | 30% | 48 | 100% |
-| bolt_in_hole | bolt_m24x70 | 46 | 33% | 49 | 100% |
-| nut_in_pocket | nut_m24 | 41 | 34% | 51 | 100% |
-| tray | nut_m16 | 49 | 41% | 58 | 97% |
-| bolt_in_hole | bolt_m16x50 | 56 | 43% | 58 | 100% |
-| washer_on_bolt | washer_m33 | 12 | 50% | 13 | 100% |
-| tray | nut_m36 | 23 | 57% | 14 | 100% |
-| tray | nut_m20 | 56 | 57% | 37 | 97% |
-| tray_standing | bolt_m30x100 | 12 | 58% | 10 | 100% |
-| tray | washer_m20 | 48 | 60% | 23 | 70% |
-| tray_standing | bolt_m16x50 | 13 | 62% | 18 | 100% |
-| tray | nut_m30 | 21 | 62% | 18 | 100% |
-| tray | bolt_m16x50 | 22 | 64% | 18 | 100% |
-| tray | nut_m24 | 20 | 75% | 19 | 100% |
-| tray | bolt_m30x100 | 16 | 81% | 31 | 97% |
-| tray | bolt_m24x70 | 22 | 82% | 16 | 100% |
-| tray | washer_m33 | 31 | 84% | 18 | 100% |
+| washer_over_hole | washer_m20 | 127 | 0% | 35 | 0% |
+| bolt_through_washer | bolt_m16x50 | 37 | 0% | 8 | 0% |
+| tray | nut_m12 | 151 | 0% | 49 | 0% |
+| tray | washer_m12 | 148 | 0% | 47 | 0% |
+| bolt_through_washer | bolt_m24x70 | 37 | 0% | 11 | 100% |
+| washer_on_bolt | washer_m16 | 36 | 0% | 5 | 0% |
+| washer_on_bolt | washer_m20 | 36 | 3% | 14 | 0% |
+| bolt_in_hole | bolt_m30x100 | 197 | 4% | 54 | 98% |
+| bolt_through_washer | bolt_m30x100 | 38 | 5% | 13 | 85% |
+| tray | washer_m16 | 165 | 10% | 43 | 0% |
+| washer_over_hole | washer_m33 | 259 | 18% | 94 | 97% |
+| nut_in_pocket | nut_m30 | 184 | 22% | 47 | 100% |
+| nut_in_pocket | nut_m36 | 148 | 26% | 48 | 100% |
+| washer_on_bolt | washer_m33 | 40 | 28% | 13 | 100% |
+| nut_in_pocket | nut_m24 | 160 | 34% | 51 | 100% |
+| tray | nut_m16 | 147 | 37% | 58 | 97% |
+| bolt_in_hole | bolt_m24x70 | 176 | 39% | 49 | 100% |
+| bolt_in_hole | bolt_m16x50 | 174 | 40% | 58 | 100% |
+| tray | nut_m20 | 147 | 51% | 37 | 97% |
+| tray | washer_m20 | 121 | 54% | 23 | 70% |
+| tray | nut_m30 | 65 | 54% | 18 | 100% |
+| tray_standing | bolt_m16x50 | 38 | 55% | 18 | 100% |
+| tray | nut_m36 | 72 | 56% | 14 | 100% |
+| tray | nut_m24 | 70 | 60% | 19 | 100% |
+| tray_standing | bolt_m30x100 | 39 | 64% | 10 | 100% |
+| tray | bolt_m16x50 | 72 | 67% | 18 | 100% |
+| tray | washer_m33 | 86 | 79% | 18 | 100% |
+| tray | bolt_m24x70 | 58 | 84% | 16 | 100% |
+| tray | bolt_m30x100 | 57 | 88% | 31 | 97% |
+| tray_standing | bolt_m24x70 | 3 | 100% | 2 | 100% |
 
 ### Top 10 clusters by points lost (goal kind x part kit x end_reason x key event; perception@plan as a column)
 
 | # | goal kind | part | end_reason | key event | perception@plan (top) | n | pts lost | % of lost | truth label | last phase (top) | start pose | owner | repro (task seed) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | tray | washer_m16 | step_limit | grasp_miss | dup_track 9, ok 8 | 26 | 2527 | 5.4 | unknown (no truth row) | done 24, approach 1 | flat 25, ? 1 | Ian (perception)? (no truth twin) | c62_10_tray_washer_m16 s3101 [noise:0.5]; c60_10_tray_washer_m16 s3101 [blur:0.6]; c61_36_size_washer s3101 [blur:0.6] |
-| 2 | tray | washer_m12 | step_limit | grasp_miss | dup_track 8, pos_err>25mm 6 | 24 | 2352 | 5.0 | unknown (no truth row) | done 22, close 2 | flat 24 | Ian (perception)? (no truth twin) | c61_09_tray_washer_m12 s3101 [noise:0.5]; c63_09_tray_washer_m12 s3100 [noise:0.5]; c68_36_size_washer s3100 [blur:0.6] |
-| 3 | tray | nut_m12 | step_limit | grasp_miss | pos_err>25mm 6, dup_track 4 | 20 | 1958 | 4.2 | unknown (no truth row) | done 13, close 5 | flat 14, ? 3 | Ian (perception)? (no truth twin) | c62_03_tray_nut_m12 s3100 [noise:0.5]; c65_03_tray_nut_m12 s3100 [blur:0.6]; c67_35_size_nut s3100 [blur:0.6] |
-| 4 | washer_over_hole | washer_m33 | step_limit | placed_stale | dup_track 6, ok 6 | 16 | 1541 | 3.3 | unknown (no truth row) | done 16 | flat 16 | Ian (perception)? (no truth twin) | c61_25_through_bolt_m30x100_wash s3100 [blur:1]; c64_20_over_washer_m33_bore_m24 s3101 [blur:1]; c61_20_over_washer_m33_bore_m24 s3101 [table_z:1] |
-| 5 | bolt_in_hole | bolt_m30x100 | step_limit | regrasp_laydown | ok 7, dup_track 5 | 15 | 1440 | 3.1 | unknown (no truth row) | release 3, descend 3 | standing 9, lying 6 | Alex (M30 lying bolt) | c65_15_bore_bolt_m30x100 s3101 [blur:0.6]; c64_15_bore_bolt_m30x100 s3101 [blur:1]; c64_33_size_bolt s3101 [table_z:1] |
-| 6 | tray | nut_m12 | step_limit | on_edge_unflipped | dup_track 4, pos_err>25mm 3 | 14 | 1359 | 2.9 | unknown (no truth row) | done 10, approach 3 | flat 9, ? 3 | Ian (perception)? (no truth twin) | c68_03_tray_nut_m12 s3101 [blur:0.6]; c60_03_tray_nut_m12 s3101 [blur:1]; c61_34_size_nut s3101 [noise:0.5] |
-| 7 | washer_over_hole | washer_m33 | step_limit | grasp_miss | dup_track 3, wrong_kit 3 | 13 | 1265 | 2.7 | unknown (no truth row) | done 8, approach 2 | flat 12, ? 1 | Ian (perception)? (no truth twin) | c68_21_over_washer_m33_bore_m30 s3100 [blur:0.6]; c61_21_over_washer_m33_bore_m30 s3100 [noise:1]; c62_21_over_washer_m33_bore_m30 s3100 [blur:1] |
-| 8 | bolt_in_hole | bolt_m16x50 | step_limit | grasp_miss | pos_err>25mm 3, ok 3 | 12 | 1162 | 2.5 | unknown (no truth row) | done 8, relook 2 | tilted 4, lying 4 | Ian (perception)? (no truth twin) | c63_44_multi2o_0 s3100 [noise:0.5]; c64_31_sort_bolts s3100 [table_z:1]; c64_43_multi2_6 s3101 [table_z:1] |
-| 9 | washer_over_hole | washer_m33 | step_limit | none | goal_missing 11 | 11 | 1100 | 2.4 | unknown (no truth row) | done 11 | flat 8, ? 3 | planner (Ian)? (no truth twin) | c62_19_over_washer_m33_bore_m16 s3101 [noise:1]; c61_19_over_washer_m33_bore_m16 s3100 [blur:0.6]; c64_19_over_washer_m33_bore_m16 s3101 [blur:0.6] |
-| 10 | washer_over_hole | washer_m20 | step_limit | grasp_miss | goal_missing 4, dup_track 3 | 11 | 1074 | 2.3 | unknown (no truth row) | done 10, relook 1 | flat 11 | Ian (perception)? (no truth twin) | c62_38_multi2_1 s3100 [noise:0.5]; c62_51_multi3_2 s3100 [blur:1]; c70_40_multi2_3 s3101 [blur:0.6] |
+| 1 | tray | washer_m16 | step_limit | grasp_miss | ok 22, dup_track 22 | 76 | 7411 | 5.0 | unknown (no truth row) | done 68, approach 4 | flat 73, ? 2 | Ian (perception)? (no truth twin) | c65_10_tray_washer_m16 s3101 [blur:0.6]; c75_10_tray_washer_m16 s3101 [blur:0.6]; c64_10_tray_washer_m16 s3101 [blur:1] |
+| 2 | tray | washer_m12 | step_limit | grasp_miss | dup_track 23, ok 16 | 71 | 6978 | 4.7 | unknown (no truth row) | done 55, descend 5 | flat 71 | Ian (perception)? (no truth twin) | c61_09_tray_washer_m12 s3101 [noise:0.5]; c63_09_tray_washer_m12 s3100 [noise:0.5]; c66_09_tray_washer_m12 s3101 [noise:0.5] |
+| 3 | bolt_in_hole | bolt_m30x100 | step_limit | regrasp_laydown | dup_track 21, ok 17 | 64 | 6264 | 4.2 | unknown (no truth row) | descend 12, laydown 12 | standing 33, lying 28 | Ian (perception)? (no truth twin) | c65_15_bore_bolt_m30x100 s3101 [blur:0.6]; c64_33_size_bolt s3101 [table_z:1]; c76_33_size_bolt s3100 [table_z:1] |
+| 4 | washer_over_hole | washer_m33 | step_limit | placed_stale | dup_track 21, ok 20 | 59 | 5668 | 3.8 | unknown (no truth row) | done 59 | flat 57, ? 1 | Ian (perception)? (no truth twin) | c73_21_over_washer_m33_bore_m30 s3100 [blur:0.6]; c66_20_over_washer_m33_bore_m24 s3100 [blur:1]; c64_20_over_washer_m33_bore_m24 s3100 [noise:0.5] |
+| 5 | tray | nut_m12 | step_limit | grasp_miss | pos_err>25mm 9, ok 9 | 44 | 4322 | 2.9 | unknown (no truth row) | done 33, close 6 | flat 30, on_edge 7 | Ian (perception)? (no truth twin) | c72_03_tray_nut_m12 s3100 [noise:0.5]; c61_34_size_nut s3100 [blur:0.6]; c70_03_tray_nut_m12 s3101 [noise:0.5] |
+| 6 | washer_over_hole | washer_m33 | step_limit | grasp_miss | wrong_kit 16, goal_missing 9 | 44 | 4301 | 2.9 | unknown (no truth row) | done 30, close 7 | flat 39, ? 5 | Ian (perception)? (no truth twin) | c68_19_over_washer_m33_bore_m16 s3100 [noise:0.5]; c66_21_over_washer_m33_bore_m30 s3100 [noise:1]; c68_21_over_washer_m33_bore_m30 s3100 [blur:0.6] |
+| 7 | tray | nut_m12 | step_limit | on_edge_unflipped | dup_track 10, pos_err>25mm 6 | 36 | 3490 | 2.4 | unknown (no truth row) | done 25, approach 6 | flat 19, on_edge 12 | Ian (perception)? (no truth twin) | c68_03_tray_nut_m12 s3101 [blur:0.6]; c71_03_tray_nut_m12 s3100 [table_z:1]; c60_03_tray_nut_m12 s3101 [blur:1] |
+| 8 | washer_over_hole | washer_m20 | step_limit | grasp_miss | goal_missing 12, wrong_kit 9 | 36 | 3487 | 2.3 | unknown (no truth row) | done 31, approach 2 | flat 36 | Ian (perception)? (no truth twin) | c62_38_multi2_1 s3100 [noise:0.5]; c66_23_through_bolt_m16x50_washe s3101 [noise:1]; c75_38_multi2_1 s3100 [blur:0.6] |
+| 9 | washer_over_hole | washer_m20 | step_limit | none | goal_missing 32 | 32 | 3200 | 2.2 | unknown (no truth row) | done 32 | flat 25, ? 7 | planner (Ian)? (no truth twin) | c60_23_through_bolt_m16x50_washe s3101 [noise:0.5]; c66_39_multi2_2 s3101 [noise:0.5]; c69_22_over_washer_m20_bore_m16 s3101 [noise:0.5] |
+| 10 | washer_over_hole | washer_m33 | step_limit | regrasp_laydown | ok 10, dup_track 6 | 32 | 3140 | 2.1 | unknown (no truth row) | close 9, descend 6 | flat 30, ? 2 | Ian (perception)? (no truth twin) | c64_24_through_bolt_m24x70_washe s3100 [noise:1]; c69_24_through_bolt_m24x70_washe s3100 [noise:1]; c65_25_through_bolt_m30x100_wash s3100 [noise:1] |
 
-Clusters that appear ONLY under stress (absent from the base census): 14, 1899 pts lost
+Clusters that appear ONLY under stress (absent from the base census): 31, 6541 pts lost
 
 ### Stress-only clusters
 
 | # | goal kind | part | end_reason | key event | perception@plan (top) | n | pts lost | % of lost | truth label | last phase (top) | start pose | owner | repro (task seed) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | tray | washer_m16 | step_limit | dropped | wrong_kit 1, pos_err>25mm 1 | 3 | 300 | 0.6 | unknown (no truth row) | approach 2, lift 1 | flat 3 | Ian (perception)? (no truth twin) | c60_47_multi2o_3 s3100 [table_z:1]; c63_10_tray_washer_m16 s3100 [table_z:1]; c64_46_multi2o_2 s3100 [table_z:1] |
-| 2 | tray | nut_m12 | step_limit | none | goal_missing 2 | 2 | 200 | 0.4 | unknown (no truth row) | done 2 | ? 2 | planner (Ian)? (no truth twin) | c63_03_tray_nut_m12 s3100 [noise:1]; c63_40_multi2_3 s3100 [table_z:1] |
-| 3 | tray | washer_m16 | step_limit | none | goal_missing 2 | 2 | 200 | 0.4 | unknown (no truth row) | done 2 | ? 1, flat 1 | planner (Ian)? (no truth twin) | c60_10_tray_washer_m16 s3100 [noise:1]; c61_10_tray_washer_m16 s3100 [blur:1] |
-| 4 | tray | washer_m20 | step_limit | none | goal_missing 2 | 2 | 200 | 0.4 | unknown (no truth row) | done 2 | ? 1, flat 1 | planner (Ian)? (no truth twin) | c62_42_multi2_5 s3100 [noise:1]; c60_11_tray_washer_m20 s3101 [blur:1] |
-| 5 | tray | bolt_m30x100 | step_limit | none | goal_missing 1 | 1 | 100 | 0.2 | unknown (no truth row) | done 1 | ? 1 | planner (Ian)? (no truth twin) | c61_02_tray_bolt_m30x100 s3100 [noise:0.5] |
-| 6 | tray_standing | bolt_m30x100 | step_limit | none | goal_missing 1 | 1 | 100 | 0.2 | unknown (no truth row) | done 1 | ? 1 | planner (Ian)? (no truth twin) | c62_30_stand_bolt_m30x100 s3101 [noise:0.5] |
-| 7 | tray | washer_m33 | step_limit | placed_stale | wrong_kit 1 | 1 | 100 | 0.2 | unknown (no truth row) | done 1 | flat 1 | Ian (perception)? (no truth twin) | c60_12_tray_washer_m33 s3101 [noise:1] |
-| 8 | tray | nut_m36 | step_limit | none | goal_missing 1 | 1 | 100 | 0.2 | unknown (no truth row) | done 1 | ? 1 | planner (Ian)? (no truth twin) | c61_46_multi2o_2 s3100 [noise:1] |
-| 9 | tray | washer_m33 | step_limit | none | goal_missing 1 | 1 | 100 | 0.2 | unknown (no truth row) | done 1 | ? 1 | planner (Ian)? (no truth twin) | c62_12_tray_washer_m33 s3100 [noise:1] |
-| 10 | tray | bolt_m16x50 | step_limit | path_blocked | wrong_part 1 | 1 | 100 | 0.2 | unknown (no truth row) | done 1 | ? 1 | Ian (perception)? (no truth twin) | c62_00_tray_bolt_m16x50 s3100 [blur:0.6] |
+| 1 | tray | washer_m16 | step_limit | dropped | dup_track 5, wrong_kit 2 | 9 | 885 | 0.6 | unknown (no truth row) | approach 3, done 3 | flat 9 | Ian (perception)? (no truth twin) | c68_10_tray_washer_m16 s3100 [table_z:1]; c60_47_multi2o_3 s3100 [table_z:1]; c63_10_tray_washer_m16 s3100 [table_z:1] |
+| 2 | tray | nut_m12 | step_limit | none | goal_missing 7 | 7 | 700 | 0.5 | unknown (no truth row) | done 7 | ? 7 | planner (Ian)? (no truth twin) | c67_03_tray_nut_m12 s3100 [noise:0.5]; c63_03_tray_nut_m12 s3100 [noise:1]; c63_40_multi2_3 s3101 [noise:1] |
+| 3 | bolt_in_hole | bolt_m16x50 | step_limit | none | goal_missing 5 | 5 | 500 | 0.3 | unknown (no truth row) | done 5 | ? 5 | planner (Ian)? (no truth twin) | c63_13_bore_bolt_m16x50 s3100 [noise:1]; c66_13_bore_bolt_m16x50 s3101 [noise:1]; c67_47_multi2o_3 s3100 [noise:1] |
+| 4 | tray | washer_m16 | step_limit | none | goal_missing 5 | 5 | 500 | 0.3 | unknown (no truth row) | done 5 | ? 4, flat 1 | planner (Ian)? (no truth twin) | c60_10_tray_washer_m16 s3100 [noise:1]; c63_10_tray_washer_m16 s3101 [noise:1]; c64_46_multi2o_2 s3101 [noise:1] |
+| 5 | tray | nut_m36 | step_limit | none | goal_missing 5 | 5 | 500 | 0.3 | unknown (no truth row) | done 5 | ? 4, tilted 1 | planner (Ian)? (no truth twin) | c61_46_multi2o_2 s3100 [noise:1]; c63_08_tray_nut_m36 s3100 [noise:1]; c71_08_tray_nut_m36 s3101 [noise:1] |
+| 6 | tray | washer_m33 | step_limit | none | goal_missing 4 | 4 | 400 | 0.3 | unknown (no truth row) | done 4 | ? 4 | planner (Ian)? (no truth twin) | c62_12_tray_washer_m33 s3100 [noise:1]; c70_52_multi3o_0 s3101 [noise:1]; c74_12_tray_washer_m33 s3100 [blur:0.6] |
+| 7 | tray | washer_m20 | step_limit | none | goal_missing 3 | 3 | 300 | 0.2 | unknown (no truth row) | done 3 | ? 2, flat 1 | planner (Ian)? (no truth twin) | c62_42_multi2_5 s3100 [noise:1]; c71_11_tray_washer_m20 s3100 [noise:1]; c60_11_tray_washer_m20 s3101 [blur:1] |
+| 8 | tray | washer_m20 | step_limit | dropped | wrong_kit 1, wrong_part 1 | 2 | 200 | 0.1 | unknown (no truth row) | close 1, done 1 | flat 2 | Ian (perception)? (no truth twin) | c69_46_multi2o_2 s3101 [noise:1]; c79_11_tray_washer_m20 s3100 [table_z:1] |
+| 9 | washer_on_bolt | washer_m16 | step_limit | dropped | pos_err>25mm 1, dup_track 1 | 2 | 200 | 0.1 | unknown (no truth row) | done 1, centre 1 | flat 2 | Ian (perception)? (no truth twin) | c74_26_onbolt_washer_m16_bolt_m1 s3100 [table_z:1]; c79_26_onbolt_washer_m16_bolt_m1 s3100 [table_z:1] |
+| 10 | tray | nut_m30 | step_limit | regrasp_laydown | goal_missing 1, pos_err>25mm 1 | 2 | 191 | 0.1 | unknown (no truth row) | relook 1, done 1 | flat 2 | planner (Ian)? (no truth twin) | c60_52_multi3o_0 s3100 [table_z:1]; c79_47_multi2o_3 s3100 [blur:0.6] |
 
 Rate per 100 episodes, hard vs base (top hard clusters):
 
 | cluster | hard n/100 | base n/100 | hard lost/ep | base lost/ep |
 |---|---|---|---|---|
-| tray x washer_m16 x step_limit x grasp_miss | 3.96 | 4.66 | 3.85 | 4.55 |
-| tray x washer_m12 x step_limit x grasp_miss | 3.65 | 4.53 | 3.58 | 4.42 |
-| tray x nut_m12 x step_limit x grasp_miss | 3.04 | 3.87 | 2.98 | 3.77 |
-| washer_over_hole x washer_m33 x step_limit x placed_stale | 2.44 | 3.99 | 2.35 | 3.80 |
-| bolt_in_hole x bolt_m30x100 x step_limit x regrasp_laydown | 2.28 | 3.78 | 2.19 | 3.65 |
-| tray x nut_m12 x step_limit x on_edge_unflipped | 2.13 | 0.94 | 2.07 | 0.90 |
-| washer_over_hole x washer_m33 x step_limit x grasp_miss | 1.98 | 0.91 | 1.93 | 0.87 |
-| bolt_in_hole x bolt_m16x50 x step_limit x grasp_miss | 1.83 | 0.33 | 1.77 | 0.32 |
-| washer_over_hole x washer_m33 x step_limit x none | 1.67 | 0.85 | 1.67 | 0.84 |
-| washer_over_hole x washer_m20 x step_limit x grasp_miss | 1.67 | 1.15 | 1.63 | 1.12 |
+| tray x washer_m16 x step_limit x grasp_miss | 3.77 | 4.96 | 3.68 | 4.82 |
+| tray x washer_m12 x step_limit x grasp_miss | 3.52 | 4.55 | 3.46 | 4.44 |
+| bolt_in_hole x bolt_m30x100 x step_limit x regrasp_laydown | 3.17 | 3.51 | 3.11 | 3.38 |
+| washer_over_hole x washer_m33 x step_limit x placed_stale | 2.93 | 4.01 | 2.81 | 3.83 |
+| tray x nut_m12 x step_limit x grasp_miss | 2.18 | 3.66 | 2.14 | 3.56 |
+| washer_over_hole x washer_m33 x step_limit x grasp_miss | 2.18 | 1.14 | 2.13 | 1.09 |
+| tray x nut_m12 x step_limit x on_edge_unflipped | 1.79 | 0.98 | 1.73 | 0.95 |
+| washer_over_hole x washer_m20 x step_limit x grasp_miss | 1.79 | 1.31 | 1.73 | 1.28 |
+| washer_over_hole x washer_m20 x step_limit x none | 1.59 | 0.67 | 1.59 | 0.67 |
+| washer_over_hole x washer_m33 x step_limit x regrasp_laydown | 1.59 | 0.93 | 1.56 | 0.89 |
 
 ### Fine clusters (top 20: + start pose x last phase x perception@plan)
 
 | # | signature | n | pts lost | truth label | owner | repro |
 |---|---|---|---|---|---|---|
-| 1 | tray x washer x flat x step_limit x done x grasp_missx3+ x dup_track x washer_m16 | 9 | 858 | unknown (no truth row) | Ian (perception)? (no truth twin) | c62_10_tray_washer_m16 s3101 [noise:0.5]; c60_10_tray_washer_m16 s3101 [blur:0.6]; c61_36_size_washer s3101 [blur:0.6] |
-| 2 | washer_over_hole x washer x flat x step_limit x done x none x goal_missing x washer_m33 | 8 | 800 | unknown (no truth row) | planner (Ian)? (no truth twin) | c62_19_over_washer_m33_bore_m16 s3101 [noise:1]; c61_19_over_washer_m33_bore_m16 s3100 [blur:0.6]; c64_19_over_washer_m33_bore_m16 s3101 [blur:0.6] |
-| 3 | washer_over_hole x washer x flat x step_limit x done x none x goal_missing x washer_m20 | 7 | 700 | unknown (no truth row) | planner (Ian)? (no truth twin) | c60_23_through_bolt_m16x50_washe s3101 [noise:0.5]; c61_23_through_bolt_m16x50_washe s3101 [noise:1]; c62_22_over_washer_m20_bore_m16 s3100 [noise:1] |
-| 4 | tray x washer x flat x step_limit x done x grasp_missx3+ x dup_track x washer_m12 | 7 | 685 | unknown (no truth row) | Ian (perception)? (no truth twin) | c61_09_tray_washer_m12 s3101 [noise:0.5]; c63_09_tray_washer_m12 s3100 [noise:0.5]; c68_36_size_washer s3100 [blur:0.6] |
-| 5 | tray x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m16 | 7 | 683 | unknown (no truth row) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c65_10_tray_washer_m16 s3101 [blur:0.6]; c64_10_tray_washer_m16 s3101 [blur:1]; c61_10_tray_washer_m16 s3101 [table_z:1] |
-| 6 | washer_over_hole x washer x flat x step_limit x done x placed_stale x dup_track x washer_m33 | 6 | 575 | unknown (no truth row) | Ian (perception)? (no truth twin) | c62_19_over_washer_m33_bore_m16 s3100 [table_z:1]; c63_21_over_washer_m33_bore_m30 s3100 [blur:0.6]; c66_19_over_washer_m33_bore_m16 s3100 [blur:0.6] |
-| 7 | washer_over_hole x washer x flat x step_limit x done x placed_stale x perc_ok x washer_m33 | 6 | 575 | unknown (no truth row) | Alex (stale-track reset) | c66_20_over_washer_m33_bore_m24 s3101 [table_z:1]; c61_21_over_washer_m33_bore_m30 s3101 [blur:0.6]; c62_20_over_washer_m33_bore_m24 s3101 [noise:0.5] |
-| 8 | nut_in_pocket x nut x ? x step_limit x done x none x goal_missing x nut_m30 | 5 | 500 | unknown (no truth row) | planner (Ian)? (no truth twin) | c60_35_size_nut s3100 [noise:1]; c60_17_hex_nut_m30 s3101 [noise:1]; c62_17_hex_nut_m30 s3100 [noise:1] |
-| 9 | tray x washer x flat x step_limit x done x grasp_missx3+ x pos_err>25mm x washer_m12 | 5 | 492 | unknown (no truth row) | Ian (perception)? (no truth twin) | c62_09_tray_washer_m12 s3101 [noise:1]; c65_09_tray_washer_m12 s3100 [blur:1]; c60_09_tray_washer_m12 s3101 [table_z:1] |
-| 10 | tray x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m12 | 5 | 482 | unknown (no truth row) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c64_09_tray_washer_m12 s3101 [blur:0.6]; c69_09_tray_washer_m12 s3101 [blur:0.6]; c65_09_tray_washer_m12 s3101 [table_z:1] |
-| 11 | washer_on_bolt x washer x flat x step_limit x done x grasp_missx3+ x dup_track x washer_m33 | 4 | 395 | unknown (no truth row) | Ian (perception)? (no truth twin) | c60_28_onbolt_washer_m33_bolt_m3 s3100 [blur:0.6]; c70_28_onbolt_washer_m33_bolt_m3 s3100 [blur:0.6]; c61_28_onbolt_washer_m33_bolt_m3 s3100 [table_z:1] |
-| 12 | tray x washer x flat x step_limit x done x grasp_missx3+ x goal_missing x washer_m12 | 4 | 394 | unknown (no truth row) | planner (Ian)? (no truth twin) | c61_44_multi2o_0 s3100 [blur:0.6]; c64_48_multi2o_4 s3101 [table_z:1]; c66_51_multi3_2 s3101 [blur:0.6] |
-| 13 | tray x washer x flat x step_limit x done x grasp_missx3+ x pos_err>25mm x washer_m16 | 4 | 390 | unknown (no truth row) | Ian (perception)? (no truth twin) | c62_36_size_washer s3100 [blur:1]; c64_36_size_washer s3100 [table_z:1]; c62_52_multi3o_0 s3101 [blur:0.6] |
-| 14 | washer_over_hole x washer x ? x step_limit x done x none x goal_missing x washer_m33 | 3 | 300 | unknown (no truth row) | planner (Ian)? (no truth twin) | c60_21_over_washer_m33_bore_m30 s3100 [noise:0.5]; c60_20_over_washer_m33_bore_m24 s3100 [noise:1]; c65_19_over_washer_m33_bore_m16 s3100 [blur:1] |
-| 15 | tray x nut x flat x step_limit x done x grasp_missx3+ x dup_track x nut_m12 | 3 | 300 | unknown (no truth row) | Ian (perception)? (no truth twin) | c62_03_tray_nut_m12 s3100 [noise:0.5]; c65_03_tray_nut_m12 s3100 [blur:0.6]; c67_35_size_nut s3100 [blur:0.6] |
-| 16 | nut_in_pocket x nut x ? x step_limit x done x none x goal_missing x nut_m24 | 3 | 300 | unknown (no truth row) | planner (Ian)? (no truth twin) | c61_16_hex_nut_m24 s3100 [noise:1]; c68_16_hex_nut_m24 s3100 [blur:0.6]; c64_16_hex_nut_m24 s3100 [table_z:1] |
-| 17 | tray x nut x ? x step_limit x done x none x goal_missing x nut_m16 | 3 | 300 | unknown (no truth row) | planner (Ian)? (no truth twin) | c60_50_multi3_1 s3100 [noise:1]; c61_38_multi2_1 s3101 [noise:1]; c62_04_tray_nut_m16 s3101 [noise:1] |
-| 18 | nut_in_pocket x nut x ? x step_limit x done x none x goal_missing x nut_m36 | 3 | 300 | unknown (no truth row) | planner (Ian)? (no truth twin) | c60_42_multi2_5 s3101 [noise:1]; c61_18_hex_nut_m36 s3101 [noise:1] |
-| 19 | washer_on_bolt x washer x flat x step_limit x done x grasp_missx3+ x wrong_kit x washer_m16 | 3 | 300 | unknown (no truth row) | Ian (perception)? (no truth twin) | c61_26_onbolt_washer_m16_bolt_m1 s3100 [noise:1]; c66_26_onbolt_washer_m16_bolt_m1 s3101 [blur:0.6]; c62_26_onbolt_washer_m16_bolt_m1 s3100 [blur:1] |
-| 20 | washer_on_bolt x washer x flat x step_limit x done x none x goal_missing x washer_m20 | 3 | 300 | unknown (no truth row) | planner (Ian)? (no truth twin) | c62_27_onbolt_washer_m20_bolt_m1 s3100 [noise:1]; c69_27_onbolt_washer_m20_bolt_m1 s3100 [blur:0.6]; c61_27_onbolt_washer_m20_bolt_m1 s3101 [blur:1] |
+| 1 | washer_over_hole x washer x flat x step_limit x done x none x goal_missing x washer_m20 | 25 | 2500 | unknown (no truth row) | planner (Ian)? (no truth twin) | c60_23_through_bolt_m16x50_washe s3101 [noise:0.5]; c66_39_multi2_2 s3101 [noise:0.5]; c69_22_over_washer_m20_bore_m16 s3101 [noise:0.5] |
+| 2 | washer_over_hole x washer x flat x step_limit x done x placed_stale x dup_track x washer_m33 | 21 | 2002 | unknown (no truth row) | Ian (perception)? (no truth twin) | c72_25_through_bolt_m30x100_wash s3100 [blur:0.6]; c62_19_over_washer_m33_bore_m16 s3100 [table_z:1]; cov_washer_over_bore_m30 s3100 [blur:0.6] |
+| 3 | tray x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m16 | 20 | 1951 | unknown (no truth row) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c65_10_tray_washer_m16 s3101 [blur:0.6]; c75_10_tray_washer_m16 s3101 [blur:0.6]; c64_10_tray_washer_m16 s3101 [blur:1] |
+| 4 | washer_over_hole x washer x flat x step_limit x done x placed_stale x perc_ok x washer_m33 | 20 | 1916 | unknown (no truth row) | Alex (stale-track reset) | c76_19_over_washer_m33_bore_m16 s3101 [noise:0.5]; c66_20_over_washer_m33_bore_m24 s3101 [table_z:1]; cov_washer_over_bore_m30 s3103 [table_z:1] |
+| 5 | tray x washer x flat x step_limit x done x grasp_missx3+ x dup_track x washer_m16 | 19 | 1837 | unknown (no truth row) | Ian (perception)? (no truth twin) | c62_10_tray_washer_m16 s3101 [noise:0.5]; c69_10_tray_washer_m16 s3100 [noise:0.5]; c70_41_multi2_4 s3100 [noise:0.5] |
+| 6 | washer_over_hole x washer x flat x step_limit x done x none x goal_missing x washer_m33 | 18 | 1800 | unknown (no truth row) | planner (Ian)? (no truth twin) | c66_19_over_washer_m33_bore_m16 s3101 [noise:0.5]; c62_19_over_washer_m33_bore_m16 s3101 [noise:1]; c65_20_over_washer_m33_bore_m24 s3100 [noise:1] |
+| 7 | tray x washer x flat x step_limit x done x grasp_missx3+ x dup_track x washer_m12 | 17 | 1668 | unknown (no truth row) | Ian (perception)? (no truth twin) | c61_09_tray_washer_m12 s3101 [noise:0.5]; c63_09_tray_washer_m12 s3100 [noise:0.5]; c66_09_tray_washer_m12 s3101 [noise:0.5] |
+| 8 | nut_in_pocket x nut x ? x step_limit x done x none x goal_missing x nut_m24 | 13 | 1300 | unknown (no truth row) | planner (Ian)? (no truth twin) | c61_16_hex_nut_m24 s3100 [noise:1]; c64_16_hex_nut_m24 s3101 [noise:1]; c65_32_sort_nuts s3101 [noise:1] |
+| 9 | tray x washer x flat x step_limit x done x grasp_missx3+ x pos_err>25mm x washer_m16 | 13 | 1252 | unknown (no truth row) | Ian (perception)? (no truth twin) | c64_10_tray_washer_m16 s3100 [noise:0.5]; c70_43_multi2_6 s3100 [blur:0.6]; c73_43_multi2_6 s3101 [blur:0.6] |
+| 10 | tray x washer x flat x step_limit x done x grasp_missx3+ x perc_ok x washer_m12 | 12 | 1173 | unknown (no truth row) | Tejas G1 (small-part grasp) + Alex (watchdog: stop looping) | c71_09_tray_washer_m12 s3101 [noise:0.5]; c76_09_tray_washer_m12 s3101 [noise:0.5]; c64_09_tray_washer_m12 s3101 [blur:0.6] |
+| 11 | tray x washer x flat x step_limit x done x grasp_missx3+ x wrong_kit x washer_m20 | 11 | 1082 | unknown (no truth row) | Ian (perception)? (no truth twin) | c68_11_tray_washer_m20 s3101 [noise:0.5]; c70_11_tray_washer_m20 s3100 [noise:0.5]; c75_11_tray_washer_m20 s3100 [noise:0.5] |
+| 12 | nut_in_pocket x nut x ? x step_limit x done x none x goal_missing x nut_m30 | 10 | 1000 | unknown (no truth row) | planner (Ian)? (no truth twin) | c60_35_size_nut s3100 [noise:1]; c60_17_hex_nut_m30 s3101 [noise:1]; c62_17_hex_nut_m30 s3100 [noise:1] |
+| 13 | washer_over_hole x washer x ? x step_limit x done x none x goal_missing x washer_m33 | 9 | 900 | unknown (no truth row) | planner (Ian)? (no truth twin) | c60_21_over_washer_m33_bore_m30 s3100 [noise:0.5]; c60_20_over_washer_m33_bore_m24 s3100 [noise:1]; c63_20_over_washer_m33_bore_m24 s3101 [noise:1] |
+| 14 | washer_on_bolt x washer x flat x step_limit x done x grasp_missx3+ x dup_track x washer_m33 | 9 | 889 | unknown (no truth row) | Ian (perception)? (no truth twin) | c72_28_onbolt_washer_m33_bolt_m3 s3100 [noise:0.5]; c77_28_onbolt_washer_m33_bolt_m3 s3100 [noise:0.5]; c60_28_onbolt_washer_m33_bolt_m3 s3100 [blur:0.6] |
+| 15 | washer_over_hole x washer x flat x step_limit x done x placed_stale x wrong_seat x washer_m33 | 9 | 881 | unknown (no truth row) | planner (Ian)? (no truth twin) | c66_20_over_washer_m33_bore_m24 s3100 [blur:1]; c64_20_over_washer_m33_bore_m24 s3100 [noise:0.5]; c69_20_over_washer_m33_bore_m24 s3100 [noise:0.5] |
+| 16 | washer_over_hole x washer x flat x step_limit x done x placed_stale x goal_missing x washer_m20 | 9 | 865 | unknown (no truth row) | planner (Ian)? (no truth twin) | c70_42_multi2_5 s3101 [noise:1]; c70_40_multi2_3 s3100 [noise:1]; c65_23_through_bolt_m16x50_washe s3100 [blur:0.6] |
+| 17 | tray x nut x ? x step_limit x done x none x goal_missing x nut_m16 | 8 | 800 | unknown (no truth row) | planner (Ian)? (no truth twin) | c60_50_multi3_1 s3100 [noise:1]; c61_38_multi2_1 s3101 [noise:1]; c62_04_tray_nut_m16 s3101 [noise:1] |
+| 18 | nut_in_pocket x nut x ? x step_limit x done x none x goal_missing x nut_m36 | 8 | 800 | unknown (no truth row) | planner (Ian)? (no truth twin) | c60_42_multi2_5 s3101 [noise:1]; c61_18_hex_nut_m36 s3101 [noise:1]; c63_18_hex_nut_m36 s3100 [noise:1] |
+| 19 | washer_on_bolt x washer x flat x step_limit x done x none x goal_missing x washer_m20 | 8 | 800 | unknown (no truth row) | planner (Ian)? (no truth twin) | c62_27_onbolt_washer_m20_bolt_m1 s3100 [noise:1]; c67_27_onbolt_washer_m20_bolt_m1 s3100 [noise:1]; c69_27_onbolt_washer_m20_bolt_m1 s3100 [blur:0.6] |
+| 20 | washer_on_bolt x washer x flat x step_limit x done x grasp_missx3+ x dup_track x washer_m16 | 8 | 799 | unknown (no truth row) | Ian (perception)? (no truth twin) | c60_26_onbolt_washer_m16_bolt_m1 s3100 [noise:0.5]; c71_26_onbolt_washer_m16_bolt_m1 s3101 [blur:0.6]; c78_26_onbolt_washer_m16_bolt_m1 s3100 [blur:0.6] |
 
 ## Reproduce
 
