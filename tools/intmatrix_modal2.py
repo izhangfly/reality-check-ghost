@@ -30,7 +30,7 @@ ARMS = [a for a in os.environ.get("IM_ARMS", "").split(",") if a] if LOCAL else 
 GPU = os.environ.get("IM_GPU", "") or None
 GPU_SPEC = GPU.split(",") if GPU and "," in GPU else GPU
 ACT_SCALE = float(os.environ.get("IM_TIME_SCALE") or os.environ.get("IM_ACT_SCALE") or "5")
-if modal.is_local():
+if LOCAL:      # (spawned worker processes inside the container also report is_local(); ARMS_FILE is absent there)
     sys.path.insert(0, str(ROOT / "tools"))
     import eval_timing as _et
     ENGINE_SHA = _et.require_engine(str(ENGINE))    # refuse to launch on an unknown / implicit engine
