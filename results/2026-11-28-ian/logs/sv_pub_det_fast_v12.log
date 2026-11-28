@@ -1,0 +1,67 @@
+bolt_to_tray s0: goals OK  | final OK | bolt:bolt_m30x100 27.6mm->21.9mm cos 0.106
+bolt_to_tray s1: goals OK  | final OK | washer:washer_m33 21.3mm->0.2mm
+bolt_to_tray s2: goals OK  | final OK | bolt:bolt_m30x100 33.7mm->8.8mm cos 1.0
+bolt_to_tray s3: goals OK  | final OK | washer:washer_m33 25.1mm->2.2mm
+bolt_to_tray s4: goals OK  | final OK | bolt:bolt_m30x100 41.9mm->9.3mm cos 0.997
+bolt_to_tray s5: goals OK  | final OK | washer:washer_m33 7.2mm->1.8mm
+bolt_to_tray s6: goals OK  | final OK | bolt:bolt_m30x100 31.7mm->2.8mm cos 1.0
+bolt_to_tray s7: goals OK  | final OK | washer:washer_m33 20.6mm->2.5mm
+bolt_to_tray s8: goals OK  | final OK | bolt:bolt_m30x100 52.5mm->3.8mm cos 0.882
+bolt_to_tray s9: goals OK  | final OK | washer:washer_m33 23.0mm->4.7mm
+bolt_to_tray s10: goals OK  | final OK | bolt:bolt_m30x100 22.3mm->6.3mm cos 0.999
+bolt_to_tray s11: goals OK  | final OK | washer:washer_m33 39.2mm->4.2mm
+bolt_to_tray s12: goals OK  | final OK | bolt:bolt_m30x100 28.9mm->3.0mm cos 0.988
+bolt_to_tray s13: goals OK  | final OK | washer:washer_m33 15.4mm->3.5mm
+bolt_to_tray s14: goals OK  | final OK | bolt:bolt_m30x100 30.4mm->6.3mm cos 0.986
+bolt_to_tray s15: goals OK  | final OK | washer:washer_m33 24.6mm->3.0mm
+bolt_to_tray s16: goals OK  | final OK | bolt:bolt_m30x100 17.9mm->4.6mm cos 0.998
+bolt_to_tray s17: goals OK  | final OK | washer:washer_m33 17.4mm->0.7mm
+bolt_to_tray s18: goals OK  | final OK | bolt:bolt_m30x100 45.3mm->9.1mm cos 1.0
+bolt_to_tray s19: goals OK  | final OK | washer:washer_m33 20.7mm->0.9mm
+bolt_to_tray s20: goals OK  | final OK | bolt:bolt_m30x100 51.1mm->1.2mm cos 1.0
+bolt_to_tray s21: goals OK  | final OK | washer:washer_m33 30.2mm->0.2mm
+bolt_to_tray s22: goals OK  | final OK | bolt:bolt_m30x100 9.9mm->4.6mm cos 0.997
+bolt_to_tray s23: goals OK  | final OK | washer:washer_m33 20.5mm->1.1mm
+bolt_to_tray s24: goals OK  | final OK | bolt:bolt_m30x100 29.3mm->6.7mm cos 0.997
+bolt_to_tray s25: goals OK  | final OK | washer:washer_m33 27.1mm->6.5mm
+bolt_to_tray s26: goals OK  | final OK | bolt:bolt_m30x100 16.8mm->6.5mm cos 0.999
+bolt_to_tray s27: goals OK  | final OK | washer:washer_m33 20.5mm->0.9mm
+bolt_to_tray s28: goals OK  | final OK | bolt:bolt_m30x100 17.5mm->11.5mm cos 0.995
+bolt_to_tray s29: goals OK  | final OK | washer:washer_m33 61.2mm->6.0mm
+bolt_and_nut_to_fixture s0: goals OK  | final OK | small_bolt:bolt_m16x50 29.5mm->3.2mm cos 0.989; nut:nut_m30 22.7mm->3.1mm yaw 17.4
+bolt_and_nut_to_fixture s1: goals OK  | final OK | nut:nut_m30 39.6mm->3.7mm yaw 7.0; small_bolt:bolt_m16x50 17.4mm->5.6mm cos 0.999
+bolt_and_nut_to_fixture s2: goals OK  | final OK | nut:nut_m30 63.0mm->3.4mm yaw 26.5; small_bolt:bolt_m16x50 24.5mm->3.8mm cos 0.999
+bolt_and_nut_to_fixture s3: goals OK  | final OK | nut:nut_m30 25.1mm->4.3mm yaw 4.1; small_bolt:bolt_m16x50 21.6mm->3.8mm cos 0.998
+bolt_and_nut_to_fixture s4: goals OK  | final OK | small_bolt:bolt_m16x50 23.2mm->9.5mm cos 0.992; nut:nut_m30 36.8mm->7.2mm yaw 27.7
+bolt_and_nut_to_fixture s5: goals OK  | final OK | small_bolt:bolt_m16x50 12.6mm->5.9mm cos 0.987; nut:nut_m30 64.3mm->8.6mm yaw 7.1
+bolt_and_nut_to_fixture s6: goals OK  | final OK | small_bolt:bolt_m16x50 28.5mm->2.9mm cos 0.999; nut:nut_m30 49.9mm->2.3mm yaw 0.8
+bolt_and_nut_to_fixture s7: goals OK  | final OK | small_bolt:bolt_m16x50 23.9mm->7.3mm cos 0.999; nut:nut_m30 35.2mm->6.2mm yaw 27.8
+bolt_and_nut_to_fixture s8: goals OK  | final OK | small_bolt:bolt_m16x50 3.0mm->2.4mm cos 0.999; nut:nut_m30 31.0mm->5.2mm yaw 13.6
+bolt_and_nut_to_fixture s9: goals OK  | final OK | nut:nut_m30 39.6mm->3.6mm yaw 8.4; small_bolt:bolt_m16x50 20.7mm->3.2mm cos 0.997
+bolt_and_nut_to_fixture s10: goals OK  | final OK | nut:nut_m30 44.1mm->1.3mm yaw 4.5; small_bolt:bolt_m16x50 28.3mm->3.6mm cos 1.0
+bolt_and_nut_to_fixture s11: goals OK  | final OK | small_bolt:bolt_m16x50 12.1mm->4.7mm cos 0.997; nut:nut_m30 44.5mm->5.4mm yaw 13.1
+bolt_and_nut_to_fixture s12: goals OK  | final OK | nut:nut_m30 57.5mm->4.6mm yaw 16.2; small_bolt:bolt_m16x50 23.1mm->3.2mm cos 0.989
+bolt_and_nut_to_fixture s13: goals WRONG [('?p2', 'hex_m30', ''), ('small_bolt', 'bore_m16', '')] | final WRONG [('?p2', 'hex_m30', ''), ('small_bolt', 'bore_m16', '')] | small_bolt:bolt_m16x50 66.9mm->16.7mm cos 0.418
+bolt_and_nut_to_fixture s14: goals OK  | final OK | small_bolt:bolt_m16x50 14.2mm->5.2mm cos 0.997; nut:nut_m30 32.2mm->3.0mm yaw 2.0
+bolt_and_nut_to_fixture s15: goals OK  | final OK | nut:nut_m30 20.9mm->2.8mm yaw 12.6; small_bolt:bolt_m16x50 44.9mm->4.4mm cos 0.998
+bolt_and_nut_to_fixture s16: goals OK  | final OK | nut:nut_m30 19.3mm->3.2mm yaw 22.7; small_bolt:bolt_m16x50 40.7mm->3.0mm cos 0.984
+bolt_and_nut_to_fixture s17: goals OK  | final OK | small_bolt:bolt_m16x50 15.6mm->5.7mm cos 0.994; nut:nut_m30 45.9mm->5.1mm yaw 15.8
+bolt_and_nut_to_fixture s18: goals OK  | final OK | nut:nut_m30 50.3mm->3.2mm yaw 11.5; small_bolt:bolt_m16x50 26.2mm->1.0mm cos 0.856
+bolt_and_nut_to_fixture s19: goals OK  | final OK | nut:nut_m30 40.1mm->3.6mm yaw 28.7; small_bolt:bolt_m16x50 12.7mm->3.1mm cos 0.988
+bolt_and_nut_to_fixture s20: goals OK  | final OK | nut:nut_m30 12.2mm->1.6mm yaw 8.4; small_bolt:bolt_m16x50 25.7mm->2.5mm cos 0.995
+bolt_and_nut_to_fixture s21: goals OK  | final OK | small_bolt:bolt_m16x50 22.9mm->3.5mm cos 0.998; nut:nut_m30 40.2mm->4.5mm yaw 22.5
+bolt_and_nut_to_fixture s22: goals OK  | final OK | nut:nut_m30 26.0mm->2.1mm yaw 6.9; small_bolt:bolt_m16x50 37.8mm->3.5mm cos 0.991
+bolt_and_nut_to_fixture s23: goals OK  | final OK | small_bolt:bolt_m16x50 68.7mm->3.4mm cos 0.991; nut:nut_m30 10.9mm->1.5mm yaw 17.0
+bolt_and_nut_to_fixture s24: goals OK  | final OK | nut:nut_m30 30.0mm->3.3mm yaw 25.5; small_bolt:bolt_m16x50 30.0mm->3.4mm cos 0.994
+bolt_and_nut_to_fixture s25: goals OK  | final OK | nut:nut_m30 25.5mm->2.6mm yaw 27.3; small_bolt:bolt_m16x50 23.3mm->2.5mm cos 0.978
+bolt_and_nut_to_fixture s26: goals OK  | final OK | nut:nut_m30 11.6mm->4.2mm yaw 26.7; small_bolt:bolt_m16x50 51.5mm->3.8mm cos 0.978
+bolt_and_nut_to_fixture s27: goals OK  | final OK | small_bolt:bolt_m16x50 30.8mm->3.3mm cos 0.995; nut:nut_m30 23.8mm->4.0mm yaw 12.4
+bolt_and_nut_to_fixture s28: goals OK  | final OK | small_bolt:bolt_m16x50 40.0mm->14.6mm cos 0.994; nut:nut_m30 58.3mm->10.9mm yaw 2.0
+bolt_and_nut_to_fixture s29: goals OK  | final OK | small_bolt:bolt_m16x50 74.1mm->4.6mm cos 0.993; nut:nut_m30 17.9mm->4.6mm yaw 11.4
+
+goals right: 59/60
+goals right after wrist looks: 59/60
+goal parts err0_mm: median 27.1  p90 51.7  n 89
+goal parts err_relook_mm: median 3.6  p90 8.6  n 89
+goal parts err_follow_mm: median 3.1  p90 6.9  n 89
+bolt axis cos at step 0: median 0.995, sign-flipped 0/45
