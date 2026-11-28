@@ -30,12 +30,13 @@ from __future__ import annotations
 import math
 import time
 from dataclasses import dataclass, field
+from dataclasses import replace as _dc_replace
 from typing import Any, Callable, Iterator
 
 import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
-from .fastener_state import HOLE, POCKET, TRAY, FastenerState, Hint, StateSource
+from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
 UP = np.array([0.0, 0.0, 1.0])
@@ -84,6 +85,7 @@ class TeacherConfig:
     centre_drag_nut: float = 0.00075    # in-hand offset the last squeeze leaves along the pads, per turn sign
     centre_drag_washer: float = 0.00055
     centre_open: float = 0.022          # pad gap over the part width while turning between squeezes
+    lock_kit: bool = True       # camera sources: a part keeps the kit size of its first confident reading
     rim_tries_cam: int = 5      # camera sources: bore-rim offsets before laying the bolt down for a re-grasp
     lean_deg: float = 33.0      # camera sources: a 'standing' bolt next to a block face leans this far on it
     lean_face_reach: float = 0.045  # ... centre at most this far out from the face
@@ -115,7 +117,8 @@ class Teacher:
         self.rng = rng or np.random.default_rng(0)
         self.arm = robot.arm
         self.q = robot.q_cmd()
-        self.s: FastenerState = source.observe(0)
+        self._kit0: dict[str, str] = {}
+        self.s: FastenerState = self._observe(0)
         self.grip = 1.0
         self.step = 0
         self.trace = Trace()
@@ -158,7 +161,25 @@ class Teacher:
         yield np.asarray(dq, float), float(grip)
         self.q = self.r.q_cmd()      # the commanded target after the (clamped, scaled) step
         self.step += 1
-        self.s = self.src.observe(self.step)
+        self.s = self._observe(self.step)
+
+    def _observe(self, step: int) -> FastenerState:
+        """The source's state; with a camera source each part keeps the kit size of its first confident reading
+        (seed 107: a pushed M30 nut re-read as an M36 mid-episode, so every grasp of it was judged missed)."""
+        s = self.src.observe(step)
+        if s is None or not self.cfg.lock_kit or bool(getattr(self.src, "inhand_reliable", False)):
+            return s
+        parts = None
+        for n, p in s.parts.items():
+            k0 = self._kit0.get(n)
+            if k0 is None:
+                if p.confidence >= 0.5:
+                    self._kit0[n] = p.kit_id
+            elif k0 != p.kit_id and KIT[k0].shape == p.shape:
+                if parts is None:
+                    parts = dict(s.parts)
+                parts[n] = _dc_replace(p, kit_id=k0)
+        return _dc_replace(s, parts=parts) if parts is not None else s
 
     def hold(self, n: int, grip: float | None = None) -> Iterator[Action]:
         g = self.grip if grip is None else grip
