@@ -1,5 +1,5 @@
 # Vendored from rc/perception/fastener_source.py by tools/build_teacher_submission.py --sync. Do not edit here.
-"""Cameras -> FastenerState for the teacher line (Ian's perception; vendored into submission/teacher/ghost/perception).
+"""Cameras -> FastenerState for the teacher line (vendored into submission/teacher/ghost/perception).
 
     est = Estimator()                      # loads the hybrid perception (classical cameras + fixture, YOLO-pose parts)
     state = est.update(obs, step)          # obs = the /act request dict; returns the current FastenerState
@@ -187,7 +187,7 @@ class Estimator:
 
     def _rot(self, shape: str, axis, yaw: float = 0.0) -> np.ndarray:
         """FS.rotation_from_axis, never NaN: for a nut whose axis lies along +-x with yaw 0 the helper's in-plane
-        fallback is the zero vector (Tejas saw 'cannot convert float NaN to integer'). Retry with a turned yaw,
+        fallback is the zero vector ('cannot convert float NaN to integer' was seen in testing). Retry with a turned yaw,
         then build the frame from world y."""
         with np.errstate(invalid="ignore", divide="ignore"):
             R = self.FS.rotation_from_axis(shape, axis, yaw)
@@ -462,7 +462,7 @@ class Estimator:
 
         Pass 1: nearest old part within match_radius. Pass 2: a tracked part that wasn't re-seen near its old spot
         takes an unclaimed detection of the same kit anywhere (a missed grasp knocks parts 10+ cm), so no ghost is
-        left behind for the teacher to grasp at (Tejas's trace, tray seed 100). Only leftovers become new names."""
+        left behind for the teacher to grasp at. Only leftovers become new names."""
         out, used, claimed = {}, set(), set()
         pairs = sorted(((float(np.linalg.norm(q.pos[:2] - p.pos[:2])), i, name) for i, p in enumerate(parts)
                         for name, q in old.items() if q.kit_id == p.kit_id and name != self.held), key=lambda x: x[0])
@@ -517,7 +517,7 @@ class Estimator:
             parts = [p for p in parts if p.pos[2] < 0.25 + self.state.table_z]          # nothing floats
             if self.held is not None:
                 # while holding, a part at the gripper is the held one: never let it become a table part. After a
-                # release this must NOT apply, or the just-released part keeps its stale pre-grasp pose (Tejas's trace)
+                # release this must NOT apply, or the just-released part keeps its stale pre-grasp pose
                 ee = np.asarray((obs.get("proprio") or {}).get("ee_pos") or [9, 9, 9], float) + self._base_world()
                 parts = [p for p in parts if float(np.linalg.norm(p.pos - ee)) > 0.07]
         if first:

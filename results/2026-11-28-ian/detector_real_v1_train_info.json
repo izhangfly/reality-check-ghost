@@ -1,0 +1,32 @@
+{
+  "data": "/Volumes/YES/rc/det/real_v1",
+  "init": "/Volumes/YES/rc/weights/det_fast_v12/perception/detector.pt",
+  "epochs": 3,
+  "seconds": 2653,
+  "weights": "/Volumes/YES/rc/weights/det_real_v1/perception/detector.pt",
+  "last_metrics": {
+    "epoch": "3",
+    "time": "2618",
+    "train/box_loss": "0.25672",
+    "train/pose_loss": "0.60692",
+    "train/kobj_loss": "0.0229",
+    "train/cls_loss": "0.2309",
+    "train/dfl_loss": "0.76707",
+    "metrics/precision(B)": "0.83644",
+    "metrics/recall(B)": "0.84919",
+    "metrics/mAP50(B)": "0.89865",
+    "metrics/mAP50-95(B)": "0.83733",
+    "metrics/precision(P)": "0.66181",
+    "metrics/recall(P)": "0.65353",
+    "metrics/mAP50(P)": "0.62328",
+    "metrics/mAP50-95(P)": "0.51775",
+    "val/box_loss": "0.2472",
+    "val/pose_loss": "0.84562",
+    "val/kobj_loss": "0.02457",
+    "val/cls_loss": "0.30765",
+    "val/dfl_loss": "0.74703",
+    "lr/pg0": "0.00012875",
+    "lr/pg1": "0.00012875",
+    "lr/pg2": "0.00012875"
+  }
+}

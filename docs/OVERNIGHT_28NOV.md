@@ -110,7 +110,7 @@ position error puts the fingers past the end of the bolt (seen in `trace_fastene
 - No server IPs or secrets in files; no AI co-author trailers in commits (see `AGENTS.md`).
 - Heavy files (datasets, weights, renders) go under `RC_STORE`, never in git.
 
-## 8a. NEW ENGINE (28 Nov, 09:59): status of the port (Ian's Claude, 11:20)
+## 8a. NEW ENGINE (28 Nov, 09:59): status of the port (Ian's Claude, updated 10:55)
 
 The contestant pack was republished as the real-cell engine (`lucasucal/reality-check-contestants` 8eda78f, from
 the organiser monorepo d2d6c871). On Ian's Mac it is `$RC_STORE/org/reality-check-contestants` (the default
@@ -127,7 +127,9 @@ fixture at (0.594, 0.009, −90°) on dark wood, four rooms.
 | Fixture position | **open**: silhouette fits 14–37 mm. Next: detector seat keypoints from the exact wrist view | `tools/diag_fixture_fit.py`, `tools/diag_fixture_kpts.py` |
 | Detector | training `det_real_v1` on 13,973 new-engine images (public 600 scenes + stand-ins 420) | `$RC_STORE/det/real_v1_*`, `$RC_STORE/weights/det_real_v1` |
 | Bolt lean face | **fixed**: the face toward world −y at the nominal yaw (local +x in the real cell) | `rc/perception/fastener_source.py` |
-| Teacher | **needs porting (Tejas)**: 3/7 package tests fail on the new engine (arm model, collisions, truth run) | `rc/oracle/` |
+| Teacher | **ported, PR #8 merged (41cc0e8), back with Tejas**: truth public seeds 100-111 23/24, policy_errors 0; 26 stand-ins 48/52 (out of time on 3-bolt sorts, light-part grasps) | `rc/oracle/`, `submission/teacher/ghost/` |
+| Planner | public pools 25/25 phrasings; engine goals 280/280 (public + 26 stand-ins x 10 seeds) | `rc/planner/fastener_planner.py` |
+| Cell selection | `RC_CELL` (real / pack / JSON) else `/weights/perception/cell.json` else **real** (perception and teacher agree) | `classical/cell.py`, `rc/oracle/fastener_geom.py` |
 
 Step-0 part positions on the new engine with native images: 3–10 mm median (vs 50–75 mm stretched).
 

@@ -14,6 +14,9 @@ Checkpoints land on the volume and, with `push_to`, in a public HF model repo re
 from __future__ import annotations
 
 import json
+import re
+import time
+import uuid
 from pathlib import Path
 
 import modal
@@ -39,9 +42,19 @@ except Exception:
     pass
 
 
+def _run_key(value: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]+", "-", value).strip("-.")[:72] or "run"
+
+
 @app.function(gpu="H100", timeout=6 * 3600, volumes={"/store": store}, secrets=SECRETS, memory=65536)
 def train_remote(spec: dict) -> dict:
     import os
+
+    run_key = _run_key(str(spec.get("_run_key") or "manual"))
+    cache_root = str(spec.get("cache_root") or f"/tmp/ghost-cache-{run_key}")
+    os.environ["HF_HOME"] = f"{cache_root}/hf"
+    os.environ["HF_LEROBOT_HOME"] = f"{cache_root}/lerobot"
+    os.environ["TORCH_HOME"] = f"{cache_root}/torch"
 
     from huggingface_hub import snapshot_download
 
@@ -49,15 +62,18 @@ def train_remote(spec: dict) -> dict:
 
     if spec.get("dataset_hf"):
         root = snapshot_download(spec["dataset_hf"], repo_type="dataset",
-                                 local_dir=f"/store/datasets/{spec['dataset_hf'].replace('/', '__')}")
+                                 local_dir=f"/tmp/ghost-datasets/{spec['dataset_hf'].replace('/', '__')}__{run_key}")
     else:
         root = spec["dataset_volume_path"]
-    out = spec.get("output_dir") or f"/store/runs/{spec.get('name', spec.get('backbone', 'run'))}"
+    out = spec.get("output_dir") or f"/store/runs/{spec.get('name', spec.get('backbone', 'run'))}__{run_key}"
+    if spec.get("output_dir"):
+        print("[modal_app] explicit output_dir must be unique across parallel jobs", flush=True)
     ts = TrainSpec(**{k: v for k, v in spec.items() if k in TrainSpec.__dataclass_fields__})
     ts.dataset_root = root
     ts.output_dir = out
     ts.device = "cuda"
     res = run(ts, portal=bool(os.environ.get("RC_PORTAL_TOKEN")))
+    res["modal_run_key"] = run_key
     store.commit()
     if spec.get("push_to") and res.get("checkpoint"):
         from huggingface_hub import HfApi
@@ -73,4 +89,6 @@ def train_remote(spec: dict) -> dict:
 @app.local_entrypoint()
 def main(spec_json: str = "", spec_file: str = ""):
     spec = json.loads(Path(spec_file).read_text()) if spec_file else json.loads(spec_json or "{}")
+    if "_run_key" not in spec:
+        spec["_run_key"] = f"manual-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}-{uuid.uuid4().hex[:8]}"
     print(json.dumps(train_remote.remote(spec), indent=2))
