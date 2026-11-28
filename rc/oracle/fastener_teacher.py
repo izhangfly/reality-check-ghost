@@ -59,7 +59,8 @@ class TeacherConfig:
     release_margin: float = 0.012    # release gap: part width + this
     max_attempts: int = 4
     head_grasp: bool = True     # lying bolt to a hole: grasp the hex head (release closer to the seat)
-    look_steps: int = 0         # hold this many steps at the pre-grasp hover (a perception source re-looks)
+    look_steps: int = 0
+    verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait         # hold this many steps at the pre-grasp hover (a perception source re-looks)
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -877,6 +878,17 @@ class Teacher:
                 return "tilted"
         return cls
 
+    def verify_look(self, name: str, seat) -> Iterator[Action]:
+        """Point the wrist camera down at the seat from ~22 cm above it and tell the source (Hint.VERIFY), so a
+        camera source can check the part in its seat before the teacher decides to retry."""
+        self._set_phase(f"verify:{name}")
+        p, R = self.site_cmd()
+        Rs = self._topdown_R(R[:, 1])
+        above = np.array([seat.xy[0], seat.xy[1], seat.top_z + 0.22])
+        yield from self.move((above, Rs), self.cfg.v_fast, tol_p=0.01, tol_r=0.05, max_steps=60)
+        self.src.hint(Hint.VERIFY, name, self.step)
+        yield from self.hold(self.cfg.verify_steps)
+
     def trust_own_placement(self, goal) -> bool:
         """With a camera source: after a completed placement, believe the hand's estimate of where the part was
         let go unless a fresh estimate (newer than the release, confident) puts it clearly out of its seat."""
@@ -1032,6 +1044,8 @@ class Teacher:
                 raise NotImplementedError(f"{g.shape} to {seat.kind}")
             yield from self.hold(6)
             yield from self.lift(0.05)
+            if not self.inhand_reliable and seat is not None and self.cfg.verify_steps:
+                yield from self.verify_look(name, seat)
             if self.seat_ok(goal):
                 return
 
