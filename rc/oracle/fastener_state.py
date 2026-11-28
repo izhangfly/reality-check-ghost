@@ -2,7 +2,7 @@
 
 Two sources fill it:
   * `TruthSource` (this file): true poses from the in-process engine (`TabletopCell`), every step.
-  * a perception source (Ian's files): cameras -> the same dataclass, refreshed when it has a new estimate.
+  * a perception source: cameras -> the same dataclass, refreshed when it has a new estimate.
 The skills re-read `source.observe(...)` every control step, so a refreshed estimate mid-approach (a wrist-camera
 re-look at the hover pose, a re-look after a nudge or after a grasp) is used at once. `hint()` tells the source
 when the arm is at a good vantage (see `Hint`), so it can schedule its re-looks.
@@ -253,7 +253,7 @@ class TruthSource:
     inhand_reliable = True     # it measures a held part exactly (a camera source does not: leave it unset)
 
     def __init__(self, cell, goals_from: str = "task"):
-        """goals_from: "task" (the engine task's goals, exact) or "planner" (Ian's instruction planner on the true
+        """goals_from: "task" (the engine task's goals, exact) or "planner" (the instruction planner on the true
         part list, as the submission will run it)."""
         self.cell = cell
         self.env = cell.env

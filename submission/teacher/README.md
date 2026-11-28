@@ -10,7 +10,7 @@ repo by `tools/build_teacher_submission.py`; nothing here may import `rc.*`, the
 | `ghost/arm.py` | `NumpyArm`: same `fk / jac / step_toward / solve` as `rc/oracle/fastener_arm.Arm`, approximate `collisions` (sphere sets vs table and fixture boxes) |
 | `ghost/runtime_view.py` | `RuntimeView`: the proprio half of the teacher's `EngineView` (tracked command, site pose, gripper tables, holding check) |
 | `ghost/calib.json` | Engine-measured gripper and collision tables (`tools/calib_teacher_runtime.py`; re-run on a new engine) |
-| `ghost/perception/` | Perception slot: stub now; Ian's vendored `estimate(obs, prev_state) -> FastenerState` |
+| `ghost/perception/` | Perception slot: vendored `estimate(obs, prev_state) -> FastenerState` |
 | `ghost/controller.py` etc. | Teacher skills, vendored from `rc/oracle/` by the build tool once they read `FastenerState` |
 | `rc_sdk/`, `scripts/`, `examples/` | Starter SDK and self-test, unchanged from the contestant pack |
 
@@ -24,7 +24,7 @@ compares the NumPy arm with the engine.
    reading→gap, pad corners, collision spheres) and prints an FK body-frame check, which must stay at ~0 mm.
 3. Frame constants, if observations move to the robot base frame: the teacher's `rc/oracle/fastener_geom.TABLE_Z`
    (−0.187 on the real cell; `ghost/arm.py` reads the same constant). `ghost/kin.BASE_WORLD` stays zero when
-   observations are in the base frame. Perception's cell config: `/weights/perception/cell.json` (Ian).
+   observations are in the base frame. Perception's cell config: `/weights/perception/cell.json`.
 4. `python tools/build_teacher_submission.py --sync`, then `pytest tests/test_teacher_submission.py`.
    `test_judge_robot_covers_teacher_robot_io` catches a teacher `RobotIO` method the package doesn't implement.
 5. Truth check (should match the sim teacher): `python tools/eval_teacher_submission.py --state truth --seeds 0-7`.
