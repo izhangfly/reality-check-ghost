@@ -118,6 +118,8 @@ class TeacherConfig:
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
+    washer_recentre_tol: float = 0.003    # washer over a hole: a fresh estimate this far off the axis -> pick it
+    washer_recentre_max: int = 2          # ... up and place it again, at most this many times (0 tol = off)
     skip_unsupported_goals: bool = True   # a goal no skill can do (nut onto a bolt, 'next to', unknown seat) is
                                           # skipped before any part is touched, instead of raising mid-carry
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
@@ -1702,6 +1704,30 @@ class Teacher:
                     and err < fit + math.radians(3))
         return False
 
+    def _washer_off_centre(self, goal) -> float | None:
+        """Washer over a hole, already let go there: the offset (m) of a fresh, confident estimate from the hole axis
+        when it is over washer_recentre_tol (it then gets picked up and placed again, at most washer_recentre_max
+        times); None otherwise. The engine passes a washer within 5 mm, so 3-5 mm passes with a low quality and
+        just over 5 mm fails while the release estimate still says 'placed' (cov washer over bore_m30 s2: 5.3 mm)."""
+        if self.cfg.washer_recentre_tol <= 0 or not goal.seat or goal.part not in self.placed:
+            return None
+        seat = self.s.seats.get(goal.seat)
+        cur = self.s.parts.get(goal.part)
+        if seat is None or seat.kind != HOLE or cur is None or cur.shape != "washer":
+            return None
+        step, _pp, _Rp = self.placed[goal.part]
+        if cur.stamp <= step + 2 or cur.confidence < 0.5 or float(cur.pos[2]) < seat.top_z - 0.01:
+            return None                    # no look since the release, or the estimate is not on the block top
+        off = float(np.linalg.norm(np.asarray(cur.pos[:2]) - np.asarray(seat.xy)))
+        if off <= self.cfg.washer_recentre_tol or off > 0.03:      # > 3 cm: another part / fell off, not ours
+            return None
+        n = self.__dict__.setdefault("_recentres", {})
+        if n.get(goal.part, 0) >= self.cfg.washer_recentre_max:
+            return None
+        n[goal.part] = n.get(goal.part, 0) + 1
+        self.placed.pop(goal.part, None)
+        return off
+
     def goal_supported(self, goal) -> str:
         """'' if the skills can do this goal, else why not. The public task schema has (part, seat[, pose]),
         (bolt, hole, on=washer) and (washer, on=standing bolt); anything else (a nut onto a bolt, 'next to', a seat
@@ -1739,12 +1765,15 @@ class Teacher:
             return                                     # still reported where grasps found nothing: later
         for attempt in range(self.cfg.max_attempts):
             self.trace.attempts[name] = attempt + 1
-            if self.seat_ok(goal):
+            recentre = self._washer_off_centre(goal)
+            if recentre is not None:
+                self.trace.events.append(f"{self.step}: {name} {1000 * recentre:.1f} mm off the hole axis: re-centre")
+            if recentre is None and self.seat_ok(goal):
                 return
             if getattr(self, "_gave_up", {}).get(name) == getattr(self, "_round", 0):
                 self.trace.events.append(f"{self.step}: {name} laid down {self._laydowns.get(name, 0)} times, other goals first")
                 return
-            if self.trust_own_placement(goal):
+            if recentre is None and self.trust_own_placement(goal):
                 self.trace.events.append(f"{self.step}: {name} placed (own estimate; perception stale)")
                 return
             self._xy_corr = np.zeros(3)
