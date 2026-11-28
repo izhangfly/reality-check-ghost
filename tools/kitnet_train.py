@@ -1,9 +1,9 @@
 """Train KitNet v1 (rc/perception/kitnet.py) on metric-rectified wrist crops, evaluate on the held-out a4979fc set.
 
 Data (Modal volume alex-det, workspace jellyfishbound), each dir holding <id>.npz (jpeg buffer + offsets) + <id>.jsonl:
-    team-det/data/kitnet_v1/a49/train     tools/kitnet_gen.py, event engine, seeds 985000-988999
-    team-det/data/kitnet_v1/a49/heldout   tools/kitnet_gen.py, seeds 989000-989999 (NEVER trained on)
-    team-det/data/kitnet_v1/ne3, ne1      tools/kitnet_alex.py, Alex's pose_ne3 / pose_ne1 wrist frames
+    team-det/data/kitnet_v1/a49v/train    tools/kitnet_gen.py, event engine, seeds 985000-988999
+    team-det/data/kitnet_v1/a49v/heldout  tools/kitnet_gen.py, seeds 989000-989999 (NEVER trained on)
+    team-det/data/kitnet_v1/ne3v, ne1v    tools/kitnet_alex.py, Alex's pose_ne3 / pose_ne1 wrist frames (with visibility)
 Augmentation on the GPU: 360 deg in-plane rotation, flips, +-4 mm (sd) translation, photometric jitter, sensor noise
 and blur. No scale augmentation: on the metric grid size IS the label.
 
@@ -113,7 +113,7 @@ def train(steps: int, bs: int, lr: float, vol_root: str, seed: int = 0, a49_weig
     dev = "cuda"
     vr = Path(vol_root)
     t0 = time.time()
-    tr_dirs = [vr / DATA / A49 / "train"] + ([vr / DATA / "ne3", vr / DATA / "ne1"] if use_ne else [])
+    tr_dirs = [vr / DATA / A49 / "train"] + ([vr / DATA / "ne3v", vr / DATA / "ne1v"] if use_ne else [])
     X, meta = load_dirs(tr_dirs)
     Xh, meta_h = load_dirs([vr / DATA / A49 / "heldout"])
     # occlusion: a part with < VIS_NONE of its body visible (gripper fingers, fixture, another part in front) is
