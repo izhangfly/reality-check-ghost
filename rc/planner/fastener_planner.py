@@ -125,7 +125,18 @@ def _normalize(text: str) -> str:
     t = re.sub(r"\b(bolt|nut|washer)\s+(?:marked|labelled|labeled|sized)\s+(m\d{2}(?:x\d+)?)\b", r"\2 \1", t)
     t = re.sub(r"\bcover\s+(the\s+[^,.;]*?(?:hole|bore))\s+with\s+(the\s+[^,.;]*?washer)\b", r"put \2 over \1", t)
     t = re.sub(r"\b(over|onto|on|around)\s+(?:the\s+)?(?:shank|top|stem)\s+of\s+", r"\1 ", t)
+    # A seat named by its own dimension: holes are 20 / 28 / 35 mm across (M16 / M24 / M30 bolts) and pockets 41 /
+    # 51 / 60 mm across flats (M24 / M30 / M36 nuts). "the 28 mm hole" went to bore_m30 and "the 20 mm hole" gave no
+    # goal (v4 stand-in triage). None of these numbers is a size of a part that has that seat kind.
+    t = re.sub(r"\bm(20|28|35)(\s+(?:[a-z'-]+\s+){0,2}?)(holes?|bores?)\b",
+               lambda m: f"m{_HOLE_DIA[m.group(1)]}{m.group(2)}{m.group(3)}", t)
+    t = re.sub(r"\bm(41|51|60)(\s+(?:[a-z'-]+\s+){0,2}?)((?:hex\s+)?pockets?)\b",
+               lambda m: f"m{_POCKET_AF[m.group(1)]}{m.group(2)}{m.group(3)}", t)
     return t
+
+
+_HOLE_DIA = {"20": 16, "28": 24, "35": 30}       # bore diameter (mm) -> bolt size
+_POCKET_AF = {"41": 24, "51": 30, "60": 36}      # pocket across flats (mm) -> nut size
 
 
 # Decoy / avoid tails: a part named here must get no goal (a decoy in a goal seat zeroes the repetition)
@@ -358,6 +369,10 @@ def _candidates(parts: list[dict], m: _Mention, used: set[int]) -> list[int]:
     elif m.kind in ("nut", "washer") and m.rel_size is None:
         main = [i for i in idx if _size(parts[i].get("kit", "")) > CLUTTER_MAX]
         idx = main or idx
+    if m.size is None and m.dest_size and m.kind in ("bolt", "nut") and m.dest in ("hole", "pocket") and not (m.rel_size or m.material):
+        # "seat the nut in the 51 mm pocket": the part that fits the named seat
+        fit = [i for i in idx if _size(parts[i].get("kit", "")) == m.dest_size]
+        idx = fit or idx
     if m.material:
         mat = [i for i in idx if (parts[i].get("material") or "") == m.material]
         idx = mat or idx
