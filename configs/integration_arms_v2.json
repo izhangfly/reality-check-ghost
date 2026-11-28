@@ -1,0 +1,65 @@
+{
+ "weights": {
+  "v2": "/home/deploy/team/weights-kestrel-eb4a01b",
+  "v3": "/home/deploy/team/weights-det-real-v3/det_real_v3"
+ },
+ "arms": [
+  {
+   "name": "X0_S3",
+   "base": "5e5b988",
+   "merge": [],
+   "weights": "v2",
+   "parent": null,
+   "note": "SUB3 = sub3-build 5e5b988 (submitted as kestrel-loop@d14cf01)"
+  },
+  {
+   "name": "X1_36v3",
+   "base": "5e5b988",
+   "merge": [
+    "origin/perc-rim-bias-rotated"
+   ],
+   "weights": "v3",
+   "parent": "X0_S3",
+   "note": "+ #36 newest head + det_real_v3"
+  },
+  {
+   "name": "X2_62on",
+   "base": "5e5b988",
+   "merge": [
+    "origin/perc-rim-bias-rotated",
+    "origin/48b-m30-teacher"
+   ],
+   "weights": "v3",
+   "cfg": "laydown_cap=2,through_top_from_seat=true",
+   "parent": "X1_36v3",
+   "note": "+ #62 flags on (laydown_cap=2, through_top_from_seat)"
+  },
+  {
+   "name": "X3_45",
+   "base": "5e5b988",
+   "merge": [
+    "origin/perc-rim-bias-rotated",
+    "origin/48b-m30-teacher",
+    "origin/32-planner-stress"
+   ],
+   "weights": "v3",
+   "cfg": "laydown_cap=2,through_top_from_seat=true",
+   "parent": "X2_62on",
+   "note": "+ #45 planner round 2+3"
+  },
+  {
+   "name": "X4_57",
+   "base": "5e5b988",
+   "merge": [
+    "origin/perc-rim-bias-rotated",
+    "origin/48b-m30-teacher",
+    "origin/32-planner-stress",
+    "origin/34b-safety-camera"
+   ],
+   "weights": "v3",
+   "cfg": "laydown_cap=2,through_top_from_seat=true",
+   "parent": "X3_45",
+   "note": "+ #57 snap-speed governor = sub4 candidate"
+  }
+ ]
+}

@@ -1,0 +1,159 @@
+"""Integration matrix v2 (issue #58): configs/integration_suite_v2.json (hl1 camera + public, the 17:25 yardstick), every
+arm of a batch on the SAME job in the SAME container (one process per arm), so pairs share hardware.
+
+    IM_ARMS=X0_S3,X1_36v3 IM_ARMS_FILE=integration_arms_v2.json modal run tools/intmatrix_modal2.py
+
+CPU containers by default (OSMesa; IM_GPU=L40S for EGL). One call = one job x all arms. Rows stream to
+$IM_ROOT/runs2/<arm>.jsonl; re-runs skip jobs every arm already has. Compute guards scaled by IM_ACT_SCALE as in
+tools/intmatrix_modal.py.
+"""
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import modal
+
+ROOT = Path(__file__).resolve().parents[1]
+IM = Path(os.environ.get("IM_ROOT", "/home/deploy/team/intmatrix"))
+ENGINE = Path(os.environ.get("IM_ENGINE", "/home/deploy/team/pack-60b22ac/x/reality-check-practice/engine"))
+ARMS_FILE = ROOT / "configs" / os.environ.get("IM_ARMS_FILE", "integration_arms_v2.json")
+LOCAL = modal.is_local() and ARMS_FILE.is_file()
+ARMS_CFG = json.loads(ARMS_FILE.read_text()) if LOCAL else {"arms": [], "weights": {}}
+ARMS = [a for a in os.environ.get("IM_ARMS", "").split(",") if a] if LOCAL else []
+GPU = os.environ.get("IM_GPU", "") or None
+GPU_SPEC = GPU.split(",") if GPU and "," in GPU else GPU
+ACT_SCALE = float(os.environ.get("IM_ACT_SCALE", "5"))
+CPU_PER_ARM = float(os.environ.get("IM_CPU_PER_ARM", "2"))
+MAXC = int(os.environ.get("IM_MAX", "150"))
+IGNORE = [".git", "**/__pycache__", "**/*.pyc", ".venv", "results", "**/.DS_Store", "**/*.mp4", ".cache",
+          "**/.cache", "notes", "submission", "portal", "configs/planner_stress", "configs/fastener_corpus_v1.json"]
+
+_by = {a["name"]: a for a in ARMS_CFG["arms"]}
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .apt_install("libgl1", "libegl1", "libosmesa6", "libglib2.0-0", "libgomp1")
+    .pip_install("torch==2.15.0", "torchvision==0.29.2",
+                 index_url="https://download.pytorch.org/whl/cpu" if GPU is None else None)
+    .pip_install("mujoco==4.0.1", "numpy==2.5.5", "opencv-python-headless==5.1.0.95", "pillow==13.0.0",
+                 "scipy==1.18.1", "pyyaml==6.0.4", "ultralytics==8.4.216")
+    .env({"RC_ENGINE": "/engine", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
+          "MUJOCO_GL": "egl" if GPU else "osmesa", "PYOPENGL_PLATFORM": "egl" if GPU else "osmesa",
+          "YOLO_OFFLINE": "1", "RC_TEACHER_LEAN_S": str(35 * ACT_SCALE), "RC_TEACHER_HOLD_S": str(50 * ACT_SCALE)})
+    .add_local_dir(str(ENGINE), "/engine", ignore=[".git", "**/__pycache__"], copy=True)
+    .add_local_dir(str(IM / "suite2"), "/suite", copy=True)
+)
+for w in sorted({_by[a]["weights"] for a in ARMS}):
+    image = image.add_local_dir(ARMS_CFG["weights"][w], f"/weights/{w}", ignore=["**/*.mp4"], copy=True)
+for a in ARMS:
+    image = image.add_local_dir(str(IM / "pkgs" / a), f"/pkgs/{a}", ignore=["**/__pycache__"])
+image = image.add_local_dir(str(ROOT), "/harness", ignore=IGNORE)
+
+app = modal.App(os.environ.get("IM_APP", "alex-intmatrix2"), image=image)
+
+
+def _worker(arm: str, weights: str, cfg: str, job: list, q) -> None:
+    """One process: the harness cell + this arm's package, one episode, the row on q."""
+    import traceback
+    t0 = time.time()
+    task, seed, profile = job[0], int(job[1]), job[2]
+    base = {"task": task, "seed": seed, "profile": profile, "arm": arm, "weights": weights, "cfg": cfg,
+            "host": os.uname().nodename}
+    try:
+        os.environ["RC_WEIGHTS_DIR"] = f"/weights/{weights}"
+        os.chdir("/harness")
+        for p in ("/harness", "/harness/tools"):
+            if p not in sys.path:
+                sys.path.insert(0, p)
+        import eval_teacher_submission as m
+        sys.path[:] = [p for p in sys.path if not p.startswith("/harness/submission")]
+        sys.path.insert(0, f"/pkgs/{arm}")
+        m._init("perception", "", True, "official", False, cfg)
+        from tools.fastener_pack import register_pack
+        register_pack("/suite/hl1")
+        from rc_engine.tasks import variation
+        variation.load_eval_profile("/suite/hl1")
+        import policy.teacher as pt
+        assert pt.__file__.startswith(f"/pkgs/{arm}/"), pt.__file__
+        cell = m._W["cell"]
+        cell._get(task).profile = profile
+        r = m.run_one((task, seed, False))
+        r["profile_played"] = getattr(getattr(cell.env, "episode", None), "profile", None)
+        ps = r.get("protective_stop") or getattr(cell.env, "protective_stop", None)
+        r["protective_stop"] = dict(ps) if ps else None
+    except Exception as exc:  # noqa: BLE001
+        r = {"points": 0.0, "success": False, "steps": 0, "error": f"harness {exc!r}",
+             "trace": traceback.format_exc()[-1200:]}
+    r.update(base)
+    if r.get("error"):
+        r["end_reason"] = "exception"
+    elif r.get("protective_stop"):
+        r["end_reason"] = "protective_stop"
+    r["wall_s"] = round(time.time() - t0, 1)
+    r["act_total_s"] = round(float(r.get("act_ms_mean") or 0) * int(r.get("steps") or 0) / 1000.0, 2)
+    r.pop("phase_errors", None)
+    r.pop("events", None)
+    q.put(json.loads(json.dumps(r, default=str)))
+
+
+@app.function(cpu=10.0, memory=30720, timeout=3600, gpu=GPU_SPEC, max_containers=MAXC, retries=1)
+def multi(arms: list, job: list) -> list:
+    """The same job for every arm, concurrently, in this one container."""
+    from multiprocessing import get_context
+    ctx = get_context("spawn")
+    q = ctx.Queue()
+    procs = [ctx.Process(target=_worker, args=(a, w, c, job, q)) for a, w, c in arms]
+    for p in procs:
+        p.start()
+    rows = []
+    for _ in procs:
+        try:
+            rows.append(q.get(timeout=3000))
+        except Exception:  # noqa: BLE001
+            break
+    for p in procs:
+        p.join(timeout=30)
+    got = {r["arm"] for r in rows}
+    for a, w, c in arms:
+        if a not in got:
+            rows.append({"task": job[0], "seed": int(job[1]), "profile": job[2], "arm": a, "points": 0.0,
+                         "success": False, "steps": 0, "error": "worker died", "end_reason": "exception"})
+    host = os.uname().nodename
+    for r in rows:
+        r["container"] = host
+    return rows
+
+
+@app.local_entrypoint()
+def main(limit: int = 0):
+    suite = json.loads((ROOT / "configs" / "integration_suite_v2.json").read_text())
+    jobs = suite["jobs"][:limit] if limit else suite["jobs"]
+    out = IM / "runs2"
+    out.mkdir(parents=True, exist_ok=True)
+    have = {}
+    for a in ARMS:
+        p = out / f"{a}.jsonl"
+        have[a] = {(json.loads(x)["task"], int(json.loads(x)["seed"])) for x in p.read_text().splitlines()} \
+            if p.exists() else set()
+    todo = [j for j in jobs if any((j[0], int(j[1])) not in have[a] for a in ARMS)]
+    # long jobs first: public b&n and 2-goal hl1 tasks
+    todo.sort(key=lambda j: (j[0] != "bolt_and_nut_to_fixture", not j[0].startswith("tr")))
+    arms = [(a, _by[a]["weights"], _by[a].get("cfg", "")) for a in ARMS]
+    print(f"[im2] {len(jobs)} jobs, {len(todo)} to run x {len(arms)} arms: {ARMS}", flush=True)
+    fh = {a: (out / f"{a}.jsonl").open("a") for a in ARMS}
+    t0, n = time.time(), 0
+    for rows in multi.map([arms] * len(todo), todo, order_outputs=False, return_exceptions=True):
+        if isinstance(rows, Exception):
+            print(f"[im2] call error: {rows!r}", flush=True)
+            continue
+        n += 1
+        for r in rows:
+            if r["arm"] in fh:
+                fh[r["arm"]].write(json.dumps(r) + "\n")
+                fh[r["arm"]].flush()
+        if n % 20 == 0 or n == len(todo):
+            print(f"[im2] {n}/{len(todo)} jobs t={time.time() - t0:.0f}s", flush=True)
+    for f in fh.values():
+        f.close()
+    print(f"[im2] ALL DONE in {time.time() - t0:.0f}s", flush=True)

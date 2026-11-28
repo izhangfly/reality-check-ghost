@@ -15,7 +15,8 @@ run_one, rc/sim, official engine limits; its own submission/ is left out), the h
 re-run skips finished (task, seed, profile) keys.
 
 Compute-guard emulation: the package's per-episode compute guards (PR #53: RC_TEACHER_LEAN_S 35 s, RC_TEACHER_HOLD_S
-50 s) count wall time inside act(). Our harness computes ~IM_ACT_SCALE (3x) slower per /act than the judged runner
+50 s) count wall time inside act(). Our harness computes ~IM_ACT_SCALE (5x: 12 episode processes per GPU, act
+15-40 ms mean) slower per /act than the judged runner
 (leaderboard: p50 3 ms, p95 8 ms), so both are scaled by IM_ACT_SCALE for every arm (a no-op for arms without them).
 """
 import json
@@ -31,7 +32,8 @@ import modal
 ROOT = Path(__file__).resolve().parents[1]
 IM = Path(os.environ.get("IM_ROOT", "/home/deploy/team/intmatrix"))
 ENGINE = Path(os.environ.get("IM_ENGINE", "/home/deploy/team/pack-60b22ac/x/reality-check-practice/engine"))
-LOCAL = modal.is_local()      # the module is imported again inside each container: no local files there
+# the module is imported again inside each container and each spawned pool worker: no local files there
+LOCAL = modal.is_local() and (ROOT / "configs" / "integration_arms_v1.json").is_file()
 ARMS_CFG = (json.loads((ROOT / "configs" / "integration_arms_v1.json").read_text()) if LOCAL
             else {"arms": [], "weights": {}})
 ARMS = [a for a in os.environ.get("IM_ARMS", "BASE").split(",") if a] if LOCAL else []
@@ -40,7 +42,7 @@ GPU_SPEC = GPU.split(",") if GPU and "," in GPU else GPU
 PROCS = int(os.environ.get("IM_PROCS", "12"))
 GPUS = int(os.environ.get("IM_GPUS", "6"))
 CHUNK = int(os.environ.get("IM_CHUNK", "36"))
-ACT_SCALE = float(os.environ.get("IM_ACT_SCALE", "3"))
+ACT_SCALE = float(os.environ.get("IM_ACT_SCALE", "5"))
 IGNORE = [".git", "**/__pycache__", "**/*.pyc", ".venv", "results", "**/.DS_Store", "**/*.mp4", ".cache",
           "**/.cache", "notes", "submission", "portal", "configs/planner_stress", "configs/fastener_corpus_v1.json"]
 
@@ -86,7 +88,13 @@ def _setup(arm: str, weights: str, cfg: str) -> None:
     variation.load_eval_profile("/suite/v4")
     import policy.teacher as pt
     assert pt.__file__.startswith(f"/pkgs/{arm}/"), pt.__file__
-    _W.update(m=m, arm=arm, weights=weights, cfg=cfg)
+    try:
+        import subprocess
+        dev = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True,
+                             text=True, timeout=20).stdout.strip().splitlines()[0]
+    except Exception:  # noqa: BLE001
+        dev = "cpu"
+    _W.update(m=m, arm=arm, weights=weights, cfg=cfg, dev=dev)
 
 
 def _episode(job: list) -> dict:
@@ -95,7 +103,7 @@ def _episode(job: list) -> dict:
     m = _W["m"]
     cell = m._W["cell"]
     base = {"task": task, "seed": seed, "profile": profile, "arm": _W["arm"], "weights": _W["weights"],
-            "cfg": _W["cfg"], "host": os.uname().nodename, "gpu": GPU or "cpu"}
+            "cfg": _W["cfg"], "host": os.uname().nodename, "gpu": _W.get("dev", GPU or "cpu")}
     t0 = time.time()
     try:
         cell._get(task).profile = profile
@@ -118,8 +126,7 @@ def _episode(job: list) -> dict:
     return r
 
 
-@app.function(cpu=float(PROCS + 2), memory=4096 * PROCS, timeout=3600 * 2, gpu=GPU_SPEC, max_containers=GPUS,
-              retries=1)
+@app.function(cpu=float(PROCS + 2), memory=4096 * PROCS, timeout=3600 * 2, gpu=GPU_SPEC, max_containers=GPUS)
 def batch(arm: str, weights: str, cfg: str, jobs: list):
     """One chunk of one arm's jobs on one GPU container (spawn pool of PROCS episode processes); yields rows."""
     from multiprocessing import get_context

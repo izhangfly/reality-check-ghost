@@ -83,52 +83,125 @@
   },
   {
    "name": "SUB3",
-   "base": "origin/sub3-candidate",
+   "base": "66b44a6",
    "merge": [],
    "weights": "v2",
    "parent": "BASE",
-   "note": "SUB3 candidate as built by Tejas's delegate: origin/sub3-candidate = main + #43 + #53 (branch 26) + touch-centring off; #17 not in it"
+   "note": "EARLY SUB3 candidate (origin/sub3-candidate 66b44a6, 16:10): main ce1f7b5 + #43 + #53@99a305c + touch-centring off; no #17. Superseded by SUB3B"
   },
   {
-   "name": "SUB3_tc",
-   "base": "54abb1d",
+   "name": "MAIN83",
+   "base": "83c8c28",
    "merge": [],
    "weights": "v2",
-   "parent": "SUB3",
-   "note": "sub3-candidate one commit back: touch-centring ON (tests the delegate's 'off' default)"
+   "parent": "BASE",
+   "note": "current main 83c8c28 = ce1f7b5 + #57 snap-speed governor + #62 laydown_cap (flags off) + #63/#47 tooling"
   },
   {
-   "name": "SUB3_P17",
-   "base": "origin/sub3-candidate",
-   "merge": [
-    "origin/teacher-touch-size"
-   ],
+   "name": "SUB3B",
+   "base": "origin/sub3-build",
+   "merge": [],
    "weights": "v2",
-   "parent": "SUB3",
-   "note": "SUB3 + #17"
+   "parent": "BASE",
+   "note": "SUB3 candidate = origin/sub3-build (Tejas 16:30): main 03ebe08 + #43 + #53@a6a97fd (touch-centring off) + #17 (conflict resolved by Tejas)"
+  },
+  {
+   "name": "SUB3B_tc",
+   "base": "origin/sub3-build",
+   "merge": [],
+   "weights": "v2",
+   "cfg": "pocket_probe=true,bore_probe=true",
+   "parent": "SUB3B",
+   "note": "SUB3B with touch-centring ON (cfg)"
   },
   {
    "name": "SUB4",
-   "base": "origin/sub3-candidate",
+   "base": "origin/sub3-build",
    "merge": [
     "origin/perc-rim-bias-rotated",
     "origin/32-planner-stress"
    ],
    "weights": "v3",
-   "parent": "SUB3",
-   "note": "SUB4 candidate = SUB3 + #36 (det_real_v3) + #45"
+   "parent": "SUB3B",
+   "note": "SUB4 candidate = SUB3B + #36 (newest, det_real_v3) + #45"
   },
   {
-   "name": "S4_57",
-   "base": "origin/sub3-candidate",
+   "name": "S4_main",
+   "base": "origin/sub3-build",
    "merge": [
     "origin/perc-rim-bias-rotated",
     "origin/32-planner-stress",
-    "origin/34b-safety-camera"
+    "83c8c28"
    ],
    "weights": "v3",
    "parent": "SUB4",
-   "note": "SUB4 + #57 (34b-safety-camera: snap-speed governor)"
+   "note": "SUB4 + current main 83c8c28 (#57 snap-speed governor; #62 flags off)"
+  },
+  {
+   "name": "S4_62on",
+   "base": "origin/sub3-build",
+   "merge": [
+    "origin/perc-rim-bias-rotated",
+    "origin/32-planner-stress",
+    "83c8c28"
+   ],
+   "weights": "v3",
+   "cfg": "laydown_cap=2,through_top_from_seat=true",
+   "parent": "S4_main",
+   "note": "S4_main + #62 flags on (laydown_cap=2, through_top_from_seat)"
+  },
+  {
+   "name": "S4_64wd",
+   "base": "origin/sub3-build",
+   "merge": [
+    "origin/perc-rim-bias-rotated",
+    "origin/32-planner-stress",
+    "origin/46-teacher-watchdog"
+   ],
+   "weights": "v3",
+   "cfg": "watchdog=true",
+   "parent": "SUB4",
+   "note": "SUB4 + #64 watchdog (flag on)",
+   "union": [
+    "origin/46-teacher-watchdog"
+   ]
+  },
+  {
+   "name": "S4_65",
+   "base": "origin/sub3-build",
+   "merge": [
+    "origin/perc-rim-bias-rotated",
+    "origin/32-planner-stress",
+    "origin/planner-seat-dimensions"
+   ],
+   "weights": "v3",
+   "parent": "SUB4",
+   "note": "SUB4 + #65 planner seat dimensions"
+  },
+  {
+   "name": "S4_70",
+   "base": "origin/sub3-build",
+   "merge": [
+    "origin/perc-rim-bias-rotated",
+    "origin/32-planner-stress",
+    "origin/50-stale-track-reset"
+   ],
+   "weights": "v3",
+   "cfg": "track_reset=true,miss_relook=true,seat_phantoms=true,kit_check=true",
+   "parent": "SUB4",
+   "note": "SUB4 + #70 stale-track reset (all four flags on)"
+  },
+  {
+   "name": "S4_71",
+   "base": "origin/sub3-build",
+   "merge": [
+    "origin/perc-rim-bias-rotated",
+    "origin/32-planner-stress",
+    "origin/teacher-generalise"
+   ],
+   "weights": "v3",
+   "parent": "SUB4",
+   "note": "SUB4 + #71 teacher-generalise (Tejas; its flags default on)"
   }
  ]
 }

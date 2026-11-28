@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITE = ROOT / "configs" / "integration_suite_v1.json"
-ARMS = ROOT / "configs" / "integration_arms_v1.json"
+ARMS = ROOT / "configs" / os.environ.get("IM_ARMS_FILE", "integration_arms_v1.json")
 IM = Path(os.environ.get("IM_ROOT", "/home/deploy/team/intmatrix"))
 GIT = ["git", "-C", str(ROOT)]
 
@@ -293,6 +293,27 @@ def report(names: list[str], base: str) -> str:
                  f"{', '.join(f'{a}: {b}' for a, b in sorted(stops.items())) or '0'} | {nstep} | {nexc} | "
                  f"{ci(base, hid, wt)} | {ci(base, hid, one)} | {ci(base, pub, one)} | "
                  f"{(prev + ': ' + ci(prev, hid, wt)) if prev and prev != base else '-'} |")
+    # breakdown by band and profile (stand-ins + public), mean points and success
+    bands = sorted({m["band"] for m in meta.values()}, key=lambda b: (b.startswith("public"), b))
+    cols = bands + ["profile public", "profile eval"]
+    L += ["", "By band / profile (mean pts, success):", "",
+          "| arm | " + " | ".join(cols) + " |", "|---|" + "---|" * len(cols)]
+    for n in names:
+        d = data[n]
+        if not d:
+            continue
+        cells = []
+        for c in cols:
+            if c.startswith("profile "):
+                ks = [k for k in keys if k in d and k[2] == c.split()[1]]
+            else:
+                ks = [k for k in keys if k in d and meta[k[0]]["band"] == c]
+            if not ks:
+                cells.append("-")
+                continue
+            m = sum(float(d[k].get("points") or 0) for k in ks) / len(ks)
+            cells.append(f"{m:.1f} ({sum(bool(d[k].get('success')) for k in ks)}/{len(ks)})")
+        L.append(f"| {n} | " + " | ".join(cells) + " |")
     return "\n".join(L)
 
 
@@ -330,6 +351,99 @@ def notes(names: list[str], base: str, extra: str = "") -> Path:
     return out
 
 
+# ------------------------------------------------------------------ v2 yardstick (CONTEXT UPDATE 17:25)
+
+def _rows2(name: str) -> dict:
+    p = IM / "runs2" / f"{name}.jsonl"
+    out = {}
+    if p.exists():
+        for line in p.read_text().splitlines():
+            r = json.loads(line)
+            out[(r["task"], int(r["seed"]))] = r
+    return out
+
+
+def _total(d: dict, keys_by: dict) -> dict:
+    m = {}
+    for comp, ks in keys_by.items():
+        v = [float(d[k].get("points") or 0) for k in ks if k in d]
+        m[comp] = sum(v) / len(v) if v else float("nan")
+    m["total"] = (m["tray"] + m["bn"] + 6 * m["hl1"]) / 8
+    return m
+
+
+def _paired_total(da: dict, db: dict, keys_by: dict, n_boot: int = 4000) -> dict:
+    """a - b per component on common keys; 90% bootstrap CI (hl1 tasks and public seeds resampled independently)."""
+    diffs = {c: [float(da[k].get("points") or 0) - float(db[k].get("points") or 0) for k in ks if k in da and k in db]
+             for c, ks in keys_by.items()}
+    if not all(diffs.values()):
+        return {}
+    mean = lambda v: sum(v) / len(v)  # noqa: E731
+    est = {c: mean(v) for c, v in diffs.items()}
+    est["total"] = (est["tray"] + est["bn"] + 6 * est["hl1"]) / 8
+    rng = random.Random(0)
+    boots = {c: [] for c in ("tray", "bn", "hl1", "total")}
+    for _ in range(n_boot):
+        b = {c: mean([rng.choice(v) for _ in v]) for c, v in diffs.items()}
+        b["total"] = (b["tray"] + b["bn"] + 6 * b["hl1"]) / 8
+        for c in boots:
+            boots[c].append(b[c])
+    ci = {}
+    for c, v in boots.items():
+        v.sort()
+        ci[c] = (est[c], v[int(0.05 * n_boot)], v[int(0.95 * n_boot) - 1], len(diffs.get(c, diffs["hl1"])))
+    return ci
+
+
+def report2(names: list[str], base: str) -> str:
+    suite = json.loads((ROOT / "configs" / "integration_suite_v2.json").read_text())
+    keys = [(j[0], int(j[1])) for j in suite["jobs"]]
+    prof = {(j[0], int(j[1])): j[2] for j in suite["jobs"]}
+    keys_by = {"tray": [k for k in keys if k[0] == "bolt_to_tray"],
+               "bn": [k for k in keys if k[0] == "bolt_and_nut_to_fixture"],
+               "hl1": [k for k in keys if not k[0].startswith("bolt_")]}
+    cfg = load_arms()
+    data = {n: _rows2(n) for n in names}
+    common = [k for k in keys if all(k in data[n] for n in names)]
+    kb = {c: [k for k in ks if k in set(common)] for c, ks in keys_by.items()}
+    f = lambda t: f"{t[0]:+.1f} [{t[1]:+.1f}, {t[2]:+.1f}]"  # noqa: E731
+    L = [f"Common reps (every arm has them): {len(common)}/{len(keys)} "
+         f"(hl1 {len(kb['hl1'])}, b&n {len(kb['bn'])}, tray {len(kb['tray'])}).", "",
+         "| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | "
+         "d total vs SUB3 [90% CI] | d hl1 vs SUB3 | d b&n vs SUB3 | d total vs parent [90% CI] | d b&n vs parent |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for n in names:
+        d = {k: data[n][k] for k in common}
+        if not d:
+            L.append(f"| {n} | (pending) |" + " |" * 12)
+            continue
+        m = _total(d, kb)
+        stops: dict = {}
+        for r in d.values():
+            if r.get("protective_stop"):
+                lim = r["protective_stop"].get("limit", "?")
+                stops[lim] = stops.get(lim, 0) + 1
+        nstep = sum(1 for r in d.values() if r.get("end_reason") == "step_limit")
+        nexc = sum(1 for r in d.values() if r.get("error"))
+        succ = sum(1 for r in d.values() if r.get("success"))
+        vb = _paired_total(d, data[base], kb) if n != base else {}
+        par = (cfg.get(n) or {}).get("parent")
+        vp = _paired_total(d, data[par], kb) if par and par in data and par != base else {}
+        L.append(f"| {n} | {m['total']:.1f} | {m['hl1']:.1f} | {m['bn']:.1f} | {m['tray']:.1f} | {succ}/{len(d)} | "
+                 f"{', '.join(f'{a}: {b}' for a, b in sorted(stops.items())) or '0'} | {nstep} | {nexc} | "
+                 f"{f(vb['total']) if vb else '-'} | {f(vb['hl1']) if vb else '-'} | {f(vb['bn']) if vb else '-'} | "
+                 f"{(par + ': ' + f(vp['total'])) if vp else '-'} | {f(vp['bn']) if vp else '-'} |")
+    L += ["", "Profile split (mean pts over common reps): public / eval-like", ""]
+    for n in names:
+        d = {k: data[n][k] for k in common}
+        if not d:
+            continue
+        pv = [float(d[k].get("points") or 0) for k in d if prof[k] == "public"]
+        ev = [float(d[k].get("points") or 0) for k in d if prof[k] == "eval"]
+        L.append(f"- {n}: {sum(pv) / max(len(pv), 1):.1f} (n={len(pv)}) / {sum(ev) / max(len(ev), 1):.1f} (n={len(ev)})")
+    return "\n".join(L)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -345,6 +459,9 @@ def main() -> None:
     nt.add_argument("names", nargs="+")
     nt.add_argument("--base", default="BASE")
     nt.add_argument("--extra", default="", help="markdown file appended after the table (findings)")
+    r2 = sub.add_parser("report2")
+    r2.add_argument("names", nargs="+")
+    r2.add_argument("--base", default="X0_S3")
     x = ap.parse_args()
     if x.cmd == "suite":
         s = build_suite()
@@ -356,6 +473,8 @@ def main() -> None:
         build_arm(x.name)
     elif x.cmd == "report":
         print(report(x.names, x.base))
+    elif x.cmd == "report2":
+        print(report2(x.names, x.base))
     elif x.cmd == "notes":
         print("wrote", notes(x.names, x.base, Path(x.extra).read_text() if x.extra else ""))
 
