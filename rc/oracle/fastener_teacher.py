@@ -91,6 +91,12 @@ class TeacherConfig:
     align_steps_pocket: int = 20
     flat_align_steps: int = 10        # washer over a hole: servo steps at the release height
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait
+    # seatcheck_v1 (camera sources, default off): the VERIFY look also asks perception for its learned seated /
+    # near-miss / empty verdict on the wrist view (hint "verify_sc"; state.extra["seat_filled"][seat]). p_seated above
+    # seatcheck_accept = placed, no re-attempt; below seatcheck_retry = not placed, whatever the estimate says
+    seatcheck: bool = False
+    seatcheck_accept: float = 0.9
+    seatcheck_retry: float = 0.1
     tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
                                     # grasp), or "side" (side grasp, turned head-up in the air)
     push_nut_depth: float = 0.004   # on-edge nut: pad tips this far below its top edge while pushing
@@ -1691,7 +1697,7 @@ class Teacher:
         Rs = self._topdown_R(R[:, 1])
         above = np.array([seat.xy[0], seat.xy[1], seat.top_z + 0.22])
         yield from self.move((above, Rs), self.cfg.v_fast, tol_p=0.01, tol_r=0.05, max_steps=60)
-        self.src.hint(Hint.VERIFY, name, self.step)
+        self.src.hint("verify_sc" if self.cfg.seatcheck else Hint.VERIFY, name, self.step)
         yield from self.hold(self.cfg.verify_steps)
 
     def trust_own_placement(self, goal) -> bool:
@@ -1826,12 +1832,16 @@ class Teacher:
             return                                     # still reported where grasps found nothing: later
         for attempt in range(self.cfg.max_attempts):
             self.trace.attempts[name] = attempt + 1
-            if self.seat_ok(goal):
+            sc = self._seatcheck(goal)
+            if sc:
+                self.trace.events.append(f"{self.step}: {name} placed (seatcheck)")
+                return
+            if sc is None and self.seat_ok(goal):
                 return
             if getattr(self, "_gave_up", {}).get(name) == getattr(self, "_round", 0):
                 self.trace.events.append(f"{self.step}: {name} laid down {self._laydowns.get(name, 0)} times, other goals first")
                 return
-            if self.trust_own_placement(goal):
+            if sc is None and self.trust_own_placement(goal):
                 self.trace.events.append(f"{self.step}: {name} placed (own estimate; perception stale)")
                 return
             self._xy_corr = np.zeros(3)
@@ -1989,9 +1999,30 @@ class Teacher:
         part = self.alias.get(goal.part, goal.part) if hasattr(self, "alias") else goal.part
         g2 = goal if part == goal.part else type(goal)(**{**goal.__dict__, "part": part})
         try:
+            sc = self._seatcheck(g2)
+            if sc is not None:
+                return sc
             return self.seat_ok(g2) or self.trust_own_placement(g2)
         except (KeyError, ValueError):
             return False
+
+    def _seatcheck(self, goal) -> bool | None:
+        """seatcheck_v1 verdict on this goal's seat from a look made after the part's last release: True (seated),
+        False (empty / near-miss: not placed) or None (no fresh verdict, flag off, or unsure)."""
+        if not self.cfg.seatcheck or self.inhand_reliable or not goal.seat or goal.part not in self.placed:
+            return None
+        e = (self.s.extra or {}).get("seat_filled", {}).get(goal.seat)
+        if not e or e.get("part") != goal.part or int(e.get("step", -1)) < self.placed[goal.part][0]:
+            return None
+        p = float(e["p"][0])
+        if p > self.cfg.seatcheck_accept:
+            return True
+        if p < self.cfg.seatcheck_retry:
+            if e.get("logged") != self.step:
+                self.trace.events.append(f"{self.step}: {goal.part} seatcheck says not seated (p {p:.2f})")
+                e["logged"] = self.step
+            return False
+        return None
 
     def order_goals(self) -> list:
         goals = list(self.s.goals)
