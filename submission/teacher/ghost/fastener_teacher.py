@@ -191,6 +191,9 @@ class TeacherConfig:
     search_learn: bool = True   # ... that last part (off: search only; the offset can include a hand-frame error)
     staged_release: bool = False    # washers and nuts under 20 mm: crack the pads open, rise 1 cm, then open fully
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
+    contact_stop: bool = False  # grasp descent / tray lower held back short of the target and still: stop pushing
+                                # (command the live pose); real-arm TCP force limit 150 N (audit 3d). Camera sub7
+                                # 256 pairs: score +0.1 [-0.9, +1.2], eps over 150 N 32 -> 29 (impacts unchanged)
     press_seat: bool = False    # after a bolt is let go in its bore: closed pads press its head press_depth down
     press_depth: float = 0.0015
     verify_seat: bool = False   # an insertion that never dropped in is not 'placed' on the hand's estimate alone: the
@@ -486,6 +489,14 @@ class Teacher:
                 qerr = float(np.max(np.abs(self.r.joint_pos() - self.q)))
                 still = float(np.max(np.abs(self.r.joint_vel()))) < 0.01
                 if qerr < settle or (still and qerr < 5 * settle):   # settled, or stopped against contact/sag
+                    return
+                if self.cfg.contact_stop and still and self.phase.startswith(("descend", "lower")):
+                    # held back well short of the target and not moving: pressing on the table / block / a part (a
+                    # camera estimate a few mm low). Every further step only stores servo error, i.e. contact force
+                    # (sim: 450-540 N held for 6+ steps; the real arm stops at 150 N). Command the live pose and go on.
+                    lim = np.asarray(STEP_SAFE, float)
+                    yield from self._emit(np.clip(self.r.joint_pos() - self.q, -lim, lim), g)
+                    self.trace.events.append(f"{self.step}: contact stop in {self.phase} ({qerr:.3f} rad short)")
                     return
             if stop is not None and stop():
                 return
