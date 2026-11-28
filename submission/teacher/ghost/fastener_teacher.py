@@ -185,6 +185,20 @@ class TeacherConfig:
     thin_washer_lift: float = 0.0068  # how far a thin washer rides up the pads when they close (in-hand frame)
     carry_frac_small: float = 0.45  # carry speed for thin washers (< 4 mm) and nuts under 20 mm across: a light
                                     # part pinched on its edge is flung out of the pads at full speed
+    # watchdog (issue #46): the engine ends a repetition HOLD_STEPS (6) steps after every goal is met, so a teacher
+    # still being stepped some steps after it parked knows that some goal is NOT met. Instead of idling to the step
+    # limit: wrist re-look at every goal's seat, re-open the goals the fresh look does not confirm (own placement no
+    # longer trusted; if every goal looks fine, re-place the tightest one: a near miss), retry with a changed strategy,
+    # each goal on a soft step budget, then park and check again
+    watchdog: bool = False
+    wd_hold: int = 10           # steps parked before concluding the episode is still running (> HOLD_STEPS)
+    wd_step_limit: int = 1200   # the engine's step limit (MAX_STEPS)
+    wd_min_left: int = 150      # no new pass with fewer steps left (a cut-short re-place can knock a part out)
+    wd_passes: int = 6
+    wd_goal_budget: int = 450   # steps on one goal before moving on to the next (at an attempt boundary, hand empty)
+    wd_budget_main: bool = False    # the same budget in the first rounds (before any park)
+    wd_search: float = 0.03     # m: re-look viewpoint offset for a part whose grasps missed (0 = off)
+    wd_sanity: bool = True      # camera sources: drop part estimates below the table (keep the last plausible one)
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -2235,9 +2249,13 @@ class Teacher:
     def actions(self) -> Iterator[Action]:
         # the size each goal asked for: the label its part was picked by, before any touch override
         self.want_kit = {g.part: self.s.parts[g.part].kit_id for g in self.s.goals if g.part in self.s.parts}
+        if self.cfg.watchdog and self.cfg.wd_sanity and not self.inhand_reliable:
+            self.src = _PlausibleParts(self.src, self.trace)
+            self.s = self._observe(self.step)
         goals = self.order_goals()
         self._goals_at_start = bool(goals)     # the judge-time wrapper restarts a controller that began with none
         self._round = 0
+        budget = self.cfg.wd_goal_budget if (self.cfg.watchdog and self.cfg.wd_budget_main and len(goals) > 1) else 0
         while True:
             step0 = self.step
             for goal in goals:
@@ -2245,7 +2263,7 @@ class Teacher:
                     continue
                 for _try in range(2):
                     try:
-                        yield from self.do_goal(goal)
+                        yield from self._goal_budgeted(goal, budget)
                         break
                     except Exception as exc:  # noqa: BLE001
                         # a bad estimate (NaN pose, a part that vanished from the state) or a skill bug on an odd
@@ -2265,11 +2283,220 @@ class Teacher:
                 break
             self.trace.events.append(f"{self.step}: round {self._round + 1} for {[g.part for g in unmet]}")
         # park clear of the parts and wait for the hold
+        yield from self._park()
+        if self.cfg.watchdog:
+            yield from self.watchdog(goals)
+        while True:
+            yield from self.hold(1)
+
+    def _park(self) -> Iterator[Action]:
         self._set_phase("done")
         p, R = self.site_cmd()
         yield from self.move((np.array([p[0], p[1], max(p[2], self.s.table_z + 0.25)]), R), self.cfg.v_near, tol_p=0.01, tol_r=0.1)
-        while True:
-            yield from self.hold(1)
+
+    # ================================================================ watchdog (issue #46)
+    def _left(self) -> int:
+        return self.cfg.wd_step_limit - self.step
+
+    @property
+    def _wd_force(self) -> str | None:
+        return self.__dict__.get("_wd_force_part")
+
+    @_wd_force.setter
+    def _wd_force(self, part: str | None) -> None:
+        """Force a re-place of `part`: its seat test reads False (an instance-level override of seat_ok, so the
+        skills need no hook) until it is grasped."""
+        self.__dict__["_wd_force_part"] = part
+        if part is None:
+            self.__dict__.pop("seat_ok", None)
+        else:
+            self.seat_ok = lambda goal: goal.part != part and Teacher.seat_ok(self, goal)
+
+    def _goal_budgeted(self, goal, budget: int) -> Iterator[Action]:
+        """do_goal on a soft step budget: once spent, stop at the next attempt boundary (nothing in the hand, no
+        motion of the new attempt sent yet), so the next goal gets its turn; the goal is revisited later."""
+        if budget <= 0 and self._wd_force is None:
+            yield from self.do_goal(goal)
+            return
+        start, n_ev = self.step, len(self.trace.events)
+        gen = self.do_goal(goal)
+        try:
+            for a in gen:
+                new = self.trace.events[n_ev:]
+                n_ev = len(self.trace.events)
+                if budget > 0 and self.step - start > budget and self.held is None and \
+                        any(" attempt " in e for e in new):
+                    self.trace.events.append(f"{self.step}: wd {goal.part} budget {budget} spent, next goal")
+                    return
+                if self.held == goal.part and self._wd_force == goal.part:
+                    self._wd_force = None          # forced re-place: grasped, the seat test counts again
+                yield a
+        finally:
+            gen.close()
+            if self._wd_force == goal.part:
+                self._wd_force = None
+
+    def _wd_seat(self, goal):
+        """What verify_look needs (xy, top_z) for a goal's seat; a washer on a bolt: the bolt's tip."""
+        if goal.seat:
+            return self.s.seats.get(goal.seat)
+        b = self.s.parts.get(goal.on) if goal.on else None
+        if b is None:
+            return None
+        from types import SimpleNamespace
+        tip = b.point(b.kit.tip_x)
+        return SimpleNamespace(xy=np.asarray(tip[:2], float), top_z=float(tip[2]))
+
+    def _wd_tightness(self, goal) -> int:
+        """Re-place order for near misses: the tightest pass bands first."""
+        seat = self.s.seats.get(goal.seat) if goal.seat else None
+        shape = self.s.parts[goal.part].shape if goal.part in self.s.parts else ""
+        if seat is None:
+            return 1                                    # washer on a bolt
+        if seat.kind == HOLE and shape == "washer":
+            return 0                                    # washer over a bore: 5 mm centring
+        return {POCKET: 2, HOLE: 3, TRAY: 4}.get(seat.kind, 5)
+
+    def _wd_residual(self, goal) -> float:
+        seat = self._wd_seat(goal)
+        ps = self.s.parts.get(goal.part)
+        if seat is None or ps is None:
+            return 0.0
+        return float(np.linalg.norm(ps.pos[:2] - seat.xy))
+
+    def _wd_search_look(self, name: str, k: int) -> Iterator[Action]:
+        """A part whose grasps missed at its estimate: re-look from viewpoints offset around it (a different view
+        of the part, the arm out of the side cameras' line), stopping once the estimate moves off the missed spot."""
+        spots = self.miss_spots.get(name) or ([self.suspect[name]] if name in self.suspect else [])
+        if not spots or self.cfg.wd_search <= 0 or name not in self.s.parts or self.inhand_reliable:
+            return
+        spot = np.asarray(spots[-1], float)
+        r = self.cfg.wd_search
+        for j in range(2):
+            a = 0.5 * math.pi * (k + 2 * j)
+            off = np.array([r * math.cos(a), r * math.sin(a), 0.0])
+            p, _R = self.pose(name)
+            _p, Rn = self.site_cmd()
+            Rs = self._topdown_R(Rn[:, 1])
+            above = np.array([p[0] + off[0], p[1] + off[1], max(float(p[2]) + self.cfg.relook_h, self.s.table_z + 0.16)])
+            self._set_phase(f"relook:{name}")
+            yield from self.go_high(self.grip, above, Rs)
+            yield from self.move((above, Rs), self.cfg.v_fast, tol_p=0.006, tol_r=0.05, max_steps=80)
+            self.src.hint(Hint.HOVER, name, self.step)
+            yield from self.hold(max(self.cfg.look_steps, 12))
+            if float(np.linalg.norm(self.pose(name)[0][:2] - spot[:2])) > 0.01:
+                self.trace.events.append(f"{self.step}: wd {name} search look moved the estimate")
+                return
+
+    def watchdog(self, goals) -> Iterator[Action]:
+        """Parked, and still being stepped: some goal is not met (see TeacherConfig.watchdog)."""
+        cfg = self.cfg
+        for k in range(cfg.wd_passes):
+            yield from self.hold(cfg.wd_hold)
+            if self._left() < cfg.wd_min_left:
+                return
+            self.trace.events.append(f"{self.step}: wd pass {k + 1}: still running {cfg.wd_hold} steps after park")
+            # fresh wrist looks at every goal's seat (perception re-classifies and re-measures the part in it)
+            if not self.inhand_reliable:
+                seen = []
+                for g in goals:
+                    seat = self._wd_seat(g)
+                    if seat is None or any(float(np.linalg.norm(seat.xy - x)) < 0.01 for x in seen):
+                        continue
+                    seen.append(np.asarray(seat.xy, float))
+                    try:
+                        yield from self.verify_look(g.part, seat)
+                    except Exception:  # noqa: BLE001
+                        pass
+                    if self._left() < cfg.wd_min_left:
+                        return
+            # own placements are no longer trusted: the episode says otherwise
+            for g in goals:
+                self.placed.pop(g.part, None)
+            reopen = [g for g in goals if g.part in self.s.parts and not self._goal_done(g)]
+            if not reopen:
+                # every goal looks seated, yet not met: a near miss. Re-place one, tightest band first, rotating
+                cands = sorted((g for g in goals if g.part in self.s.parts),
+                               key=lambda g: (self._wd_tightness(g), -self._wd_residual(g)))
+                if not cands:
+                    return
+                force = cands[k % len(cands)]
+                self._wd_force = force.part
+                reopen = [force]
+                self.trace.events.append(f"{self.step}: wd all goals look seated: re-place {force.part} "
+                                         f"(residual {1000 * self._wd_residual(force):.1f} mm)")
+            else:
+                self.trace.events.append(f"{self.step}: wd re-open {[g.part for g in reopen]}")
+            self._round += 1
+            for g in reopen:
+                if self._left() < cfg.wd_min_left:
+                    return
+                name = g.part
+                # changed strategy: a fresh start on this part (no suspect spot, no push history), the other grasp
+                # for a bolt, and a look from another viewpoint where grasps missed
+                missed = name in self.suspect or bool(self.miss_spots.get(name))
+                if missed:
+                    try:
+                        yield from self._wd_search_look(name, k)
+                    except Exception:  # noqa: BLE001
+                        pass
+                self.suspect.pop(name, None)
+                self.miss_spots.pop(name, None)
+                self.pushes.pop(name, None)
+                if self.s.parts[name].shape == "bolt" and self.cfg.head_miss_fallback:
+                    if k % 2 == 0:
+                        self.head_missed.add(name)
+                    else:
+                        self.head_missed.discard(name)
+                if self._wd_force is not None and self._wd_force != name:
+                    self._wd_force = None
+                try:
+                    yield from self._goal_budgeted(g, cfg.wd_goal_budget)
+                except Exception as exc:  # noqa: BLE001  (as in the rounds: never end the generator)
+                    self.trace.events.append(f"{self.step}: {name} skill error {type(exc).__name__}: {exc}")
+                    self.held, self.T_sp = None, None
+                    self._wd_force = None
+                    yield from self.hold(5)
+                if self.s.ordered and not self._goal_done(g):
+                    break                          # ordered: never place a later goal before this one
+            yield from self._park()
+
+
+class _PlausibleParts:
+    """StateSource wrapper (watchdog, camera sources): a part estimate below the table is impossible (seen on every
+    washer-over-bore rep: the verify look re-reads the seated washer ~0.3 m away and ~6 cm under the table, and the
+    teacher then chases that phantom for the rest of the episode). Such an estimate is replaced by the part's last
+    plausible one, stamp included, so the teacher treats it as stale (own-placement logic, watchdog re-look)."""
+
+    def __init__(self, src, trace: Trace, below: float = 0.015):
+        self.src, self.trace, self.below = src, trace, below
+        self.last: dict = {}
+        self.flagged: set[str] = set()
+
+    def __getattr__(self, k):
+        return getattr(self.src, k)
+
+    def hint(self, event: str, part: str, step: int) -> None:
+        self.src.hint(event, part, step)
+
+    def observe(self, step: int):
+        s = self.src.observe(step)
+        if s is None or not getattr(s, "parts", None):
+            return s
+        parts = None
+        for n, p in s.parts.items():
+            if float(p.pos[2]) >= s.table_z - self.below:
+                self.last[n] = p
+                continue
+            if n not in self.flagged:
+                self.flagged.add(n)
+                self.trace.events.append(f"{step}: wd {n} estimate {1000 * (float(p.pos[2]) - s.table_z):.0f} mm "
+                                         f"under the table: kept the last plausible one")
+            if n in self.last:
+                if parts is None:
+                    parts = dict(s.parts)
+                parts[n] = self.last[n]
+        return _dc_replace(s, parts=parts) if parts is not None else s
 
 
 # ==================================================================== robot interface
