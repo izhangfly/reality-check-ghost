@@ -72,7 +72,12 @@ WRIST_BIAS_M = {"nut": (0.0039, 0.0024), "washer": (0.0038, 0.0)}
 # tip_over_angle + U(3, 8) deg from vertical. With the fixture known, only the position along the face is free.
 TIP_OVER_DEG = {"bolt_m16x50": 26.66, "bolt_m24x70": 28.21, "bolt_m30x100": 25.99}
 LEAN_EXTRA_DEG, LEAN_GAP, BLOCK_Y0 = 5.5, 0.0005, -0.115
-LYING_BOLT_ALONG_BIAS = 0.045   # fraction of a lying bolt's full length its wrist estimate sits toward the head
+LYING_BOLT_ALONG_BIAS = 0.045
+# Size re-measurement in the wrist look. Only the lying-bolt length is trustworthy (M30 measured 118.0 vs 118.7 mm).
+# Nut across-flats from keypoint spacing echoes the detector's belief, and from the outline it reads ~20% small with
+# too much scatter: enabled, it moved correctly-sized M30 nuts to hex_m24 on the public task (28 Nov, 08:50). Off.
+MEASURE_NUT_SIZE = False
+MEASURE_WASHER_SIZE = False   # fraction of a lying bolt's full length its wrist estimate sits toward the head
 
 
 def _decode(img) -> np.ndarray | None:
@@ -94,6 +99,7 @@ class Estimator:
         self.last_full = -10**9
         self.pending: list[tuple[str, str, int]] = []
         self.held: str | None = None
+        self._last_wrist = None
         self.followup: tuple[str, int] | None = None
         self.followup_steps = 8
         self.stale_steps = 20
@@ -166,7 +172,16 @@ class Estimator:
         clearly favours it (closer by a margin), else None."""
         FS = self.FS
         dims: dict[str, float] = {}
-        if cur.shape in ("nut", "washer") and cls in (FS.FLAT, "") and pts[0] is not None:
+        if MEASURE_NUT_SIZE and cur.shape == "nut" and cls in (FS.FLAT, "") and pts[0] is not None and self._last_wrist is not None:
+            # keypoint spacing follows the size the detector believes, so read the outline instead
+            img, cam = self._last_wrist
+            meas = self._nut_af(img, cam, pts[0], cur.kit.thickness + self.state.table_z)
+            if meas is None:
+                return None
+            for kid, k in FS.KIT.items():
+                if k.shape == "nut":
+                    dims[kid] = k.across_flats
+        elif MEASURE_WASHER_SIZE and cur.shape == "washer" and cls in (FS.FLAT, "") and pts[0] is not None:
             rs = [float(np.linalg.norm(pts[k][:2] - pts[0][:2])) for k in (1, 2) if pts[k] is not None]
             if not rs:
                 return None
@@ -182,12 +197,42 @@ class Estimator:
         else:
             return None
         best = min(dims, key=lambda k: abs(dims[k] - meas))
+        self.log.append({"kind": "size_meas", "part": cur.name, "cur": cur.kit_id, "meas_mm": round(meas * 1000, 1),
+                         "best": best})
         if best == cur.kit_id or cur.kit_id not in dims:
             return None
         e_cur, e_best = abs(dims[cur.kit_id] - meas), abs(dims[best] - meas)
         if e_cur > 1.6 * e_best + 0.003:
             return best
         return None
+
+    @staticmethod
+    def _nut_af(img: np.ndarray, cam, centre, z_top: float) -> float | None:
+        """Across-flats of a flat nut from its outline in the wrist view. Rays are sampled on the nut's top plane
+        around the centre; along each of 72 directions the outer edge is the strongest bright-to-dark drop going
+        outward (part -> table; the hole's edge goes dark-to-bright). A hexagon's mean edge radius is 0.5245 AF."""
+        import cv2
+        g = cv2.GaussianBlur(cv2.cvtColor(np.ascontiguousarray(img), cv2.COLOR_RGB2GRAY).astype(np.float32), (3, 3), 0)
+        h, w = g.shape
+        rs = np.arange(0.010, 0.040, 0.0005)
+        phis = np.linspace(0, 2 * math.pi, 72, endpoint=False)
+        pts = np.stack([np.stack([centre[0] + rs * math.cos(p), centre[1] + rs * math.sin(p), np.full_like(rs, z_top)], 1)
+                        for p in phis])                                     # (72, R, 3)
+        u, v, depth = cam.project(pts.reshape(-1, 3))
+        ok = (depth > 0) & (u >= 0) & (u < w - 1) & (v >= 0) & (v < h - 1)
+        if ok.mean() < 0.8:
+            return None
+        vals = cv2.remap(g, u.astype(np.float32).reshape(1, -1), v.astype(np.float32).reshape(1, -1),
+                         cv2.INTER_LINEAR).reshape(len(phis), len(rs))
+        d = np.diff(vals, axis=1)                                           # outward intensity change
+        edge = []
+        for i in range(len(phis)):
+            j = int(np.argmin(d[i]))
+            if d[i, j] < -8.0:                                              # a real drop, not texture
+                edge.append(0.5 * (rs[j] + rs[j + 1]))
+        if len(edge) < 36:
+            return None
+        return float(np.median(edge)) / 0.5245
 
     @staticmethod
     def _hex_yaw(img: np.ndarray, d, cam, z_top: float) -> float | None:
@@ -328,7 +373,11 @@ class Estimator:
         parts = scored
         keep: list = []
         for p in sorted(parts, key=lambda q: -q.confidence):
-            if any(q.kit_id == p.kit_id and float(np.linalg.norm(q.pos[:2] - p.pos[:2])) < 0.04 for q in keep):
+            # same kit within 4 cm, or the same shape within 2.5 cm (one part that two cameras sized differently:
+            # the reconstruction clusters detections by class, so an M24/M30 disagreement makes two parts). Parts
+            # spawn at least ~4 cm apart centre to centre, so neither merge joins two real parts.
+            if any((q.kit_id == p.kit_id and float(np.linalg.norm(q.pos[:2] - p.pos[:2])) < 0.04)
+                   or (q.shape == p.shape and float(np.linalg.norm(q.pos[:2] - p.pos[:2])) < 0.025) for q in keep):
                 self.log.append({"kind": "dedup", "kit": p.kit_id, "pos": [round(float(v), 3) for v in p.pos]})
                 continue
             keep.append(p)
@@ -452,6 +501,7 @@ class Estimator:
             return False
         cur = self.state.parts[name]
         kit, cls = cur.kit, cur.cls()
+        self._last_wrist = (img, cam)
         # plane height of keypoints 0, 1, 2 for this pose class (world z, table top = 0)
         if cur.shape == "bolt" and cls == FS.LYING:
             zs = [kit.lying_radius] * 3

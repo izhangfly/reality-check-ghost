@@ -54,7 +54,7 @@ def main() -> None:
             tasks = ids
     cell = TabletopCell()
     ik = BoundedDampedIK()
-    rows, goal_ok, goal_n = [], 0, 0
+    rows, goal_ok, goal_n, goal_ok_final = [], 0, 0, 0
     for task in tasks:
         for seed in parse_seeds(a.seeds):
             obs = cell.reset(task, seed)
@@ -150,12 +150,17 @@ def main() -> None:
                     TR = truth[g.part][3]
                     rr["yaw60_err_relook_deg"] = round(math.degrees(yaw60(p2.yaw - math.atan2(TR[1, 0], TR[0, 0]))), 1)
                 rr["relook_log"] = est.log[-1]
-            print(f"{task} s{seed}: goals {'OK' if want == got else 'WRONG'} {got if want != got else ''} | "
+            # goals after the wrist looks (sizes re-measured, matching seats re-derived): what the teacher acts on
+            stf = est.state
+            got_f = sorted((pmap.get(g.part, "?" + g.part), g.seat, pmap.get(g.on, g.on) if g.on else "") for g in stf.goals)
+            goal_ok_final += want == got_f
+            print(f"{task} s{seed}: goals {'OK' if want == got else 'WRONG'} {got if want != got else ''} | final {'OK' if want == got_f else 'WRONG'} | "
                   + "; ".join(f"{r['part']}:{r['kit_est']} {r['err0_mm']}mm" + (f"->{r['err_relook_mm']}mm" if 'err_relook_mm' in r else "")
                               + (f" cos {r.get('axis_cos0')}" if 'axis_cos0' in r else "") + (f" yaw {r.get('yaw60_err0_deg')}" if 'yaw60_err0_deg' in r else "")
                               for r in rows if r["task"] == task and r["seed"] == seed and r["is_goal"]), flush=True)
     gl = [r for r in rows if r["is_goal"]]
     print(f"\ngoals right: {goal_ok}/{goal_n}")
+    print(f"goals right after wrist looks: {goal_ok_final}/{goal_n}")
     for key in ("err0_mm", "err_relook_mm", "err_follow_mm"):
         v = [r[key] for r in gl if key in r]
         if v:
