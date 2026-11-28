@@ -84,6 +84,8 @@ class TeacherConfig:
     head_grasp_low_gap: float = 0.001
     head_grasp_max_len: float = 0.08 # ... only for bolts up to this length (m)
     look_steps: int = 0
+    phantom_bolt_reach: bool = False  # camera: a released-in-bore bolt seen further than its length + 2 cm
+                                      # from the seat is a phantom (trust the placement, no re-grasp)
     comply_gain: float = 0.5    # insertion descents follow sideways deflection of the wrist (0 = off)
     pocket_comply: float = 0.5  # the same for a nut going into its pocket
     align_tol_hole: float = 0.0004    # in-hand servo over a hole: stop within this (m)
@@ -1999,9 +2001,14 @@ class Teacher:
         step, pp, Rp = self.placed[goal.part]
         cur = self.s.parts.get(goal.part)
         seat0 = self.s.seats.get(goal.seat) if goal.seat else None
+        far = 0.15 if cur is not None and cur.shape == "bolt" else 0.06
+        if self.cfg.phantom_bolt_reach and cur is not None and cur.shape == "bolt":
+            # a bolt let go in its bore that then falls over lands within about its own length of the seat; a
+            # confident estimate further out is a phantom (the verify look put a seated M16 13 cm away, conf 0.88)
+            far = min(far, cur.kit.length + cur.kit.head_height + 0.02)
         if seat0 is not None and self._released_at_seat(goal, pp) and (
                 self._seat_seen_filled(goal, seat0, step) or (cur is not None and float(
-                    np.linalg.norm(cur.pos[:2] - seat0.xy)) > (0.15 if cur.shape == "bolt" else 0.06))):
+                    np.linalg.norm(cur.pos[:2] - seat0.xy)) > far)):
             # the hand let it go at the seat and the look sees a part of this size there, or the contrary estimate
             # is further than a dropped part can go (a phantom / re-assigned detection): it is placed
             return True
