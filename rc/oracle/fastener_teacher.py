@@ -122,7 +122,7 @@ class TeacherConfig:
     touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
                                      # size match) instead of skipping the goal. Off: a decoy in a seat zeroes the
                                      # whole rep, a skipped goal loses only that goal
-    ordered_retry: bool = False      # (#78) ordered tasks: a blocking goal whose part touch or a suspect estimate
+    ordered_retry: bool = True       # sub7-build: on. (#78) ordered tasks: a blocking goal whose part touch or a suspect estimate
                                      # ruled out is retried next round with those verdicts cleared (and a touch
                                      # reject with no other candidate kept on that retry), not parked on
     grip_selftest: bool = True  # camera sources: close once in the air during the first transit (empty reading,
@@ -187,14 +187,14 @@ class TeacherConfig:
     carry_frac_small: float = 0.45  # carry speed for thin washers (< 4 mm) and nuts under 20 mm across: a light
                                     # part pinched on its edge is flung out of the pads at full speed
     # self-correction (camera sources; all off = the previous behaviour). See notes/TEACHER_CORRECTIONS.md.
-    ladder: bool = False        # never park while goals are unmet and steps remain: full re-look, then other grasps
+    ladder: bool = True         # sub7-build: on. never park while goals are unmet and steps remain: full re-look, then other grasps
     ladder_min_left: int = 90   # ... stop escalating with fewer steps than this left (park for the success hold)
     order_skip_left: int = 320  # ordered task, an earlier goal still unmet with fewer steps left: do the later goals
                                 # anyway (an order violation costs only the completion that is out of reach by then;
                                 # each later goal placed adds its progress point, score.py incomplete_score)
-    hold_check: bool = False    # carry: the pads closing past the part's width (it slipped out) stop the carry at once
+    hold_check: bool = True     # sub7-build: on. carry: the pads closing past the part's width (it slipped out) stop the carry at once
     hold_check_margin: float = 0.03   # gripper-reading units below the grasp's own reading that count as a slip
-    insert_search: bool = False # rim / lead-in stall: coarse rings spaced at the seat's capture radius (bore chamfer
+    insert_search: bool = True  # sub7-build: on. rim / lead-in stall: coarse rings spaced at the seat's capture radius (bore chamfer
                                 # 8 mm, pocket lead-in 4 mm) out to ~12 mm before giving up, and the seat offset a
                                 # successful search reveals shifts every later seat (camera fixture error)
     search_line: bool = False   # ... bolts held from the side: first along the one line a pivot in the pads can move
@@ -204,7 +204,7 @@ class TeacherConfig:
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
     press_seat: bool = False    # after a bolt is let go in its bore: closed pads press its head press_depth down
     press_depth: float = 0.0015
-    verify_seat: bool = False   # an insertion that never dropped in is not 'placed' on the hand's estimate alone: the
+    verify_seat: bool = True    # sub7-build: on. an insertion that never dropped in is not 'placed' on the hand's estimate alone: the
                                 # cameras must see it in the seat, else the goal is re-opened
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0

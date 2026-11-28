@@ -84,9 +84,10 @@ def _run(t, limit=5000):
     return n
 
 
-def test_defaults_off():
-    c = TeacherConfig()
-    assert not c.ladder and not c.hold_check and not c.verify_seat
+def test_defaults_sub7_build():
+    c = TeacherConfig()          # sub7-build turns the measured set on; the rest stays off
+    assert c.ladder and c.hold_check and c.verify_seat and c.insert_search
+    assert not c.staged_release and not c.search_line and not c.press_seat
 
 
 def test_no_ladder_parks_at_once():
@@ -265,3 +266,19 @@ def test_endgame_lets_go_of_a_held_part_in_any_phase():
     dq, g = next(t._emit(np.full(6, 0.01), 0.0))
     assert g == 1.0 and not np.any(dq)                 # stopped and opened
     assert any("let go" in e for e in t.trace.events)
+
+
+def test_ordered_retry_and_ladder_compose():
+    t = _teacher(ordered=True, ladder=True, ordered_retry=True)
+    n = {"unblock": 0}
+
+    def unblock(goal):                                 # #115: clears a verdict twice, then has nothing left
+        n["unblock"] += 1
+        return n["unblock"] <= 2
+    t._ordered_unblock = unblock
+    steps = _run(t)
+    assert t.phase == "done" and steps < 5000          # never spins without taking steps
+    assert t._ladder > 0 and n["unblock"] >= 2         # the retries happened, then the ladder took over
+    late = [p for s, p in t.calls if s >= t.cfg.step_budget - t.cfg.order_skip_left]
+    early = [p for s, p in t.calls if s < t.cfg.step_budget - t.cfg.order_skip_left]
+    assert set(early) == {"p0"} and "p1" in late       # order kept until the end-game skip
