@@ -158,6 +158,17 @@ class TeacherConfig:
     thin_washer_lift: float = 0.0068  # how far a thin washer rides up the pads when they close (in-hand frame)
     carry_frac_small: float = 0.45  # carry speed for thin washers (< 4 mm) and nuts under 20 mm across: a light
                                     # part pinched on its edge is flung out of the pads at full speed
+    # self-correction (camera sources; all off = the previous behaviour). See notes/TEACHER_CORRECTIONS.md.
+    ladder: bool = False        # never park while goals are unmet and steps remain: full re-look, then other grasps
+    ep_steps: int = 1200        # the episode's step budget (engine MAX_STEPS at 20 Hz x 60 s)
+    ladder_min_left: int = 90   # ... stop escalating with fewer steps than this left (park for the success hold)
+    order_skip_left: int = 320  # ordered task, an earlier goal still unmet with fewer steps left: do the later goals
+                                # anyway (an order violation costs only the completion that is out of reach by then;
+                                # each later goal placed adds its progress point, score.py incomplete_score)
+    hold_check: bool = False    # carry: the pads closing past the part's width (it slipped out) stop the carry at once
+    hold_check_margin: float = 0.03   # gripper-reading units below the grasp's own reading that count as a slip
+    verify_seat: bool = False   # an insertion that never dropped in is not 'placed' on the hand's estimate alone: the
+                                # cameras must see it in the seat, else the goal is re-opened
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -211,6 +222,9 @@ class Teacher:
         self.pushes: dict[str, list[str]] = {}  # part -> reported state before each push
         self.miss_spots: dict[str, list[np.ndarray]] = {}   # part -> estimated xy at each missed grasp
         self.suspect: dict[str, np.ndarray] = {}            # part -> xy where its estimate is not trusted
+        self._hold_read: float | None = None                # gripper reading right after the lift (hold_check)
+        self._insert_stalled: dict[str, bool] = {}          # part -> its last insertion stalled at least once
+        self._order_bailed: set[str] = set()                # ordered goals left for the later ones (ladder)
 
     # ================================================================ low level
     @property
@@ -257,6 +271,8 @@ class Teacher:
         self.s = self._observe(self.step)
         if self.touch_kit:
             self._apply_touch_kits()
+        if cfg.hold_check and self.held is not None and self.phase.startswith("carry"):
+            self._check_slip()
 
     def _apply_touch_kits(self) -> None:
         from dataclasses import replace as _replace
@@ -1095,6 +1111,7 @@ class Teacher:
             self.placed[self.held] = (self.step, pp, Rp)
         self.src.hint(Hint.RELEASED, self.held or "", self.step)
         self.held, self.T_sp = None, None
+        self._hold_read = None
         if self.cfg.safety and not self._pose_path_safe(p + back, R):
             # the back-off would take a joint origin out of the safety box (a side-grasped bolt released into a
             # hole near the left edge: wrist 2 at y = 0.45): back off straight up instead
@@ -1310,6 +1327,7 @@ class Teacher:
             yield from self.move((np.array([p_now[0], p_now[1], live_z + 0.003]), R_now), self.cfg.v_fine, grip=0.0,
                                  tol_p=0.001, tol_r=0.02, max_steps=20)
         tip_z = float((self.pose(name)[0] + g.tip_x * self.pose(name)[1][:, 0])[2])
+        self._insert_stalled[name] = bool(k > 0 or not self.last_descend)
         if self.cfg.bore_probe and not self.inhand_reliable and not on and tip_z < top - 0.02:
             # the bore's xy is the camera fixture estimate: centre the shank in the bore by touch, and learn the
             # fixture's offset from it for the seats that come later
@@ -1546,6 +1564,7 @@ class Teacher:
             self.trace.events.append(f"{self.step}: {name} stalled on the pocket, try {k + 1}")
             if k >= 10 and self.inhand_reliable:
                 break
+        self._insert_stalled[name] = not (k == 0 and seated)
         if seated and self.cfg.pocket_probe and not self.inhand_reliable:
             # the pocket's xy comes from the camera fixture estimate (often 5-7 mm off): find its centre by touch,
             # along two flat normals of the pocket
@@ -1824,7 +1843,13 @@ class Teacher:
         if name in self.suspect and name in self.s.parts and getattr(self, "_round", 0) < 1 and \
                 float(np.linalg.norm(self.pose(name)[0][:2] - self.suspect[name])) < 0.01:
             return                                     # still reported where grasps found nothing: later
+        prior = self.trace.attempts.get(name, 0)
         for attempt in range(self.cfg.max_attempts):
+            if (prior or attempt) and self._order_skip(goal) and name not in self._order_bailed:
+                # ladder, ordered: too few steps left to finish this goal and the later ones in order
+                self._order_bailed.add(name)
+                self.trace.events.append(f"{self.step}: {name} left for the later goals ({self._ep_left()} steps left)")
+                return
             self.trace.attempts[name] = attempt + 1
             if self.seat_ok(goal):
                 return
@@ -1952,6 +1977,7 @@ class Teacher:
                 self.trace.events.append(f"{self.step}: {name} dropped on lift")
                 yield from self.hold(8)
                 continue
+            self._hold_read = self._reading()          # hold_check: the reading a secure hold gives
             # -------- place
             try:
                 yield from self._place(goal, name, g, seat)
@@ -1966,6 +1992,8 @@ class Teacher:
             yield from self.lift(0.05)
             if not self.inhand_reliable and seat is not None and self.cfg.verify_steps:
                 yield from self.verify_look(name, seat)
+                if self.cfg.verify_seat:
+                    yield from self._verify_seat(goal, name, seat)
             if self.seat_ok(goal):
                 return
 
@@ -2008,6 +2036,98 @@ class Teacher:
             return base
         return sorted(goals, key=key)
 
+    # ---------------------------------------------- self-correction: slip, verify-in-seat, escalation ladder
+    def _ep_left(self) -> int:
+        """Steps left in the episode (the state's step is the episode's; the controller may have been restarted)."""
+        st = getattr(self.s, "step", None)
+        now = max(self.step, int(st)) if isinstance(st, (int, np.integer)) else self.step
+        return int(self.cfg.ep_steps) - now
+
+    def _check_slip(self) -> None:
+        """hold_check: the gripper reading fell clearly below its value right after the lift and no longer reads as
+        a hold: the part slipped out during the carry. Stop now (do_goal's Dropped handler re-looks and re-grasps)
+        instead of carrying an empty hand to the seat and 'placing' nothing."""
+        ref = getattr(self, "_hold_read", None)
+        name = self.held
+        if ref is None or name not in self.s.parts:
+            return
+        r = self._reading()
+        if r < ref - self.cfg.hold_check_margin and not self.grasped(name):
+            self._hold_read = None
+            self.trace.events.append(f"{self.step}: {name} slipped out of the pads in the carry "
+                                     f"(reading {r:.3f}, {ref:.3f} at the lift)")
+            raise Dropped(name)
+
+    def _request_redetect(self, why: str) -> Iterator[Action]:
+        """A full re-detection with every camera: rise clear of the tripod views, then tell the source. The camera
+        source runs a full tripod look on RELEASED (no part named: nothing is claimed); a dedicated REDETECT hint
+        (stale-track work, #70) is used when the state module has one."""
+        self._set_phase("redetect")
+        self.trace.events.append(f"{self.step}: full re-detection ({why})")
+        p, R = self.site_cmd()
+        up = np.array([p[0], p[1], max(float(p[2]), self.transit_z + 0.05)])
+        yield from self.move((up, R), self.cfg.v_fast, tol_p=0.01, tol_r=0.1, max_steps=60)
+        self.src.hint(getattr(Hint, "REDETECT", Hint.RELEASED), "", self.step)
+        yield from self.hold(4)
+
+    def _verify_seat(self, goal, name: str, seat) -> Iterator[Action]:
+        """verify_seat: the insertion stalled at least once (rim contact; the part may have slid up in the pads, so
+        the hand's estimate of how deep it went is not to be trusted) and no look since the release confirms the
+        part in its seat: look again with every camera (and reset the part's track where the source supports it)
+        before trust_own_placement may accept the hand's estimate. A fresh estimate off the seat then re-opens the
+        goal through trust_own_placement's own fresh-look rule."""
+        if not getattr(self, "_insert_stalled", {}).get(name) or name not in self.placed:
+            return
+        step = self.placed[name][0]
+        if self.seat_ok(goal) or self._seat_seen_filled(goal, seat, step):
+            return
+        reset = getattr(Hint, "TRACK_RESET", None)
+        if reset is not None:
+            self.src.hint(reset, name, step)
+        yield from self._request_redetect(f"{name} insertion stalled, not seen in {goal.seat}")
+        yield from self.verify_look(name, seat)
+        cur = self.s.parts.get(name)
+        fresh = cur is not None and cur.stamp > step + 2
+        where = (f"{1000 * float(np.linalg.norm(cur.pos[:2] - seat.xy)):.0f} mm from the seat, {cur.cls()}"
+                 if fresh else "not re-found")
+        self.trace.events.append(f"{self.step}: {name} verify-in-seat: {where}")
+        if fresh and cur.confidence >= 0.5 and (cur.cls() in ("lying", "on_edge")
+                                                or float(np.linalg.norm(cur.pos[:2] - seat.xy)) > 0.02):
+            self.placed.pop(name, None)          # seen out of its seat: the hand's estimate is no longer believed
+
+    def _order_skip(self, goal=None) -> bool:
+        """ladder, ordered task: an earlier goal is still unmet and too few steps remain to finish it and the rest
+        in order. Doing the later goals anyway loses only a completion that is out of reach, and each one placed
+        adds its progress point."""
+        if not (self.cfg.ladder and self.s.ordered and self._ep_left() < self.cfg.order_skip_left):
+            return False
+        goals = list(self.s.goals)
+        if goal is not None and goals and goals[-1].part == goal.part:
+            return False                         # the last goal: nothing to skip ahead to
+        return True
+
+    def _ladder_step(self, unmet: list) -> Iterator[Action]:
+        """One rung of the escalation ladder, when a round made no progress or the rounds ran out with goals unmet:
+        a full re-detection, every 'not now' mark on the unmet parts cleared (suspect spot, lay-down give-up, missed
+        spots, push history), and on every second rung the other grasp (head vs shank, side grasp vs push-over for
+        a leaning bolt). Always takes steps, so the loop in actions() ends with the budget."""
+        lvl = self._ladder = getattr(self, "_ladder", 0) + 1
+        names = [self.alias.get(g.part, g.part) for g in unmet]
+        yield from self._request_redetect(f"ladder {lvl}: {names} unmet, {self._ep_left()} steps left")
+        gave_up = getattr(self, "_gave_up", {})
+        for n in names:
+            for d in (self.suspect, self.miss_spots, self.pushes, gave_up):
+                d.pop(n, None)
+            if lvl % 2 == 0:
+                if n in self.head_missed:
+                    self.head_missed.discard(n)
+                else:
+                    self.head_missed.add(n)
+        if lvl % 2 == 0:
+            self.cfg = _dc_replace(self.cfg, tilted_to_hole="push" if self.cfg.tilted_to_hole == "side" else "side")
+            self.trace.events.append(f"{self.step}: ladder {lvl}: other grasp (head/shank swapped, leaning bolt: "
+                                     f"{self.cfg.tilted_to_hole})")
+
     def actions(self) -> Iterator[Action]:
         # the size each goal asked for: the label its part was picked by, before any touch override
         self.want_kit = {g.part: self.s.parts[g.part].kit_id for g in self.s.goals if g.part in self.s.parts}
@@ -2031,13 +2151,21 @@ class Teacher:
                         self.held, self.T_sp = None, None
                         yield from self.hold(5)
                 if self.s.ordered and not self._goal_done(goal):
+                    if self._order_skip(goal):
+                        self.trace.events.append(f"{self.step}: ordered: {goal.part} not done with "
+                                                 f"{self._ep_left()} steps left, the later goals for partial credit")
+                        continue
                     # an ordered task latches failure if a later goal lands first: come back to this one (next
                     # round) rather than skip ahead
                     self.trace.events.append(f"{self.step}: ordered: {goal.part} not done, not skipping ahead")
                     break
             self._round += 1
             unmet = [g for g in goals if not self._goal_done(g)]
-            if not self.cfg.revisit_goals or not unmet or self.step == step0 or self._round > 6:
+            more = self.cfg.revisit_goals and self.step != step0 and self._round <= 6
+            if unmet and not more and self.cfg.ladder and self._ep_left() > self.cfg.ladder_min_left:
+                yield from self._ladder_step(unmet)     # never park with goals unmet and steps left
+                more = True
+            if not unmet or not more:
                 break
             self.trace.events.append(f"{self.step}: round {self._round + 1} for {[g.part for g in unmet]}")
         # park clear of the parts and wait for the hold

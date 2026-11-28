@@ -1,0 +1,170 @@
+"""Teacher self-correction flags (ladder, hold_check, verify_seat; all off by default). No engine: a stub teacher
+whose skills only count steps."""
+import types
+
+import numpy as np
+import pytest
+
+from rc.oracle.fastener_state import Hint
+from rc.oracle.fastener_teacher import Dropped, Teacher, TeacherConfig, Trace
+
+
+class _Src:
+    inhand_reliable = False
+
+    def __init__(self):
+        self.hints = []
+
+    def hint(self, ev, part, step):
+        self.hints.append((ev, part, step))
+
+
+def _goal(part, seat="hole_a", on=""):
+    return types.SimpleNamespace(part=part, seat=seat, on=on, pose="")
+
+
+def _teacher(ordered=False, n_goals=2, **cfg):
+    t = Teacher.__new__(Teacher)
+    t.cfg = TeacherConfig(**cfg)
+    t.src = _Src()
+    t.step = 0
+    t.trace = Trace()
+    t.phase = "start"
+    t.grip = 1.0
+    t.held = None
+    t.alias, t.suspect, t.miss_spots, t.pushes = {}, {}, {}, {}
+    t.head_missed = set()
+    t._order_bailed = set()
+    t._hold_read = None
+    t._insert_stalled = {}
+    t.placed = {}
+    goals = [_goal(f"p{i}") for i in range(n_goals)]
+    t.s = types.SimpleNamespace(goals=goals, ordered=ordered, table_z=0.0, step=0, parts={}, seats={})
+    t.want_kit = {}
+    t.site_cmd = lambda: (np.array([0.4, 0.0, 0.2]), np.eye(3))
+
+    def hold(n, grip=None):
+        for _ in range(n):
+            yield np.zeros(6), t.grip
+            t.step += 1
+            t.s.step = t.step
+    t.hold = hold
+    t.move = lambda target, v, **k: hold(5)
+    t.order_goals = lambda: list(goals)
+    t.done = set()
+    t._goal_done = lambda g: g.part in t.done
+    t.calls = []
+
+    def do_goal(goal, want="", depth=0):        # a goal whose part is never found: returns at once, no steps
+        t.calls.append((t.step, goal.part))
+        return iter(())
+    t.do_goal = do_goal
+    return t
+
+
+def _run(t, limit=5000):
+    n = 0
+    for _ in t.actions():
+        n += 1
+        if t.phase == "done" or n >= limit:
+            break
+    return n
+
+
+def test_defaults_off():
+    c = TeacherConfig()
+    assert not c.ladder and not c.hold_check and not c.verify_seat
+
+
+def test_no_ladder_parks_at_once():
+    t = _teacher(ladder=False)
+    _run(t)
+    assert t.phase == "done" and t.step < 50          # the old behaviour: 'done' + idle with both goals unmet
+
+
+def test_ladder_keeps_trying_until_budget():
+    t = _teacher(ladder=True)
+    _run(t)
+    assert t.phase == "done"
+    assert t._ep_left() <= t.cfg.ladder_min_left      # parked only with the budget used up
+    assert t._ladder > 10
+    assert any(h[0] == Hint.RELEASED and h[1] == "" for h in t.src.hints)   # full re-detections asked for
+    assert {p for _s, p in t.calls} == {"p0", "p1"}
+
+
+def test_ladder_clears_marks_and_swaps_grasp():
+    t = _teacher(ladder=True)
+    t.suspect["p0"] = np.zeros(2)
+    t.miss_spots["p0"] = [np.zeros(2)]
+    t._gave_up = {"p0": 0}
+    list(t._ladder_step([_goal("p0")]))
+    assert "p0" not in t.suspect and "p0" not in t.miss_spots and "p0" not in t._gave_up
+    assert "p0" not in t.head_missed and t.cfg.tilted_to_hole == "side"
+    list(t._ladder_step([_goal("p0")]))                # second rung: the other grasp
+    assert "p0" in t.head_missed and t.cfg.tilted_to_hole == "push"
+
+
+def test_ordered_waits_then_skips_ahead_near_the_end():
+    t = _teacher(ordered=True, ladder=True)
+    _run(t)
+    early = [p for s, p in t.calls if s < t.cfg.ep_steps - t.cfg.order_skip_left]
+    late = [p for s, p in t.calls if s >= t.cfg.ep_steps - t.cfg.order_skip_left]
+    assert early and set(early) == {"p0"}              # goal 2 is not touched while goal 1 can still be finished
+    assert "p1" in late                                # ... and is done for partial credit near the end
+
+
+def test_order_skip_never_for_the_last_goal():
+    t = _teacher(ordered=True, ladder=True)
+    t.step = t.s.step = 1100
+    assert t._order_skip(t.s.goals[0]) and not t._order_skip(t.s.goals[-1])
+    t.cfg = TeacherConfig(ladder=False)
+    assert not t._order_skip(t.s.goals[0])
+
+
+def test_slip_raises_dropped():
+    t = _teacher(hold_check=True)
+    t.held = "p0"
+    t.s.parts = {"p0": object()}
+    t._hold_read = 0.36
+    t._reading = lambda: 0.35
+    t.grasped = lambda n: True
+    t._check_slip()                                    # small change, still held: carry on
+    t._reading = lambda: 0.08
+    t.grasped = lambda n: False
+    with pytest.raises(Dropped):
+        t._check_slip()
+    assert t._hold_read is None
+    t._check_slip()                                    # raised once per hold
+
+
+def test_verify_seat_only_after_a_stall():
+    t = _teacher(verify_seat=True)
+    t.seat_ok = lambda g: False
+    t._seat_seen_filled = lambda g, s, st: False
+    looked = []
+
+    def vl(name, seat):
+        looked.append(name)
+        return iter(())
+    t.verify_look = vl
+    seat = types.SimpleNamespace(xy=np.zeros(2))
+    t.placed["p0"] = (10, np.zeros(3), np.eye(3))
+    list(t._verify_seat(_goal("p0"), "p0", seat))
+    assert not looked                                  # dropped straight in: nothing to check
+    t._insert_stalled["p0"] = True
+    cur = types.SimpleNamespace(stamp=40, confidence=0.9, pos=np.array([0.10, 0.0, 0.0]), cls=lambda: "standing")
+    t.s.parts = {"p0": cur}
+    list(t._verify_seat(_goal("p0"), "p0", seat))
+    assert looked == ["p0"] and "p0" not in t.placed   # seen 10 cm away: no longer 'placed'
+
+
+def test_verify_seat_keeps_placement_when_not_refound():
+    t = _teacher(verify_seat=True)
+    t.seat_ok = lambda g: False
+    t._seat_seen_filled = lambda g, s, st: False
+    t.verify_look = lambda n, s: iter(())
+    t.placed["p0"] = (10, np.zeros(3), np.eye(3))
+    t._insert_stalled["p0"] = True
+    t.s.parts = {"p0": types.SimpleNamespace(stamp=5, confidence=0.9, pos=np.zeros(3), cls=lambda: "standing")}
+    list(t._verify_seat(_goal("p0"), "p0", types.SimpleNamespace(xy=np.zeros(2))))
+    assert "p0" in t.placed                            # stale estimate: the hand's estimate still decides
