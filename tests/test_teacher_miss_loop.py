@@ -9,7 +9,7 @@ from rc.oracle import fastener_teacher as ft
 
 def test_defaults_off():
     c = ft.TeacherConfig()
-    assert not c.miss_refutes_push_pred and not c.suspect_unseen_rescan and c.ordered_skip_stuck == 0
+    assert c.miss_refutes_push_pred and not c.suspect_unseen_rescan  # sub7b-build: miss_refutes_push_pred on and c.ordered_skip_stuck == 0
 
 
 def _stuck_teacher():

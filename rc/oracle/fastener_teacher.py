@@ -166,7 +166,7 @@ class TeacherConfig:
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     # grasp-miss loops (hc-loop; camera sources; all off = the previous behaviour)
-    miss_refutes_push_pred: bool = False  # a grasp that missed while aimed at a pushed nut's predicted landing spot
+    miss_refutes_push_pred: bool = True   # sub7b-build: on. a grasp that missed while aimed at a pushed nut's predicted landing spot
                                           # refutes that prediction: aim at the camera's estimate from then on
     suspect_unseen_rescan: bool = False   # two misses at one spot and the wrist re-look there sees nothing new (the
                                           # estimate's stamp did not move: the miss knocked the part out of view):
