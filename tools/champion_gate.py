@@ -14,12 +14,13 @@ Stages (each FAILs closed: a network error, a missing file or an exception is a 
               repo finding, warnings included (an unguarded import fails at load), is a NO-GO.
   4. sanitise no credentials, private keys, non-loopback IP literals, event words, local paths, e-mails.
   5. replica  tools/champion_gate_modal.py on Modal GPU: the pack's engine + runner inside the pinned judged policy
-              image, two containers in parallel:
+              image, containers in parallel:
                 public    every public task x --reps-per-task (8); every 4th rep on the EVAL-LIKE profile
                           (configs/champion_gate/standins/profiles/eval.json, mounted with rc_engine --task-packs
                           under the name 'eval', as the organisers mount theirs: the judged plan plays 1 of 4 reps
                           of every task on 'eval')
-                standins  8 hidden-like stand-in tasks (configs/champion_gate/standins) x --standin-reps (2)
+                standins  8 hidden-like stand-in tasks (configs/champion_gate/standins) x --standin-reps (2),
+                          split over --standin-shards (3) more containers
               NO-GO on any error, protective stop or /act budget-out in any slice, selfcheck failure, or public
               success < --min-success. Scores are reported per slice (public / eval-like / standins); an eval-like
               mean far below public is a WARN.
@@ -411,15 +412,20 @@ def standin_tasks(d: Path) -> list[str]:
 
 
 def build_plan(public_tasks: list[str], reps: int, seed_start: int, eval_every: int, standins: list[str],
-               standin_reps: int) -> dict:
+               standin_reps: int, standin_shards: int = 1) -> dict:
     """Slice 'public': every public task x reps, rep i on profile 'eval' when (i+1) % eval_every == 0 (the judged
     plan plays 1 of 4 reps per task on 'eval'). Slice 'standins': hidden-like stand-ins x standin_reps, public."""
     slices: dict[str, list] = {"public": [
         {"task": t, "seed": seed_start + i, "profile": "eval" if eval_every and (i + 1) % eval_every == 0 else "public"}
         for t in public_tasks for i in range(reps)]}
     if standins and standin_reps:
-        slices["standins"] = [{"task": t, "seed": seed_start + i, "profile": "public"}
-                              for t in standins for i in range(standin_reps)]
+        items = [{"task": t, "seed": seed_start + i, "profile": "public"} for t in standins for i in range(standin_reps)]
+        shards = max(1, min(standin_shards, len(standins)))
+        per = -(-len(standins) // shards)  # tasks per container, whole tasks only
+        for k in range(shards):
+            mine = set(standins[k * per:(k + 1) * per])
+            if mine:
+                slices[f"standins{k + 1}" if shards > 1 else "standins"] = [x for x in items if x["task"] in mine]
     return {"slices": slices}
 
 
@@ -553,7 +559,8 @@ def evaluate_slices(rep: dict, plan: dict, *, min_success: float, act_budget_s: 
         st["reasons"] += [f"[{name}] {x}" for x in ev["reasons"]]
         st["warnings"] += [f"[{name}] {x}" for x in ev["warnings"]]
         for row in r.get("rows") or []:
-            row["slice"] = name if name != "public" or row.get("profile") != "eval" else "eval-like"
+            row["slice"] = ("eval-like" if row.get("profile") == "eval" else "public") if name == "public" \
+                else "standins"
         rows_all += r.get("rows") or []
         st["slices"][name] = {k: ev["summary"].get(k) for k in ("runner_score", "act_overall", "startup", "memory",
                                                                 "gpu", "mujoco_gl", "selfcheck_rc", "end_classes")}
@@ -604,6 +611,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--standins", type=Path, default=STANDINS, help="task-pack dir: hidden-like stand-in tasks + "
                     "profiles/eval.json (the eval-like profile), mounted with rc_engine --task-packs")
     ap.add_argument("--standin-reps", type=int, default=2, help="reps per stand-in task; 0 = no stand-in slice")
+    ap.add_argument("--standin-shards", type=int, default=3, help="parallel containers for the stand-in slice "
+                    "(a failing stand-in rep runs the full 1,200 steps, about a minute)")
     ap.add_argument("--eval-drop-warn", type=float, default=20.0, help="WARN when the eval-like task mean is this "
                     "many points below public")
     ap.add_argument("--allow-check-warn", action="append", default=[], help="rc_checks repo finding code tolerated "
@@ -657,7 +666,8 @@ def main(argv: list[str] | None = None) -> int:
                     if tp is not None and not (tp / "profiles" / "eval.json").is_file() and a.eval_every:
                         raise GateError(f"{tp}/profiles/eval.json missing (eval-like profile)")
                     plan = build_plan([t for t in a.tasks.split(",") if t], a.reps_per_task, a.seed_start,
-                                      a.eval_every, standin_tasks(tp) if tp else [], a.standin_reps)
+                                      a.eval_every, standin_tasks(tp) if tp else [], a.standin_reps,
+                                      a.standin_shards)
                     rec["plan"] = plan
                     rep = run_replica(pack, tree, weights, st_release(rec), work, a, plan, tp)
                     ev = evaluate_slices(rep, plan, min_success=a.min_success, act_budget_s=a.act_budget_s,

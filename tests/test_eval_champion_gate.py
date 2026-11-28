@@ -156,3 +156,12 @@ def test_evaluate_slices():
     assert not ev["ok"] and any("[standins]" in r and "joint:J3" in r for r in ev["reasons"])
     ev = G.evaluate_slices({"slices": {}}, plan, min_success=0.5, act_budget_s=60)
     assert not ev["ok"]
+
+
+def test_build_plan_shards_whole_tasks():
+    plan = G.build_plan(["a"], 4, 0, 4, [f"s{i}" for i in range(8)], 2, standin_shards=3)
+    names = [k for k in plan["slices"] if k.startswith("standins")]
+    assert names == ["standins1", "standins2", "standins3"]
+    seen = [x["task"] for k in names for x in plan["slices"][k]]
+    assert len(seen) == 16 and len(set(seen)) == 8
+    assert all(len({x["task"] for x in plan["slices"][k]}) <= 3 for k in names)

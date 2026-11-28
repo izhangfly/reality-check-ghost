@@ -50,7 +50,7 @@ What it checks, in order. Every stage fails closed: a network error or a crash i
 | 2 fetch | Anonymous `git fetch` of exactly the sha (no credential helper) and `git archive` export, as the judge clones. HF metadata with the pack's own `practice/provenance.py` (public, ungated, model, sha) and an anonymous snapshot download of that sha; top-level `.cache/` dropped as the runner does | Repo private or sha missing; model private, gated or sha mismatch |
 | 3 checks | `manifest.json`: strict JSON, `contract: v0`, `schema_version: 3` for a class entry point, entry module present. Then the organizers' shared checks exactly as `python -m practice run` calls them (`practice/checks_run.run_checks`: rc_checks repo, snapshot, dtypes) | Any `reject` finding (the backend would refuse it), and **any repo finding at all**, warnings included: an `import_unresolved` warning means an import that fails at load unless it is guarded. `--allow-check-warn CODE` tolerates one code after review. Snapshot and dtypes warnings are printed |
 | 4 sanitise | Repo and model text files: credentials (GitHub, HF, Modal, API, AWS tokens, private keys, URL credentials), non-loopback IP literals, event words (`f864e36`, `event pack`, the portal host, `.secrets/`, `RC_STORE`, ...). Local paths and e-mails are warnings | Any credential, IP or event word. `--allow SUBSTRING` skips lines containing it; use it only for a reviewed false positive and say so on the board |
-| 5 replica | `tools/champion_gate_modal.py` on Modal GPU (RTX PRO 6000; L40S, H100, A100, A10, L4 fallbacks when Modal has no capacity, same physics): an image built FROM the pack's pinned `rc-policy` digest; the pack's engine; `rc_runtime --selfcheck`; the policy server as uid 10001 with the runner's judged env (offline, read-only `/submission` and `/weights`); the pack's `rc_runner` startup, warmup and `run_episode` with judged settings. Two containers in parallel, one per slice (below) | Any error, `failure_code`, `protective_stop` or `/act` budget-out **in any slice**; selfcheck failed; fewer reps than planned; public-profile success < `--min-success` (0.5) |
+| 5 replica | `tools/champion_gate_modal.py` on Modal GPU (RTX PRO 6000; L40S, H100, A100, A10, L4 fallbacks when Modal has no capacity, same physics): an image built FROM the pack's pinned `rc-policy` digest; the pack's engine; `rc_runtime --selfcheck`; the policy server as uid 10001 with the runner's judged env (offline, read-only `/submission` and `/weights`); the pack's `rc_runner` startup, warmup and `run_episode` with judged settings. Four containers in parallel: the public slice plus the stand-ins split over `--standin-shards` (3) | Any error, `failure_code`, `protective_stop` or `/act` budget-out **in any slice**; selfcheck failed; fewer reps than planned; public-profile success < `--min-success` (0.5) |
 
 ### Slices
 
@@ -68,7 +68,7 @@ official engine without any patch.
 
 To change the stand-in set, edit that directory (one task JSON per file; the engine validates it at start).
 `--standin-reps 0` drops the slice and `--eval-every 0` drops the eval reps. Never skip them for a real
-submission. Run time is about 10 to 15 minutes for both containers, under $2.
+submission. Run time is about 10 minutes (the containers run in parallel), about $2.
 
 The per-rep table shows `slice`, and `class` = `success`, `step_limit`, `budget`, `protective_stop:<limit>` (limit from
 `/step info.protective_stop`: `plane:left`, `joint:J3`, `speed:tcp`, ...), or `error:<code>`, plus steps, score,
