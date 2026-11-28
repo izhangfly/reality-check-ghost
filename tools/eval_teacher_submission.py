@@ -141,6 +141,10 @@ def _phase_error(cell, teacher, phase: str, step: int) -> dict | None:
     d = p.pos - tp
     out = {"step": step, "phase": phase.split(":")[0], "kit": p.kit_id, "cls": p.cls(),
            "xy_mm": round(float(np.linalg.norm(d[:2])) * 1000, 1), "z_mm": round(float(d[2]) * 1000, 1)}
+    try:                   # the true part's pose class (cls above is the teacher's estimate)
+        out["true_cls"] = _rep(p, pos=tp, R=tR).cls()
+    except Exception:  # noqa: BLE001
+        pass
     if p.shape == "bolt":
         out["along_mm"] = round(float(d @ tR[:, 0]) * 1000, 1)
         out["axis_deg"] = round(math.degrees(math.acos(max(-1.0, min(1.0, float(p.R[:, 0] @ tR[:, 0]))))), 1)
@@ -225,7 +229,7 @@ def run_one(job: tuple) -> dict:
                 "instruction": getattr(getattr(cell.env, "episode", None), "instruction", ""),
                 "truth_goals": [(g.goal.part, cell.env._parts[g.goal.part].part.part_id, g.goal.seat, g.goal.on)
                                 for g in ev.goals],
-                "events": (ctrl.teacher.trace.events[-30:] if ctrl is not None else []), "phase_errors": phase_err}
+                "events": (ctrl.teacher.trace.events[-150:] if ctrl is not None else []), "phase_errors": phase_err}
     except Exception as exc:  # noqa: BLE001
         return {"task": task, "seed": seed, "nudge": nudge, "error": f"{type(exc).__name__}: {exc}",
                 "trace": traceback.format_exc()[-1500:], "points": 0.0, "success": False, "steps": 0}
