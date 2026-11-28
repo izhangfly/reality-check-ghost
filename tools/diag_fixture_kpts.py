@@ -50,19 +50,30 @@ def main():
             if fix:
                 out["tri"] = D.reconstruct_fixture(fix, cams, det.fixture_kpt_seats, det.fixture_seat_spec)
             cl = V._estimate_scene_classical(req)
-            out["classical"] = {"fixture_position": cl["fixture_position"], "fixture_yaw": cl["fixture_yaw"]}
+            out["classical"] = {"fixture_position": cl["fixture_position"], "fixture_yaw": cl["fixture_yaw"], "seats": cl.get("seats", {})}
+            if "wrist" in out and "tri" in out:      # average of the two fits
+                w, t = out["wrist"], out["tri"]
+                fx = 0.5 * (w["fixture_position"][0] + t["fixture_position"][0])
+                fy = 0.5 * (w["fixture_position"][1] + t["fixture_position"][1])
+                fyaw = math.atan2(math.sin(w["fixture_yaw"]) + math.sin(t["fixture_yaw"]), math.cos(w["fixture_yaw"]) + math.cos(t["fixture_yaw"]))
+                seats, _ = V._seats_from_fixture_pose(fx, fy, fyaw)
+                out["mean"] = {"fixture_position": [fx, fy, 0.0], "fixture_yaw": fyaw, "seats": seats}
+            true_seats = {sid: np.asarray(st.xy, float) for sid, st in cell.env.seats.items() if sid != "tray"}
             line = []
             for key, r in out.items():
                 fx, fy = r["fixture_position"][:2]
                 e_xy = 1000 * math.hypot(fx - fp.x, fy - fp.y)
                 e_yaw = math.degrees(math.atan2(math.sin(r["fixture_yaw"] - fp.yaw), math.cos(r["fixture_yaw"] - fp.yaw)))
-                errs.setdefault(key, []).append((e_xy, abs(e_yaw)))
-                line.append(f"{key} {e_xy:5.1f}mm {e_yaw:+5.1f}deg" + (f" ({len(r.get('observed_seats', {}))} seats)" if "observed_seats" in r else ""))
+                se = [1000 * float(np.linalg.norm(np.asarray(r["seats"][sid][:2], float) - xy)) for sid, xy in true_seats.items()
+                      if sid in (r.get("seats") or {})]
+                seat_max = max(se) if se else float("nan")
+                errs.setdefault(key, []).append((e_xy, abs(e_yaw), seat_max))
+                line.append(f"{key} {e_xy:5.1f}mm {e_yaw:+5.1f}deg seat<= {seat_max:5.1f}mm")
             print(task, seed, " | ".join(line), flush=True)
     for key, v in errs.items():
         v = np.array(v)
-        print(f"{key:10s} xy median {np.median(v[:, 0]):5.1f} mm (p90 {np.percentile(v[:, 0], 90):5.1f}, max {v[:, 0].max():5.1f}), "
-              f"yaw median {np.median(v[:, 1]):4.1f} deg (n {len(v)})")
+        print(f"{key:10s} origin {np.median(v[:, 0]):5.1f} mm, yaw {np.median(v[:, 1]):4.1f} deg, worst seat median "
+              f"{np.nanmedian(v[:, 2]):5.1f} mm (p90 {np.nanpercentile(v[:, 2], 90):5.1f}) (n {len(v)})")
 
 
 if __name__ == "__main__":
