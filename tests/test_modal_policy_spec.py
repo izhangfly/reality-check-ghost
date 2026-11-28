@@ -56,6 +56,14 @@ def test_run_key_makes_default_output_unique_and_cache_root_is_constrained():
         validate_policy_spec(valid_hf_spec(_run_key="bad/key"))
 
 
+def test_validated_spec_is_idempotent_and_accepts_portal_template_metadata():
+    spec = validate_policy_spec(valid_hf_spec(profile="cloud-smolvla", template="train-smolvla"))
+
+    assert spec["lr"] is None
+    assert spec["template"] == "train-smolvla"
+    assert validate_policy_spec(dict(spec)) == spec
+
+
 @pytest.mark.parametrize(("patch", "needle"), [
     ({"unknown": 1}, "unknown keys"),
     ({"dataset_hf": None}, "exactly one dataset source"),
@@ -132,6 +140,23 @@ def test_hf_modal_invocation_uses_optional_secret_and_push_requires_token(monkey
     with_push = modal_app.invocation_options(push_spec, available_secrets=set())
     assert calls == [("rc-hf", {"required_keys": ["HF_TOKEN"]})]
     assert len(with_push["secrets"]) == 1
+
+
+def test_hf_init_from_uses_available_rc_hf_even_for_a_volume_dataset(monkeypatch):
+    from rc.train import modal_app
+
+    calls = []
+    def fake_secret(name, **kwargs):
+        calls.append((name, kwargs))
+        return (name, kwargs)
+
+    monkeypatch.setattr(modal_app.modal.Secret, "from_name", fake_secret)
+    spec = validate_policy_spec(valid_hf_spec(dataset_hf=None, dataset_volume_path="datasets/fastener_v1",
+                                              init_from="team/private-fastener-policy"))
+
+    options = modal_app.invocation_options(spec, available_secrets={"rc-hf"})
+    assert [name for name, _ in options["secrets"]] == ["rc-hf"]
+    assert calls == [("rc-hf", {})]
 
 
 def test_modal_job_writes_only_the_validated_spec_before_running_modal(tmp_path, monkeypatch):

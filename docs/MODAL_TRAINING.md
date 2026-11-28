@@ -140,9 +140,10 @@ A profile fills in only fields you did not set explicitly. The useful policy key
 - `init_from`: optional HF model id or `/store/...` checkpoint path
 
 Unknown keys, missing/duplicate dataset sources, bad types, invalid ranges, host-local paths and non-SmolVLA/pi0.5
-backbones fail in `tools/modal_job.py` before a paid Modal job starts. `rc/train/modal_app.py` validates again in the
-container and checks that the resolved dataset root has `meta/info.json`. Volume-only specs never reference `rc-hf`;
-HF dataset specs mount it if present, and `push_to` specs require it.
+backbones fail in `tools/modal_job.py` before a paid Modal job starts. The portal's `template` bookkeeping key is
+accepted but ignored by training. `rc/train/modal_app.py` validates again in the container and checks that the
+resolved dataset root has `meta/info.json`. Specs with no HF inputs never reference `rc-hf`; HF dataset or HF
+`init_from` specs mount it if present, and `push_to` specs require it.
 
 ### 4. Validate a spec without Modal or dataset download
 
