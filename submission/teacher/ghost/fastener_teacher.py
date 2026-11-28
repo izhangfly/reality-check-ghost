@@ -344,6 +344,10 @@ class TeacherConfig:
                                 # that look's axis while later estimates stay within wob_look_keep of it, and skips the
                                 # in-hand look over the tip
     wob_look_keep: float = 0.012
+    wob_press: bool = False     # washer onto a standing bolt: after the release, the pads (closed to the shank + 6 mm)
+                                # straddle the shank and press the washer down to the bearing face (PR #84 port: a washer
+                                # let go tilted binds part-way down the shank). A rep ends 6 steps after its goals are
+                                # met, so this only acts when the washer did NOT reach the face
     wob_low_release: bool = False   # washer onto a standing bolt, camera: aim the descent lower by the washer's in-hand
                                     # height bias (census 28 Nov: the held washer sits 7-10 mm above the in-hand model, so
                                     # it was let go 10-15 mm above the bearing face and landed cocked on the head); a
@@ -2092,6 +2096,8 @@ class Teacher:
                 return seen.copy()
             return xy
         yield from self._place_flat(name, c, pre_z=pre_z, release_up=0.05, base=base, track_xy=axis_xy)
+        if self.cfg.wob_press and not self.inhand_reliable:
+            yield from self.press_washer_down(name, base, axis_xy())
 
     def look_at_base(self, base: str) -> Iterator[Action]:
         """`wob_tip_look`: before picking the washer, a close wrist look at the standing bolt with an empty hand; the
@@ -2109,6 +2115,37 @@ class Teacher:
             self.trace.events.append(f"{self.step}: {base} empty-hand look: axis "
                                      f"{np.round(self._base_look[base], 4).tolist()}")
 
+
+    def press_washer_down(self, name: str, base: str, xy: np.ndarray) -> Iterator[Action]:
+        """`wob_press`: pads closed to the shank + 6 mm (they straddle it, their tips over the washer's ring), down
+        from above the tip until the tips reach the seated washer's top face (or stall on a washer bound higher up
+        the shank, pushing it down), then back up. Heights from the kit (head on the table)."""
+        if name not in self.s.parts or base not in self.s.parts:
+            return
+        cfg = self.cfg
+        kw, kb = self.s.parts[name].kit, self.s.parts[base].kit
+        gap = kb.diameter + 0.006
+        if gap > kw.outer_diameter - 0.004:
+            return
+        uz = self.s.table_z + kb.head_height
+        tz = uz + kb.length
+        _p, R = self.site_cmd()
+        Rs = self._topdown_R(R[:, 1])
+        g = self.r.grip_for_gap(gap)
+        self._set_phase(f"press:{name}")
+        above = self._site_for_pad_tip(xy, Rs, gap, tz + 0.012)
+        yield from self.move((above + np.array([0, 0, 0.02]), Rs), cfg.v_near, grip=g, tol_p=0.003, tol_r=0.03,
+                             max_steps=60)
+        yield from self.move((above, Rs), cfg.v_near, grip=g, tol_p=0.0015, tol_r=0.02, max_steps=40)
+        yield from self.gripper(g, max_steps=10)
+        low = self._site_for_pad_tip(xy, Rs, gap, uz + kw.thickness - 0.001)
+        yield from self.move((low, Rs), cfg.v_fine, grip=g, tol_p=0.001, tol_r=0.02, max_steps=90)
+        yield from self.hold(4, g)
+        lag = float(self.r.site_live()[0][2]) - float(low[2])
+        self.trace.events.append(f"{self.step}: {name} pressed down the shank (live {1000 * lag:.1f} mm above)")
+        p_now, R_now = self.site_cmd()
+        yield from self.move((np.array([p_now[0], p_now[1], max(float(p_now[2]), float(above[2])) + 0.03]), R_now),
+                             cfg.v_near, grip=g, tol_p=0.004, tol_r=0.05, max_steps=60)
 
     def _place_flat(self, name: str, c: np.ndarray, pre_z: float | None = None, release_up: float = 0.06,
                     track_xy: Callable[[], np.ndarray] | None = None, base: str = "") -> Iterator[Action]:
