@@ -88,10 +88,10 @@ def test_vendored_copies_in_sync():
         body = (SUB / "ghost" / dst).read_text().split("\n", 1)[1]
         assert body == p.read_text(), f"run: python tools/build_teacher_submission.py --sync ({src} changed)"
     import filecmp
-    from build_teacher_submission import VENDOR_DIRS
+    from build_teacher_submission import VENDOR_DIR_EXCLUDE, VENDOR_DIRS
     for src, dst in VENDOR_DIRS.items():
         if (ROOT / src).is_dir():
-            cmp = filecmp.dircmp(ROOT / src, SUB / "ghost" / dst, ignore=["__pycache__"])
+            cmp = filecmp.dircmp(ROOT / src, SUB / "ghost" / dst, ignore=["__pycache__", *VENDOR_DIR_EXCLUDE])
             assert not (cmp.left_only or cmp.right_only or cmp.diff_files), f"re-sync {src}"
     bad, _lazy = check_imports(SUB)
     assert not bad, bad

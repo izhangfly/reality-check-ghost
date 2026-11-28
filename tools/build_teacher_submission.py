@@ -35,6 +35,9 @@ VENDOR = {
 VENDOR_DIRS = {
     "submission/fastener_v3/vlm_local": "perception/vlm_local",
 }
+# Not needed by perception (v3's own skills, VLM planner, remote backends with network clients): left out.
+VENDOR_DIR_EXCLUDE = {"backends.py", "llm_planner.py", "plan.py", "policy.py", "controller.py", "finisher.py",
+                      "skills_v2.py"}
 VENDOR_FILES_RAW = {          # copied byte for byte (no header): licences
     "submission/fastener_v3/LICENSE": "perception/LICENSE",
     "submission/fastener_v3/NOTICE": "perception/NOTICE",
@@ -110,7 +113,8 @@ def _copy_dirs(ghost: Path) -> list[str]:
         if p.is_dir():
             if (ghost / dst).exists():
                 shutil.rmtree(ghost / dst)
-            shutil.copytree(p, ghost / dst, ignore=lambda d, names: [n for n in names if n in SKIP or n.endswith(".pyc")])
+            shutil.copytree(p, ghost / dst, ignore=lambda d, names: [
+                n for n in names if n in SKIP or n.endswith(".pyc") or (Path(d) == p and n in VENDOR_DIR_EXCLUDE)])
             notes.append(f"copied {src}/ -> ghost/{dst}/")
     for src, dst in VENDOR_FILES_RAW.items():
         p = ROOT / src
