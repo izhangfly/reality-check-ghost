@@ -1,0 +1,92 @@
+{
+ "task_id": "tr006_bolt_bore",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (bolt_bore, fastseat generator). parts bolt=bolt_m24x70 {'lying': 1, 'standing': 1}, decoy=bolt_m16x50. goals bolt bore bore_m24. decoys decoy not in bore_m16,bore_m24,bore_m30.",
+ "instructions": [
+  "Seat the larger of the two bolts in the hole that matches its size.",
+  {
+   "text": "Insert the bolt nearer the robot head up into the M24 hole.",
+   "when": [
+    "nearest:bolt:robot"
+   ]
+  },
+  "Seat the bolt in its matching hole.",
+  "Insert the larger bolt into its hole.",
+  "Stand the larger bolt in the M24 hole.",
+  "Put the bolt in the second-largest hole; do not use the M16 bolt.",
+  "Insert the bolt head up into the second-largest hole.",
+  "Put the M24 bolt in the M24 hole, and leave the other bolt where it is.",
+  {
+   "text": "Insert the bolt nearest the robot head up into its hole; do not use the M16 bolt.",
+   "when": [
+    "nearest:bolt:robot"
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.501,
+     -0.182
+    ],
+    "jitter": [
+     0.022,
+     0.025
+    ],
+    "yaw_deg": 162.0,
+    "yaw_jitter_deg": 90.0,
+    "pose": {
+     "lying": 1,
+     "standing": 1
+    }
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.62,
+     -0.346
+    ],
+    "jitter": [
+     0.017,
+     0.031
+    ],
+    "yaw_deg": 36.0,
+    "yaw_jitter_deg": 30.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m24"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  }
+ ],
+ "ordered": false,
+ "spawn_swap": true,
+ "clutter": [
+  {
+   "part": "nut_m20"
+  },
+  {
+   "part": "washer_m16"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family bolt_bore; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

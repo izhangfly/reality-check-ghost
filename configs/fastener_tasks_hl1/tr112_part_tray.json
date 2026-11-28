@@ -1,0 +1,77 @@
+{
+ "task_id": "tr112_part_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (part_tray, fastseat generator). parts nut=nut_m30, decoy=nut_m24. goals nut tray tray. decoys decoy not in tray.",
+ "instructions": [
+  "Pick up the larger nut and place it in the tray.",
+  {
+   "text": "Transfer the nut nearer the tray into the tray.",
+   "when": [
+    "nearest:nut:tray"
+   ]
+  },
+  {
+   "text": "Pick up the nut nearer the tray and place it in the tray.",
+   "when": [
+    "nearest:nut:tray"
+   ]
+  },
+  "Place the M30 nut in the tray.",
+  "Pick up the bigger nut and put it in the tray; do not use the smaller nut.",
+  "Drop the nut into the tray; do not use the smaller of the two nuts.",
+  "Put the nut in the tray, and leave the other nut where it is.",
+  "Put the larger of the two nuts in the tray."
+ ],
+ "parts": [
+  {
+   "id": "nut",
+   "part": "nut_m30",
+   "spawn": {
+    "xy": [
+     0.827,
+     -0.192
+    ],
+    "jitter": [
+     0.031,
+     0.037
+    ],
+    "yaw_deg": 177.0,
+    "yaw_jitter_deg": 90.0
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "nut_m24",
+   "spawn": {
+    "xy": [
+     0.939,
+     -0.309
+    ],
+    "jitter": [
+     0.027,
+     0.019
+    ],
+    "yaw_deg": -155.0,
+    "yaw_jitter_deg": 15.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "nut",
+   "seat": "tray"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "tray"
+   ]
+  }
+ ],
+ "ordered": false,
+ "spawn_swap": true,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family part_tray; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

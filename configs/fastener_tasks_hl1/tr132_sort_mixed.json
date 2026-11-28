@@ -1,0 +1,85 @@
+{
+ "task_id": "tr132_sort_mixed",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (sort_mixed, fastseat generator). parts bolt=bolt_m24x70 {'lying': 7, 'leaning': 3}, nut=nut_m36, washer=washer_m33. goals bolt tray tray; washer washer_hole bore_m30; nut pocket hex_m36.",
+ "instructions": [
+  "Pick up the bolt and put it in the tray, lay the washer on the fixture over the big hole, and put the nut in its matching hex pocket.",
+  "Put the bolt in the tray, place the washer over the M30 hole, and place the nut flat in the hex pocket that matches its size.",
+  "Move the bolt to the tray, center the M33 washer over the M30 hole, and set the nut into the M36 hex pocket.",
+  "Pick up the bolt and place it in the tray, center the M33 washer over the M30 hole, and press the nut flat into the M36 hex pocket.",
+  "Pick up the bolt and put it in the tray, lay the washer flat over the M30 hole, and place the nut flat in the M36 hex pocket.",
+  "Put the bolt in the tray, lay the washer on the fixture over the big hole and place the nut flat in its matching hex pocket.",
+  "Move the bolt to the tray, place the M33 washer over the M30 hole, and set the nut into the largest hex pocket."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.671,
+     -0.145
+    ],
+    "jitter": [
+     0.028,
+     0.018
+    ],
+    "yaw_deg": 18.0,
+    "yaw_jitter_deg": 15.0,
+    "pose": {
+     "lying": 7,
+     "leaning": 3
+    }
+   }
+  },
+  {
+   "id": "nut",
+   "part": "nut_m36",
+   "spawn": {
+    "xy": [
+     0.819,
+     -0.352
+    ],
+    "jitter": [
+     0.039,
+     0.025
+    ],
+    "yaw_deg": -71.0,
+    "yaw_jitter_deg": 180.0
+   }
+  },
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.916,
+     -0.202
+    ],
+    "jitter": [
+     0.023,
+     0.031
+    ],
+    "yaw_deg": -20.0,
+    "yaw_jitter_deg": 45.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "tray"
+  },
+  {
+   "part": "washer",
+   "seat": "bore_m30"
+  },
+  {
+   "part": "nut",
+   "seat": "hex_m36"
+  }
+ ],
+ "ordered": false,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family sort_mixed; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

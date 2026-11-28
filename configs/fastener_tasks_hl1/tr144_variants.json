@@ -1,0 +1,96 @@
+{
+ "task_id": "tr144_variants",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (variants, fastseat generator). variant 0: parts bolt=bolt_m16x50 {'leaning': 1}. goals bolt bore bore_m16. variant 1: parts bolt=bolt_m30x100 {'leaning': 1}. goals bolt bore bore_m30.",
+ "variants": [
+  {
+   "parts": [
+    {
+     "id": "bolt",
+     "part": "bolt_m16x50",
+     "spawn": {
+      "xy": [
+       0.683,
+       -0.135
+      ],
+      "jitter": [
+       0.022,
+       0.014
+      ],
+      "yaw_deg": 176.0,
+      "yaw_jitter_deg": 90.0,
+      "pose": {
+       "leaning": 1
+      }
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m16"
+    }
+   ],
+   "instructions": [
+    "Put the bolt in the hole that matches its size.",
+    "Insert the bolt head up into the M16 hole.",
+    "Stand the bolt in the M16 hole.",
+    "Put the bolt in the M16 hole.",
+    "Insert the bolt into the M16 hole.",
+    "Insert the M16 bolt head up into the M16 hole.",
+    "Place the bolt head up in its hole."
+   ]
+  },
+  {
+   "parts": [
+    {
+     "id": "bolt",
+     "part": "bolt_m30x100",
+     "spawn": {
+      "xy": [
+       0.685,
+       -0.139
+      ],
+      "jitter": [
+       0.026,
+       0.017
+      ],
+      "yaw_deg": -14.0,
+      "yaw_jitter_deg": 45.0,
+      "pose": {
+       "leaning": 1
+      }
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m30"
+    }
+   ],
+   "instructions": [
+    "Insert the bolt into the hole that matches its size.",
+    "Place the bolt head up in the M30 hole.",
+    "Place the M30 bolt head up in the largest hole.",
+    "Place the M30 bolt head up in its matching hole.",
+    "Place the bolt head up in the largest hole.",
+    "Seat the bolt in its matching hole."
+   ]
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m20"
+  },
+  {
+   "part": "washer_m16"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family variants; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

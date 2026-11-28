@@ -1,0 +1,80 @@
+{
+ "task_id": "tr050_washer_hole",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (washer_hole, fastseat generator). parts washer=washer_m33, bolt=bolt_m24x70 {'lying': 3, 'standing': 1}. goals washer washer_hole bore_m16. decoys bolt not in bore_m16,bore_m24,bore_m30.",
+ "instructions": [
+  "Lay the washer on the fixture over the M16 hole.",
+  "Place the washer over the smallest hole.",
+  "Put the washer flat on top of the smallest hole.",
+  "Lay the washer flat over the M16 hole; do not use the M24 bolt.",
+  "Place the M33 washer over the smallest hole."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.885,
+     -0.334
+    ],
+    "jitter": [
+     0.032,
+     0.023
+    ],
+    "yaw_deg": 59.0,
+    "yaw_jitter_deg": 45.0
+   }
+  },
+  {
+   "id": "bolt",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.707,
+     -0.355
+    ],
+    "jitter": [
+     0.032,
+     0.043
+    ],
+    "yaw_deg": 160.0,
+    "yaw_jitter_deg": 45.0,
+    "pose": {
+     "lying": 3,
+     "standing": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "bore_m16"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "bolt",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family washer_hole; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

@@ -1,0 +1,2081 @@
+[
+ {
+  "task": "tr000_bolt_bore",
+  "seed": 1007001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 94.3,
+  "weight": 0.7
+ },
+ {
+  "task": "tr003_bolt_bore",
+  "seed": 1037000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 96.17,
+  "weight": 1.0
+ },
+ {
+  "task": "tr004_bolt_bore",
+  "seed": 1047000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 101.22,
+  "weight": 0.4
+ },
+ {
+  "task": "tr004_bolt_bore",
+  "seed": 1047001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 99.87,
+  "weight": 0.4
+ },
+ {
+  "task": "tr006_bolt_bore",
+  "seed": 1067000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 80.82,
+  "weight": 1.0
+ },
+ {
+  "task": "tr007_bolt_bore",
+  "seed": 1077000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (camera only)",
+  "lost": 100.85,
+  "weight": 0.7
+ },
+ {
+  "task": "tr010_bolt_bore",
+  "seed": 1107000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 73.11,
+  "weight": 1.0
+ },
+ {
+  "task": "tr010_bolt_bore",
+  "seed": 1107001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 96.04,
+  "weight": 1.0
+ },
+ {
+  "task": "tr012_bolt_bore",
+  "seed": 1127001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 82.61,
+  "weight": 0.7
+ },
+ {
+  "task": "tr017_bolt_bore",
+  "seed": 1177000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "plane (camera only)",
+  "lost": 79.37,
+  "weight": 1.0
+ },
+ {
+  "task": "tr017_bolt_bore",
+  "seed": 1177001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 102.05,
+  "weight": 1.0
+ },
+ {
+  "task": "tr018_bolt_bore",
+  "seed": 1187000,
+  "profile": "public",
+  "class": "planner",
+  "subclass": "wrong_seat",
+  "lost": 81.8,
+  "weight": 0.15
+ },
+ {
+  "task": "tr019_bolt_bore",
+  "seed": 1197000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 74.81,
+  "weight": 1.0
+ },
+ {
+  "task": "tr019_bolt_bore",
+  "seed": 1197001,
+  "profile": "eval",
+  "class": "controller",
+  "subclass": "truth:placed_out_of_tolerance",
+  "lost": 96.62,
+  "weight": 1.0
+ },
+ {
+  "task": "tr021_bolt_bore",
+  "seed": 1217000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:slow_step_limit",
+  "lost": 89.26,
+  "weight": 1.0
+ },
+ {
+  "task": "tr021_bolt_bore",
+  "seed": 1217001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 91.78,
+  "weight": 1.0
+ },
+ {
+  "task": "tr022_nut_pocket",
+  "seed": 1227000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:insert_place_fail",
+  "lost": 78.76,
+  "weight": 1.0
+ },
+ {
+  "task": "tr022_nut_pocket",
+  "seed": 1227001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 98.89,
+  "weight": 1.0
+ },
+ {
+  "task": "tr023_nut_pocket",
+  "seed": 1237000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 100.76,
+  "weight": 0.7
+ },
+ {
+  "task": "tr023_nut_pocket",
+  "seed": 1237001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 100.81,
+  "weight": 0.7
+ },
+ {
+  "task": "tr024_nut_pocket",
+  "seed": 1247000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 97.63,
+  "weight": 1.0
+ },
+ {
+  "task": "tr025_nut_pocket",
+  "seed": 1257000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 92.33,
+  "weight": 0.7
+ },
+ {
+  "task": "tr026_nut_pocket",
+  "seed": 1267000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 101.12,
+  "weight": 1.0
+ },
+ {
+  "task": "tr026_nut_pocket",
+  "seed": 1267001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 98.06,
+  "weight": 1.0
+ },
+ {
+  "task": "tr027_nut_pocket",
+  "seed": 1277000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 98.69,
+  "weight": 0.4
+ },
+ {
+  "task": "tr027_nut_pocket",
+  "seed": 1277001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "pose_error",
+  "lost": 22.58,
+  "weight": 0.4
+ },
+ {
+  "task": "tr028_nut_pocket",
+  "seed": 1287000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 92.3,
+  "weight": 1.0
+ },
+ {
+  "task": "tr028_nut_pocket",
+  "seed": 1287001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 100.91,
+  "weight": 1.0
+ },
+ {
+  "task": "tr029_nut_pocket",
+  "seed": 1297000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 80.68,
+  "weight": 1.0
+ },
+ {
+  "task": "tr029_nut_pocket",
+  "seed": 1297001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 99.78,
+  "weight": 1.0
+ },
+ {
+  "task": "tr030_nut_pocket",
+  "seed": 1307000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:push_loop",
+  "lost": 94.86,
+  "weight": 0.15
+ },
+ {
+  "task": "tr031_nut_pocket",
+  "seed": 1317000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 94.44,
+  "weight": 0.4
+ },
+ {
+  "task": "tr032_nut_pocket",
+  "seed": 1327000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 91.68,
+  "weight": 0.7
+ },
+ {
+  "task": "tr032_nut_pocket",
+  "seed": 1327001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 101.22,
+  "weight": 0.7
+ },
+ {
+  "task": "tr033_nut_pocket",
+  "seed": 1337000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 101.22,
+  "weight": 0.15
+ },
+ {
+  "task": "tr034_nut_pocket",
+  "seed": 1347000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 87.34,
+  "weight": 0.7
+ },
+ {
+  "task": "tr034_nut_pocket",
+  "seed": 1347001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 92.11,
+  "weight": 0.7
+ },
+ {
+  "task": "tr035_nut_pocket",
+  "seed": 1357000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 101.12,
+  "weight": 1.0
+ },
+ {
+  "task": "tr035_nut_pocket",
+  "seed": 1357001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 101.12,
+  "weight": 1.0
+ },
+ {
+  "task": "tr036_nut_pocket",
+  "seed": 1367000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 101.59,
+  "weight": 1.0
+ },
+ {
+  "task": "tr036_nut_pocket",
+  "seed": 1367001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 101.82,
+  "weight": 1.0
+ },
+ {
+  "task": "tr037_nut_pocket",
+  "seed": 1377000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 100.31,
+  "weight": 1.0
+ },
+ {
+  "task": "tr037_nut_pocket",
+  "seed": 1377001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 99.08,
+  "weight": 1.0
+ },
+ {
+  "task": "tr038_nut_pocket",
+  "seed": 1387000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 96.05,
+  "weight": 0.15
+ },
+ {
+  "task": "tr039_nut_pocket",
+  "seed": 1397001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 100.96,
+  "weight": 0.4
+ },
+ {
+  "task": "tr040_nut_pocket",
+  "seed": 1407000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 99.95,
+  "weight": 1.0
+ },
+ {
+  "task": "tr040_nut_pocket",
+  "seed": 1407001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 78.62,
+  "weight": 1.0
+ },
+ {
+  "task": "tr041_nut_pocket",
+  "seed": 1417000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error",
+  "lost": 24.12,
+  "weight": 0.4
+ },
+ {
+  "task": "tr042_nut_pocket",
+  "seed": 1427000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "pose_error",
+  "lost": 29.27,
+  "weight": 1.0
+ },
+ {
+  "task": "tr043_nut_pocket",
+  "seed": 1437000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 101.22,
+  "weight": 0.7
+ },
+ {
+  "task": "tr044_washer_hole",
+  "seed": 1447001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 94.91,
+  "weight": 1.0
+ },
+ {
+  "task": "tr045_washer_hole",
+  "seed": 1457000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:insert_place_fail",
+  "lost": 74.38,
+  "weight": 1.0
+ },
+ {
+  "task": "tr045_washer_hole",
+  "seed": 1457001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "step_limit:insert_place_fail",
+  "lost": 68.51,
+  "weight": 1.0
+ },
+ {
+  "task": "tr046_washer_hole",
+  "seed": 1467000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:slow_step_limit",
+  "lost": 74.39,
+  "weight": 0.4
+ },
+ {
+  "task": "tr046_washer_hole",
+  "seed": 1467001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:slow_step_limit",
+  "lost": 100.13,
+  "weight": 0.4
+ },
+ {
+  "task": "tr047_washer_hole",
+  "seed": 1477000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 95.02,
+  "weight": 0.4
+ },
+ {
+  "task": "tr047_washer_hole",
+  "seed": 1477001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 95.02,
+  "weight": 0.4
+ },
+ {
+  "task": "tr048_washer_hole",
+  "seed": 1487000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 95.02,
+  "weight": 0.4
+ },
+ {
+  "task": "tr048_washer_hole",
+  "seed": 1487001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 95.06,
+  "weight": 0.4
+ },
+ {
+  "task": "tr049_washer_hole",
+  "seed": 1497000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:slow_step_limit",
+  "lost": 100.51,
+  "weight": 1.0
+ },
+ {
+  "task": "tr049_washer_hole",
+  "seed": 1497001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:slow_step_limit",
+  "lost": 80.62,
+  "weight": 1.0
+ },
+ {
+  "task": "tr050_washer_hole",
+  "seed": 1507000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 95.03,
+  "weight": 1.0
+ },
+ {
+  "task": "tr050_washer_hole",
+  "seed": 1507001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 95.01,
+  "weight": 1.0
+ },
+ {
+  "task": "tr051_washer_hole",
+  "seed": 1517000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 95.03,
+  "weight": 0.4
+ },
+ {
+  "task": "tr051_washer_hole",
+  "seed": 1517001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 95.01,
+  "weight": 0.4
+ },
+ {
+  "task": "tr052_washer_hole",
+  "seed": 1527000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "step_limit:slow_step_limit",
+  "lost": 99.02,
+  "weight": 0.4
+ },
+ {
+  "task": "tr052_washer_hole",
+  "seed": 1527001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 94.93,
+  "weight": 0.4
+ },
+ {
+  "task": "tr053_washer_hole",
+  "seed": 1537000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 95.03,
+  "weight": 1.0
+ },
+ {
+  "task": "tr053_washer_hole",
+  "seed": 1537001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 95.17,
+  "weight": 1.0
+ },
+ {
+  "task": "tr054_washer_hole",
+  "seed": 1547000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 92.89,
+  "weight": 1.0
+ },
+ {
+  "task": "tr054_washer_hole",
+  "seed": 1547001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 92.88,
+  "weight": 1.0
+ },
+ {
+  "task": "tr055_washer_hole",
+  "seed": 1557000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "pose_error",
+  "lost": 33.65,
+  "weight": 0.4
+ },
+ {
+  "task": "tr055_washer_hole",
+  "seed": 1557001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:slow_step_limit",
+  "lost": 100.23,
+  "weight": 0.4
+ },
+ {
+  "task": "tr056_washer_hole",
+  "seed": 1567000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 94.99,
+  "weight": 0.4
+ },
+ {
+  "task": "tr056_washer_hole",
+  "seed": 1567001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 95.0,
+  "weight": 0.4
+ },
+ {
+  "task": "tr057_bolt_through",
+  "seed": 1577000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.41,
+  "weight": 1.0
+ },
+ {
+  "task": "tr057_bolt_through",
+  "seed": 1577001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.43,
+  "weight": 1.0
+ },
+ {
+  "task": "tr058_bolt_through",
+  "seed": 1587000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 75.1,
+  "weight": 1.0
+ },
+ {
+  "task": "tr059_bolt_through",
+  "seed": 1597000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.42,
+  "weight": 1.0
+ },
+ {
+  "task": "tr059_bolt_through",
+  "seed": 1597001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.44,
+  "weight": 1.0
+ },
+ {
+  "task": "tr060_bolt_through",
+  "seed": 1607000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 75.41,
+  "weight": 1.0
+ },
+ {
+  "task": "tr060_bolt_through",
+  "seed": 1607001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 75.92,
+  "weight": 1.0
+ },
+ {
+  "task": "tr061_bolt_through",
+  "seed": 1617000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.45,
+  "weight": 1.0
+ },
+ {
+  "task": "tr061_bolt_through",
+  "seed": 1617001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.44,
+  "weight": 1.0
+ },
+ {
+  "task": "tr061_bolt_through",
+  "seed": 1617002,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.45,
+  "weight": 1.0
+ },
+ {
+  "task": "tr061_bolt_through",
+  "seed": 1617003,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.45,
+  "weight": 1.0
+ },
+ {
+  "task": "tr062_bolt_through",
+  "seed": 1627000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.43,
+  "weight": 1.0
+ },
+ {
+  "task": "tr062_bolt_through",
+  "seed": 1627001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.44,
+  "weight": 1.0
+ },
+ {
+  "task": "tr063_bolt_through",
+  "seed": 1637000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.43,
+  "weight": 1.0
+ },
+ {
+  "task": "tr063_bolt_through",
+  "seed": 1637001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.42,
+  "weight": 1.0
+ },
+ {
+  "task": "tr064_bolt_through",
+  "seed": 1647000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.42,
+  "weight": 1.0
+ },
+ {
+  "task": "tr064_bolt_through",
+  "seed": 1647001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.44,
+  "weight": 1.0
+ },
+ {
+  "task": "tr065_bolt_through",
+  "seed": 1657000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.43,
+  "weight": 1.0
+ },
+ {
+  "task": "tr065_bolt_through",
+  "seed": 1657001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.41,
+  "weight": 1.0
+ },
+ {
+  "task": "tr066_bolt_through",
+  "seed": 1667000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 69.75,
+  "weight": 1.0
+ },
+ {
+  "task": "tr066_bolt_through",
+  "seed": 1667001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "step_limit:push_loop",
+  "lost": 71.47,
+  "weight": 1.0
+ },
+ {
+  "task": "tr067_bolt_through",
+  "seed": 1677000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 67.4,
+  "weight": 1.0
+ },
+ {
+  "task": "tr067_bolt_through",
+  "seed": 1677001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 72.37,
+  "weight": 1.0
+ },
+ {
+  "task": "tr068_bolt_through",
+  "seed": 1687000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.42,
+  "weight": 1.0
+ },
+ {
+  "task": "tr068_bolt_through",
+  "seed": 1687001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.43,
+  "weight": 1.0
+ },
+ {
+  "task": "tr069_bolt_through",
+  "seed": 1697000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.44,
+  "weight": 0.15
+ },
+ {
+  "task": "tr070_bolt_through",
+  "seed": 1707000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (camera only)",
+  "lost": 89.73,
+  "weight": 1.0
+ },
+ {
+  "task": "tr070_bolt_through",
+  "seed": 1707001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 65.53,
+  "weight": 1.0
+ },
+ {
+  "task": "tr071_bolt_through",
+  "seed": 1717000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.4,
+  "weight": 1.0
+ },
+ {
+  "task": "tr071_bolt_through",
+  "seed": 1717001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.4,
+  "weight": 1.0
+ },
+ {
+  "task": "tr072_bolt_through",
+  "seed": 1727000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 70.0,
+  "weight": 1.0
+ },
+ {
+  "task": "tr072_bolt_through",
+  "seed": 1727001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 70.0,
+  "weight": 1.0
+ },
+ {
+  "task": "tr073_bolt_through",
+  "seed": 1737000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 83.49,
+  "weight": 1.0
+ },
+ {
+  "task": "tr073_bolt_through",
+  "seed": 1737001,
+  "profile": "public",
+  "class": "planner",
+  "subclass": "decoy_picked+n_goals 3 vs 2",
+  "lost": 88.97,
+  "weight": 1.0
+ },
+ {
+  "task": "tr074_bolt_through",
+  "seed": 1747000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 77.55,
+  "weight": 1.0
+ },
+ {
+  "task": "tr074_bolt_through",
+  "seed": 1747001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 73.13,
+  "weight": 1.0
+ },
+ {
+  "task": "tr075_bolt_through",
+  "seed": 1757000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 86.9,
+  "weight": 1.0
+ },
+ {
+  "task": "tr075_bolt_through",
+  "seed": 1757001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 79.0,
+  "weight": 1.0
+ },
+ {
+  "task": "tr077_washer_on_bolt",
+  "seed": 1777000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.85,
+  "weight": 1.0
+ },
+ {
+  "task": "tr077_washer_on_bolt",
+  "seed": 1777001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.85,
+  "weight": 1.0
+ },
+ {
+  "task": "tr078_washer_on_bolt",
+  "seed": 1787000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 1.0
+ },
+ {
+  "task": "tr078_washer_on_bolt",
+  "seed": 1787001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 1.0
+ },
+ {
+  "task": "tr079_washer_on_bolt",
+  "seed": 1797000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 78.43,
+  "weight": 1.0
+ },
+ {
+  "task": "tr079_washer_on_bolt",
+  "seed": 1797001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 1.0
+ },
+ {
+  "task": "tr080_washer_on_bolt",
+  "seed": 1807000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 1.0
+ },
+ {
+  "task": "tr080_washer_on_bolt",
+  "seed": 1807001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.46,
+  "weight": 1.0
+ },
+ {
+  "task": "tr081_washer_on_bolt",
+  "seed": 1817000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 1.0
+ },
+ {
+  "task": "tr081_washer_on_bolt",
+  "seed": 1817001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 85.93,
+  "weight": 1.0
+ },
+ {
+  "task": "tr082_washer_on_bolt",
+  "seed": 1827001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 82.33,
+  "weight": 1.0
+ },
+ {
+  "task": "tr083_washer_on_bolt",
+  "seed": 1837000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 1.0
+ },
+ {
+  "task": "tr083_washer_on_bolt",
+  "seed": 1837001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 1.0
+ },
+ {
+  "task": "tr084_washer_on_bolt",
+  "seed": 1847000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 0.15
+ },
+ {
+  "task": "tr085_washer_on_bolt",
+  "seed": 1857000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 1.0
+ },
+ {
+  "task": "tr085_washer_on_bolt",
+  "seed": 1857001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 1.0
+ },
+ {
+  "task": "tr086_washer_on_bolt",
+  "seed": 1867000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 81.8,
+  "weight": 1.0
+ },
+ {
+  "task": "tr086_washer_on_bolt",
+  "seed": 1867001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 83.82,
+  "weight": 1.0
+ },
+ {
+  "task": "tr087_washer_on_bolt",
+  "seed": 1877000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 0.15
+ },
+ {
+  "task": "tr088_washer_on_bolt",
+  "seed": 1887000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 91.98,
+  "weight": 1.0
+ },
+ {
+  "task": "tr088_washer_on_bolt",
+  "seed": 1887001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.64,
+  "weight": 1.0
+ },
+ {
+  "task": "tr089_washer_on_bolt",
+  "seed": 1897000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.75,
+  "weight": 1.0
+ },
+ {
+  "task": "tr089_washer_on_bolt",
+  "seed": 1897001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 1.0
+ },
+ {
+  "task": "tr090_washer_on_bolt",
+  "seed": 1907001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 82.28,
+  "weight": 1.0
+ },
+ {
+  "task": "tr091_washer_on_bolt",
+  "seed": 1917000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 1.0
+ },
+ {
+  "task": "tr091_washer_on_bolt",
+  "seed": 1917001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 1.0
+ },
+ {
+  "task": "tr092_washer_on_bolt",
+  "seed": 1927000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:insert_place_fail",
+  "lost": 91.54,
+  "weight": 1.0
+ },
+ {
+  "task": "tr092_washer_on_bolt",
+  "seed": 1927001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 94.23,
+  "weight": 1.0
+ },
+ {
+  "task": "tr094_washer_on_bolt",
+  "seed": 1947000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 85.93,
+  "weight": 0.15
+ },
+ {
+  "task": "tr095_bolt_stand_tray",
+  "seed": 1957001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 103.71,
+  "weight": 0.4
+ },
+ {
+  "task": "tr096_bolt_stand_tray",
+  "seed": 1967001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 101.3,
+  "weight": 0.4
+ },
+ {
+  "task": "tr097_bolt_stand_tray",
+  "seed": 1977001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 102.5,
+  "weight": 0.4
+ },
+ {
+  "task": "tr098_bolt_stand_tray",
+  "seed": 1987000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 98.09,
+  "weight": 0.7
+ },
+ {
+  "task": "tr098_bolt_stand_tray",
+  "seed": 1987001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 98.09,
+  "weight": 0.7
+ },
+ {
+  "task": "tr099_bolt_stand_tray",
+  "seed": 1997000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 102.56,
+  "weight": 0.7
+ },
+ {
+  "task": "tr101_bolt_stand_tray",
+  "seed": 2017001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (camera only)",
+  "lost": 103.71,
+  "weight": 0.4
+ },
+ {
+  "task": "tr102_bolt_stand_tray",
+  "seed": 2027000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "plane (camera only)",
+  "lost": 106.52,
+  "weight": 0.15
+ },
+ {
+  "task": "tr103_bolt_stand_tray",
+  "seed": 2037000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "plane (camera only)",
+  "lost": 105.79,
+  "weight": 1.0
+ },
+ {
+  "task": "tr104_bolt_stand_tray",
+  "seed": 2047000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 105.59,
+  "weight": 0.4
+ },
+ {
+  "task": "tr104_bolt_stand_tray",
+  "seed": 2047001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 103.87,
+  "weight": 0.4
+ },
+ {
+  "task": "tr105_bolt_stand_tray",
+  "seed": 2057000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 103.0,
+  "weight": 0.4
+ },
+ {
+  "task": "tr108_part_tray",
+  "seed": 2087001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 99.02,
+  "weight": 1.0
+ },
+ {
+  "task": "tr109_part_tray",
+  "seed": 2097001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 106.52,
+  "weight": 0.4
+ },
+ {
+  "task": "tr110_part_tray",
+  "seed": 2107000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 106.52,
+  "weight": 0.4
+ },
+ {
+  "task": "tr110_part_tray",
+  "seed": 2107001,
+  "profile": "public",
+  "class": "planner",
+  "subclass": "wrong_seat",
+  "lost": 106.38,
+  "weight": 0.4
+ },
+ {
+  "task": "tr111_part_tray",
+  "seed": 2117001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 106.52,
+  "weight": 0.7
+ },
+ {
+  "task": "tr112_part_tray",
+  "seed": 2127000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 106.52,
+  "weight": 1.0
+ },
+ {
+  "task": "tr112_part_tray",
+  "seed": 2127001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 106.52,
+  "weight": 1.0
+ },
+ {
+  "task": "tr113_part_tray",
+  "seed": 2137000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 106.52,
+  "weight": 1.0
+ },
+ {
+  "task": "tr113_part_tray",
+  "seed": 2137001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 106.48,
+  "weight": 1.0
+ },
+ {
+  "task": "tr113_part_tray",
+  "seed": 2137002,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 101.52,
+  "weight": 1.0
+ },
+ {
+  "task": "tr113_part_tray",
+  "seed": 2137003,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 106.52,
+  "weight": 1.0
+ },
+ {
+  "task": "tr116_part_tray",
+  "seed": 2167000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 106.52,
+  "weight": 0.4
+ },
+ {
+  "task": "tr116_part_tray",
+  "seed": 2167001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 106.52,
+  "weight": 0.4
+ },
+ {
+  "task": "tr119_sort_mixed",
+  "seed": 2197000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.72,
+  "weight": 1.0
+ },
+ {
+  "task": "tr119_sort_mixed",
+  "seed": 2197001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:insert_place_fail",
+  "lost": 75.63,
+  "weight": 1.0
+ },
+ {
+  "task": "tr120_sort_mixed",
+  "seed": 2207000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 75.49,
+  "weight": 1.0
+ },
+ {
+  "task": "tr120_sort_mixed",
+  "seed": 2207001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "step_limit:push_loop",
+  "lost": 66.6,
+  "weight": 1.0
+ },
+ {
+  "task": "tr121_sort_mixed",
+  "seed": 2217000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 66.76,
+  "weight": 1.0
+ },
+ {
+  "task": "tr121_sort_mixed",
+  "seed": 2217001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.2,
+  "weight": 1.0
+ },
+ {
+  "task": "tr123_sort_mixed",
+  "seed": 2237000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 77.22,
+  "weight": 1.0
+ },
+ {
+  "task": "tr123_sort_mixed",
+  "seed": 2237001,
+  "profile": "public",
+  "class": "controller",
+  "subclass": "truth:grasp_miss",
+  "lost": 76.66,
+  "weight": 1.0
+ },
+ {
+  "task": "tr124_sort_mixed",
+  "seed": 2247002,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 70.57,
+  "weight": 1.0
+ },
+ {
+  "task": "tr124_sort_mixed",
+  "seed": 2247003,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:insert_place_fail",
+  "lost": 75.16,
+  "weight": 1.0
+ },
+ {
+  "task": "tr125_sort_mixed",
+  "seed": 2257000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 83.56,
+  "weight": 0.7
+ },
+ {
+  "task": "tr125_sort_mixed",
+  "seed": 2257001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 82.34,
+  "weight": 0.7
+ },
+ {
+  "task": "tr126_sort_mixed",
+  "seed": 2267000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.72,
+  "weight": 1.0
+ },
+ {
+  "task": "tr126_sort_mixed",
+  "seed": 2267001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.72,
+  "weight": 1.0
+ },
+ {
+  "task": "tr127_sort_mixed",
+  "seed": 2277000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 73.5,
+  "weight": 1.0
+ },
+ {
+  "task": "tr127_sort_mixed",
+  "seed": 2277001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.43,
+  "weight": 1.0
+ },
+ {
+  "task": "tr128_sort_mixed",
+  "seed": 2287000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.72,
+  "weight": 1.0
+ },
+ {
+  "task": "tr128_sort_mixed",
+  "seed": 2287001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.72,
+  "weight": 1.0
+ },
+ {
+  "task": "tr129_sort_mixed",
+  "seed": 2297000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 84.72,
+  "weight": 1.0
+ },
+ {
+  "task": "tr129_sort_mixed",
+  "seed": 2297001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 88.16,
+  "weight": 1.0
+ },
+ {
+  "task": "tr130_sort_mixed",
+  "seed": 2307000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.72,
+  "weight": 1.0
+ },
+ {
+  "task": "tr130_sort_mixed",
+  "seed": 2307001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 77.22,
+  "weight": 1.0
+ },
+ {
+  "task": "tr131_sort_mixed",
+  "seed": 2317000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 83.07,
+  "weight": 1.0
+ },
+ {
+  "task": "tr131_sort_mixed",
+  "seed": 2317001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 85.22,
+  "weight": 1.0
+ },
+ {
+  "task": "tr132_sort_mixed",
+  "seed": 2327000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.58,
+  "weight": 1.0
+ },
+ {
+  "task": "tr132_sort_mixed",
+  "seed": 2327001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 79.66,
+  "weight": 1.0
+ },
+ {
+  "task": "tr132_sort_mixed",
+  "seed": 2327002,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.67,
+  "weight": 1.0
+ },
+ {
+  "task": "tr132_sort_mixed",
+  "seed": 2327003,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.69,
+  "weight": 1.0
+ },
+ {
+  "task": "tr134_sort_mixed",
+  "seed": 2347000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 83.78,
+  "weight": 1.0
+ },
+ {
+  "task": "tr134_sort_mixed",
+  "seed": 2347001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 84.64,
+  "weight": 1.0
+ },
+ {
+  "task": "tr135_variants",
+  "seed": 2357000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 101.17,
+  "weight": 0.7
+ },
+ {
+  "task": "tr135_variants",
+  "seed": 2357001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 99.11,
+  "weight": 0.7
+ },
+ {
+  "task": "tr136_variants",
+  "seed": 2367000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "plane (camera only)",
+  "lost": 98.57,
+  "weight": 0.15
+ },
+ {
+  "task": "tr137_variants",
+  "seed": 2377000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (camera only)",
+  "lost": 99.02,
+  "weight": 0.7
+ },
+ {
+  "task": "tr137_variants",
+  "seed": 2377001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 76.18,
+  "weight": 0.7
+ },
+ {
+  "task": "tr138_variants",
+  "seed": 2387000,
+  "profile": "eval",
+  "class": "controller",
+  "subclass": "truth:placed_out_of_tolerance",
+  "lost": 98.13,
+  "weight": 0.7
+ },
+ {
+  "task": "tr138_variants",
+  "seed": 2387001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "plane (camera only)",
+  "lost": 90.67,
+  "weight": 0.7
+ },
+ {
+  "task": "tr141_variants",
+  "seed": 2417000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 94.36,
+  "weight": 0.15
+ },
+ {
+  "task": "tr142_variants",
+  "seed": 2427000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (camera only)",
+  "lost": 99.74,
+  "weight": 0.4
+ },
+ {
+  "task": "tr143_variants",
+  "seed": 2437000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 101.07,
+  "weight": 0.4
+ },
+ {
+  "task": "tr144_variants",
+  "seed": 2447001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 77.19,
+  "weight": 0.7
+ },
+ {
+  "task": "tr145_public_like",
+  "seed": 2457000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "decoy_picked",
+  "lost": 82.53,
+  "weight": 1.0
+ },
+ {
+  "task": "tr145_public_like",
+  "seed": 2457001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 82.28,
+  "weight": 1.0
+ },
+ {
+  "task": "tr148_public_like",
+  "seed": 2487000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 68.04,
+  "weight": 1.0
+ },
+ {
+  "task": "tr148_public_like",
+  "seed": 2487001,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 74.78,
+  "weight": 1.0
+ },
+ {
+  "task": "tr149_public_like",
+  "seed": 2497000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 74.53,
+  "weight": 1.0
+ },
+ {
+  "task": "tr150_public_like",
+  "seed": 2507000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 67.97,
+  "weight": 1.0
+ },
+ {
+  "task": "tr150_public_like",
+  "seed": 2507001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "plane (camera only)",
+  "lost": 75.94,
+  "weight": 1.0
+ },
+ {
+  "task": "tr151_public_like",
+  "seed": 2517000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 74.59,
+  "weight": 1.0
+ },
+ {
+  "task": "tr151_public_like",
+  "seed": 2517001,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "wrong_size_id",
+  "lost": 73.26,
+  "weight": 1.0
+ },
+ {
+  "task": "tr152_public_like",
+  "seed": 2527000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 82.17,
+  "weight": 1.0
+ },
+ {
+  "task": "tr152_public_like",
+  "seed": 2527001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (camera only)",
+  "lost": 77.63,
+  "weight": 1.0
+ },
+ {
+  "task": "tr153_public_like",
+  "seed": 2537000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "step_limit:push_loop",
+  "lost": 81.08,
+  "weight": 1.0
+ },
+ {
+  "task": "tr153_public_like",
+  "seed": 2537001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 82.28,
+  "weight": 1.0
+ },
+ {
+  "task": "tr154_public_like",
+  "seed": 2547000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 82.28,
+  "weight": 1.0
+ },
+ {
+  "task": "tr155_public_like",
+  "seed": 2557000,
+  "profile": "eval",
+  "class": "perception",
+  "subclass": "plan_on_bad_detections",
+  "lost": 74.78,
+  "weight": 1.0
+ },
+ {
+  "task": "tr155_public_like",
+  "seed": 2557001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 74.6,
+  "weight": 1.0
+ },
+ {
+  "task": "tr156_public_like",
+  "seed": 2567000,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 82.28,
+  "weight": 1.0
+ },
+ {
+  "task": "tr157_public_like",
+  "seed": 2577000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "plane (camera only)",
+  "lost": 78.15,
+  "weight": 1.0
+ },
+ {
+  "task": "tr157_public_like",
+  "seed": 2577001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 73.96,
+  "weight": 1.0
+ },
+ {
+  "task": "tr158_public_like",
+  "seed": 2587000,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 74.67,
+  "weight": 1.0
+ },
+ {
+  "task": "tr158_public_like",
+  "seed": 2587001,
+  "profile": "eval",
+  "class": "protective_stop",
+  "subclass": "plane (truth run too)",
+  "lost": 82.28,
+  "weight": 1.0
+ },
+ {
+  "task": "tr159_public_like",
+  "seed": 2597000,
+  "profile": "public",
+  "class": "perception",
+  "subclass": "step_limit:grasp_miss",
+  "lost": 70.96,
+  "weight": 1.0
+ },
+ {
+  "task": "tr159_public_like",
+  "seed": 2597001,
+  "profile": "public",
+  "class": "protective_stop",
+  "subclass": "speed (truth run too)",
+  "lost": 74.67,
+  "weight": 1.0
+ }
+]

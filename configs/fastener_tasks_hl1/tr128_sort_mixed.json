@@ -1,0 +1,97 @@
+{
+ "task_id": "tr128_sort_mixed",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (sort_mixed, fastseat generator). parts bolt=bolt_m30x100, washer=washer_m33, decoy=bolt_m24x70. goals washer tray tray; bolt bore bore_m30. decoys decoy not in bore_m16,bore_m24,bore_m30,tray. Ordered.",
+ "instructions": [
+  "First pick up the washer and put it in the tray, then seat the larger of the two bolts in the hole that matches its size.",
+  "Pick up the washer and put it in the tray, and only then place the M30 bolt head up in the hole that matches its size.",
+  "Pick up the washer and place it in the tray first, then seat the bolt in the M30 hole.",
+  "Pick up the M33 washer and place it in the tray, and only then put the bolt in the largest hole, and leave the smaller of the two bolts where it is.",
+  "First put the washer in the tray, then stand the bolt in the big hole, and leave the M24 bolt where it is."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.494,
+     -0.342
+    ],
+    "jitter": [
+     0.035,
+     0.021
+    ],
+    "yaw_deg": 85.0,
+    "yaw_jitter_deg": 15.0
+   }
+  },
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.898,
+     -0.294
+    ],
+    "jitter": [
+     0.048,
+     0.022
+    ],
+    "yaw_deg": 174.0,
+    "yaw_jitter_deg": 90.0
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.682,
+     -0.27
+    ],
+    "jitter": [
+     0.026,
+     0.039
+    ],
+    "yaw_deg": 16.0,
+    "yaw_jitter_deg": 45.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "tray"
+  },
+  {
+   "part": "bolt",
+   "seat": "bore_m30"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30",
+    "tray"
+   ]
+  }
+ ],
+ "ordered": true,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family sort_mixed; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}
