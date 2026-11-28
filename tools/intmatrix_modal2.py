@@ -6,6 +6,11 @@ arm of a batch on the SAME job in the SAME container (one process per arm), so p
 CPU containers by default (OSMesa; IM_GPU=L40S for EGL). One call = one job x all arms. Rows stream to
 $IM_ROOT/runs2/<arm>.jsonl; re-runs skip jobs every arm already has. Compute guards scaled by IM_ACT_SCALE as in
 tools/intmatrix_modal.py.
+
+Timing (#120): every arm runs with RC_TIME_SCALE (IM_TIME_SCALE, else IM_ACT_SCALE, default 5) unless the arm's own
+env sets RC_TIME_SCALE; tools/eval_timing.py scales LEAN/HOLD and plan_*_s from the package's own defaults. The
+engine must be given explicitly (IM_ENGINE or RC_ENGINE) and be 60b22ac / b19c5a6. An arm may name its package
+folder with "pkg" (default: the arm name), so one package can run at several time scales in the same container.
 """
 import json
 import os
@@ -17,14 +22,20 @@ import modal
 
 ROOT = Path(__file__).resolve().parents[1]
 IM = Path(os.environ.get("IM_ROOT", "/home/deploy/team/intmatrix"))
-ENGINE = Path(os.environ.get("IM_ENGINE", "/home/deploy/team/pack-60b22ac/x/reality-check-practice/engine"))
+ENGINE = Path(os.environ.get("IM_ENGINE") or os.environ.get("RC_ENGINE") or "/nonexistent-set-IM_ENGINE")
 ARMS_FILE = ROOT / "configs" / os.environ.get("IM_ARMS_FILE", "integration_arms_v2.json")
 LOCAL = modal.is_local() and ARMS_FILE.is_file()
 ARMS_CFG = json.loads(ARMS_FILE.read_text()) if LOCAL else {"arms": [], "weights": {}}
 ARMS = [a for a in os.environ.get("IM_ARMS", "").split(",") if a] if LOCAL else []
 GPU = os.environ.get("IM_GPU", "") or None
 GPU_SPEC = GPU.split(",") if GPU and "," in GPU else GPU
-ACT_SCALE = float(os.environ.get("IM_ACT_SCALE", "5"))
+ACT_SCALE = float(os.environ.get("IM_TIME_SCALE") or os.environ.get("IM_ACT_SCALE") or "5")
+if LOCAL:      # (spawned worker processes inside the container also report is_local(); ARMS_FILE is absent there)
+    sys.path.insert(0, str(ROOT / "tools"))
+    import eval_timing as _et
+    ENGINE_SHA = _et.require_engine(str(ENGINE))    # refuse to launch on an unknown / implicit engine
+else:
+    ENGINE_SHA = os.environ.get("RC_ENGINE_PUBLISHED_FROM", "")
 CPU_PER_ARM = float(os.environ.get("IM_CPU_PER_ARM", "2"))
 MAXC = int(os.environ.get("IM_MAX", "150"))
 IGNORE = [".git", "**/__pycache__", "**/*.pyc", ".venv", "results", "**/.DS_Store", "**/*.mp4", ".cache",
@@ -49,25 +60,26 @@ image = (
                   "python -c \"import cv2, numpy, torch; print('pins', cv2.__version__, numpy.__version__, torch.__version__)\"")
     .env({"RC_ENGINE": "/engine", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
           "MUJOCO_GL": "egl" if GPU else "osmesa", "PYOPENGL_PLATFORM": "egl" if GPU else "osmesa",
-          "YOLO_OFFLINE": "1", "RC_TEACHER_LEAN_S": str(35 * ACT_SCALE), "RC_TEACHER_HOLD_S": str(50 * ACT_SCALE)})
+          "YOLO_OFFLINE": "1", "RC_TIME_SCALE": repr(ACT_SCALE), "RC_ENGINE_PUBLISHED_FROM": ENGINE_SHA})
     .add_local_dir(str(ENGINE), "/engine", ignore=[".git", "**/__pycache__"], copy=True)
     .add_local_dir(str(IM / "suite2"), "/suite", copy=True)
 )
 for w in sorted({_by[a]["weights"] for a in ARMS}):
     image = image.add_local_dir(ARMS_CFG["weights"][w], f"/weights/{w}", ignore=["**/*.mp4"], copy=True)
-for a in ARMS:
-    image = image.add_local_dir(str(IM / "pkgs" / a), f"/pkgs/{a}", ignore=["**/__pycache__"])
+for pk in sorted({_by[a].get("pkg", a) for a in ARMS}):
+    image = image.add_local_dir(str(IM / "pkgs" / pk), f"/pkgs/{pk}", ignore=["**/__pycache__"])
 image = image.add_local_dir(str(ROOT), "/harness", ignore=IGNORE)
 
 app = modal.App(os.environ.get("IM_APP", "alex-intmatrix2"), image=image)
 
 
-def _worker(arm: str, weights: str, cfg: str, job: list, q, env: dict | None = None) -> None:
+def _worker(arm: str, weights: str, cfg: str, job: list, q, env: dict | None = None, pkg: str | None = None) -> None:
     """One process: the harness cell + this arm's package, one episode, the row on q."""
     import traceback
     t0 = time.time()
     task, seed, profile = job[0], int(job[1]), job[2]
-    base = {"task": task, "seed": seed, "profile": profile, "arm": arm, "weights": weights, "cfg": cfg,
+    pkg = pkg or arm
+    base = {"task": task, "seed": seed, "profile": profile, "arm": arm, "pkg": pkg, "weights": weights, "cfg": cfg,
             "host": os.uname().nodename}
     try:
         os.environ.update(env or {})        # per-arm policy env flags (e.g. RC_ONEDGE_FIX=1)
@@ -78,18 +90,18 @@ def _worker(arm: str, weights: str, cfg: str, job: list, q, env: dict | None = N
                 sys.path.insert(0, p)
         import eval_teacher_submission as m
         sys.path[:] = [p for p in sys.path if not p.startswith("/harness/submission")]
-        sys.path.insert(0, f"/pkgs/{arm}")
+        sys.path.insert(0, f"/pkgs/{pkg}")
         m._init("perception", "", True, "official", False, cfg)
         from tools.fastener_pack import register_pack
         register_pack("/suite/hl1")
         from rc_engine.tasks import variation
         variation.load_eval_profile("/suite/hl1")
         import policy.teacher as pt
-        assert pt.__file__.startswith(f"/pkgs/{arm}/"), pt.__file__
+        assert pt.__file__.startswith(f"/pkgs/{pkg}/"), pt.__file__
         cell = m._W["cell"]
         cell._get(task).profile = profile
         r = m.run_one((task, seed, False))
-        r["profile_played"] = getattr(getattr(cell.env, "episode", None), "profile", None)
+        r.setdefault("profile_played", getattr(getattr(cell.env, "episode", None), "profile", None))  # run_one reads it at reset
         ps = r.get("protective_stop") or getattr(cell.env, "protective_stop", None)
         r["protective_stop"] = dict(ps) if ps else None
     except Exception as exc:  # noqa: BLE001
@@ -107,13 +119,14 @@ def _worker(arm: str, weights: str, cfg: str, job: list, q, env: dict | None = N
     q.put(json.loads(json.dumps(r, default=str)))
 
 
-@app.function(cpu=CPU_PER_ARM * max(1, len(ARMS)), memory=6144 * max(1, len(ARMS)), timeout=3600, gpu=GPU_SPEC, max_containers=MAXC, retries=1)
+@app.function(cpu=CPU_PER_ARM * max(1, len(ARMS)), memory=int(os.environ.get("IM_MEM_PER_ARM", "6144")) * max(1, len(ARMS)), timeout=3600, gpu=GPU_SPEC, max_containers=MAXC, retries=1)
 def multi(arms: list, job: list) -> list:
     """The same job for every arm, concurrently, in this one container."""
     from multiprocessing import get_context
     ctx = get_context("spawn")
     q = ctx.Queue()
-    procs = [ctx.Process(target=_worker, args=(x[0], x[1], x[2], job, q, x[3] if len(x) > 3 else None)) for x in arms]
+    procs = [ctx.Process(target=_worker, args=(x[0], x[1], x[2], job, q, x[3] if len(x) > 3 else None,
+                                               x[4] if len(x) > 4 else None)) for x in arms]
     for p in procs:
         p.start()
     rows = []
@@ -157,7 +170,7 @@ def main(limit: int = 0):
     if shard:                         # "k/n": this launch takes every n-th job (several accounts in parallel)
         k, nsh = (int(x) for x in shard.split("/"))
         todo = todo[k::nsh]
-    arms = [(a, _by[a]["weights"], _by[a].get("cfg", ""), _by[a].get("env", {})) for a in ARMS]
+    arms = [(a, _by[a]["weights"], _by[a].get("cfg", ""), _by[a].get("env", {}), _by[a].get("pkg", a)) for a in ARMS]
     suffix = f".{shard.replace('/', 'of')}" if shard else ""
     print(f"[im2] {len(jobs)} jobs, {len(todo)} to run x {len(arms)} arms: {ARMS}", flush=True)
     fh = {a: (out / f"{a}.jsonl{suffix}").open("a") for a in ARMS}

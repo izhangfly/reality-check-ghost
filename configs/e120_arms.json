@@ -1,0 +1,39 @@
+{
+ "weights": {
+  "alex1": "/home/deploy/team/weights-det-alex/det_alex_v1"
+ },
+ "arms": [
+  {
+   "name": "S6_t1",
+   "pkg": "E120_S6",
+   "weights": "alex1",
+   "env": {
+    "RC_TIME_SCALE": "1"
+   }
+  },
+  {
+   "name": "S6_t5",
+   "pkg": "E120_S6",
+   "weights": "alex1",
+   "env": {
+    "RC_TIME_SCALE": "5"
+   }
+  },
+  {
+   "name": "P113_t1",
+   "pkg": "E120_S6P113",
+   "weights": "alex1",
+   "env": {
+    "RC_TIME_SCALE": "1"
+   }
+  },
+  {
+   "name": "P113_t5",
+   "pkg": "E120_S6P113",
+   "weights": "alex1",
+   "env": {
+    "RC_TIME_SCALE": "5"
+   }
+  }
+ ]
+}
