@@ -398,8 +398,9 @@ def _ur12e_capsules(proprio: dict[str, Any] | None) -> list[tuple[np.ndarray, np
     q = proprio.get("joint_pos")
     capsules: list[tuple[np.ndarray, np.ndarray, float]] = []
     # joint_pos / ee_pos are in the robot-base frame; the cameras are in the world frame (base at BASE_WORLD, z 0.187
-    # on the real cell). RC_CAPSULE_WORLD=0 restores the old base-frame capsules (187 mm low on the real cell).
-    base = np.asarray(_cell.BASE_WORLD, float) if _flag("RC_CAPSULE_WORLD", "1") else np.zeros(3)
+    # on the real cell). RC_CAPSULE_WORLD=1 puts them in the world frame (default 0: the old base-frame capsules, 187 mm low on the
+    # real cell; changes the tripod calibration, so it is not behaviour-identical).
+    base = np.asarray(_cell.BASE_WORLD, float) if _flag("RC_CAPSULE_WORLD", "0") else np.zeros(3)
 
     if q is not None and len(q) == 6:
         q = [float(x) for x in q]
@@ -2125,8 +2126,8 @@ _TRIPOD_CACHE: dict[str, dict[str, Any]] = {}
 
 def _tripod_cameras(obs: dict[str, Any], fixture_hint: dict[str, Any] | None) -> dict[str, Any]:
     """The classical result without its part fitting: calibrated side cameras, fixture pose and calibration info.
-    With RC_TRIPOD_CACHE on (default), computed once per episode (first call, or any step-0 request)."""
-    if not _flag("RC_TRIPOD_CACHE", "1"):
+    With RC_TRIPOD_CACHE=1 (default 0: not behaviour-identical), computed once per episode (first call, or any step-0 request)."""
+    if not _flag("RC_TRIPOD_CACHE", "0"):
         return _estimate_scene_classical(obs, fixture_hint=fixture_hint, cameras_only=True)
     ep = str(obs.get("episode_id") or "")
     hit = _TRIPOD_CACHE.get(ep)
