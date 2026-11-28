@@ -1066,6 +1066,20 @@ def _sh_rays(dets: list[Detection2D], cams: dict[str, Any], key: str, kidx: int)
     return rays
 
 
+def _sh_plane_point(dets: list[Detection2D], cams: dict[str, Any], key: str, kidx: int, z: float):
+    """Weighted mean of the views' rays for one keypoint cut with the plane at height z (world, table = 0)."""
+    acc, wsum = np.zeros(3), 0.0
+    for o, r, w in _sh_rays(dets, cams, key, kidx):
+        if abs(float(r[2])) < 1e-3:
+            continue
+        t = (z - float(o[2])) / float(r[2])
+        if t <= 0:
+            continue
+        acc += w * (o + t * r)
+        wsum += w
+    return acc / wsum if wsum > 0 else None
+
+
 def _statehead_bolt(cls_name: str, dims: dict, cmap: dict[str, Detection2D], cams: dict[str, Any],
                     pos: np.ndarray, axis: np.ndarray, pose_hint: str):
     """(pos, axis tip->head, pose_hint, info) from the head, or None to keep the classical estimate."""
@@ -1098,8 +1112,20 @@ def _statehead_bolt(cls_name: str, dims: dict, cmap: dict[str, Detection2D], cam
         info["cls_from_axis"] = cls
     p, a = (new_pos, new_axis) if new_axis is not None else (np.asarray(pos, float).copy(), np.asarray(axis, float))
     if cls == "standing":
-        xy = (0.5 * (head + tip))[:2] if new_axis is not None else (head[:2] if head is not None else p[:2])
-        p = np.array([xy[0], xy[1], hx + 0.5 * hh if float(p[2]) < 0.09 else float(p[2])])
+        if new_axis is not None:
+            xy = (0.5 * (head + tip))[:2]
+        elif tip is not None:
+            xy = tip[:2]
+        elif head is not None:
+            xy = head[:2]
+        else:                                        # one view each: cast on the heights a standing bolt implies
+            q = _sh_plane_point(dets, cams, "tip", 1, hx - tx + 0.5 * hh)
+            if q is None:
+                q = _sh_plane_point(dets, cams, "head", 0, 0.5 * hh)
+            xy = q[:2] if q is not None else p[:2]
+            info["plane"] = q is not None
+        z_rest = hx + 0.5 * hh                       # on its head on the table; a fused axis may show it raised
+        p = np.array([xy[0], xy[1], float(p[2]) if new_axis is not None and float(p[2]) > z_rest + 0.03 else z_rest])
         a = np.array([0.0, 0.0, -1.0])
         return p, a, "standing", info
     if cls == "lying":
