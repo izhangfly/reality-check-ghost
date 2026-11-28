@@ -44,7 +44,8 @@ from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateS
 GRIP_READ = {("bolt_m16x50", "body"): 0.0027, ("bolt_m24x70", "body"): 0.0138, ("bolt_m30x100", "body"): 0.0202,
              ("bolt_m16x50", "head"): 0.01425, ("bolt_m24x70", "head"): 0.0315, ("nut_m16", "body"): 0.0087,
              ("nut_m24", "body"): 0.0254, ("nut_m30", "body"): 0.0362, ("nut_m36", "body"): 0.0457,
-             ("washer_m33", "body"): 0.0494}
+             ("washer_m33", "body"): 0.0494, ("washer_m20", "body"): 0.0217}   # m20: coverage_v1 c_tray_ly_w20 s2-7
+# (the width - 10 mm rule is off by up to 5 mm for small parts: kit_check only decides between kits listed here)
 DOWN = np.array([0.0, 0.0, -1.0])
 UP = np.array([0.0, 0.0, 1.0])
 
@@ -1352,8 +1353,8 @@ class Teacher:
             # the hand let it go at the seat and the look sees a part of this size there, or the contrary estimate
             # is further than a dropped part can go (a phantom / re-assigned detection): it is placed
             return True
-        if self.cfg.track_reset and seat0 is not None and self._missed_after.get(goal.part) == step and \
-                self._released_at_seat(goal, pp):
+        if self.cfg.track_reset and seat0 is not None and seat0.kind != TRAY and \
+                self._missed_after.get(goal.part) == step and self._released_at_seat(goal, pp):
             # let go at the seat, and a grasp at the later (re-associated) estimate found nothing: that estimate is
             # the seated part misread (public bolt_and_nut: the M16 in its bore read as lying 3 cm away)
             return True
@@ -1506,8 +1507,9 @@ class Teacher:
         head = getattr(self, "grasp_kind", "") == "head"
         gap = float(self.r.gap())
         best = None
+        kind = "head" if head and cur.shape == "bolt" else "body"
         for kid, k in KIT.items():
-            if k.shape != cur.shape:
+            if k.shape != cur.shape or (kid, kind) not in GRIP_READ:
                 continue
             r = abs(gap - self._grip_read(kid, head))
             if best is None or r < best[1]:
@@ -1535,8 +1537,10 @@ class Teacher:
             return True
         kid, res = gk
         head = getattr(self, "grasp_kind", "") == "head"
+        if (want, "head" if head and KIT[want].shape == "bolt" else "body") not in GRIP_READ:
+            return True                                 # no measured reading for the wanted kit: no decision
         sep = abs(self._grip_read(kid, head) - self._grip_read(want, head))
-        decisive = res < 0.4 * sep and sep >= 0.004
+        decisive = res < min(0.002, 0.4 * sep) and sep >= 0.004
         if kid == want or not decisive:
             if kid == want and self.s.parts[name].kit_id != want:
                 self._kit0[name] = want          # lock_kit then relabels the track (a lone M30 nut read as M24)
