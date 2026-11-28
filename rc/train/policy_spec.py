@@ -27,6 +27,8 @@ ALLOWED_KEYS = TRAIN_KEYS | MODAL_KEYS
 INT_FIELDS = {"steps", "batch_size", "chunk_size", "n_action_steps", "num_workers", "save_freq", "seed",
               "lr_warmup_steps", "lr_decay_steps"}
 FLOAT_FIELDS = {"lr", "view_dropout", "state_noise"}
+OPTIONAL_FIELDS = {"lr_warmup_steps", "lr_decay_steps", "gradient_checkpointing", "freeze_vision_encoder",
+                   "train_expert_only"}
 BOOL_FIELDS = {"use_peft", "augment", "gradient_checkpointing", "freeze_vision_encoder", "train_expert_only"}
 STR_FIELDS = {"backbone", "dataset_repo_id", "views", "init_from", "output_dir", "device", "dtype", "tokenizer_path",
               "state_key", "action_key", "dataset_hf", "dataset_volume_path", "push_to", "name", "gpu", "profile",
@@ -82,6 +84,8 @@ def _cache_path(value: Any, key: str) -> str:
 def _types(spec: dict) -> None:
     for key in INT_FIELDS & spec.keys():
         v = spec[key]
+        if v is None and key in OPTIONAL_FIELDS:
+            continue                      # None = keep the pretrained config's value
         if isinstance(v, bool) or not isinstance(v, int):
             _fail(f"{key} must be an integer, got {v!r}")
     for key in FLOAT_FIELDS & spec.keys():
@@ -91,6 +95,8 @@ def _types(spec: dict) -> None:
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             _fail(f"{key} must be a number, got {v!r}")
     for key in BOOL_FIELDS & spec.keys():
+        if spec[key] is None and key in OPTIONAL_FIELDS:
+            continue
         if not isinstance(spec[key], bool):
             _fail(f"{key} must be true/false, got {spec[key]!r}")
     for key in STR_FIELDS & spec.keys():
