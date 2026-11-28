@@ -150,3 +150,9 @@ Branch `random-sweep-sub95` @6a69c21; 633 episodes, 6.6 min, about $1.2-3 on Tej
 
 On-edge goal nut 107/149 (72%). Top modes (pts/ep): never seen 4.4 (edge stress), missed at step 0 but seen later 3.9, grasp-miss loop 3.9 (batch 4: 6.5),
 mis-sized 1.6, mis-located 1.3, washer position precision 1.2, stale track 0.7, planner wrong size 0.6.
+
+## Batch 6 (29 Nov, ~00:10), build-sub9p5 cacb762 again (same build as batch 5, fresh scenes = a noise estimate)
+
+`random-sweep-sub95` @5ecd668; 618 episodes, 5.4 min, about $1.5. Fresh 513: **422 ok (82%), 76.5 pts** (stand-ins 83.8, eval-like 79.7, G2 stress 61.0); batch 5 on the same build: 74.6, so
+scene-to-scene noise between 513-episode batches is about +-2 pts. 0 crashes, 0 stops, 5 /act > 3 s. On-edge goal nuts 90/121 (74%). Batch-5 failures re-run: 2/105 pass (the leftovers are stubborn or in the stress-only far-edge bucket).
+Top modes (pts/ep): never seen 4.8 (edge stress), grasp-miss 3.5, missed at step 0 3.2, washer position 1.2, mis-sized 0.9, false done 0.8, order violated 0.7. Rows: docs/sweep_runs/b6_fresh.json.gz.
