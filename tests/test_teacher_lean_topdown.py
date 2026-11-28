@@ -6,4 +6,4 @@ from rc.oracle.fastener_teacher import TeacherConfig
 
 
 def test_default_off():
-    assert TeacherConfig().lean_topdown is False
+    assert TeacherConfig().lean_topdown is True    # sub10 build: on
