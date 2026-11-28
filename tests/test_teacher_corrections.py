@@ -120,8 +120,8 @@ def test_ladder_clears_marks_and_swaps_grasp():
 def test_ordered_waits_then_skips_ahead_near_the_end():
     t = _teacher(ordered=True, ladder=True)
     _run(t)
-    early = [p for s, p in t.calls if s < t.cfg.ep_steps - t.cfg.order_skip_left]
-    late = [p for s, p in t.calls if s >= t.cfg.ep_steps - t.cfg.order_skip_left]
+    early = [p for s, p in t.calls if s < t.cfg.step_budget - t.cfg.order_skip_left]
+    late = [p for s, p in t.calls if s >= t.cfg.step_budget - t.cfg.order_skip_left]
     assert early and set(early) == {"p0"}              # goal 2 is not touched while goal 1 can still be finished
     assert "p1" in late                                # ... and is done for partial credit near the end
 
@@ -248,3 +248,20 @@ def test_misread_placement_is_trusted():
     t._misread = {"p0"}
     t.placed["p0"] = (10, np.zeros(3), np.eye(3))
     assert t.trust_own_placement(_goal("p0"))
+
+
+def test_endgame_lets_go_of_a_held_part_in_any_phase():
+    t = _teacher()
+    t.held = "p0"
+    t.phase = "carry:p0"
+    t.step = t.s.step = t.cfg.step_budget - 10
+    assert t._ep_left() <= t.cfg.endgame_hold_steps
+    t.cfg.safety = False
+    t.r = types.SimpleNamespace(q_cmd=lambda: np.zeros(6), joint_pos=lambda: np.zeros(6))
+    t._observe = lambda step: t.s
+    t.touch_kit = {}
+    t._soft_close = None
+    t._cal_reads = None
+    dq, g = next(t._emit(np.full(6, 0.01), 0.0))
+    assert g == 1.0 and not np.any(dq)                 # stopped and opened
+    assert any("let go" in e for e in t.trace.events)

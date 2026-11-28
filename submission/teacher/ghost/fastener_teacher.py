@@ -140,6 +140,7 @@ class TeacherConfig:
     endgame_release: bool = True
     step_budget: int = 1200     # the judged control-step budget per repetition
     endgame_steps: int = 170    # one stalled retry (~130 steps) + the release (~25) + margin
+    endgame_hold_steps: int = 15    # ... and in any phase: a part still held this close to the end is let go
     pocket_probe: bool = False  # (sub4 candidate) camera sources: centre the nut in its pocket by touching three walls (probe_pocket)
     probe_v: float = 0.02       # probe slide speed (m/s)
     probe_lag: float = 0.003    # live wrist this far behind the command along the probe = wall contact (m)
@@ -176,7 +177,6 @@ class TeacherConfig:
                                     # part pinched on its edge is flung out of the pads at full speed
     # self-correction (camera sources; all off = the previous behaviour). See notes/TEACHER_CORRECTIONS.md.
     ladder: bool = False        # never park while goals are unmet and steps remain: full re-look, then other grasps
-    ep_steps: int = 1200        # the episode's step budget (engine MAX_STEPS at 20 Hz x 60 s)
     ladder_min_left: int = 90   # ... stop escalating with fewer steps than this left (park for the success hold)
     order_skip_left: int = 320  # ordered task, an earlier goal still unmet with fewer steps left: do the later goals
                                 # anyway (an order violation costs only the completion that is out of reach by then;
@@ -286,6 +286,13 @@ class Teacher:
             dq = govern(self.q, dq, vmax, cfg.box_margin, cfg.joint_margin_deg, STEP_SAFE,
                         q_live=q_live, dq_prev=prev, snap_tol=cfg.snap_tol, snap_v=cfg.snap_v)
             self._dq_sent = np.vstack([self._dq_sent[1:], np.asarray(dq, float)])
+        if cfg.endgame_release and self.held is not None and self._ep_left() <= cfg.endgame_hold_steps:
+            # the budget ends in a few steps with a part still in the hand (mid-carry, a retry, a ladder attempt):
+            # a held part scores nothing, one let go wherever it is keeps its progress. Stop and open.
+            if not getattr(self, "_endgame_open", False):
+                self._endgame_open = True
+                self.trace.events.append(f"{self.step}: {self.held} still held {self._ep_left()} steps before the end: let go")
+            dq, grip = np.zeros(6), 1.0
         if grip <= 0.0 and self._soft_close is not None:
             grip = self._soft_close       # a thin washer: squeeze to a gap under its width, not fully shut
         self.grip = float(grip)
@@ -1575,7 +1582,7 @@ class Teacher:
 
     def out_of_time(self) -> bool:
         """True when another insertion retry would not finish inside the step budget (`endgame_release`)."""
-        return bool(self.cfg.endgame_release) and self.step + self.cfg.endgame_steps >= self.cfg.step_budget
+        return bool(self.cfg.endgame_release) and self._ep_left() <= self.cfg.endgame_steps
 
     def place_pocket(self, name: str, seat) -> Iterator[Action]:
         g = self.s.parts[name].kit
@@ -1618,7 +1625,7 @@ class Teacher:
                       for a in np.linspace(math.pi / 6, 2 * math.pi + math.pi / 6, n, endpoint=False)]
         tries += [(0.0, 0.0, 12.0), (0.0, 0.0, -12.0), (0.0, 0.0, 24.0), (0.0, 0.0, -24.0)]
         Rq = Rp
-        search, guided = self.cfg.insert_search and not self.inhand_reliable, False
+        search, guided, endgame = self.cfg.insert_search and not self.inhand_reliable, False, False
         seat_key = getattr(seat, "name", None) or tuple(np.round(np.asarray(seat.xy, float), 3))
         resume = self._search_resume.get(seat_key, 0) if search else 0
         if 0 < resume < len(tries) - 1:
@@ -1654,14 +1661,14 @@ class Teacher:
             self.trace.events.append(f"{self.step}: {name} stalled on the pocket, try {k + 1}")
             if self.out_of_time():
                 self.trace.events.append(f"{self.step}: {name} out of steps: let go on the pocket")
-                seated = True
+                seated, endgame = True, True
                 break
             if k >= 10 and self.inhand_reliable:
                 break
         self._insert_stalled[name] = not (k == 0 and seated)
         if search:
             self._search_resume[seat_key] = 0 if seated else (resume + k if resume else k + 1)
-        if self.cfg.insert_search and seated and k > 0 and not self.inhand_reliable and \
+        if self.cfg.insert_search and seated and not endgame and k > 0 and not self.inhand_reliable and \
                 float(np.hypot(tries[k][0], tries[k][1])) > 0.003:
             self._learn_seat_offset(name, seat)
         if seated and self.cfg.pocket_probe and not self.inhand_reliable:
@@ -2159,7 +2166,7 @@ class Teacher:
         """Steps left in the episode (the state's step is the episode's; the controller may have been restarted)."""
         st = getattr(self.s, "step", None)
         now = max(self.step, int(st)) if isinstance(st, (int, np.integer)) else self.step
-        return int(self.cfg.ep_steps) - now
+        return int(self.cfg.step_budget) - now
 
     def _check_slip(self) -> None:
         """hold_check: the gripper reading fell clearly below its value right after the lift and no longer reads as
