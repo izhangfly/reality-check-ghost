@@ -1,6 +1,6 @@
 # GHOST: our plan for Reality Check
 
-*Last updated: Sat 28 Nov 2026, 02:00. This page changes whenever the architecture does.*
+*Last updated: Sat 28 Nov 2026, 08:30. This page changes whenever the architecture does.*
 
 ## The event in one paragraph
 
@@ -53,17 +53,22 @@ cameras ─► perception ─────────────► state estim
 | EVA: self-improvement loop (run → judge → correct → retrain) | Thousands of seeds → official scorer → failure mining → fix, auto-tune or retrain the detector → repeat |
 | SST: LLM parses the instruction, SAM 3 masks, fine-tuned on free labels | Planner, plus a detector fine-tuned on free simulator labels. SAM 3 is gated and slow, so it isn't in the submission |
 
-## Numbers so far (pack engine, public seeds)
+## Numbers so far (pack engine, official limits, nudges on)
+
+**The submission path** (cameras → perception → planner → teacher skills, `submission/teacher`) is what we'd send:
 
 | | bolt_to_tray | bolt_and_nut_to_fixture |
 |---|---|---|
-| Teacher, true poses (Tejas) | **30/30, 110.6 pts** | **30/30, 88.2 pts** |
+| Teacher with true poses (upper bound) | **100/100, 111.8 pts** (seeds 200-299) | **100/100, 92.9 pts** |
+| **Submission path, cameras** (seeds 100-111) | **12/12, 109.8 pts** | **10/12, 66.1 pts** (Q 0.44) |
 | Organiser reference as published | 0/6 | 0/6 |
-| Reference with our part and fixture fixes (v0) | 3/6, ~105 pts each | 0/6 |
-| v2 with hybrid perception | 3 of the first 3 episodes run, ~105 pts | not yet scored |
 
-Perception against truth, 60 scenes: fixture 1.4 mm and 0.2°; part sizes now right (M30 nut 95–100%, was 47%);
-washer found 15 of 15 (was 4); small-bolt position 25 mm (was 37) and needs the wrist re-look.
+Stand-in hidden tasks (`configs/fastener_tasks`, 19 tasks): teacher with true poses 152/152; with cameras the
+weak spot is part size (26 of 97 goal parts mis-sized at step 0), and a detector retrained on every size is running.
+
+Perception against truth after the wrist looks, 60 goal parts: **3.6 mm median** (from 26.7 mm at step 0); flat nut
+2.95 mm and yaw 3°; washer 1.7 mm; lying bolt along-axis −0.4 ± 3.7 mm; standing bolt 4.7 mm; leaning bolt 2.6 mm;
+fixture 1.4 mm / 0.2°. About 10 s of the 90 s thinking budget per episode on a laptop CPU.
 
 ## Who does what
 
