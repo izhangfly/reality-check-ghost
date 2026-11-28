@@ -443,9 +443,10 @@ def report2(names: list[str], base: str) -> str:
     suite = json.loads((ROOT / "configs" / os.environ.get("IM_SUITE", "integration_suite_v2.json")).read_text())
     keys = [(j[0], int(j[1])) for j in suite["jobs"]]
     prof = {(j[0], int(j[1])): j[2] for j in suite["jobs"]}
+    _extra = {t["task"] for t in suite["tasks"] if t.get("pack") == "onbolt"}   # extra cells, reported separately
     keys_by = {"tray": [k for k in keys if k[0] == "bolt_to_tray"],
                "bn": [k for k in keys if k[0] == "bolt_and_nut_to_fixture"],
-               "hl1": [k for k in keys if not k[0].startswith("bolt_")]}
+               "hl1": [k for k in keys if not k[0].startswith("bolt_") and k[0] not in _extra]}
     cfg = load_arms()
     data = {n: _rows2(n) for n in names}
     common = [k for k in keys if all(k in data[n] for n in names)]
@@ -489,6 +490,23 @@ def report2(names: list[str], base: str) -> str:
         pv = [float(d[k].get("points") or 0) for k in d if prof[k] == "public"]
         ev = [float(d[k].get("points") or 0) for k in d if prof[k] == "eval"]
         L.append(f"- {n}: {sum(pv) / max(len(pv), 1):.1f} (n={len(pv)}) / {sum(ev) / max(len(ev), 1):.1f} (n={len(ev)})")
+    xk = [k for k in keys if k[0] in _extra and all(k in data[n] for n in names)]
+    if xk:
+        L += ["", f"Extra cells (washer on standing bolt), n={len(xk)} paired: mean pts / success, paired d vs base [90% CI]:", ""]
+        for n in names:
+            v = [float(data[n][k].get("points") or 0) for k in xk]
+            sc = sum(bool(data[n][k].get("success")) for k in xk)
+            dd = ""
+            if n != base:
+                diffs = [float(data[n][k].get("points") or 0) - float(data[base][k].get("points") or 0) for k in xk]
+                rng = random.Random(2)
+                bs = sorted(sum(rng.choice(diffs) for _ in diffs) / len(diffs) for _ in range(4000))
+                dd = f" | d {sum(diffs) / len(diffs):+.1f} [{bs[200]:+.1f}, {bs[3799]:+.1f}]"
+            L.append(f"- {n}: {sum(v) / len(v):.1f} / {sc}/{len(xk)}{dd}")
+    L += ["", "Max single /act (ms) per arm over all rows (act_ms_max):", ""]
+    for n in names:
+        am = [float(r.get("act_ms_max") or 0) for r in data[n].values()]
+        L.append(f"- {n}: max {max(am) if am else 0:.0f} ms (n={len(am)})")
     cells = hl1_cells()
     L += ["", "HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing "
           "exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:", "",
