@@ -31,7 +31,7 @@ if str(HERE / "rc_sdk") not in sys.path:
     sys.path.append(str(HERE / "rc_sdk"))
 from rc_sdk.policy import Policy  # noqa: E402
 
-MAX_JOINT_DELTA = (0.10472, 0.10472, 0.15708, 0.15708, 0.15708, 0.15708)
+MAX_JOINT_DELTA = (0.05,) * 6     # schema v3 action boundary: 0.05 rad per step on every joint
 DEBUG = os.environ.get("RC_TEACHER_DEBUG") == "1"
 # Per-episode compute guards. The judge allows 90 s of /act time per episode (transport included, ~23 ms a call:
 # up to ~28 s over 1200 calls). Past EP_LEAN_S of our own compute, perception is skipped (the teacher runs on the

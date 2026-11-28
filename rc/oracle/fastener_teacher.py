@@ -96,7 +96,7 @@ class TeacherConfig:
     lean_face_reach: float = 0.045  # ... centre at most this far out from the face
     plan_soft_s: float = 0.6    # orient_part search: keep the best pose found once past this (s, per call)
     plan_hard_s: float = 2.0    # ... and stop searching past this, found or not
-    pocket_probe: bool = True   # camera sources: centre the nut in its pocket by touching three walls (probe_pocket)
+    pocket_probe: bool = False  # (sub4 candidate) camera sources: centre the nut in its pocket by touching three walls (probe_pocket)
     probe_v: float = 0.02       # probe slide speed (m/s)
     probe_lag: float = 0.003    # live wrist this far behind the command along the probe = wall contact (m)
     probe_stall_frac: float = 0.3   # ... or its per-step advance under this fraction of the commanded, twice
@@ -104,12 +104,16 @@ class TeacherConfig:
     probe_reach_extra: float = 0.004  # probe travel beyond the nominal clearance (m)
     probe_lift: float = 0.001   # part lifted this far while probing (m)
     probe_debug: bool = False   # log every probe's (command, live) travel in the trace
-    bore_probe: bool = True     # camera sources: centre a bolt in its bore by touch before letting go
+    bore_probe: bool = False    # (sub4 candidate) camera sources: centre a bolt in its bore by touch before letting go
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
+    align_z_press_max: float = 0.003     # in-hand servo: the command may go at most this far below its target (m)
+    washer_over_drop: float = 0.010      # washer over a hole: let go with its centre this far above resting (m)
+    tray_side_stand: bool = True         # a side-held bolt with no lying tray pose goes in standing on its head
+    tray_side_drop: float = 0.05         # ... let go with its head at most this far above the tray floor (m)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
     # real-arm safety box (contestants/SAFETY.md, fastener_safety.py): every step is governed before it is sent
     safety: bool = True         # off: the behaviour before the safety box (protective stops on the new engine)
@@ -141,7 +145,7 @@ class TeacherConfig:
     wob_spiral_n: int = 12          # spiral probe points after the centre
     thru_washer_centre: bool = False    # bolt through a placed washer: aim between the washer's own centre (the
                                         # hand's release pose unless a fresh look moved it) and the bore axis, at
-                                        # the point with equal clearance to both; rest height from the seat
+                                        # the point with equal clearance to both
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -1031,6 +1035,24 @@ class Teacher:
             body_axis = np.array([0, 0, 1.0])
         centre = np.array([seat.xy[0], seat.xy[1], z])
         ch = self.orient_part(body_axis, axis_opts, zpref, centre, n_roll=36)
+        if ch is None and g.shape == "bolt" and self.cfg.tray_side_stand and \
+                getattr(self, "_picked_state", "") == "tilted":
+            # side-held (it was leaning; often read as standing) and no top-down pose clears the tray: stand it on its
+            # head in the tray from the side grasp, as for a hole (the tray takes a bolt in any pose), instead of
+            # laying it down for a re-grasp (~200 steps)
+            for drop in (0.004, 0.02, 0.035, self.cfg.tray_side_drop):    # lowest let-go the hand clears the tray at
+                centre = np.array([seat.xy[0], seat.xy[1], seat.floor_z + 0.5 * (g.length + g.head_height) + drop])
+                ch = self.orient_part(body_axis, [np.array([0, 0, -1.0])], lambda zs: abs(float(zs[2])), centre,
+                                      n_roll=36)
+                if ch is not None:
+                    self.trace.events.append(f"{self.step}: {name} side-held: standing it in the tray "
+                                             f"(let go {1000 * drop:.0f} mm up)")
+                    # turn the wrist in place high above the pick spot first: the joint-space carry with the whole
+                    # turn in it dips the fingers into the fixture
+                    p_up = self.site_cmd()[0]
+                    yield from self.move((np.array([p_up[0], p_up[1], max(float(p_up[2]), self.transit_z + 0.06)]),
+                                          ch[1]), self.cfg.v_near, grip=0.0, tol_p=0.01, tol_r=0.05, max_steps=80)
+                    break
         if ch is None and g.shape == "bolt" and getattr(self, "_picked_state", "") == "tilted":
             # side-held (it was leaning): lay it down clear of the fixture, the next attempt grasps it lying
             yield from self.lay_down(name)
@@ -1062,8 +1084,13 @@ class Teacher:
         if on and on in self.s.parts:          # through a washer lying over the hole: the head rests on it
             w = self.s.parts[on]
             top = float(w.pos[2]) + 0.5 * w.kit.thickness
+            flat_top = seat.top_z + w.kit.thickness
+            if not self.inhand_reliable and abs(top - flat_top) > 0.003:
+                # the washer's height estimate is stale (it still reads the table it was picked from, or a hand
+                # estimate): it lies on the block's top face, so its top is known. A stale z put the release into the
+                # block: no IK for the insert, lay-down loop to 1200 (bolt through washer 0/27 on the camera path)
+                top = flat_top
             if self.cfg.thru_washer_centre and not self.inhand_reliable:
-                top = seat.top_z + w.kit.thickness          # flat on the block top (the camera z of it is loose)
                 c_xy = self._through_washer_xy(on, seat, g)
             rest_uh = top
         # headings for the (horizontal) site z: away from the robot along the fixture x first
@@ -1158,10 +1185,12 @@ class Teacher:
                 self.learn_fixture_offset(name, seat)
         else:
             yield from self.align_part_xy(name, c_xy, tgt[2], Rp, steps=4)
-        # back off straight up (the pads are open around the head): backing off along the horizontal site z swung
-        # wrist 2 past the real arm's y = 0.45 m safety plane (protective stop, b&n seeds 301 / 313)
-        yield from self.release(g.across_flats if self.grasp_kind == "head" else g.diameter, back=0.06 * UP,
-                                n_wait=self.cfg.release_wait + 2)
+        # Back off along the approach (release() turns it straight up when that would leave the safety box: wrist 2
+        # past y = 0.45 on b&n seeds 301 / 313). A shank grasp opens wider than the head's corners first: opened
+        # only to the shank (M30: 44 mm vs 53 mm corners) the pads catch the head on the way up and pull the bolt
+        # back out of its bore.
+        rel_w = g.across_flats if self.grasp_kind == "head" else max(g.diameter, g.across_flats * 2 / math.sqrt(3) + 0.002)
+        yield from self.release(rel_w, back=-0.06 * Rs[:, 2], n_wait=self.cfg.release_wait + 2)
 
     def _through_washer_xy(self, on: str, seat, g) -> np.ndarray:
         """`thru_washer_centre`: where the shank goes through a washer lying over the hole. The washer's centre is the
@@ -1264,6 +1293,9 @@ class Teacher:
             if i >= min_steps and np.linalg.norm(e[:2]) < tol and abs(e[2]) < 2 * tol:
                 break
             corr = np.clip(corr + 0.5 * e, -0.03, 0.03)
+            # a part already down on a surface cannot reach a lower target: do not wind the command down into it
+            # (a thin washer tilted in the pads was levered to 30 deg by up to 30 mm of pressing)
+            corr[2] = max(float(corr[2]), -self.cfg.align_z_press_max)
             self._xy_corr = corr
             tgt = np.array([c_xy[0] + off[0] * 0, c_xy[1] + off[1] * 0, z]) + corr
             ps, Rs = self.site_for_part(tgt, Rp)
@@ -1274,7 +1306,9 @@ class Teacher:
         """Washer flat on the block top, centred on the hole axis (WASHER_CENTRE_TOL 5 mm)."""
         g = self.s.parts[name].kit
         self.measure_hold(name)
-        c = np.array([seat.xy[0], seat.xy[1], seat.top_z + 0.5 * g.thickness + 0.0015])
+        # let go a little above the top: a thin washer held at two rim points tilts in the pads on the way (up to
+        # ~25 deg), and lowering it until the low edge touches levers it into the hole's chamfer (M20 over bore_m16)
+        c = np.array([seat.xy[0], seat.xy[1], seat.top_z + 0.5 * g.thickness + self.cfg.washer_over_drop])
         yield from self._place_flat(name, c, release_up=0.06)
 
     def place_washer_on_bolt(self, name: str, base: str) -> Iterator[Action]:
@@ -1498,7 +1532,7 @@ class Teacher:
             if seated:
                 break
             if float(self.pose(name)[0][2]) - 0.5 * g.thickness < seat.floor_z + 0.003:
-                seated = True                # down on the floor already (the stall was the last mm): let go
+                seated = self.cfg.pocket_probe   # down on the floor already (the last mm stalled): let go
                 break
             self.trace.events.append(f"{self.step}: {name} stalled on the pocket, try {k + 1}")
             if k >= 10 and self.inhand_reliable:
@@ -1754,6 +1788,8 @@ class Teacher:
             if goal.on and goal.on in self.s.parts:
                 w = self.s.parts[goal.on]
                 rest = float(w.pos[2]) + 0.5 * w.kit.thickness
+                if not self.inhand_reliable and abs(rest - seat.top_z - w.kit.thickness) > 0.003:
+                    rest = seat.top_z + w.kit.thickness      # stale washer height: it lies on the top face
             tilt = math.acos(max(-1.0, min(1.0, float(ps.R[2, 0]))))
             tip, uh = ps.point(k.tip_x), ps.point(k.under_head_x)
             off = max(np.linalg.norm(tip[:2] - seat.xy), np.linalg.norm(uh[:2] - seat.xy))
@@ -1954,6 +1990,11 @@ class Teacher:
                         self.trace.events.append(f"{self.step}: {goal.part} skill error {type(exc).__name__}: {exc}")
                         self.held, self.T_sp = None, None
                         yield from self.hold(5)
+                if self.s.ordered and not self._goal_done(goal):
+                    # an ordered task latches failure if a later goal lands first: come back to this one (next
+                    # round) rather than skip ahead
+                    self.trace.events.append(f"{self.step}: ordered: {goal.part} not done, not skipping ahead")
+                    break
             self._round += 1
             unmet = [g for g in goals if not self._goal_done(g)]
             if not self.cfg.revisit_goals or not unmet or self.step == step0 or self._round > 6:
