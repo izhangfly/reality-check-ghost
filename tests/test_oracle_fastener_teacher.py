@@ -64,6 +64,8 @@ def test_truth_state_and_custom_source():
     from rc.oracle.fastener_teacher import run_episode
 
     class Wrapped:
+        inhand_reliable = True
+
         def __init__(self, cell):
             self.t, self.hints = TruthSource(cell), []
 
