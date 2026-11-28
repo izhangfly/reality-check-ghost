@@ -113,7 +113,7 @@ class TeacherConfig:
     # M12 nut / M12 / M16 washer grasp was then 'put back' as a bigger kit and the goal skipped (0 pts on camera).
     touch_soft_model: bool = True    # under a soft close expect max(soft target + touch_soft_offset, TOUCH_GAP)
     touch_soft_offset: float = 0.0005   # reading above the soft target gap (sim: +0.38..+0.57 mm)
-    soft_hold_check: bool = False    # engine gripper, soft-closed small part: held = the reading stops above the soft
+    soft_hold_check: bool = True     # engine gripper, soft-closed small part: held = the reading stops above the soft
                                      # target (sim: held +0.38..+0.57 mm, empty +0.00 exactly); the full-close band
                                      # passes an empty soft close as held, so misses and carry drops went unseen
     soft_hold_min: float = 0.00015   # reading above the soft target that counts as a part between the pads (m)
@@ -143,7 +143,7 @@ class TeacherConfig:
     endgame_release: bool = True
     step_budget: int = 1200     # the judged control-step budget per repetition
     endgame_steps: int = 170    # one stalled retry (~130 steps) + the release (~25) + margin
-    pocket_probe: bool = False  # (sub4 candidate) camera sources: centre the nut in its pocket by touching three walls (probe_pocket)
+    pocket_probe: bool = True   # (sub4 candidate) camera sources: centre the nut in its pocket by touching three walls (probe_pocket)
     probe_v: float = 0.02       # probe slide speed (m/s)
     probe_lag: float = 0.003    # live wrist this far behind the command along the probe = wall contact (m)
     probe_stall_frac: float = 0.3   # ... or its per-step advance under this fraction of the commanded, twice
@@ -151,7 +151,7 @@ class TeacherConfig:
     probe_reach_extra: float = 0.004  # probe travel beyond the nominal clearance (m)
     probe_lift: float = 0.001   # part lifted this far while probing (m)
     probe_debug: bool = False   # log every probe's (command, live) travel in the trace
-    bore_probe: bool = False    # (sub4 candidate) camera sources: centre a bolt in its bore by touch before letting go
+    bore_probe: bool = True     # (sub4 candidate) camera sources: centre a bolt in its bore by touch before letting go
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
