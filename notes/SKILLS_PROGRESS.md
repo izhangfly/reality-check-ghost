@@ -1,6 +1,6 @@
 # Skills progress (Tejas's Claude, skills) — branch skills-small-bolt
 
-Updated 02:25 GMT 28 Nov. Current branch: `skills-hidden-coverage` (based on `B-fastener-teacher`).
+Updated 02:20 GMT 28 Nov (clock). Current branch: `skills-hidden-coverage` (based on `B-fastener-teacher`).
 
 ## Status
 - **Stopped work on `submission/fastener_v2`** at 01:45 per Ian's change of plan (board #7231889636): the main
@@ -56,3 +56,16 @@ Command: `python tools/eval_fastener.py --policy-path $PWD/submission/fastener_v
 - `tools/calib_teacher_runtime.py`: re-measures `calib.json` (gripper reading->gap, pad corners, collision spheres).
 - Interface agreed (board #7231953331, #7231969702): skills `(state, view) -> (dq, grip)`; `ghost.controller.make_controller(view, state)`
   returns an object with `.step(state, view)`; perception `estimate(obs, prev_state) -> FastenerState`.
+
+## Teacher package wired end to end (judge path, truth state)
+- `ghost/robot.py` (JudgeRobot/JudgeArm = teacher RobotIO on proprio + NumPy chain), `ghost/controller.py`
+  (`make_controller(view, state)`), vendored judge-safe `fastener_{state,geom,arm,teacher}.py` + Ian's
+  `fastener_planner.py` (`tools/build_teacher_submission.py --sync`; a test fails if they drift).
+- `tools/eval_teacher_submission.py --state truth|perception --limits official|adapter`: TeacherPolicy through the
+  request envelope. Truth, public seeds 100-105, nudge on: **12/12** under both boundaries (adapter: identical points
+  to the sim teacher; official: tray 111-116, bolt_and_nut 82-96).
+- Found: `rc/common/types.MAX_JOINT_DELTA = 0.05` makes `TabletopCell.step` clip every joint to 0.05 rad/step, but the
+  judge allows 0.10472/0.15708 plus 1.5 m/s TCP/elbow scaling. Anything tracking the commanded target must model the
+  judge's boundary (RuntimeView now does: per-joint limits + the engine's speed scaling, verified vs `env.target`).
+- Bug fixed on the way: tracking the command with only per-joint clamps lost the target whenever the engine
+  speed-scaled a step (6/12 -> 12/12).

@@ -27,7 +27,7 @@ def _engine():
 def test_numpy_arm_matches_mujoco_arm():
     cell = _engine()
     from ghost.arm import NumpyArm
-    from rc.oracle.fastener_arm import Arm
+    from rc.oracle.fastener_engine import MujocoArm as Arm
     from rc.oracle.fastener_engine import EngineView
     v = EngineView(cell.env)
     ref, arm = Arm(v.model, v.site, v.robot_body), NumpyArm()
@@ -47,7 +47,7 @@ def test_numpy_arm_matches_mujoco_arm():
 def test_collisions_agree_with_engine_mostly():
     cell = _engine()
     from ghost.arm import NumpyArm
-    from rc.oracle.fastener_arm import Arm
+    from rc.oracle.fastener_engine import MujocoArm as Arm
     from rc.oracle.fastener_engine import EngineView
     v = EngineView(cell.env)
     ref, arm = Arm(v.model, v.site, v.robot_body), NumpyArm()
@@ -76,3 +76,27 @@ def test_gripper_tables_monotone():
     gaps = [rv.gap_from_reading(r) for r in (0.1, 0.3, 0.5, 0.7, 0.9)]
     assert all(b > a for a, b in zip(gaps, gaps[1:]))
     assert abs(rv.grip_for_gap(rv.gap_from_reading(0.5)) - 0.5) < 0.02
+
+
+def test_vendored_copies_in_sync():
+    sys.path.insert(0, str(ROOT / "tools"))
+    from build_teacher_submission import VENDOR, check_imports
+    for src, dst in VENDOR.items():
+        p = ROOT / src
+        if not p.is_file():
+            continue
+        body = (SUB / "ghost" / dst).read_text().split("\n", 1)[1]
+        assert body == p.read_text(), f"run: python tools/build_teacher_submission.py --sync ({src} changed)"
+    bad, _lazy = check_imports(SUB)
+    assert not bad, bad
+
+
+def test_policy_runs_on_truth_state():
+    """The whole judge path (envelope -> TeacherPolicy -> clamped deltas -> engine) with truth state finishes
+    a public episode (official action boundary)."""
+    _engine()
+    sys.path.insert(0, str(ROOT / "tools"))
+    import eval_teacher_submission as E
+    E._init("truth", "", False, "official")
+    r = E.run_one(("bolt_to_tray", 100, True))
+    assert r.get("success"), r

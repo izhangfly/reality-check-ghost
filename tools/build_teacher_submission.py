@@ -23,10 +23,11 @@ SRC = ROOT / "submission" / "teacher"
 ORACLE = ROOT / "rc" / "oracle"
 # rc/oracle file -> ghost/ file. Relative imports between vendored files keep working because names are kept.
 VENDOR = {
-    "fastener_state.py": "fastener_state.py",
-    "fastener_geom.py": "fastener_geom.py",
-    "fastener_arm.py": "fastener_arm.py",
-    "fastener_teacher.py": "fastener_teacher.py",
+    "rc/oracle/fastener_state.py": "fastener_state.py",
+    "rc/oracle/fastener_geom.py": "fastener_geom.py",
+    "rc/oracle/fastener_arm.py": "fastener_arm.py",
+    "rc/oracle/fastener_teacher.py": "fastener_teacher.py",
+    "rc/planner/fastener_planner.py": "fastener_planner.py",
 }
 FORBIDDEN = re.compile(r"^\s*(import|from)\s+(rc(\.|\s)|rc_engine|mujoco|requests|httpx|urllib\.request)", re.M)
 SKIP = {"__pycache__", ".pytest_cache", ".DS_Store"}
@@ -38,33 +39,53 @@ def build(out: Path) -> list[str]:
         shutil.rmtree(out)
     shutil.copytree(SRC, out, ignore=lambda d, names: [n for n in names if n in SKIP or n.endswith(".pyc")])
     for src, dst in VENDOR.items():
-        p = ORACLE / src
+        p = ROOT / src
         if p.is_file():
-            head = f'# Vendored from rc/oracle/{src} by tools/build_teacher_submission.py. Do not edit here.\n'
+            head = f'# Vendored from {src} by tools/build_teacher_submission.py. Do not edit here.\n'
             (out / "ghost" / dst).write_text(head + p.read_text())
-            notes.append(f"vendored rc/oracle/{src} -> ghost/{dst}")
+            notes.append(f"vendored {src} -> ghost/{dst}")
         else:
-            notes.append(f"skip rc/oracle/{src} (not present yet)")
-    bad = []
-    for py in out.rglob("*.py"):
-        if "examples" in py.parts or "scripts" in py.parts:
-            continue
-        for m in FORBIDDEN.finditer(py.read_text()):
-            bad.append(f"{py.relative_to(out)}: {m.group(0).strip()}")
+            notes.append(f"skip {src} (not present yet)")
+    bad, lazy = check_imports(out)
+    notes += [f"note: lazy (function-level) import, never run by the policy: {x}" for x in lazy]
     if bad:
         raise SystemExit("forbidden judge-time imports:\n  " + "\n  ".join(bad))
     return notes
+
+
+def check_imports(root: Path) -> tuple[list[str], list[str]]:
+    """Module-level imports of the simulator, this monorepo or a network client are errors; the same inside a
+    function (sim-only helpers such as TruthSource) are listed as notes."""
+    import ast
+    bad, lazy = [], []
+    for py in root.rglob("*.py"):
+        if "examples" in py.parts or "scripts" in py.parts:
+            continue
+        tree = ast.parse(py.read_text())
+        top = set(id(n) for n in tree.body)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                names = [node.module]
+            else:
+                continue
+            for name in names:
+                if FORBIDDEN.match(f"import {name} "):
+                    where = f"{py.relative_to(root)}:{node.lineno}: {name}"
+                    (bad if id(node) in top else lazy).append(where)
+    return bad, lazy
 
 
 def sync() -> list[str]:
     """Refresh the vendored copies inside the repo's submission/teacher/ghost/ (commit them with the change)."""
     notes = []
     for src, dst in VENDOR.items():
-        p = ORACLE / src
+        p = ROOT / src
         if p.is_file():
-            head = f'# Vendored from rc/oracle/{src} by tools/build_teacher_submission.py --sync. Do not edit here.\n'
+            head = f'# Vendored from {src} by tools/build_teacher_submission.py --sync. Do not edit here.\n'
             (SRC / "ghost" / dst).write_text(head + p.read_text())
-            notes.append(f"synced rc/oracle/{src} -> submission/teacher/ghost/{dst}")
+            notes.append(f"synced {src} -> submission/teacher/ghost/{dst}")
     return notes
 
 
