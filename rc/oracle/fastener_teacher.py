@@ -136,6 +136,14 @@ class TeacherConfig:
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
+    # issue #80, camera sources, UNORDERED multi-goal tasks (default off = the previous behaviour). On the camera path a
+    # 2-goal rep that fails almost always has one goal stuck in a loop (M30 lay-downs, grasp misses at a suspect
+    # estimate) for ~1000 steps while the other goal is cheap. easy_first: cheap, reliable goals first (tray, washer
+    # over a hole, nut to a pocket, short bolt, long bolt; goals resting on another part stay after it). goal_budget:
+    # in the first pass, a goal still unmet after this many steps stops at an attempt boundary (nothing in the hand)
+    # when a later independent goal is still untried; the next round comes back to it with no budget (0 = off).
+    easy_first: bool = False
+    goal_budget: int = 0
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
@@ -1824,6 +1832,7 @@ class Teacher:
         if name in self.suspect and name in self.s.parts and getattr(self, "_round", 0) < 1 and \
                 float(np.linalg.norm(self.pose(name)[0][:2] - self.suspect[name])) < 0.01:
             return                                     # still reported where grasps found nothing: later
+        step_in = self.step
         for attempt in range(self.cfg.max_attempts):
             self.trace.attempts[name] = attempt + 1
             if self.seat_ok(goal):
@@ -1833,6 +1842,10 @@ class Teacher:
                 return
             if self.trust_own_placement(goal):
                 self.trace.events.append(f"{self.step}: {name} placed (own estimate; perception stale)")
+                return
+            if attempt and self._over_goal_budget(goal, step_in):
+                self.trace.events.append(f"{self.step}: {name} over its {self.cfg.goal_budget}-step budget, "
+                                         f"other goals first")
                 return
             self._xy_corr = np.zeros(3)
             self._soft_close = None
@@ -1993,10 +2006,49 @@ class Teacher:
         except (KeyError, ValueError):
             return False
 
+    def _easy_rank(self, g) -> float:
+        """easy_first: expected camera-path cost of a goal (lower = sooner). Camera-path 1-goal stand-ins (hl1):
+        tray ~1.0 success / ~115-200 steps, washer over a hole 0.86 / 160, nut to a pocket ~0.8 / 190, M16 bolt to
+        a hole 0.86 / 250, M24 0.64 / 175, M30x100 0.11 / ~980."""
+        seat = self.s.seats.get(g.seat) if g.seat else None
+        kind = seat.kind if seat is not None else (None if g.seat else TRAY)
+        k = self.s.parts[g.part].kit if g.part in self.s.parts else None
+        if kind == TRAY:
+            r = 0.0
+        elif k is None:
+            r = 3.0
+        elif kind == HOLE and k.shape == "washer":
+            r = 1.0
+        elif kind == POCKET:
+            r = 2.0
+        elif kind == HOLE and k.shape == "bolt":
+            r = 3.0 + (k.length > 0.055) + (k.length > 0.075)
+        else:
+            r = 3.0
+        return r + (10.0 if g.on else 0.0)        # a goal resting on another part stays after that part's goal
+
+    def _over_goal_budget(self, goal, step_in: int) -> bool:
+        """goal_budget: first pass of an unordered camera-path task, this goal has used its budget and a later goal
+        that does not rest on this part is still untried (the next round comes back to this one)."""
+        cfg = self.cfg
+        if cfg.goal_budget <= 0 or self.inhand_reliable or self.s.ordered or getattr(self, "_round", 0) > 0 \
+                or self.held is not None or self.step - step_in < cfg.goal_budget:
+            return False
+        order = getattr(self, "_goal_order", None) or list(self.s.goals)
+        try:
+            alias = getattr(self, "alias", {}) or {}
+            i = next(j for j, g in enumerate(order) if goal.part in (g.part, alias.get(g.part)) and g.seat == goal.seat)
+        except StopIteration:
+            return False
+        return any(g.on != goal.part and not self._goal_done(g) for g in order[i + 1:])
+
     def order_goals(self) -> list:
         goals = list(self.s.goals)
         if self.s.ordered:
             return goals
+        if self.cfg.easy_first and not self.inhand_reliable:
+            self._goal_order = sorted(goals, key=self._easy_rank)    # stable: ties keep the planner's order
+            return self._goal_order
         # unordered: holes before pockets (a nut in place never blocks a bolt), then tray
         rank = {HOLE: 0, POCKET: 1, TRAY: 2}
 
@@ -2006,7 +2058,8 @@ class Teacher:
             if g.on:                   # after the goal of the part it rests on
                 base += 5
             return base
-        return sorted(goals, key=key)
+        self._goal_order = sorted(goals, key=key)
+        return self._goal_order
 
     def actions(self) -> Iterator[Action]:
         # the size each goal asked for: the label its part was picked by, before any touch override
