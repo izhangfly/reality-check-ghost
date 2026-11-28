@@ -1,0 +1,515 @@
+{
+ "episodes": [
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 6001,
+   "nudge": false,
+   "success": true,
+   "points": 80.488,
+   "quality": 0.503028152300786,
+   "steps": 400,
+   "act_ms_mean": 32.89,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0008
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0022
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 239.2,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state lying",
+    "228: p0 placed (own estimate; perception stale)",
+    "228: p1 attempt 1 state flat",
+    "339: p1 centred by 2 squeeze(s)"
+   ],
+   "phase_errors": [],
+   "cfg": "",
+   "nut_diag": [
+    {
+     "tag": "hold",
+     "step": 339,
+     "part": "p1",
+     "seat": "hex_m30",
+     "phase": "centre:p1",
+     "e_pocket": [
+      1.56,
+      1.1
+     ],
+     "b_pocket": [
+      654.06,
+      -85.38
+     ],
+     "t_pocket": [
+      652.5,
+      -86.48
+     ],
+     "e_fix_yaw_deg": 1.3,
+     "b_nut": [
+      775.14,
+      -188.87
+     ],
+     "held": true,
+     "t_nut": [
+      775.16,
+      -189.26
+     ],
+     "t_kit": "nut_m30",
+     "e_hand": [
+      -0.02,
+      0.39
+     ],
+     "e_hand_site": [
+      -0.36,
+      -0.14
+     ],
+     "t_off": [
+      122.66,
+      -102.78
+     ],
+     "r_align": [
+      121.08,
+      -103.49
+     ],
+     "t_z_above_floor_mm": -88.4,
+     "t_yaw60": 29.84,
+     "b_yaw60": 29.17
+    },
+    {
+     "tag": "start",
+     "step": 343,
+     "part": "p1",
+     "seat": "hex_m30",
+     "phase": "lift:p1",
+     "e_pocket": [
+      1.56,
+      1.1
+     ],
+     "b_pocket": [
+      654.06,
+      -85.38
+     ],
+     "t_pocket": [
+      652.5,
+      -86.48
+     ],
+     "e_fix_yaw_deg": 1.3,
+     "b_nut": [
+      778.45,
+      -188.84
+     ],
+     "held": true,
+     "t_nut": [
+      778.4,
+      -189.07
+     ],
+     "t_kit": "nut_m30",
+     "e_hand": [
+      0.05,
+      0.23
+     ],
+     "e_hand_site": [
+      -0.2,
+      -0.13
+     ],
+     "t_off": [
+      125.9,
+      -102.59
+     ],
+     "r_align": [
+      124.39,
+      -103.46
+     ],
+     "t_z_above_floor_mm": -39.9,
+     "t_yaw60": -29.93,
+     "b_yaw60": 29.01
+    },
+    {
+     "tag": "pre",
+     "step": 377,
+     "part": "p1",
+     "seat": "hex_m30",
+     "phase": "insert:p1",
+     "e_pocket": [
+      1.56,
+      1.1
+     ],
+     "b_pocket": [
+      654.06,
+      -85.38
+     ],
+     "t_pocket": [
+      652.5,
+      -86.48
+     ],
+     "e_fix_yaw_deg": 1.3,
+     "b_nut": [
+      654.07,
+      -85.05
+     ],
+     "held": true,
+     "t_nut": [
+      653.91,
+      -85.28
+     ],
+     "t_kit": "nut_m30",
+     "e_hand": [
+      0.16,
+      0.23
+     ],
+     "e_hand_site": [
+      -0.24,
+      -0.14
+     ],
+     "t_off": [
+      1.41,
+      1.2
+     ],
+     "r_align": [
+      0.01,
+      0.33
+     ],
+     "t_z_above_floor_mm": 38.7,
+     "t_yaw60": 1.28,
+     "b_yaw60": -0.01
+    },
+    {
+     "tag": "release",
+     "step": 393,
+     "part": "p1",
+     "seat": "hex_m30",
+     "phase": "insert:p1",
+     "e_pocket": [
+      1.56,
+      1.1
+     ],
+     "b_pocket": [
+      654.06,
+      -85.38
+     ],
+     "t_pocket": [
+      652.5,
+      -86.48
+     ],
+     "e_fix_yaw_deg": 1.3,
+     "b_nut": [
+      654.68,
+      -85.36
+     ],
+     "held": true,
+     "t_nut": [
+      654.52,
+      -85.57
+     ],
+     "t_kit": "nut_m30",
+     "e_hand": [
+      0.16,
+      0.22
+     ],
+     "e_hand_site": [
+      -0.23,
+      -0.14
+     ],
+     "t_off": [
+      2.02,
+      0.91
+     ],
+     "r_align": [
+      0.62,
+      0.02
+     ],
+     "t_z_above_floor_mm": 14.6,
+     "t_yaw60": 1.31,
+     "b_yaw60": 0.01
+    }
+   ],
+   "nut_final": [
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "t_off": [
+      2.03,
+      0.78
+     ],
+     "err_mm": 2.18,
+     "z_above_floor_mm": 12.8,
+     "yaw60": 1.31
+    }
+   ],
+   "quality_limit": "nut_m30 position",
+   "host": "modal",
+   "container_s": 239.3
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 6000,
+   "nudge": false,
+   "success": true,
+   "points": 72.977,
+   "quality": 0.527835176435404,
+   "steps": 1148,
+   "act_ms_mean": 21.21,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.001
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0017
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 471.4,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "696: p0 grasp missed",
+    "800: p0 attempt 2 state flat",
+    "909: p0 centred by 2 squeeze(s)",
+    "1083: p0 stalled on the pocket, try 1",
+    "1102: p0 stalled on the pocket, try 2",
+    "1121: p0 stalled on the pocket, try 3"
+   ],
+   "phase_errors": [],
+   "cfg": "",
+   "nut_diag": [
+    {
+     "tag": "hold",
+     "step": 909,
+     "part": "p0",
+     "seat": "hex_m36",
+     "phase": "centre:p0",
+     "e_pocket": [
+      7.06,
+      0.05
+     ],
+     "b_pocket": [
+      578.61,
+      -51.18
+     ],
+     "t_pocket": [
+      571.54,
+      -51.23
+     ],
+     "e_fix_yaw_deg": 0.595,
+     "b_nut": [
+      850.35,
+      -212.02
+     ],
+     "held": true,
+     "t_nut": [
+      850.29,
+      -211.93
+     ],
+     "t_kit": "nut_m30",
+     "e_hand": [
+      0.06,
+      -0.09
+     ],
+     "e_hand_site": [
+      0.01,
+      -0.11
+     ],
+     "t_off": [
+      278.74,
+      -160.7
+     ],
+     "r_align": [
+      271.74,
+      -160.84
+     ],
+     "t_z_above_floor_mm": -87.1,
+     "t_yaw60": 16.62,
+     "b_yaw60": 16.48
+    },
+    {
+     "tag": "start",
+     "step": 913,
+     "part": "p0",
+     "seat": "hex_m30",
+     "phase": "lift:p0",
+     "e_pocket": [
+      7.19,
+      0.9
+     ],
+     "b_pocket": [
+      660.21,
+      -63.28
+     ],
+     "t_pocket": [
+      653.02,
+      -64.18
+     ],
+     "e_fix_yaw_deg": 0.595,
+     "b_nut": [
+      852.93,
+      -212.02
+     ],
+     "held": true,
+     "t_nut": [
+      852.66,
+      -212.09
+     ],
+     "t_kit": "nut_m30",
+     "e_hand": [
+      0.26,
+      0.07
+     ],
+     "e_hand_site": [
+      -0.25,
+      -0.11
+     ],
+     "t_off": [
+      199.64,
+      -147.91
+     ],
+     "r_align": [
+      192.71,
+      -148.74
+     ],
+     "t_z_above_floor_mm": -41.4,
+     "t_yaw60": 16.75,
+     "b_yaw60": 16.33
+    },
+    {
+     "tag": "pre",
+     "step": 1059,
+     "part": "p0",
+     "seat": "hex_m30",
+     "phase": "insert:p0",
+     "e_pocket": [
+      7.19,
+      0.9
+     ],
+     "b_pocket": [
+      660.21,
+      -63.28
+     ],
+     "t_pocket": [
+      653.02,
+      -64.18
+     ],
+     "e_fix_yaw_deg": 0.595,
+     "b_nut": [
+      660.02,
+      -63.29
+     ],
+     "held": true,
+     "t_nut": [
+      660.08,
+      -63.12
+     ],
+     "t_kit": "nut_m30",
+     "e_hand": [
+      -0.05,
+      -0.17
+     ],
+     "e_hand_site": [
+      0.11,
+      -0.13
+     ],
+     "t_off": [
+      7.06,
+      1.06
+     ],
+     "r_align": [
+      -0.19,
+      -0.01
+     ],
+     "t_z_above_floor_mm": 37.8,
+     "t_yaw60": 0.6,
+     "b_yaw60": -0.0
+    },
+    {
+     "tag": "release",
+     "step": 1141,
+     "part": "p0",
+     "seat": "hex_m30",
+     "phase": "insert:p0",
+     "e_pocket": [
+      7.19,
+      0.9
+     ],
+     "b_pocket": [
+      660.21,
+      -63.28
+     ],
+     "t_pocket": [
+      653.02,
+      -64.18
+     ],
+     "e_fix_yaw_deg": 0.595,
+     "b_nut": [
+      656.75,
+      -63.6
+     ],
+     "held": true,
+     "t_nut": [
+      655.59,
+      -63.85
+     ],
+     "t_kit": "nut_m30",
+     "e_hand": [
+      1.16,
+      0.25
+     ],
+     "e_hand_site": [
+      -1.21,
+      -0.21
+     ],
+     "t_off": [
+      2.57,
+      0.33
+     ],
+     "r_align": [
+      -3.46,
+      -0.32
+     ],
+     "t_z_above_floor_mm": 15.5,
+     "t_yaw60": 0.59,
+     "b_yaw60": -0.03
+    }
+   ],
+   "nut_final": [
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "t_off": [
+      1.64,
+      -0.18
+     ],
+     "err_mm": 1.65,
+     "z_above_floor_mm": 12.8,
+     "yaw60": 0.1
+    }
+   ],
+   "quality_limit": "bolt_m16x50 position",
+   "host": "modal",
+   "container_s": 471.5
+  }
+ ],
+ "args": {
+  "state": "perception",
+  "tasks": "bolt_and_nut_to_fixture",
+  "pack": "",
+  "seeds": "6000-6001",
+  "arms": [
+   ""
+  ]
+ }
+}

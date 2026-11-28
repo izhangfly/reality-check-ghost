@@ -1,0 +1,11289 @@
+{
+ "episodes": [
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7007,
+   "truth_fixture": [
+    0.5572,
+    0.0417,
+    -101.61
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.98,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.8,
+     "dy_mm": -0.85,
+     "dyaw_deg": 2.0
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -2.0,
+      2.05
+     ],
+     "bore_m16": [
+      -2.53,
+      -0.78
+     ],
+     "bore_m30": [
+      -3.08,
+      -3.73
+     ],
+     "hex_m30": [
+      0.36,
+      1.31
+     ],
+     "hex_m36": [
+      -0.17,
+      -1.52
+     ],
+     "hex_m24": [
+      -0.67,
+      -4.18
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      3.47,
+      -0.53
+     ],
+     "bore_m24": [
+      0.75,
+      -0.45
+     ],
+     "bore_m30": [
+      3.67,
+      -1.23
+     ],
+     "hex_m24": [
+      5.83,
+      3.57
+     ],
+     "hex_m30": [
+      -0.39,
+      2.31
+     ],
+     "hex_m36": [
+      1.83,
+      2.48
+     ]
+    },
+    "rim0": {
+     "dx_mm": 2.91,
+     "dy_mm": 0.94,
+     "dyaw_deg": -0.528,
+     "res_max_mm": 3.87,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       2.68,
+       0.18
+      ],
+      "bore_m16": [
+       2.83,
+       0.92
+      ],
+      "bore_m30": [
+       3.0,
+       1.7
+      ],
+      "hex_m30": [
+       2.06,
+       0.39
+      ],
+      "hex_m36": [
+       2.22,
+       1.13
+      ],
+      "hex_m24": [
+       2.36,
+       1.83
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.42,
+     "dy_mm": 1.49,
+     "dyaw_deg": 0.397,
+     "res_max_mm": 3.01,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.59,
+       2.06
+      ],
+      "bore_m16": [
+       6.48,
+       1.5
+      ],
+      "bore_m30": [
+       6.36,
+       0.92
+      ],
+      "hex_m30": [
+       7.05,
+       1.91
+      ],
+      "hex_m36": [
+       6.94,
+       1.35
+      ],
+      "hex_m24": [
+       6.83,
+       0.82
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.42,
+    "dy_mm": 1.49,
+    "dyaw_deg": 0.397,
+    "seats": {
+     "bore_m24": [
+      6.59,
+      2.06
+     ],
+     "bore_m16": [
+      6.48,
+      1.5
+     ],
+     "bore_m30": [
+      6.36,
+      0.92
+     ],
+     "hex_m30": [
+      7.05,
+      1.91
+     ],
+     "hex_m36": [
+      6.94,
+      1.35
+     ],
+     "hex_m24": [
+      6.83,
+      0.82
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.0,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7004,
+   "truth_fixture": [
+    0.5759,
+    0.047,
+    -78.71
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.3,
+     "dy_mm": 0.75,
+     "dyaw_deg": -0.185
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.27,
+      0.48
+     ],
+     "bore_m16": [
+      -1.32,
+      0.74
+     ],
+     "bore_m30": [
+      -1.37,
+      1.01
+     ],
+     "hex_m30": [
+      -1.5,
+      0.46
+     ],
+     "hex_m36": [
+      -1.55,
+      0.72
+     ],
+     "hex_m24": [
+      -1.6,
+      0.97
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.18,
+      -0.26
+     ],
+     "bore_m24": [
+      0.98,
+      -1.77
+     ],
+     "bore_m30": [
+      -8.37,
+      7.76
+     ],
+     "hex_m24": [
+      -6.85,
+      -8.03
+     ],
+     "hex_m30": [
+      2.0,
+      -1.04
+     ],
+     "hex_m36": [
+      2.2,
+      0.22
+     ]
+    },
+    "rim0": {
+     "dx_mm": 0.52,
+     "dy_mm": -0.37,
+     "dyaw_deg": -1.141,
+     "res_max_mm": 10.69,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       0.7,
+       -2.08
+      ],
+      "bore_m16": [
+       0.39,
+       -0.47
+      ],
+      "bore_m30": [
+       0.07,
+       1.21
+      ],
+      "hex_m30": [
+       -0.71,
+       -2.18
+      ],
+      "hex_m36": [
+       -1.01,
+       -0.56
+      ],
+      "hex_m24": [
+       -1.3,
+       0.95
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 4.33,
+     "dy_mm": -0.04,
+     "dyaw_deg": -0.633,
+     "res_max_mm": 11.7,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       4.44,
+       -0.99
+      ],
+      "bore_m16": [
+       4.26,
+       -0.09
+      ],
+      "bore_m30": [
+       4.08,
+       0.84
+      ],
+      "hex_m30": [
+       3.66,
+       -1.04
+      ],
+      "hex_m36": [
+       3.49,
+       -0.15
+      ],
+      "hex_m24": [
+       3.32,
+       0.69
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": -1.3,
+    "dy_mm": 0.75,
+    "dyaw_deg": -0.185,
+    "seats": {
+     "bore_m24": [
+      -1.27,
+      0.48
+     ],
+     "bore_m16": [
+      -1.32,
+      0.74
+     ],
+     "bore_m30": [
+      -1.37,
+      1.01
+     ],
+     "hex_m30": [
+      -1.5,
+      0.46
+     ],
+     "hex_m36": [
+      -1.55,
+      0.72
+     ],
+     "hex_m24": [
+      -1.6,
+      0.97
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.9820193648338318
+   },
+   "wall_s": 5.3,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7000,
+   "truth_fixture": [
+    0.5707,
+    0.0401,
+    -93.07
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.98,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.1,
+     "dy_mm": -0.94,
+     "dyaw_deg": 0.215
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.06,
+      -0.62
+     ],
+     "bore_m16": [
+      -1.07,
+      -0.93
+     ],
+     "bore_m30": [
+      -1.09,
+      -1.25
+     ],
+     "hex_m30": [
+      -0.79,
+      -0.67
+     ],
+     "hex_m36": [
+      -0.81,
+      -0.98
+     ],
+     "hex_m24": [
+      -0.83,
+      -1.27
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.68,
+      -0.93
+     ],
+     "bore_m24": [
+      0.69,
+      -1.12
+     ],
+     "bore_m30": [
+      3.66,
+      -0.75
+     ],
+     "hex_m24": [
+      0.67,
+      2.23
+     ],
+     "hex_m30": [
+      2.46,
+      -0.92
+     ],
+     "hex_m36": [
+      3.44,
+      -2.73
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.9,
+     "dy_mm": -0.75,
+     "dyaw_deg": -0.859,
+     "res_max_mm": 4.89,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.71,
+       -2.03
+      ],
+      "bore_m16": [
+       3.79,
+       -0.79
+      ],
+      "bore_m30": [
+       3.87,
+       0.49
+      ],
+      "hex_m30": [
+       2.67,
+       -1.84
+      ],
+      "hex_m36": [
+       2.75,
+       -0.6
+      ],
+      "hex_m24": [
+       2.82,
+       0.56
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.51,
+     "dy_mm": -0.31,
+     "dyaw_deg": -0.08,
+     "res_max_mm": 4.2,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.49,
+       -0.43
+      ],
+      "bore_m16": [
+       7.5,
+       -0.31
+      ],
+      "bore_m30": [
+       7.51,
+       -0.19
+      ],
+      "hex_m30": [
+       7.4,
+       -0.41
+      ],
+      "hex_m36": [
+       7.4,
+       -0.29
+      ],
+      "hex_m24": [
+       7.41,
+       -0.19
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.51,
+    "dy_mm": -0.31,
+    "dyaw_deg": -0.08,
+    "seats": {
+     "bore_m24": [
+      7.49,
+      -0.43
+     ],
+     "bore_m16": [
+      7.5,
+      -0.31
+     ],
+     "bore_m30": [
+      7.51,
+      -0.19
+     ],
+     "hex_m30": [
+      7.4,
+      -0.41
+     ],
+     "hex_m36": [
+      7.4,
+      -0.29
+     ],
+     "hex_m24": [
+      7.41,
+      -0.19
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.3,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7001,
+   "truth_fixture": [
+    0.5648,
+    0.0025,
+    -86.96
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.49,
+     "dy_mm": 1.41,
+     "dyaw_deg": 0.954
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.46,
+      2.85
+     ],
+     "bore_m16": [
+      -1.37,
+      1.48
+     ],
+     "bore_m30": [
+      -1.29,
+      0.05
+     ],
+     "hex_m30": [
+      -0.28,
+      2.78
+     ],
+     "hex_m36": [
+      -0.2,
+      1.41
+     ],
+     "hex_m24": [
+      -0.12,
+      0.12
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      7.13,
+      -4.77
+     ],
+     "bore_m24": [
+      0.54,
+      -0.4
+     ],
+     "bore_m30": [
+      3.21,
+      0.05
+     ],
+     "hex_m24": [
+      5.63,
+      2.12
+     ],
+     "hex_m30": [
+      -0.53,
+      3.03
+     ],
+     "hex_m36": [
+      3.55,
+      2.91
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.29,
+     "dy_mm": 0.49,
+     "dyaw_deg": -0.042,
+     "res_max_mm": 6.52,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       3.28,
+       0.43
+      ],
+      "bore_m16": [
+       3.28,
+       0.49
+      ],
+      "bore_m30": [
+       3.28,
+       0.55
+      ],
+      "hex_m30": [
+       3.23,
+       0.43
+      ],
+      "hex_m36": [
+       3.23,
+       0.49
+      ],
+      "hex_m24": [
+       3.23,
+       0.55
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.96,
+     "dy_mm": 0.87,
+     "dyaw_deg": 0.644,
+     "res_max_mm": 4.22,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.99,
+       1.84
+      ],
+      "bore_m16": [
+       7.04,
+       0.91
+      ],
+      "bore_m30": [
+       7.1,
+       -0.05
+      ],
+      "hex_m30": [
+       7.78,
+       1.79
+      ],
+      "hex_m36": [
+       7.84,
+       0.86
+      ],
+      "hex_m24": [
+       7.89,
+       -0.01
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.96,
+    "dy_mm": 0.87,
+    "dyaw_deg": 0.644,
+    "seats": {
+     "bore_m24": [
+      6.99,
+      1.84
+     ],
+     "bore_m16": [
+      7.04,
+      0.91
+     ],
+     "bore_m30": [
+      7.1,
+      -0.05
+     ],
+     "hex_m30": [
+      7.78,
+      1.79
+     ],
+     "hex_m36": [
+      7.84,
+      0.86
+     ],
+     "hex_m24": [
+      7.89,
+      -0.01
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.4,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7005,
+   "truth_fixture": [
+    0.6091,
+    -0.0195,
+    -104.63
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.24,
+     "dy_mm": -1.38,
+     "dyaw_deg": 1.627
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.46,
+      0.94
+     ],
+     "bore_m16": [
+      -2.02,
+      -1.33
+     ],
+     "bore_m30": [
+      -2.6,
+      -3.7
+     ],
+     "hex_m30": [
+      0.42,
+      0.23
+     ],
+     "hex_m36": [
+      -0.14,
+      -2.04
+     ],
+     "hex_m24": [
+      -0.67,
+      -4.18
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      5.23,
+      -0.33
+     ],
+     "bore_m24": [
+      0.04,
+      0.44
+     ],
+     "bore_m30": [
+      3.65,
+      -0.45
+     ],
+     "hex_m24": [
+      5.08,
+      2.82
+     ],
+     "hex_m30": [
+      2.17,
+      -0.52
+     ],
+     "hex_m36": [
+      2.36,
+      0.21
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.49,
+     "dy_mm": 0.25,
+     "dyaw_deg": -0.556,
+     "res_max_mm": 3.31,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.2,
+       -0.54
+      ],
+      "bore_m16": [
+       3.41,
+       0.24
+      ],
+      "bore_m30": [
+       3.62,
+       1.04
+      ],
+      "hex_m30": [
+       2.57,
+       -0.28
+      ],
+      "hex_m36": [
+       2.77,
+       0.49
+      ],
+      "hex_m24": [
+       2.97,
+       1.22
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.99,
+     "dy_mm": 0.84,
+     "dyaw_deg": 0.397,
+     "res_max_mm": 2.84,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.19,
+       1.4
+      ],
+      "bore_m16": [
+       7.05,
+       0.85
+      ],
+      "bore_m30": [
+       6.9,
+       0.27
+      ],
+      "hex_m30": [
+       7.64,
+       1.23
+      ],
+      "hex_m36": [
+       7.5,
+       0.67
+      ],
+      "hex_m24": [
+       7.37,
+       0.15
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.99,
+    "dy_mm": 0.84,
+    "dyaw_deg": 0.397,
+    "seats": {
+     "bore_m24": [
+      7.19,
+      1.4
+     ],
+     "bore_m16": [
+      7.05,
+      0.85
+     ],
+     "bore_m30": [
+      6.9,
+      0.27
+     ],
+     "hex_m30": [
+      7.64,
+      1.23
+     ],
+     "hex_m36": [
+      7.5,
+      0.67
+     ],
+     "hex_m24": [
+      7.37,
+      0.15
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.4,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7002,
+   "truth_fixture": [
+    0.5683,
+    -0.0297,
+    -76.5
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.49,
+     "dy_mm": 1.4,
+     "dyaw_deg": 1.073
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.75,
+      2.99
+     ],
+     "bore_m16": [
+      -0.38,
+      1.49
+     ],
+     "bore_m30": [
+      0.01,
+      -0.07
+     ],
+     "hex_m30": [
+      0.56,
+      3.16
+     ],
+     "hex_m36": [
+      0.94,
+      1.66
+     ],
+     "hex_m24": [
+      1.29,
+      0.25
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.62,
+      1.24
+     ],
+     "bore_m24": [
+      1.0,
+      -0.01
+     ],
+     "bore_m30": [
+      3.76,
+      0.93
+     ],
+     "hex_m24": [
+      5.29,
+      3.0
+     ],
+     "hex_m30": [
+      2.56,
+      -0.09
+     ],
+     "hex_m36": [
+      2.44,
+      1.41
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.49,
+     "dy_mm": 1.13,
+     "dyaw_deg": -0.287,
+     "res_max_mm": 2.76,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.55,
+       0.7
+      ],
+      "bore_m16": [
+       3.45,
+       1.1
+      ],
+      "bore_m30": [
+       3.35,
+       1.52
+      ],
+      "hex_m30": [
+       3.2,
+       0.66
+      ],
+      "hex_m36": [
+       3.1,
+       1.06
+      ],
+      "hex_m24": [
+       3.01,
+       1.44
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.32,
+     "dy_mm": 1.45,
+     "dyaw_deg": 0.2,
+     "res_max_mm": 2.98,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.27,
+       1.74
+      ],
+      "bore_m16": [
+       7.34,
+       1.46
+      ],
+      "bore_m30": [
+       7.41,
+       1.17
+      ],
+      "hex_m30": [
+       7.52,
+       1.77
+      ],
+      "hex_m36": [
+       7.59,
+       1.49
+      ],
+      "hex_m24": [
+       7.65,
+       1.23
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.32,
+    "dy_mm": 1.45,
+    "dyaw_deg": 0.2,
+    "seats": {
+     "bore_m24": [
+      7.27,
+      1.74
+     ],
+     "bore_m16": [
+      7.34,
+      1.46
+     ],
+     "bore_m30": [
+      7.41,
+      1.17
+     ],
+     "hex_m30": [
+      7.52,
+      1.77
+     ],
+     "hex_m36": [
+      7.59,
+      1.49
+     ],
+     "hex_m24": [
+      7.65,
+      1.23
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.5,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7006,
+   "truth_fixture": [
+    0.567,
+    0.0225,
+    -78.21
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.75,
+     "dy_mm": 1.53,
+     "dyaw_deg": 0.461
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.84,
+      2.22
+     ],
+     "bore_m16": [
+      -0.7,
+      1.57
+     ],
+     "bore_m30": [
+      -0.56,
+      0.9
+     ],
+     "hex_m30": [
+      -0.27,
+      2.27
+     ],
+     "hex_m36": [
+      -0.13,
+      1.62
+     ],
+     "hex_m24": [
+      -0.01,
+      1.01
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.05,
+      -0.68
+     ],
+     "bore_m24": [
+      1.16,
+      -1.28
+     ],
+     "bore_m30": [
+      3.69,
+      -0.1
+     ],
+     "hex_m24": [
+      0.49,
+      3.01
+     ],
+     "hex_m30": [
+      1.98,
+      -0.48
+     ],
+     "hex_m36": [
+      2.12,
+      -0.38
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.67,
+     "dy_mm": 0.16,
+     "dyaw_deg": -1.044,
+     "res_max_mm": 4.55,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.85,
+       -1.4
+      ],
+      "bore_m16": [
+       3.56,
+       0.07
+      ],
+      "bore_m30": [
+       3.25,
+       1.61
+      ],
+      "hex_m30": [
+       2.57,
+       -1.5
+      ],
+      "hex_m36": [
+       2.27,
+       -0.03
+      ],
+      "hex_m24": [
+       2.0,
+       1.36
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.47,
+     "dy_mm": 0.49,
+     "dyaw_deg": -0.514,
+     "res_max_mm": 3.46,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.56,
+       -0.28
+      ],
+      "bore_m16": [
+       7.41,
+       0.45
+      ],
+      "bore_m30": [
+       7.26,
+       1.2
+      ],
+      "hex_m30": [
+       6.93,
+       -0.33
+      ],
+      "hex_m36": [
+       6.78,
+       0.39
+      ],
+      "hex_m24": [
+       6.64,
+       1.07
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.47,
+    "dy_mm": 0.49,
+    "dyaw_deg": -0.514,
+    "seats": {
+     "bore_m24": [
+      7.56,
+      -0.28
+     ],
+     "bore_m16": [
+      7.41,
+      0.45
+     ],
+     "bore_m30": [
+      7.26,
+      1.2
+     ],
+     "hex_m30": [
+      6.93,
+      -0.33
+     ],
+     "hex_m36": [
+      6.78,
+      0.39
+     ],
+     "hex_m24": [
+      6.64,
+      1.07
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.6,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7003,
+   "truth_fixture": [
+    0.5645,
+    0.0338,
+    -96.24
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.979,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.06,
+     "dy_mm": -1.81,
+     "dyaw_deg": 0.171
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.02,
+      -1.56
+     ],
+     "bore_m16": [
+      -0.04,
+      -1.81
+     ],
+     "bore_m30": [
+      -0.07,
+      -2.06
+     ],
+     "hex_m30": [
+      0.19,
+      -1.61
+     ],
+     "hex_m36": [
+      0.16,
+      -1.85
+     ],
+     "hex_m24": [
+      0.14,
+      -2.08
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.21,
+      -0.06
+     ],
+     "bore_m24": [
+      0.73,
+      -0.56
+     ],
+     "bore_m30": [
+      3.43,
+      -0.81
+     ],
+     "hex_m24": [
+      4.14,
+      -2.58
+     ],
+     "hex_m30": [
+      2.44,
+      -0.61
+     ],
+     "hex_m36": [
+      3.16,
+      -2.6
+     ]
+    },
+    "rim0": {
+     "dx_mm": 2.75,
+     "dy_mm": -1.17,
+     "dyaw_deg": 0.365,
+     "res_max_mm": 2.12,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       2.85,
+       -0.63
+      ],
+      "bore_m16": [
+       2.8,
+       -1.16
+      ],
+      "bore_m30": [
+       2.74,
+       -1.7
+      ],
+      "hex_m30": [
+       3.29,
+       -0.73
+      ],
+      "hex_m36": [
+       3.24,
+       -1.26
+      ],
+      "hex_m24": [
+       3.19,
+       -1.75
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.34,
+     "dy_mm": -0.71,
+     "dyaw_deg": 1.177,
+     "res_max_mm": 2.5,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.66,
+       1.03
+      ],
+      "bore_m16": [
+       6.49,
+       -0.65
+      ],
+      "bore_m30": [
+       6.32,
+       -2.41
+      ],
+      "hex_m30": [
+       8.08,
+       0.72
+      ],
+      "hex_m36": [
+       7.91,
+       -0.97
+      ],
+      "hex_m24": [
+       7.75,
+       -2.55
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.34,
+    "dy_mm": -0.71,
+    "dyaw_deg": 1.177,
+    "seats": {
+     "bore_m24": [
+      6.66,
+      1.03
+     ],
+     "bore_m16": [
+      6.49,
+      -0.65
+     ],
+     "bore_m30": [
+      6.32,
+      -2.41
+     ],
+     "hex_m30": [
+      8.08,
+      0.72
+     ],
+     "hex_m36": [
+      7.91,
+      -0.97
+     ],
+     "hex_m24": [
+      7.75,
+      -2.55
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.7,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7010,
+   "truth_fixture": [
+    0.5963,
+    0.0245,
+    -85.54
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.979,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.18,
+     "dy_mm": 1.21,
+     "dyaw_deg": -0.365
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.19,
+      0.66
+     ],
+     "bore_m16": [
+      -0.23,
+      1.19
+     ],
+     "bore_m30": [
+      -0.27,
+      1.73
+     ],
+     "hex_m30": [
+      -0.64,
+      0.68
+     ],
+     "hex_m36": [
+      -0.68,
+      1.21
+     ],
+     "hex_m24": [
+      -0.71,
+      1.7
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.02,
+      -0.56
+     ],
+     "bore_m24": [
+      0.06,
+      -0.84
+     ],
+     "bore_m30": [
+      3.48,
+      -0.77
+     ],
+     "hex_m24": [
+      2.29,
+      -1.55
+     ],
+     "hex_m30": [
+      -1.89,
+      3.18
+     ],
+     "hex_m36": [
+      3.32,
+      -2.29
+     ]
+    },
+    "rim0": {
+     "dx_mm": 1.52,
+     "dy_mm": -0.5,
+     "dyaw_deg": 0.492,
+     "res_max_mm": 4.99,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       1.52,
+       0.24
+      ],
+      "bore_m16": [
+       1.58,
+       -0.46
+      ],
+      "bore_m30": [
+       1.64,
+       -1.2
+      ],
+      "hex_m30": [
+       2.13,
+       0.22
+      ],
+      "hex_m36": [
+       2.18,
+       -0.49
+      ],
+      "hex_m24": [
+       2.24,
+       -1.15
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 5.23,
+     "dy_mm": -0.14,
+     "dyaw_deg": 1.133,
+     "res_max_mm": 3.79,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       5.22,
+       1.57
+      ],
+      "bore_m16": [
+       5.37,
+       -0.05
+      ],
+      "bore_m30": [
+       5.52,
+       -1.75
+      ],
+      "hex_m30": [
+       6.62,
+       1.53
+      ],
+      "hex_m36": [
+       6.76,
+       -0.1
+      ],
+      "hex_m24": [
+       6.9,
+       -1.63
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 5.23,
+    "dy_mm": -0.14,
+    "dyaw_deg": 1.133,
+    "seats": {
+     "bore_m24": [
+      5.22,
+      1.57
+     ],
+     "bore_m16": [
+      5.37,
+      -0.05
+     ],
+     "bore_m30": [
+      5.52,
+      -1.75
+     ],
+     "hex_m30": [
+      6.62,
+      1.53
+     ],
+     "hex_m36": [
+      6.76,
+      -0.1
+     ],
+     "hex_m24": [
+      6.9,
+      -1.63
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 0.9,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7008,
+   "truth_fixture": [
+    0.575,
+    0.0335,
+    -97.26
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.88,
+     "dy_mm": -1.31,
+     "dyaw_deg": 1.639
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.4,
+      1.11
+     ],
+     "bore_m16": [
+      -0.67,
+      -1.23
+     ],
+     "bore_m30": [
+      -0.94,
+      -3.68
+     ],
+     "hex_m30": [
+      1.57,
+      0.64
+     ],
+     "hex_m36": [
+      1.3,
+      -1.7
+     ],
+     "hex_m24": [
+      1.05,
+      -3.9
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.08,
+      0.02
+     ],
+     "bore_m24": [
+      0.6,
+      -0.39
+     ],
+     "bore_m30": [
+      3.06,
+      -0.43
+     ],
+     "hex_m24": [
+      5.3,
+      2.85
+     ],
+     "hex_m30": [
+      -0.93,
+      0.14
+     ],
+     "hex_m36": [
+      4.55,
+      -0.7
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.96,
+     "dy_mm": 0.17,
+     "dyaw_deg": -0.707,
+     "res_max_mm": 4.22,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.73,
+       -0.87
+      ],
+      "bore_m16": [
+       3.87,
+       0.14
+      ],
+      "bore_m30": [
+       4.01,
+       1.19
+      ],
+      "hex_m30": [
+       2.89,
+       -0.65
+      ],
+      "hex_m36": [
+       3.02,
+       0.36
+      ],
+      "hex_m24": [
+       3.15,
+       1.31
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.52,
+     "dy_mm": 0.66,
+     "dyaw_deg": 0.15,
+     "res_max_mm": 3.49,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.56,
+       0.88
+      ],
+      "bore_m16": [
+       7.54,
+       0.67
+      ],
+      "bore_m30": [
+       7.51,
+       0.45
+      ],
+      "hex_m30": [
+       7.74,
+       0.84
+      ],
+      "hex_m36": [
+       7.72,
+       0.62
+      ],
+      "hex_m24": [
+       7.69,
+       0.42
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.52,
+    "dy_mm": 0.66,
+    "dyaw_deg": 0.15,
+    "seats": {
+     "bore_m24": [
+      7.56,
+      0.88
+     ],
+     "bore_m16": [
+      7.54,
+      0.67
+     ],
+     "bore_m30": [
+      7.51,
+      0.45
+     ],
+     "hex_m30": [
+      7.74,
+      0.84
+     ],
+     "hex_m36": [
+      7.72,
+      0.62
+     ],
+     "hex_m24": [
+      7.69,
+      0.42
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.3,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7009,
+   "truth_fixture": [
+    0.5576,
+    -0.0174,
+    -97.15
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.98,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": 0.84,
+     "dy_mm": -1.2,
+     "dyaw_deg": 1.688
+    },
+    "kp_seats": {
+     "bore_m24": [
+      1.32,
+      1.3
+     ],
+     "bore_m16": [
+      1.06,
+      -1.12
+     ],
+     "bore_m30": [
+      0.78,
+      -3.64
+     ],
+     "hex_m30": [
+      3.35,
+      0.82
+     ],
+     "hex_m36": [
+      3.08,
+      -1.6
+     ],
+     "hex_m24": [
+      2.83,
+      -3.87
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.56,
+      -2.62
+     ],
+     "bore_m24": [
+      1.07,
+      0.3
+     ],
+     "bore_m30": [
+      3.53,
+      0.11
+     ],
+     "hex_m24": [
+      3.83,
+      5.63
+     ],
+     "hex_m30": [
+      -0.15,
+      2.82
+     ],
+     "hex_m36": [
+      1.83,
+      3.9
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.92,
+     "dy_mm": 1.57,
+     "dyaw_deg": -1.099,
+     "res_max_mm": 6.33,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       3.56,
+       -0.04
+      ],
+      "bore_m16": [
+       3.77,
+       1.52
+      ],
+      "bore_m30": [
+       3.99,
+       3.16
+      ],
+      "hex_m30": [
+       2.25,
+       0.3
+      ],
+      "hex_m36": [
+       2.46,
+       1.87
+      ],
+      "hex_m24": [
+       2.66,
+       3.34
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.47,
+     "dy_mm": 2.07,
+     "dyaw_deg": -0.234,
+     "res_max_mm": 3.84,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.39,
+       1.72
+      ],
+      "bore_m16": [
+       7.44,
+       2.06
+      ],
+      "bore_m30": [
+       7.48,
+       2.4
+      ],
+      "hex_m30": [
+       7.11,
+       1.79
+      ],
+      "hex_m36": [
+       7.16,
+       2.13
+      ],
+      "hex_m24": [
+       7.2,
+       2.44
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.47,
+    "dy_mm": 2.07,
+    "dyaw_deg": -0.234,
+    "seats": {
+     "bore_m24": [
+      7.39,
+      1.72
+     ],
+     "bore_m16": [
+      7.44,
+      2.06
+     ],
+     "bore_m30": [
+      7.48,
+      2.4
+     ],
+     "hex_m30": [
+      7.11,
+      1.79
+     ],
+     "hex_m36": [
+      7.16,
+      2.13
+     ],
+     "hex_m24": [
+      7.2,
+      2.44
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.0,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7011,
+   "truth_fixture": [
+    0.6119,
+    0.034,
+    -101.42
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.31,
+     "dy_mm": -0.39,
+     "dyaw_deg": 1.104
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.86,
+      1.21
+     ],
+     "bore_m16": [
+      -2.16,
+      -0.35
+     ],
+     "bore_m30": [
+      -2.47,
+      -1.98
+     ],
+     "hex_m30": [
+      -0.56,
+      0.8
+     ],
+     "hex_m36": [
+      -0.86,
+      -0.77
+     ],
+     "hex_m24": [
+      -1.14,
+      -2.23
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.09,
+      -0.6
+     ],
+     "bore_m24": [
+      -0.36,
+      -0.54
+     ],
+     "bore_m30": [
+      2.78,
+      -0.73
+     ],
+     "hex_m24": [
+      0.86,
+      1.52
+     ],
+     "hex_m30": [
+      1.94,
+      -0.95
+     ],
+     "hex_m36": [
+      4.89,
+      -0.27
+     ]
+    },
+    "rim0": {
+     "dx_mm": 2.6,
+     "dy_mm": -0.31,
+     "dyaw_deg": -0.325,
+     "res_max_mm": 2.83,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       2.46,
+       -0.78
+      ],
+      "bore_m16": [
+       2.56,
+       -0.32
+      ],
+      "bore_m30": [
+       2.65,
+       0.15
+      ],
+      "hex_m30": [
+       2.08,
+       -0.66
+      ],
+      "hex_m36": [
+       2.18,
+       -0.2
+      ],
+      "hex_m24": [
+       2.26,
+       0.23
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.14,
+     "dy_mm": 0.22,
+     "dyaw_deg": 0.572,
+     "res_max_mm": 4.26,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.37,
+       1.05
+      ],
+      "bore_m16": [
+       6.21,
+       0.24
+      ],
+      "bore_m30": [
+       6.05,
+       -0.6
+      ],
+      "hex_m30": [
+       7.04,
+       0.83
+      ],
+      "hex_m36": [
+       6.88,
+       0.03
+      ],
+      "hex_m24": [
+       6.73,
+       -0.73
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.14,
+    "dy_mm": 0.22,
+    "dyaw_deg": 0.572,
+    "seats": {
+     "bore_m24": [
+      6.37,
+      1.05
+     ],
+     "bore_m16": [
+      6.21,
+      0.24
+     ],
+     "bore_m30": [
+      6.05,
+      -0.6
+     ],
+     "hex_m30": [
+      7.04,
+      0.83
+     ],
+     "hex_m36": [
+      6.88,
+      0.03
+     ],
+     "hex_m24": [
+      6.73,
+      -0.73
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.0,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7014,
+   "truth_fixture": [
+    0.5751,
+    0.0144,
+    -95.46
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.977,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.57,
+     "dy_mm": -0.39,
+     "dyaw_deg": 1.563
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.18,
+      1.93
+     ],
+     "bore_m16": [
+      -1.37,
+      -0.31
+     ],
+     "bore_m30": [
+      -1.56,
+      -2.65
+     ],
+     "hex_m30": [
+      0.71,
+      1.54
+     ],
+     "hex_m36": [
+      0.52,
+      -0.7
+     ],
+     "hex_m24": [
+      0.35,
+      -2.81
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      3.63,
+      -0.06
+     ],
+     "bore_m24": [
+      0.32,
+      -0.32
+     ],
+     "bore_m30": [
+      3.19,
+      -0.15
+     ],
+     "hex_m24": [
+      5.85,
+      1.19
+     ],
+     "hex_m30": [
+      -1.04,
+      2.79
+     ],
+     "hex_m36": [
+      0.77,
+      3.3
+     ]
+    },
+    "rim0": {
+     "dx_mm": 2.2,
+     "dy_mm": 1.12,
+     "dyaw_deg": -0.114,
+     "res_max_mm": 3.78,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       2.17,
+       0.95
+      ],
+      "bore_m16": [
+       2.19,
+       1.11
+      ],
+      "bore_m30": [
+       2.21,
+       1.28
+      ],
+      "hex_m30": [
+       2.04,
+       0.98
+      ],
+      "hex_m36": [
+       2.05,
+       1.14
+      ],
+      "hex_m24": [
+       2.07,
+       1.29
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 5.78,
+     "dy_mm": 1.58,
+     "dyaw_deg": 0.713,
+     "res_max_mm": 2.21,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       5.96,
+       2.64
+      ],
+      "bore_m16": [
+       5.87,
+       1.61
+      ],
+      "bore_m30": [
+       5.78,
+       0.55
+      ],
+      "hex_m30": [
+       6.82,
+       2.45
+      ],
+      "hex_m36": [
+       6.73,
+       1.43
+      ],
+      "hex_m24": [
+       6.65,
+       0.47
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 5.78,
+    "dy_mm": 1.58,
+    "dyaw_deg": 0.713,
+    "seats": {
+     "bore_m24": [
+      5.96,
+      2.64
+     ],
+     "bore_m16": [
+      5.87,
+      1.61
+     ],
+     "bore_m30": [
+      5.78,
+      0.55
+     ],
+     "hex_m30": [
+      6.82,
+      2.45
+     ],
+     "hex_m36": [
+      6.73,
+      1.43
+     ],
+     "hex_m24": [
+      6.65,
+      0.47
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.1,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7012,
+   "truth_fixture": [
+    0.6262,
+    0.0334,
+    -89.66
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.976,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.73,
+     "dy_mm": 1.37,
+     "dyaw_deg": 0.359
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.69,
+      1.91
+     ],
+     "bore_m16": [
+      -0.69,
+      1.39
+     ],
+     "bore_m30": [
+      -0.68,
+      0.86
+     ],
+     "hex_m30": [
+      -0.25,
+      1.86
+     ],
+     "hex_m36": [
+      -0.25,
+      1.34
+     ],
+     "hex_m24": [
+      -0.24,
+      0.86
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.56,
+      -0.11
+     ],
+     "bore_m24": [
+      0.06,
+      -0.84
+     ],
+     "bore_m30": [
+      2.57,
+      -0.64
+     ],
+     "hex_m24": [
+      0.51,
+      1.61
+     ],
+     "hex_m30": [
+      -4.5,
+      0.86
+     ],
+     "hex_m36": [
+      1.75,
+      0.09
+     ]
+    },
+    "rim0": {
+     "dx_mm": 1.34,
+     "dy_mm": 0.16,
+     "dyaw_deg": -0.7,
+     "res_max_mm": 5.17,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       1.25,
+       -0.9
+      ],
+      "bore_m16": [
+       1.25,
+       0.11
+      ],
+      "bore_m30": [
+       1.25,
+       1.16
+      ],
+      "hex_m30": [
+       0.4,
+       -0.79
+      ],
+      "hex_m36": [
+       0.4,
+       0.22
+      ],
+      "hex_m24": [
+       0.4,
+       1.16
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 4.98,
+     "dy_mm": 0.56,
+     "dyaw_deg": 0.034,
+     "res_max_mm": 3.05,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       4.99,
+       0.61
+      ],
+      "bore_m16": [
+       4.99,
+       0.56
+      ],
+      "bore_m30": [
+       4.99,
+       0.51
+      ],
+      "hex_m30": [
+       5.03,
+       0.61
+      ],
+      "hex_m36": [
+       5.03,
+       0.56
+      ],
+      "hex_m24": [
+       5.03,
+       0.51
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 4.98,
+    "dy_mm": 0.56,
+    "dyaw_deg": 0.034,
+    "seats": {
+     "bore_m24": [
+      4.99,
+      0.61
+     ],
+     "bore_m16": [
+      4.99,
+      0.56
+     ],
+     "bore_m30": [
+      4.99,
+      0.51
+     ],
+     "hex_m30": [
+      5.03,
+      0.61
+     ],
+     "hex_m36": [
+      5.03,
+      0.56
+     ],
+     "hex_m24": [
+      5.03,
+      0.51
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.3,
+   "host": "modal"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7013,
+   "truth_fixture": [
+    0.6058,
+    -0.0093,
+    -81.69
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.86,
+     "dy_mm": -0.32,
+     "dyaw_deg": -1.057
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.78,
+      -1.91
+     ],
+     "bore_m16": [
+      -1.98,
+      -0.4
+     ],
+     "bore_m30": [
+      -2.2,
+      1.17
+     ],
+     "hex_m30": [
+      -3.08,
+      -1.93
+     ],
+     "hex_m36": [
+      -3.29,
+      -0.42
+     ],
+     "hex_m24": [
+      -3.48,
+      1.0
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.77,
+      0.35
+     ],
+     "bore_m24": [
+      -0.03,
+      -0.16
+     ],
+     "bore_m30": [
+      3.3,
+      0.17
+     ],
+     "hex_m24": [
+      -0.23,
+      2.75
+     ],
+     "hex_m30": [
+      -7.58,
+      1.82
+     ],
+     "hex_m36": [
+      2.46,
+      0.33
+     ]
+    },
+    "rim0": {
+     "dx_mm": 0.99,
+     "dy_mm": 0.95,
+     "dyaw_deg": -0.739,
+     "res_max_mm": 7.98,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       1.05,
+       -0.16
+      ],
+      "bore_m16": [
+       0.91,
+       0.89
+      ],
+      "bore_m30": [
+       0.75,
+       1.99
+      ],
+      "hex_m30": [
+       0.14,
+       -0.18
+      ],
+      "hex_m36": [
+       -0.01,
+       0.87
+      ],
+      "hex_m24": [
+       -0.14,
+       1.87
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 4.73,
+     "dy_mm": 1.29,
+     "dyaw_deg": -0.138,
+     "res_max_mm": 5.09,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       4.75,
+       1.09
+      ],
+      "bore_m16": [
+       4.72,
+       1.28
+      ],
+      "bore_m30": [
+       4.69,
+       1.49
+      ],
+      "hex_m30": [
+       4.58,
+       1.08
+      ],
+      "hex_m36": [
+       4.55,
+       1.28
+      ],
+      "hex_m24": [
+       4.52,
+       1.46
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 4.73,
+    "dy_mm": 1.29,
+    "dyaw_deg": -0.138,
+    "seats": {
+     "bore_m24": [
+      4.75,
+      1.09
+     ],
+     "bore_m16": [
+      4.72,
+      1.28
+     ],
+     "bore_m30": [
+      4.69,
+      1.49
+     ],
+     "hex_m30": [
+      4.58,
+      1.08
+     ],
+     "hex_m36": [
+      4.55,
+      1.28
+     ],
+     "hex_m24": [
+      4.52,
+      1.46
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.2,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7000,
+   "truth_fixture": [
+    0.5707,
+    0.0401,
+    -93.07
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.98,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.34,
+     "dy_mm": -0.58,
+     "dyaw_deg": -0.023
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.35,
+      -0.61
+     ],
+     "bore_m16": [
+      -1.35,
+      -0.58
+     ],
+     "bore_m30": [
+      -1.35,
+      -0.54
+     ],
+     "hex_m30": [
+      -1.38,
+      -0.61
+     ],
+     "hex_m36": [
+      -1.38,
+      -0.57
+     ],
+     "hex_m24": [
+      -1.37,
+      -0.54
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.9,
+      -0.83
+     ],
+     "bore_m24": [
+      0.65,
+      -1.11
+     ],
+     "bore_m30": [
+      3.65,
+      -0.79
+     ],
+     "hex_m24": [
+      0.63,
+      2.21
+     ],
+     "hex_m30": [
+      2.37,
+      -0.86
+     ],
+     "hex_m36": [
+      3.37,
+      -2.82
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.9,
+     "dy_mm": -0.75,
+     "dyaw_deg": -0.861,
+     "res_max_mm": 5.12,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.71,
+       -2.03
+      ],
+      "bore_m16": [
+       3.79,
+       -0.79
+      ],
+      "bore_m30": [
+       3.86,
+       0.5
+      ],
+      "hex_m30": [
+       2.67,
+       -1.84
+      ],
+      "hex_m36": [
+       2.74,
+       -0.6
+      ],
+      "hex_m24": [
+       2.81,
+       0.56
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.51,
+     "dy_mm": -0.31,
+     "dyaw_deg": -0.082,
+     "res_max_mm": 4.22,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.49,
+       -0.43
+      ],
+      "bore_m16": [
+       7.5,
+       -0.31
+      ],
+      "bore_m30": [
+       7.5,
+       -0.19
+      ],
+      "hex_m30": [
+       7.39,
+       -0.41
+      ],
+      "hex_m36": [
+       7.4,
+       -0.29
+      ],
+      "hex_m24": [
+       7.4,
+       -0.18
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.51,
+    "dy_mm": -0.31,
+    "dyaw_deg": -0.082,
+    "seats": {
+     "bore_m24": [
+      7.49,
+      -0.43
+     ],
+     "bore_m16": [
+      7.5,
+      -0.31
+     ],
+     "bore_m30": [
+      7.5,
+      -0.19
+     ],
+     "hex_m30": [
+      7.39,
+      -0.41
+     ],
+     "hex_m36": [
+      7.4,
+      -0.29
+     ],
+     "hex_m24": [
+      7.4,
+      -0.18
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.5,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7001,
+   "truth_fixture": [
+    0.5648,
+    0.0025,
+    -86.96
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.98,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.42,
+     "dy_mm": 1.12,
+     "dyaw_deg": 0.981
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.39,
+      2.6
+     ],
+     "bore_m16": [
+      -1.3,
+      1.19
+     ],
+     "bore_m30": [
+      -1.21,
+      -0.28
+     ],
+     "hex_m30": [
+      -0.18,
+      2.53
+     ],
+     "hex_m36": [
+      -0.1,
+      1.12
+     ],
+     "hex_m24": [
+      -0.01,
+      -0.21
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      7.2,
+      -4.81
+     ],
+     "bore_m24": [
+      0.61,
+      -0.4
+     ],
+     "bore_m30": [
+      3.29,
+      -0.03
+     ],
+     "hex_m24": [
+      5.49,
+      2.54
+     ],
+     "hex_m30": [
+      -0.43,
+      3.03
+     ],
+     "hex_m36": [
+      3.65,
+      2.87
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.37,
+     "dy_mm": 0.54,
+     "dyaw_deg": -0.1,
+     "res_max_mm": 6.57,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       3.37,
+       0.39
+      ],
+      "bore_m16": [
+       3.36,
+       0.53
+      ],
+      "bore_m30": [
+       3.35,
+       0.68
+      ],
+      "hex_m30": [
+       3.25,
+       0.39
+      ],
+      "hex_m36": [
+       3.24,
+       0.54
+      ],
+      "hex_m24": [
+       3.23,
+       0.67
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.05,
+     "dy_mm": 0.91,
+     "dyaw_deg": 0.587,
+     "res_max_mm": 4.29,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.07,
+       1.8
+      ],
+      "bore_m16": [
+       7.12,
+       0.95
+      ],
+      "bore_m30": [
+       7.17,
+       0.07
+      ],
+      "hex_m30": [
+       7.79,
+       1.75
+      ],
+      "hex_m36": [
+       7.84,
+       0.91
+      ],
+      "hex_m24": [
+       7.89,
+       0.12
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.05,
+    "dy_mm": 0.91,
+    "dyaw_deg": 0.587,
+    "seats": {
+     "bore_m24": [
+      7.07,
+      1.8
+     ],
+     "bore_m16": [
+      7.12,
+      0.95
+     ],
+     "bore_m30": [
+      7.17,
+      0.07
+     ],
+     "hex_m30": [
+      7.79,
+      1.75
+     ],
+     "hex_m36": [
+      7.84,
+      0.91
+     ],
+     "hex_m24": [
+      7.89,
+      0.12
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.4,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7004,
+   "truth_fixture": [
+    0.5759,
+    0.047,
+    -78.71
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.94,
+     "dy_mm": -0.11,
+     "dyaw_deg": -0.344
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.88,
+      -0.62
+     ],
+     "bore_m16": [
+      -1.98,
+      -0.14
+     ],
+     "bore_m30": [
+      -2.08,
+      0.37
+     ],
+     "hex_m30": [
+      -2.3,
+      -0.65
+     ],
+     "hex_m36": [
+      -2.4,
+      -0.17
+     ],
+     "hex_m24": [
+      -2.49,
+      0.29
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.27,
+      -0.14
+     ],
+     "bore_m24": [
+      1.12,
+      -1.62
+     ],
+     "bore_m30": [
+      -13.33,
+      11.12
+     ],
+     "hex_m24": [
+      -6.99,
+      -8.21
+     ],
+     "hex_m30": [
+      1.95,
+      -0.9
+     ],
+     "hex_m36": [
+      2.1,
+      0.33
+     ]
+    },
+    "rim0": {
+     "dx_mm": -0.12,
+     "dy_mm": 0.27,
+     "dyaw_deg": -1.417,
+     "res_max_mm": 15.46,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       0.1,
+       -1.85
+      ],
+      "bore_m16": [
+       -0.27,
+       0.16
+      ],
+      "bore_m30": [
+       -0.66,
+       2.25
+      ],
+      "hex_m30": [
+       -1.64,
+       -1.96
+      ],
+      "hex_m36": [
+       -2.02,
+       0.05
+      ],
+      "hex_m24": [
+       -2.37,
+       1.93
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 3.7,
+     "dy_mm": 0.61,
+     "dyaw_deg": -0.911,
+     "res_max_mm": 16.47,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       3.84,
+       -0.75
+      ],
+      "bore_m16": [
+       3.6,
+       0.54
+      ],
+      "bore_m30": [
+       3.34,
+       1.88
+      ],
+      "hex_m30": [
+       2.72,
+       -0.83
+      ],
+      "hex_m36": [
+       2.48,
+       0.46
+      ],
+      "hex_m24": [
+       2.24,
+       1.67
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": -1.94,
+    "dy_mm": -0.11,
+    "dyaw_deg": -0.344,
+    "seats": {
+     "bore_m24": [
+      -1.88,
+      -0.62
+     ],
+     "bore_m16": [
+      -1.98,
+      -0.14
+     ],
+     "bore_m30": [
+      -2.08,
+      0.37
+     ],
+     "hex_m30": [
+      -2.3,
+      -0.65
+     ],
+     "hex_m36": [
+      -2.4,
+      -0.17
+     ],
+     "hex_m24": [
+      -2.49,
+      0.29
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.9813072681427002
+   },
+   "wall_s": 1.4,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7002,
+   "truth_fixture": [
+    0.5683,
+    -0.0297,
+    -76.5
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.68,
+     "dy_mm": 0.84,
+     "dyaw_deg": 1.343
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -2.01,
+      2.83
+     ],
+     "bore_m16": [
+      -1.54,
+      0.96
+     ],
+     "bore_m30": [
+      -1.04,
+      -1.0
+     ],
+     "hex_m30": [
+      -0.37,
+      3.04
+     ],
+     "hex_m36": [
+      0.1,
+      1.17
+     ],
+     "hex_m24": [
+      0.55,
+      -0.59
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.46,
+      1.21
+     ],
+     "bore_m24": [
+      0.99,
+      -0.17
+     ],
+     "bore_m30": [
+      3.71,
+      0.75
+     ],
+     "hex_m24": [
+      5.3,
+      3.16
+     ],
+     "hex_m30": [
+      2.63,
+      0.04
+     ],
+     "hex_m36": [
+      2.6,
+      1.42
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.47,
+     "dy_mm": 1.11,
+     "dyaw_deg": -0.256,
+     "res_max_mm": 2.86,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.52,
+       0.73
+      ],
+      "bore_m16": [
+       3.44,
+       1.09
+      ],
+      "bore_m30": [
+       3.35,
+       1.46
+      ],
+      "hex_m30": [
+       3.21,
+       0.69
+      ],
+      "hex_m36": [
+       3.13,
+       1.05
+      ],
+      "hex_m24": [
+       3.05,
+       1.39
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.3,
+     "dy_mm": 1.43,
+     "dyaw_deg": 0.231,
+     "res_max_mm": 2.95,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.25,
+       1.78
+      ],
+      "bore_m16": [
+       7.32,
+       1.45
+      ],
+      "bore_m30": [
+       7.41,
+       1.11
+      ],
+      "hex_m30": [
+       7.53,
+       1.81
+      ],
+      "hex_m36": [
+       7.61,
+       1.48
+      ],
+      "hex_m24": [
+       7.68,
+       1.18
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.3,
+    "dy_mm": 1.43,
+    "dyaw_deg": 0.231,
+    "seats": {
+     "bore_m24": [
+      7.25,
+      1.78
+     ],
+     "bore_m16": [
+      7.32,
+      1.45
+     ],
+     "bore_m30": [
+      7.41,
+      1.11
+     ],
+     "hex_m30": [
+      7.53,
+      1.81
+     ],
+     "hex_m36": [
+      7.61,
+      1.48
+     ],
+     "hex_m24": [
+      7.68,
+      1.18
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.8,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7003,
+   "truth_fixture": [
+    0.5645,
+    0.0338,
+    -96.24
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.979,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.44,
+     "dy_mm": -1.76,
+     "dyaw_deg": 0.338
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.34,
+      -1.27
+     ],
+     "bore_m16": [
+      -0.4,
+      -1.75
+     ],
+     "bore_m30": [
+      -0.45,
+      -2.25
+     ],
+     "hex_m30": [
+      0.06,
+      -1.36
+     ],
+     "hex_m36": [
+      0.01,
+      -1.84
+     ],
+     "hex_m24": [
+      -0.04,
+      -2.3
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.1,
+      -0.25
+     ],
+     "bore_m24": [
+      0.91,
+      -0.77
+     ],
+     "bore_m30": [
+      3.55,
+      -0.75
+     ],
+     "hex_m24": [
+      4.21,
+      -2.55
+     ],
+     "hex_m30": [
+      2.31,
+      -0.61
+     ],
+     "hex_m36": [
+      3.26,
+      -2.59
+     ]
+    },
+    "rim0": {
+     "dx_mm": 2.83,
+     "dy_mm": -1.23,
+     "dyaw_deg": 0.307,
+     "res_max_mm": 2.01,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       2.92,
+       -0.77
+      ],
+      "bore_m16": [
+       2.87,
+       -1.21
+      ],
+      "bore_m30": [
+       2.82,
+       -1.67
+      ],
+      "hex_m30": [
+       3.29,
+       -0.86
+      ],
+      "hex_m36": [
+       3.24,
+       -1.3
+      ],
+      "hex_m24": [
+       3.2,
+       -1.71
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.42,
+     "dy_mm": -0.76,
+     "dyaw_deg": 1.121,
+     "res_max_mm": 2.52,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.73,
+       0.9
+      ],
+      "bore_m16": [
+       6.57,
+       -0.71
+      ],
+      "bore_m30": [
+       6.4,
+       -2.38
+      ],
+      "hex_m30": [
+       8.07,
+       0.6
+      ],
+      "hex_m36": [
+       7.92,
+       -1.01
+      ],
+      "hex_m24": [
+       7.77,
+       -2.52
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.42,
+    "dy_mm": -0.76,
+    "dyaw_deg": 1.121,
+    "seats": {
+     "bore_m24": [
+      6.73,
+      0.9
+     ],
+     "bore_m16": [
+      6.57,
+      -0.71
+     ],
+     "bore_m30": [
+      6.4,
+      -2.38
+     ],
+     "hex_m30": [
+      8.07,
+      0.6
+     ],
+     "hex_m36": [
+      7.92,
+      -1.01
+     ],
+     "hex_m24": [
+      7.77,
+      -2.52
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.8,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7007,
+   "truth_fixture": [
+    0.5572,
+    0.0417,
+    -101.61
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.17,
+     "dy_mm": -1.23,
+     "dyaw_deg": 1.659
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.5,
+      1.18
+     ],
+     "bore_m16": [
+      -1.95,
+      -1.17
+     ],
+     "bore_m30": [
+      -2.41,
+      -3.61
+     ],
+     "hex_m30": [
+      0.45,
+      0.56
+     ],
+     "hex_m36": [
+      0.0,
+      -1.79
+     ],
+     "hex_m24": [
+      -0.42,
+      -3.99
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      3.3,
+      -0.42
+     ],
+     "bore_m24": [
+      0.75,
+      -0.57
+     ],
+     "bore_m30": [
+      3.59,
+      -1.11
+     ],
+     "hex_m24": [
+      5.83,
+      3.51
+     ],
+     "hex_m30": [
+      -0.3,
+      2.56
+     ],
+     "hex_m36": [
+      1.75,
+      2.46
+     ]
+    },
+    "rim0": {
+     "dx_mm": 2.85,
+     "dy_mm": 0.99,
+     "dyaw_deg": -0.5,
+     "res_max_mm": 3.88,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       2.63,
+       0.27
+      ],
+      "bore_m16": [
+       2.78,
+       0.97
+      ],
+      "bore_m30": [
+       2.93,
+       1.71
+      ],
+      "hex_m30": [
+       2.05,
+       0.47
+      ],
+      "hex_m36": [
+       2.2,
+       1.17
+      ],
+      "hex_m24": [
+       2.34,
+       1.83
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.36,
+     "dy_mm": 1.54,
+     "dyaw_deg": 0.425,
+     "res_max_mm": 2.98,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.54,
+       2.15
+      ],
+      "bore_m16": [
+       6.42,
+       1.55
+      ],
+      "bore_m30": [
+       6.3,
+       0.93
+      ],
+      "hex_m30": [
+       7.04,
+       1.99
+      ],
+      "hex_m36": [
+       6.92,
+       1.39
+      ],
+      "hex_m24": [
+       6.81,
+       0.82
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.36,
+    "dy_mm": 1.54,
+    "dyaw_deg": 0.425,
+    "seats": {
+     "bore_m24": [
+      6.54,
+      2.15
+     ],
+     "bore_m16": [
+      6.42,
+      1.55
+     ],
+     "bore_m30": [
+      6.3,
+      0.93
+     ],
+     "hex_m30": [
+      7.04,
+      1.99
+     ],
+     "hex_m36": [
+      6.92,
+      1.39
+     ],
+     "hex_m24": [
+      6.81,
+      0.82
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.2,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7005,
+   "truth_fixture": [
+    0.6091,
+    -0.0195,
+    -104.63
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.84,
+     "dy_mm": -1.49,
+     "dyaw_deg": 1.774
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.99,
+      1.04
+     ],
+     "bore_m16": [
+      -2.6,
+      -1.44
+     ],
+     "bore_m30": [
+      -3.23,
+      -4.03
+     ],
+     "hex_m30": [
+      0.06,
+      0.27
+     ],
+     "hex_m36": [
+      -0.55,
+      -2.21
+     ],
+     "hex_m24": [
+      -1.12,
+      -4.54
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      5.15,
+      -0.19
+     ],
+     "bore_m24": [
+      0.01,
+      0.54
+     ],
+     "bore_m30": [
+      3.52,
+      -0.53
+     ],
+     "hex_m24": [
+      5.13,
+      2.71
+     ],
+     "hex_m30": [
+      2.31,
+      -0.48
+     ],
+     "hex_m36": [
+      2.45,
+      0.29
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.43,
+     "dy_mm": 0.29,
+     "dyaw_deg": -0.474,
+     "res_max_mm": 3.31,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.19,
+       -0.38
+      ],
+      "bore_m16": [
+       3.37,
+       0.28
+      ],
+      "bore_m30": [
+       3.55,
+       0.97
+      ],
+      "hex_m30": [
+       2.65,
+       -0.16
+      ],
+      "hex_m36": [
+       2.83,
+       0.5
+      ],
+      "hex_m24": [
+       2.99,
+       1.12
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.94,
+     "dy_mm": 0.88,
+     "dyaw_deg": 0.478,
+     "res_max_mm": 2.85,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.18,
+       1.56
+      ],
+      "bore_m16": [
+       7.01,
+       0.89
+      ],
+      "bore_m30": [
+       6.83,
+       0.2
+      ],
+      "hex_m30": [
+       7.73,
+       1.34
+      ],
+      "hex_m36": [
+       7.55,
+       0.68
+      ],
+      "hex_m24": [
+       7.39,
+       0.05
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.94,
+    "dy_mm": 0.88,
+    "dyaw_deg": 0.478,
+    "seats": {
+     "bore_m24": [
+      7.18,
+      1.56
+     ],
+     "bore_m16": [
+      7.01,
+      0.89
+     ],
+     "bore_m30": [
+      6.83,
+      0.2
+     ],
+     "hex_m30": [
+      7.73,
+      1.34
+     ],
+     "hex_m36": [
+      7.55,
+      0.68
+     ],
+     "hex_m24": [
+      7.39,
+      0.05
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.3,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7010,
+   "truth_fixture": [
+    0.5963,
+    0.0245,
+    -85.54
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.978,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.18,
+     "dy_mm": 1.53,
+     "dyaw_deg": -0.222
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.18,
+      1.19
+     ],
+     "bore_m16": [
+      -0.21,
+      1.51
+     ],
+     "bore_m30": [
+      -0.23,
+      1.84
+     ],
+     "hex_m30": [
+      -0.46,
+      1.2
+     ],
+     "hex_m36": [
+      -0.48,
+      1.52
+     ],
+     "hex_m24": [
+      -0.5,
+      1.82
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.04,
+      -0.49
+     ],
+     "bore_m24": [
+      0.07,
+      -0.81
+     ],
+     "bore_m30": [
+      3.27,
+      -0.66
+     ],
+     "hex_m24": [
+      2.25,
+      -1.68
+     ],
+     "hex_m30": [
+      -1.71,
+      2.95
+     ],
+     "hex_m36": [
+      3.52,
+      -2.23
+     ]
+    },
+    "rim0": {
+     "dx_mm": 1.55,
+     "dy_mm": -0.51,
+     "dyaw_deg": 0.492,
+     "res_max_mm": 4.74,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       1.55,
+       0.23
+      ],
+      "bore_m16": [
+       1.6,
+       -0.48
+      ],
+      "bore_m30": [
+       1.67,
+       -1.21
+      ],
+      "hex_m30": [
+       2.15,
+       0.21
+      ],
+      "hex_m36": [
+       2.21,
+       -0.5
+      ],
+      "hex_m24": [
+       2.27,
+       -1.16
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 5.26,
+     "dy_mm": -0.15,
+     "dyaw_deg": 1.132,
+     "res_max_mm": 3.86,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       5.25,
+       1.56
+      ],
+      "bore_m16": [
+       5.39,
+       -0.07
+      ],
+      "bore_m30": [
+       5.54,
+       -1.76
+      ],
+      "hex_m30": [
+       6.65,
+       1.51
+      ],
+      "hex_m36": [
+       6.79,
+       -0.11
+      ],
+      "hex_m24": [
+       6.92,
+       -1.64
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 5.26,
+    "dy_mm": -0.15,
+    "dyaw_deg": 1.132,
+    "seats": {
+     "bore_m24": [
+      5.25,
+      1.56
+     ],
+     "bore_m16": [
+      5.39,
+      -0.07
+     ],
+     "bore_m30": [
+      5.54,
+      -1.76
+     ],
+     "hex_m30": [
+      6.65,
+      1.51
+     ],
+     "hex_m36": [
+      6.79,
+      -0.11
+     ],
+     "hex_m24": [
+      6.92,
+      -1.64
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.3,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7011,
+   "truth_fixture": [
+    0.6119,
+    0.034,
+    -101.42
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -3.62,
+     "dy_mm": -1.75,
+     "dyaw_deg": 1.754
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -2.92,
+      0.8
+     ],
+     "bore_m16": [
+      -3.39,
+      -1.68
+     ],
+     "bore_m30": [
+      -3.87,
+      -4.27
+     ],
+     "hex_m30": [
+      -0.86,
+      0.15
+     ],
+     "hex_m36": [
+      -1.32,
+      -2.33
+     ],
+     "hex_m24": [
+      -1.76,
+      -4.66
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.11,
+      -0.43
+     ],
+     "bore_m24": [
+      -0.42,
+      -0.45
+     ],
+     "bore_m30": [
+      2.88,
+      -0.77
+     ],
+     "hex_m24": [
+      5.49,
+      0.09
+     ],
+     "hex_m30": [
+      1.89,
+      -1.1
+     ],
+     "hex_m36": [
+      4.68,
+      -0.08
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.1,
+     "dy_mm": -0.46,
+     "dyaw_deg": 0.002,
+     "res_max_mm": 3.53,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.1,
+       -0.45
+      ],
+      "bore_m16": [
+       3.1,
+       -0.46
+      ],
+      "bore_m30": [
+       3.1,
+       -0.46
+      ],
+      "hex_m30": [
+       3.11,
+       -0.46
+      ],
+      "hex_m36": [
+       3.11,
+       -0.46
+      ],
+      "hex_m24": [
+       3.11,
+       -0.46
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.63,
+     "dy_mm": 0.08,
+     "dyaw_deg": 0.905,
+     "res_max_mm": 3.07,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.0,
+       1.39
+      ],
+      "bore_m16": [
+       6.76,
+       0.11
+      ],
+      "bore_m30": [
+       6.5,
+       -1.22
+      ],
+      "hex_m30": [
+       8.07,
+       1.05
+      ],
+      "hex_m36": [
+       7.82,
+       -0.23
+      ],
+      "hex_m24": [
+       7.59,
+       -1.44
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.63,
+    "dy_mm": 0.08,
+    "dyaw_deg": 0.905,
+    "seats": {
+     "bore_m24": [
+      7.0,
+      1.39
+     ],
+     "bore_m16": [
+      6.76,
+      0.11
+     ],
+     "bore_m30": [
+      6.5,
+      -1.22
+     ],
+     "hex_m30": [
+      8.07,
+      1.05
+     ],
+     "hex_m36": [
+      7.82,
+      -0.23
+     ],
+     "hex_m24": [
+      7.59,
+      -1.44
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.3,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7006,
+   "truth_fixture": [
+    0.567,
+    0.0225,
+    -78.21
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.983,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.83,
+     "dy_mm": 1.88,
+     "dyaw_deg": 0.364
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.9,
+      2.43
+     ],
+     "bore_m16": [
+      -0.79,
+      1.91
+     ],
+     "bore_m30": [
+      -0.68,
+      1.38
+     ],
+     "hex_m30": [
+      -0.46,
+      2.47
+     ],
+     "hex_m36": [
+      -0.35,
+      1.95
+     ],
+     "hex_m24": [
+      -0.25,
+      1.47
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.21,
+      -0.59
+     ],
+     "bore_m24": [
+      1.1,
+      -1.32
+     ],
+     "bore_m30": [
+      3.57,
+      -0.12
+     ],
+     "hex_m24": [
+      0.5,
+      2.97
+     ],
+     "hex_m30": [
+      2.04,
+      -0.53
+     ],
+     "hex_m36": [
+      2.15,
+      -0.3
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.69,
+     "dy_mm": 0.16,
+     "dyaw_deg": -1.045,
+     "res_max_mm": 4.68,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.86,
+       -1.4
+      ],
+      "bore_m16": [
+       3.57,
+       0.07
+      ],
+      "bore_m30": [
+       3.26,
+       1.61
+      ],
+      "hex_m30": [
+       2.58,
+       -1.5
+      ],
+      "hex_m36": [
+       2.29,
+       -0.03
+      ],
+      "hex_m24": [
+       2.01,
+       1.36
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.49,
+     "dy_mm": 0.49,
+     "dyaw_deg": -0.515,
+     "res_max_mm": 3.45,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.58,
+       -0.28
+      ],
+      "bore_m16": [
+       7.43,
+       0.45
+      ],
+      "bore_m30": [
+       7.27,
+       1.2
+      ],
+      "hex_m30": [
+       6.94,
+       -0.33
+      ],
+      "hex_m36": [
+       6.8,
+       0.39
+      ],
+      "hex_m24": [
+       6.66,
+       1.08
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.49,
+    "dy_mm": 0.49,
+    "dyaw_deg": -0.515,
+    "seats": {
+     "bore_m24": [
+      7.58,
+      -0.28
+     ],
+     "bore_m16": [
+      7.43,
+      0.45
+     ],
+     "bore_m30": [
+      7.27,
+      1.2
+     ],
+     "hex_m30": [
+      6.94,
+      -0.33
+     ],
+     "hex_m36": [
+      6.8,
+      0.39
+     ],
+     "hex_m24": [
+      6.66,
+      1.08
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.5,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7009,
+   "truth_fixture": [
+    0.5576,
+    -0.0174,
+    -97.15
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": 0.36,
+     "dy_mm": -1.71,
+     "dyaw_deg": 1.558
+    },
+    "kp_seats": {
+     "bore_m24": [
+      0.81,
+      0.59
+     ],
+     "bore_m16": [
+      0.56,
+      -1.64
+     ],
+     "bore_m30": [
+      0.3,
+      -3.96
+     ],
+     "hex_m30": [
+      2.68,
+      0.15
+     ],
+     "hex_m36": [
+      2.43,
+      -2.08
+     ],
+     "hex_m24": [
+      2.2,
+      -4.17
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.56,
+      -2.64
+     ],
+     "bore_m24": [
+      1.06,
+      0.34
+     ],
+     "bore_m30": [
+      3.55,
+      0.04
+     ],
+     "hex_m24": [
+      3.95,
+      5.58
+     ],
+     "hex_m30": [
+      -0.07,
+      2.9
+     ],
+     "hex_m36": [
+      1.93,
+      3.92
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.93,
+     "dy_mm": 1.58,
+     "dyaw_deg": -1.051,
+     "res_max_mm": 6.34,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       3.59,
+       0.03
+      ],
+      "bore_m16": [
+       3.79,
+       1.53
+      ],
+      "bore_m30": [
+       4.0,
+       3.09
+      ],
+      "hex_m30": [
+       2.33,
+       0.36
+      ],
+      "hex_m36": [
+       2.54,
+       1.86
+      ],
+      "hex_m24": [
+       2.73,
+       3.27
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.48,
+     "dy_mm": 2.07,
+     "dyaw_deg": -0.186,
+     "res_max_mm": 3.84,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.42,
+       1.8
+      ],
+      "bore_m16": [
+       7.46,
+       2.06
+      ],
+      "bore_m30": [
+       7.49,
+       2.34
+      ],
+      "hex_m30": [
+       7.2,
+       1.85
+      ],
+      "hex_m36": [
+       7.24,
+       2.12
+      ],
+      "hex_m24": [
+       7.27,
+       2.37
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.48,
+    "dy_mm": 2.07,
+    "dyaw_deg": -0.186,
+    "seats": {
+     "bore_m24": [
+      7.42,
+      1.8
+     ],
+     "bore_m16": [
+      7.46,
+      2.06
+     ],
+     "bore_m30": [
+      7.49,
+      2.34
+     ],
+     "hex_m30": [
+      7.2,
+      1.85
+     ],
+     "hex_m36": [
+      7.24,
+      2.12
+     ],
+     "hex_m24": [
+      7.27,
+      2.37
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.5,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7012,
+   "truth_fixture": [
+    0.6262,
+    0.0334,
+    -89.66
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.976,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.39,
+     "dy_mm": 0.65,
+     "dyaw_deg": 0.696
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.32,
+      1.7
+     ],
+     "bore_m16": [
+      -0.3,
+      0.7
+     ],
+     "bore_m30": [
+      -0.29,
+      -0.35
+     ],
+     "hex_m30": [
+      0.54,
+      1.6
+     ],
+     "hex_m36": [
+      0.55,
+      0.6
+     ],
+     "hex_m24": [
+      0.56,
+      -0.34
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.45,
+      -0.05
+     ],
+     "bore_m24": [
+      0.18,
+      -0.8
+     ],
+     "bore_m30": [
+      2.71,
+      -0.6
+     ],
+     "hex_m24": [
+      0.56,
+      1.66
+     ],
+     "hex_m30": [
+      -4.46,
+      0.85
+     ],
+     "hex_m36": [
+      1.8,
+      0.1
+     ]
+    },
+    "rim0": {
+     "dx_mm": 1.4,
+     "dy_mm": 0.19,
+     "dyaw_deg": -0.71,
+     "res_max_mm": 5.16,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       1.31,
+       -0.88
+      ],
+      "bore_m16": [
+       1.31,
+       0.14
+      ],
+      "bore_m30": [
+       1.31,
+       1.21
+      ],
+      "hex_m30": [
+       0.44,
+       -0.77
+      ],
+      "hex_m36": [
+       0.44,
+       0.25
+      ],
+      "hex_m24": [
+       0.44,
+       1.21
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 5.04,
+     "dy_mm": 0.59,
+     "dyaw_deg": 0.025,
+     "res_max_mm": 3.06,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       5.04,
+       0.63
+      ],
+      "bore_m16": [
+       5.04,
+       0.6
+      ],
+      "bore_m30": [
+       5.04,
+       0.56
+      ],
+      "hex_m30": [
+       5.07,
+       0.63
+      ],
+      "hex_m36": [
+       5.07,
+       0.59
+      ],
+      "hex_m24": [
+       5.07,
+       0.56
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 5.04,
+    "dy_mm": 0.59,
+    "dyaw_deg": 0.025,
+    "seats": {
+     "bore_m24": [
+      5.04,
+      0.63
+     ],
+     "bore_m16": [
+      5.04,
+      0.6
+     ],
+     "bore_m30": [
+      5.04,
+      0.56
+     ],
+     "hex_m30": [
+      5.07,
+      0.63
+     ],
+     "hex_m36": [
+      5.07,
+      0.59
+     ],
+     "hex_m24": [
+      5.07,
+      0.56
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.4,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7008,
+   "truth_fixture": [
+    0.575,
+    0.0335,
+    -97.26
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.12,
+     "dy_mm": -1.78,
+     "dyaw_deg": 1.483
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.68,
+      0.41
+     ],
+     "bore_m16": [
+      -1.93,
+      -1.72
+     ],
+     "bore_m30": [
+      -2.18,
+      -3.93
+     ],
+     "hex_m30": [
+      0.1,
+      -0.02
+     ],
+     "hex_m36": [
+      -0.15,
+      -2.14
+     ],
+     "hex_m24": [
+      -0.38,
+      -4.13
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.07,
+      0.03
+     ],
+     "bore_m24": [
+      0.57,
+      -0.34
+     ],
+     "bore_m30": [
+      3.07,
+      -0.43
+     ],
+     "hex_m24": [
+      5.37,
+      2.87
+     ],
+     "hex_m30": [
+      -0.9,
+      -0.02
+     ],
+     "hex_m36": [
+      0.85,
+      -0.89
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.52,
+     "dy_mm": 0.1,
+     "dyaw_deg": -0.928,
+     "res_max_mm": 4.68,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.21,
+       -1.26
+      ],
+      "bore_m16": [
+       3.39,
+       0.06
+      ],
+      "bore_m30": [
+       3.58,
+       1.44
+      ],
+      "hex_m30": [
+       2.11,
+       -0.97
+      ],
+      "hex_m36": [
+       2.29,
+       0.35
+      ],
+      "hex_m24": [
+       2.45,
+       1.6
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.07,
+     "dy_mm": 0.6,
+     "dyaw_deg": -0.069,
+     "res_max_mm": 2.58,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.05,
+       0.5
+      ],
+      "bore_m16": [
+       7.06,
+       0.59
+      ],
+      "bore_m30": [
+       7.08,
+       0.7
+      ],
+      "hex_m30": [
+       6.97,
+       0.52
+      ],
+      "hex_m36": [
+       6.98,
+       0.61
+      ],
+      "hex_m24": [
+       6.99,
+       0.71
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.07,
+    "dy_mm": 0.6,
+    "dyaw_deg": -0.069,
+    "seats": {
+     "bore_m24": [
+      7.05,
+      0.5
+     ],
+     "bore_m16": [
+      7.06,
+      0.59
+     ],
+     "bore_m30": [
+      7.08,
+      0.7
+     ],
+     "hex_m30": [
+      6.97,
+      0.52
+     ],
+     "hex_m36": [
+      6.98,
+      0.61
+     ],
+     "hex_m24": [
+      6.99,
+      0.71
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.8,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7014,
+   "truth_fixture": [
+    0.5751,
+    0.0144,
+    -95.46
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.977,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.02,
+     "dy_mm": -1.17,
+     "dyaw_deg": 1.813
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.57,
+      1.52
+     ],
+     "bore_m16": [
+      -1.78,
+      -1.08
+     ],
+     "bore_m30": [
+      -2.0,
+      -3.79
+     ],
+     "hex_m30": [
+      0.62,
+      1.08
+     ],
+     "hex_m36": [
+      0.41,
+      -1.52
+     ],
+     "hex_m24": [
+      0.22,
+      -3.97
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      3.72,
+      -0.08
+     ],
+     "bore_m24": [
+      0.43,
+      -0.23
+     ],
+     "bore_m30": [
+      3.25,
+      -0.29
+     ],
+     "hex_m24": [
+      5.72,
+      1.28
+     ],
+     "hex_m30": [
+      -0.88,
+      2.83
+     ],
+     "hex_m36": [
+      0.91,
+      3.23
+     ]
+    },
+    "rim0": {
+     "dx_mm": 2.26,
+     "dy_mm": 1.12,
+     "dyaw_deg": -0.089,
+     "res_max_mm": 3.57,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       2.23,
+       0.99
+      ],
+      "bore_m16": [
+       2.24,
+       1.11
+      ],
+      "bore_m30": [
+       2.26,
+       1.25
+      ],
+      "hex_m30": [
+       2.13,
+       1.01
+      ],
+      "hex_m36": [
+       2.14,
+       1.14
+      ],
+      "hex_m24": [
+       2.15,
+       1.26
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 5.83,
+     "dy_mm": 1.58,
+     "dyaw_deg": 0.737,
+     "res_max_mm": 2.02,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.02,
+       2.67
+      ],
+      "bore_m16": [
+       5.93,
+       1.62
+      ],
+      "bore_m30": [
+       5.83,
+       0.51
+      ],
+      "hex_m30": [
+       6.91,
+       2.48
+      ],
+      "hex_m36": [
+       6.82,
+       1.43
+      ],
+      "hex_m24": [
+       6.73,
+       0.43
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 5.83,
+    "dy_mm": 1.58,
+    "dyaw_deg": 0.737,
+    "seats": {
+     "bore_m24": [
+      6.02,
+      2.67
+     ],
+     "bore_m16": [
+      5.93,
+      1.62
+     ],
+     "bore_m30": [
+      5.83,
+      0.51
+     ],
+     "hex_m30": [
+      6.91,
+      2.48
+     ],
+     "hex_m36": [
+      6.82,
+      1.43
+     ],
+     "hex_m24": [
+      6.73,
+      0.43
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.1,
+   "host": "modal"
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "seed": 7013,
+   "truth_fixture": [
+    0.6058,
+    -0.0093,
+    -81.69
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.33,
+     "dy_mm": -0.25,
+     "dyaw_deg": -1.119
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.24,
+      -1.93
+     ],
+     "bore_m16": [
+      -1.46,
+      -0.33
+     ],
+     "bore_m30": [
+      -1.68,
+      1.33
+     ],
+     "hex_m30": [
+      -2.62,
+      -1.95
+     ],
+     "hex_m36": [
+      -2.84,
+      -0.35
+     ],
+     "hex_m24": [
+      -3.04,
+      1.15
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.79,
+      0.42
+     ],
+     "bore_m24": [
+      0.01,
+      -0.18
+     ],
+     "bore_m30": [
+      3.32,
+      0.08
+     ],
+     "hex_m24": [
+      -0.29,
+      2.9
+     ],
+     "hex_m30": [
+      -7.62,
+      1.8
+     ],
+     "hex_m36": [
+      2.66,
+      0.4
+     ]
+    },
+    "rim0": {
+     "dx_mm": 1.03,
+     "dy_mm": 0.97,
+     "dyaw_deg": -0.752,
+     "res_max_mm": 8.03,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       1.09,
+       -0.16
+      ],
+      "bore_m16": [
+       0.94,
+       0.91
+      ],
+      "bore_m30": [
+       0.79,
+       2.03
+      ],
+      "hex_m30": [
+       0.17,
+       -0.17
+      ],
+      "hex_m36": [
+       0.02,
+       0.9
+      ],
+      "hex_m24": [
+       -0.12,
+       1.9
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 4.77,
+     "dy_mm": 1.32,
+     "dyaw_deg": -0.15,
+     "res_max_mm": 5.15,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       4.79,
+       1.09
+      ],
+      "bore_m16": [
+       4.76,
+       1.31
+      ],
+      "bore_m30": [
+       4.72,
+       1.53
+      ],
+      "hex_m30": [
+       4.6,
+       1.09
+      ],
+      "hex_m36": [
+       4.57,
+       1.3
+      ],
+      "hex_m24": [
+       4.54,
+       1.5
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 4.77,
+    "dy_mm": 1.32,
+    "dyaw_deg": -0.15,
+    "seats": {
+     "bore_m24": [
+      4.79,
+      1.09
+     ],
+     "bore_m16": [
+      4.76,
+      1.31
+     ],
+     "bore_m30": [
+      4.72,
+      1.53
+     ],
+     "hex_m30": [
+      4.6,
+      1.09
+     ],
+     "hex_m36": [
+      4.57,
+      1.3
+     ],
+     "hex_m24": [
+      4.54,
+      1.5
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.3,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7001,
+   "truth_fixture": [
+    0.5648,
+    0.0025,
+    -86.96
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.98,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.03,
+     "dy_mm": 1.35,
+     "dyaw_deg": 1.114
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.99,
+      3.02
+     ],
+     "bore_m16": [
+      -1.89,
+      1.42
+     ],
+     "bore_m30": [
+      -1.78,
+      -0.25
+     ],
+     "hex_m30": [
+      -0.62,
+      2.94
+     ],
+     "hex_m36": [
+      -0.52,
+      1.34
+     ],
+     "hex_m24": [
+      -0.42,
+      -0.16
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      7.11,
+      -4.83
+     ],
+     "bore_m24": [
+      0.51,
+      -0.48
+     ],
+     "bore_m30": [
+      3.22,
+      0.0
+     ],
+     "hex_m24": [
+      5.58,
+      2.09
+     ],
+     "hex_m30": [
+      -0.62,
+      2.94
+     ],
+     "hex_m36": [
+      3.73,
+      2.84
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.29,
+     "dy_mm": 0.43,
+     "dyaw_deg": -0.048,
+     "res_max_mm": 6.5,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       3.29,
+       0.36
+      ],
+      "bore_m16": [
+       3.28,
+       0.43
+      ],
+      "bore_m30": [
+       3.28,
+       0.5
+      ],
+      "hex_m30": [
+       3.23,
+       0.36
+      ],
+      "hex_m36": [
+       3.22,
+       0.43
+      ],
+      "hex_m24": [
+       3.22,
+       0.5
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.97,
+     "dy_mm": 0.81,
+     "dyaw_deg": 0.638,
+     "res_max_mm": 4.21,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.99,
+       1.77
+      ],
+      "bore_m16": [
+       7.04,
+       0.85
+      ],
+      "bore_m30": [
+       7.1,
+       -0.11
+      ],
+      "hex_m30": [
+       7.78,
+       1.72
+      ],
+      "hex_m36": [
+       7.83,
+       0.8
+      ],
+      "hex_m24": [
+       7.88,
+       -0.06
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.97,
+    "dy_mm": 0.81,
+    "dyaw_deg": 0.638,
+    "seats": {
+     "bore_m24": [
+      6.99,
+      1.77
+     ],
+     "bore_m16": [
+      7.04,
+      0.85
+     ],
+     "bore_m30": [
+      7.1,
+      -0.11
+     ],
+     "hex_m30": [
+      7.78,
+      1.72
+     ],
+     "hex_m36": [
+      7.83,
+      0.8
+     ],
+     "hex_m24": [
+      7.88,
+      -0.06
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.9,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7003,
+   "truth_fixture": [
+    0.5645,
+    0.0338,
+    -96.24
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.979,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.07,
+     "dy_mm": -1.35,
+     "dyaw_deg": 0.061
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.05,
+      -1.26
+     ],
+     "bore_m16": [
+      -1.06,
+      -1.34
+     ],
+     "bore_m30": [
+      -1.07,
+      -1.43
+     ],
+     "hex_m30": [
+      -0.98,
+      -1.27
+     ],
+     "hex_m36": [
+      -0.99,
+      -1.36
+     ],
+     "hex_m24": [
+      -1.0,
+      -1.44
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.19,
+      -0.09
+     ],
+     "bore_m24": [
+      0.95,
+      -0.76
+     ],
+     "bore_m30": [
+      3.43,
+      -0.68
+     ],
+     "hex_m24": [
+      4.25,
+      -2.44
+     ],
+     "hex_m30": [
+      2.52,
+      -0.52
+     ],
+     "hex_m36": [
+      3.26,
+      -2.61
+     ]
+    },
+    "rim0": {
+     "dx_mm": 2.87,
+     "dy_mm": -1.16,
+     "dyaw_deg": 0.317,
+     "res_max_mm": 2.01,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       2.96,
+       -0.69
+      ],
+      "bore_m16": [
+       2.91,
+       -1.14
+      ],
+      "bore_m30": [
+       2.86,
+       -1.62
+      ],
+      "hex_m30": [
+       3.34,
+       -0.78
+      ],
+      "hex_m36": [
+       3.29,
+       -1.23
+      ],
+      "hex_m24": [
+       3.24,
+       -1.66
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.45,
+     "dy_mm": -0.69,
+     "dyaw_deg": 1.13,
+     "res_max_mm": 2.55,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.76,
+       0.98
+      ],
+      "bore_m16": [
+       6.6,
+       -0.64
+      ],
+      "bore_m30": [
+       6.43,
+       -2.33
+      ],
+      "hex_m30": [
+       8.12,
+       0.68
+      ],
+      "hex_m36": [
+       7.96,
+       -0.94
+      ],
+      "hex_m24": [
+       7.81,
+       -2.46
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.45,
+    "dy_mm": -0.69,
+    "dyaw_deg": 1.13,
+    "seats": {
+     "bore_m24": [
+      6.76,
+      0.98
+     ],
+     "bore_m16": [
+      6.6,
+      -0.64
+     ],
+     "bore_m30": [
+      6.43,
+      -2.33
+     ],
+     "hex_m30": [
+      8.12,
+      0.68
+     ],
+     "hex_m36": [
+      7.96,
+      -0.94
+     ],
+     "hex_m24": [
+      7.81,
+      -2.46
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.9,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7002,
+   "truth_fixture": [
+    0.5683,
+    -0.0297,
+    -76.5
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.65,
+     "dy_mm": 0.47,
+     "dyaw_deg": 1.358
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.99,
+      2.49
+     ],
+     "bore_m16": [
+      -1.51,
+      0.59
+     ],
+     "bore_m30": [
+      -1.01,
+      -1.38
+     ],
+     "hex_m30": [
+      -0.32,
+      2.7
+     ],
+     "hex_m36": [
+      0.15,
+      0.81
+     ],
+     "hex_m24": [
+      0.6,
+      -0.98
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.49,
+      1.34
+     ],
+     "bore_m24": [
+      1.01,
+      -0.01
+     ],
+     "bore_m30": [
+      3.74,
+      0.87
+     ],
+     "hex_m24": [
+      5.35,
+      3.02
+     ],
+     "hex_m30": [
+      2.43,
+      -0.05
+     ],
+     "hex_m36": [
+      2.4,
+      1.06
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.43,
+     "dy_mm": 1.08,
+     "dyaw_deg": -0.27,
+     "res_max_mm": 2.88,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.49,
+       0.68
+      ],
+      "bore_m16": [
+       3.4,
+       1.06
+      ],
+      "bore_m30": [
+       3.31,
+       1.45
+      ],
+      "hex_m30": [
+       3.16,
+       0.64
+      ],
+      "hex_m36": [
+       3.07,
+       1.02
+      ],
+      "hex_m24": [
+       2.99,
+       1.38
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.27,
+     "dy_mm": 1.4,
+     "dyaw_deg": 0.217,
+     "res_max_mm": 2.86,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.22,
+       1.73
+      ],
+      "bore_m16": [
+       7.29,
+       1.42
+      ],
+      "bore_m30": [
+       7.37,
+       1.11
+      ],
+      "hex_m30": [
+       7.48,
+       1.76
+      ],
+      "hex_m36": [
+       7.55,
+       1.45
+      ],
+      "hex_m24": [
+       7.62,
+       1.17
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.27,
+    "dy_mm": 1.4,
+    "dyaw_deg": 0.217,
+    "seats": {
+     "bore_m24": [
+      7.22,
+      1.73
+     ],
+     "bore_m16": [
+      7.29,
+      1.42
+     ],
+     "bore_m30": [
+      7.37,
+      1.11
+     ],
+     "hex_m30": [
+      7.48,
+      1.76
+     ],
+     "hex_m36": [
+      7.55,
+      1.45
+     ],
+     "hex_m24": [
+      7.62,
+      1.17
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 2.0,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7000,
+   "truth_fixture": [
+    0.5707,
+    0.0401,
+    -93.07
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.98,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.77,
+     "dy_mm": -1.2,
+     "dyaw_deg": -0.025
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.77,
+      -1.24
+     ],
+     "bore_m16": [
+      -1.77,
+      -1.2
+     ],
+     "bore_m30": [
+      -1.77,
+      -1.17
+     ],
+     "hex_m30": [
+      -1.8,
+      -1.24
+     ],
+     "hex_m36": [
+      -1.8,
+      -1.2
+     ],
+     "hex_m24": [
+      -1.8,
+      -1.17
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.73,
+      -0.95
+     ],
+     "bore_m24": [
+      0.73,
+      -0.99
+     ],
+     "bore_m30": [
+      3.48,
+      -0.67
+     ],
+     "hex_m24": [
+      0.7,
+      2.08
+     ],
+     "hex_m30": [
+      2.45,
+      -0.74
+     ],
+     "hex_m36": [
+      3.45,
+      -2.95
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.84,
+     "dy_mm": -0.74,
+     "dyaw_deg": -0.796,
+     "res_max_mm": 4.99,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.67,
+       -1.93
+      ],
+      "bore_m16": [
+       3.74,
+       -0.79
+      ],
+      "bore_m30": [
+       3.81,
+       0.41
+      ],
+      "hex_m30": [
+       2.7,
+       -1.75
+      ],
+      "hex_m36": [
+       2.77,
+       -0.61
+      ],
+      "hex_m24": [
+       2.84,
+       0.46
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.45,
+     "dy_mm": -0.3,
+     "dyaw_deg": -0.018,
+     "res_max_mm": 4.17,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.45,
+       -0.33
+      ],
+      "bore_m16": [
+       7.45,
+       -0.3
+      ],
+      "bore_m30": [
+       7.45,
+       -0.28
+      ],
+      "hex_m30": [
+       7.43,
+       -0.33
+      ],
+      "hex_m36": [
+       7.43,
+       -0.3
+      ],
+      "hex_m24": [
+       7.43,
+       -0.27
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.45,
+    "dy_mm": -0.3,
+    "dyaw_deg": -0.018,
+    "seats": {
+     "bore_m24": [
+      7.45,
+      -0.33
+     ],
+     "bore_m16": [
+      7.45,
+      -0.3
+     ],
+     "bore_m30": [
+      7.45,
+      -0.28
+     ],
+     "hex_m30": [
+      7.43,
+      -0.33
+     ],
+     "hex_m36": [
+      7.43,
+      -0.3
+     ],
+     "hex_m24": [
+      7.43,
+      -0.27
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 2.1,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7004,
+   "truth_fixture": [
+    0.5759,
+    0.047,
+    -78.71
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.93,
+     "dy_mm": 0.51,
+     "dyaw_deg": -0.104
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.91,
+      0.36
+     ],
+     "bore_m16": [
+      -1.94,
+      0.51
+     ],
+     "bore_m30": [
+      -1.97,
+      0.66
+     ],
+     "hex_m30": [
+      -2.04,
+      0.35
+     ],
+     "hex_m36": [
+      -2.07,
+      0.5
+     ],
+     "hex_m24": [
+      -2.09,
+      0.63
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.31,
+      -0.24
+     ],
+     "bore_m24": [
+      1.09,
+      -1.64
+     ],
+     "bore_m30": [
+      -13.22,
+      11.16
+     ],
+     "hex_m24": [
+      -6.84,
+      -8.12
+     ],
+     "hex_m30": [
+      1.96,
+      -0.9
+     ],
+     "hex_m36": [
+      2.18,
+      0.25
+     ]
+    },
+    "rim0": {
+     "dx_mm": -0.05,
+     "dy_mm": 0.26,
+     "dyaw_deg": -1.423,
+     "res_max_mm": 15.45,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       0.17,
+       -1.87
+      ],
+      "bore_m16": [
+       -0.21,
+       0.15
+      ],
+      "bore_m30": [
+       -0.6,
+       2.25
+      ],
+      "hex_m30": [
+       -1.59,
+       -1.98
+      ],
+      "hex_m36": [
+       -1.96,
+       0.03
+      ],
+      "hex_m24": [
+       -2.31,
+       1.93
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 3.76,
+     "dy_mm": 0.6,
+     "dyaw_deg": -0.917,
+     "res_max_mm": 16.46,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       3.91,
+       -0.77
+      ],
+      "bore_m16": [
+       3.66,
+       0.53
+      ],
+      "bore_m30": [
+       3.4,
+       1.88
+      ],
+      "hex_m30": [
+       2.78,
+       -0.85
+      ],
+      "hex_m36": [
+       2.53,
+       0.45
+      ],
+      "hex_m24": [
+       2.3,
+       1.67
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": -1.93,
+    "dy_mm": 0.51,
+    "dyaw_deg": -0.104,
+    "seats": {
+     "bore_m24": [
+      -1.91,
+      0.36
+     ],
+     "bore_m16": [
+      -1.94,
+      0.51
+     ],
+     "bore_m30": [
+      -1.97,
+      0.66
+     ],
+     "hex_m30": [
+      -2.04,
+      0.35
+     ],
+     "hex_m36": [
+      -2.07,
+      0.5
+     ],
+     "hex_m24": [
+      -2.09,
+      0.63
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.981905460357666
+   },
+   "wall_s": 2.1,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7005,
+   "truth_fixture": [
+    0.6091,
+    -0.0195,
+    -104.63
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.66,
+     "dy_mm": -1.33,
+     "dyaw_deg": 1.465
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.95,
+      0.76
+     ],
+     "bore_m16": [
+      -2.46,
+      -1.29
+     ],
+     "bore_m30": [
+      -2.98,
+      -3.43
+     ],
+     "hex_m30": [
+      -0.26,
+      0.11
+     ],
+     "hex_m36": [
+      -0.77,
+      -1.93
+     ],
+     "hex_m24": [
+      -1.24,
+      -3.86
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      5.04,
+      -0.29
+     ],
+     "bore_m24": [
+      0.05,
+      0.51
+     ],
+     "bore_m30": [
+      3.52,
+      -0.43
+     ],
+     "hex_m24": [
+      5.01,
+      2.89
+     ],
+     "hex_m30": [
+      2.24,
+      -0.64
+     ],
+     "hex_m36": [
+      2.48,
+      0.32
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.44,
+     "dy_mm": 0.29,
+     "dyaw_deg": -0.54,
+     "res_max_mm": 3.27,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.17,
+       -0.48
+      ],
+      "bore_m16": [
+       3.37,
+       0.27
+      ],
+      "bore_m30": [
+       3.58,
+       1.06
+      ],
+      "hex_m30": [
+       2.55,
+       -0.23
+      ],
+      "hex_m36": [
+       2.75,
+       0.52
+      ],
+      "hex_m24": [
+       2.94,
+       1.23
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.95,
+     "dy_mm": 0.87,
+     "dyaw_deg": 0.412,
+     "res_max_mm": 2.8,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.15,
+       1.46
+      ],
+      "bore_m16": [
+       7.0,
+       0.88
+      ],
+      "bore_m30": [
+       6.85,
+       0.28
+      ],
+      "hex_m30": [
+       7.62,
+       1.27
+      ],
+      "hex_m36": [
+       7.48,
+       0.7
+      ],
+      "hex_m24": [
+       7.34,
+       0.16
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.95,
+    "dy_mm": 0.87,
+    "dyaw_deg": 0.412,
+    "seats": {
+     "bore_m24": [
+      7.15,
+      1.46
+     ],
+     "bore_m16": [
+      7.0,
+      0.88
+     ],
+     "bore_m30": [
+      6.85,
+      0.28
+     ],
+     "hex_m30": [
+      7.62,
+      1.27
+     ],
+     "hex_m36": [
+      7.48,
+      0.7
+     ],
+     "hex_m24": [
+      7.34,
+      0.16
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.8,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7007,
+   "truth_fixture": [
+    0.5572,
+    0.0417,
+    -101.61
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.57,
+     "dy_mm": -1.44,
+     "dyaw_deg": 1.4
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -2.0,
+      0.59
+     ],
+     "bore_m16": [
+      -2.39,
+      -1.39
+     ],
+     "bore_m30": [
+      -2.78,
+      -3.46
+     ],
+     "hex_m30": [
+      -0.36,
+      0.06
+     ],
+     "hex_m36": [
+      -0.74,
+      -1.92
+     ],
+     "hex_m24": [
+      -1.1,
+      -3.78
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      3.36,
+      -0.39
+     ],
+     "bore_m24": [
+      0.75,
+      -0.41
+     ],
+     "bore_m30": [
+      3.47,
+      -1.21
+     ],
+     "hex_m24": [
+      5.9,
+      3.72
+     ],
+     "hex_m30": [
+      -0.36,
+      2.31
+     ],
+     "hex_m36": [
+      1.76,
+      2.58
+     ]
+    },
+    "rim0": {
+     "dx_mm": 2.86,
+     "dy_mm": 1.02,
+     "dyaw_deg": -0.522,
+     "res_max_mm": 4.02,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       2.63,
+       0.26
+      ],
+      "bore_m16": [
+       2.78,
+       1.0
+      ],
+      "bore_m30": [
+       2.95,
+       1.76
+      ],
+      "hex_m30": [
+       2.02,
+       0.47
+      ],
+      "hex_m36": [
+       2.18,
+       1.2
+      ],
+      "hex_m24": [
+       2.32,
+       1.89
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.37,
+     "dy_mm": 1.56,
+     "dyaw_deg": 0.404,
+     "res_max_mm": 3.15,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.54,
+       2.15
+      ],
+      "bore_m16": [
+       6.43,
+       1.58
+      ],
+      "bore_m30": [
+       6.31,
+       0.98
+      ],
+      "hex_m30": [
+       7.01,
+       1.99
+      ],
+      "hex_m36": [
+       6.9,
+       1.42
+      ],
+      "hex_m24": [
+       6.79,
+       0.88
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.37,
+    "dy_mm": 1.56,
+    "dyaw_deg": 0.404,
+    "seats": {
+     "bore_m24": [
+      6.54,
+      2.15
+     ],
+     "bore_m16": [
+      6.43,
+      1.58
+     ],
+     "bore_m30": [
+      6.31,
+      0.98
+     ],
+     "hex_m30": [
+      7.01,
+      1.99
+     ],
+     "hex_m36": [
+      6.9,
+      1.42
+     ],
+     "hex_m24": [
+      6.79,
+      0.88
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.6,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7006,
+   "truth_fixture": [
+    0.567,
+    0.0225,
+    -78.21
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.983,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.32,
+     "dy_mm": 1.52,
+     "dyaw_deg": 0.331
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.38,
+      2.01
+     ],
+     "bore_m16": [
+      -1.28,
+      1.54
+     ],
+     "bore_m30": [
+      -1.18,
+      1.06
+     ],
+     "hex_m30": [
+      -0.97,
+      2.05
+     ],
+     "hex_m36": [
+      -0.87,
+      1.58
+     ],
+     "hex_m24": [
+      -0.78,
+      1.14
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.22,
+      -0.71
+     ],
+     "bore_m24": [
+      1.12,
+      -1.49
+     ],
+     "bore_m30": [
+      3.57,
+      -0.19
+     ],
+     "hex_m24": [
+      0.47,
+      3.14
+     ],
+     "hex_m30": [
+      2.03,
+      -0.45
+     ],
+     "hex_m36": [
+      2.13,
+      -0.42
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.7,
+     "dy_mm": 0.13,
+     "dyaw_deg": -1.074,
+     "res_max_mm": 4.7,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.88,
+       -1.48
+      ],
+      "bore_m16": [
+       3.58,
+       0.04
+      ],
+      "bore_m30": [
+       3.27,
+       1.62
+      ],
+      "hex_m30": [
+       2.56,
+       -1.58
+      ],
+      "hex_m36": [
+       2.26,
+       -0.06
+      ],
+      "hex_m24": [
+       1.98,
+       1.36
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.5,
+     "dy_mm": 0.46,
+     "dyaw_deg": -0.543,
+     "res_max_mm": 3.52,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.59,
+       -0.36
+      ],
+      "bore_m16": [
+       7.44,
+       0.41
+      ],
+      "bore_m30": [
+       7.28,
+       1.21
+      ],
+      "hex_m30": [
+       6.93,
+       -0.41
+      ],
+      "hex_m36": [
+       6.77,
+       0.36
+      ],
+      "hex_m24": [
+       6.62,
+       1.08
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.5,
+    "dy_mm": 0.46,
+    "dyaw_deg": -0.543,
+    "seats": {
+     "bore_m24": [
+      7.59,
+      -0.36
+     ],
+     "bore_m16": [
+      7.44,
+      0.41
+     ],
+     "bore_m30": [
+      7.28,
+      1.21
+     ],
+     "hex_m30": [
+      6.93,
+      -0.41
+     ],
+     "hex_m36": [
+      6.77,
+      0.36
+     ],
+     "hex_m24": [
+      6.62,
+      1.08
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.7,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7009,
+   "truth_fixture": [
+    0.5576,
+    -0.0174,
+    -97.15
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": 0.34,
+     "dy_mm": -0.7,
+     "dyaw_deg": 0.773
+    },
+    "kp_seats": {
+     "bore_m24": [
+      0.57,
+      0.44
+     ],
+     "bore_m16": [
+      0.44,
+      -0.66
+     ],
+     "bore_m30": [
+      0.31,
+      -1.81
+     ],
+     "hex_m30": [
+      1.5,
+      0.22
+     ],
+     "hex_m36": [
+      1.37,
+      -0.89
+     ],
+     "hex_m24": [
+      1.25,
+      -1.93
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.69,
+      -2.41
+     ],
+     "bore_m24": [
+      0.82,
+      0.44
+     ],
+     "bore_m30": [
+      3.56,
+      0.19
+     ],
+     "hex_m24": [
+      4.0,
+      5.57
+     ],
+     "hex_m30": [
+      -0.0,
+      2.72
+     ],
+     "hex_m36": [
+      1.87,
+      4.11
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.94,
+     "dy_mm": 1.66,
+     "dyaw_deg": -1.071,
+     "res_max_mm": 6.34,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       3.59,
+       0.08
+      ],
+      "bore_m16": [
+       3.8,
+       1.61
+      ],
+      "bore_m30": [
+       4.01,
+       3.2
+      ],
+      "hex_m30": [
+       2.31,
+       0.41
+      ],
+      "hex_m36": [
+       2.52,
+       1.94
+      ],
+      "hex_m24": [
+       2.71,
+       3.38
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.49,
+     "dy_mm": 2.15,
+     "dyaw_deg": -0.206,
+     "res_max_mm": 3.81,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.43,
+       1.85
+      ],
+      "bore_m16": [
+       7.46,
+       2.14
+      ],
+      "bore_m30": [
+       7.5,
+       2.45
+      ],
+      "hex_m30": [
+       7.18,
+       1.91
+      ],
+      "hex_m36": [
+       7.22,
+       2.2
+      ],
+      "hex_m24": [
+       7.25,
+       2.48
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.49,
+    "dy_mm": 2.15,
+    "dyaw_deg": -0.206,
+    "seats": {
+     "bore_m24": [
+      7.43,
+      1.85
+     ],
+     "bore_m16": [
+      7.46,
+      2.14
+     ],
+     "bore_m30": [
+      7.5,
+      2.45
+     ],
+     "hex_m30": [
+      7.18,
+      1.91
+     ],
+     "hex_m36": [
+      7.22,
+      2.2
+     ],
+     "hex_m24": [
+      7.25,
+      2.48
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 0.8,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7008,
+   "truth_fixture": [
+    0.575,
+    0.0335,
+    -97.26
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.59,
+     "dy_mm": -1.88,
+     "dyaw_deg": 1.462
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -2.16,
+      0.28
+     ],
+     "bore_m16": [
+      -2.4,
+      -1.81
+     ],
+     "bore_m30": [
+      -2.65,
+      -3.99
+     ],
+     "hex_m30": [
+      -0.41,
+      -0.14
+     ],
+     "hex_m36": [
+      -0.64,
+      -2.23
+     ],
+     "hex_m24": [
+      -0.87,
+      -4.2
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.1,
+      -0.06
+     ],
+     "bore_m24": [
+      0.59,
+      -0.22
+     ],
+     "bore_m30": [
+      3.1,
+      -0.24
+     ],
+     "hex_m24": [
+      5.38,
+      3.05
+     ],
+     "hex_m30": [
+      -1.16,
+      0.11
+     ],
+     "hex_m36": [
+      0.61,
+      -0.23
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.5,
+     "dy_mm": 0.29,
+     "dyaw_deg": -0.996,
+     "res_max_mm": 4.75,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.17,
+       -1.17
+      ],
+      "bore_m16": [
+       3.37,
+       0.25
+      ],
+      "bore_m30": [
+       3.57,
+       1.73
+      ],
+      "hex_m30": [
+       1.98,
+       -0.86
+      ],
+      "hex_m36": [
+       2.18,
+       0.56
+      ],
+      "hex_m24": [
+       2.36,
+       1.89
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.05,
+     "dy_mm": 0.78,
+     "dyaw_deg": -0.135,
+     "res_max_mm": 2.52,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.01,
+       0.59
+      ],
+      "bore_m16": [
+       7.04,
+       0.78
+      ],
+      "bore_m30": [
+       7.06,
+       0.98
+      ],
+      "hex_m30": [
+       6.85,
+       0.63
+      ],
+      "hex_m36": [
+       6.87,
+       0.82
+      ],
+      "hex_m24": [
+       6.9,
+       1.0
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.05,
+    "dy_mm": 0.78,
+    "dyaw_deg": -0.135,
+    "seats": {
+     "bore_m24": [
+      7.01,
+      0.59
+     ],
+     "bore_m16": [
+      7.04,
+      0.78
+     ],
+     "bore_m30": [
+      7.06,
+      0.98
+     ],
+     "hex_m30": [
+      6.85,
+      0.63
+     ],
+     "hex_m36": [
+      6.87,
+      0.82
+     ],
+     "hex_m24": [
+      6.9,
+      1.0
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.2,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7011,
+   "truth_fixture": [
+    0.6119,
+    0.034,
+    -101.42
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -3.01,
+     "dy_mm": -0.03,
+     "dyaw_deg": 1.085
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -2.57,
+      1.54
+     ],
+     "bore_m16": [
+      -2.86,
+      0.01
+     ],
+     "bore_m30": [
+      -3.17,
+      -1.59
+     ],
+     "hex_m30": [
+      -1.29,
+      1.13
+     ],
+     "hex_m36": [
+      -1.59,
+      -0.4
+     ],
+     "hex_m24": [
+      -1.86,
+      -1.84
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.14,
+      -0.49
+     ],
+     "bore_m24": [
+      -0.32,
+      -0.46
+     ],
+     "bore_m30": [
+      2.83,
+      -0.84
+     ],
+     "hex_m24": [
+      5.39,
+      0.16
+     ],
+     "hex_m30": [
+      1.71,
+      -1.12
+     ],
+     "hex_m36": [
+      4.91,
+      -0.15
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.12,
+     "dy_mm": -0.48,
+     "dyaw_deg": -0.008,
+     "res_max_mm": 3.43,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.11,
+       -0.5
+      ],
+      "bore_m16": [
+       3.11,
+       -0.48
+      ],
+      "bore_m30": [
+       3.12,
+       -0.47
+      ],
+      "hex_m30": [
+       3.1,
+       -0.49
+      ],
+      "hex_m36": [
+       3.1,
+       -0.48
+      ],
+      "hex_m24": [
+       3.11,
+       -0.47
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.65,
+     "dy_mm": 0.05,
+     "dyaw_deg": 0.895,
+     "res_max_mm": 3.31,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.01,
+       1.35
+      ],
+      "bore_m16": [
+       6.77,
+       0.08
+      ],
+      "bore_m30": [
+       6.51,
+       -1.23
+      ],
+      "hex_m30": [
+       8.06,
+       1.01
+      ],
+      "hex_m36": [
+       7.82,
+       -0.26
+      ],
+      "hex_m24": [
+       7.59,
+       -1.44
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.65,
+    "dy_mm": 0.05,
+    "dyaw_deg": 0.895,
+    "seats": {
+     "bore_m24": [
+      7.01,
+      1.35
+     ],
+     "bore_m16": [
+      6.77,
+      0.08
+     ],
+     "bore_m30": [
+      6.51,
+      -1.23
+     ],
+     "hex_m30": [
+      8.06,
+      1.01
+     ],
+     "hex_m36": [
+      7.82,
+      -0.26
+     ],
+     "hex_m24": [
+      7.59,
+      -1.44
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.4,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7012,
+   "truth_fixture": [
+    0.6262,
+    0.0334,
+    -89.66
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.976,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.96,
+     "dy_mm": 1.08,
+     "dyaw_deg": 0.5
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.9,
+      1.83
+     ],
+     "bore_m16": [
+      -0.89,
+      1.11
+     ],
+     "bore_m30": [
+      -0.89,
+      0.36
+     ],
+     "hex_m30": [
+      -0.29,
+      1.76
+     ],
+     "hex_m36": [
+      -0.28,
+      1.04
+     ],
+     "hex_m24": [
+      -0.27,
+      0.36
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.61,
+      -0.14
+     ],
+     "bore_m24": [
+      0.1,
+      -0.67
+     ],
+     "bore_m30": [
+      2.61,
+      -0.64
+     ],
+     "hex_m24": [
+      0.48,
+      1.61
+     ],
+     "hex_m30": [
+      -4.04,
+      0.01
+     ],
+     "hex_m36": [
+      1.72,
+      0.04
+     ]
+    },
+    "rim0": {
+     "dx_mm": 1.48,
+     "dy_mm": 0.03,
+     "dyaw_deg": -0.772,
+     "res_max_mm": 4.59,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       1.38,
+       -1.13
+      ],
+      "bore_m16": [
+       1.38,
+       -0.02
+      ],
+      "bore_m30": [
+       1.39,
+       1.14
+      ],
+      "hex_m30": [
+       0.44,
+       -1.02
+      ],
+      "hex_m36": [
+       0.44,
+       0.09
+      ],
+      "hex_m24": [
+       0.44,
+       1.14
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 5.12,
+     "dy_mm": 0.43,
+     "dyaw_deg": -0.038,
+     "res_max_mm": 2.96,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       5.12,
+       0.38
+      ],
+      "bore_m16": [
+       5.12,
+       0.43
+      ],
+      "bore_m30": [
+       5.12,
+       0.49
+      ],
+      "hex_m30": [
+       5.07,
+       0.38
+      ],
+      "hex_m36": [
+       5.07,
+       0.44
+      ],
+      "hex_m24": [
+       5.07,
+       0.49
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 5.12,
+    "dy_mm": 0.43,
+    "dyaw_deg": -0.038,
+    "seats": {
+     "bore_m24": [
+      5.12,
+      0.38
+     ],
+     "bore_m16": [
+      5.12,
+      0.43
+     ],
+     "bore_m30": [
+      5.12,
+      0.49
+     ],
+     "hex_m30": [
+      5.07,
+      0.38
+     ],
+     "hex_m36": [
+      5.07,
+      0.44
+     ],
+     "hex_m24": [
+      5.07,
+      0.49
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.6,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7001,
+   "truth_fixture": [
+    0.5648,
+    0.0025,
+    -86.96
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.98,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.03,
+     "dy_mm": 1.35,
+     "dyaw_deg": 1.114
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.99,
+      3.02
+     ],
+     "bore_m16": [
+      -1.89,
+      1.42
+     ],
+     "bore_m30": [
+      -1.78,
+      -0.25
+     ],
+     "hex_m30": [
+      -0.62,
+      2.94
+     ],
+     "hex_m36": [
+      -0.52,
+      1.34
+     ],
+     "hex_m24": [
+      -0.42,
+      -0.16
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      7.11,
+      -4.83
+     ],
+     "bore_m24": [
+      0.51,
+      -0.48
+     ],
+     "bore_m30": [
+      3.22,
+      0.0
+     ],
+     "hex_m24": [
+      5.58,
+      2.09
+     ],
+     "hex_m30": [
+      -0.62,
+      2.94
+     ],
+     "hex_m36": [
+      3.73,
+      2.84
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.29,
+     "dy_mm": 0.43,
+     "dyaw_deg": -0.048,
+     "res_max_mm": 6.5,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       3.29,
+       0.36
+      ],
+      "bore_m16": [
+       3.28,
+       0.43
+      ],
+      "bore_m30": [
+       3.28,
+       0.5
+      ],
+      "hex_m30": [
+       3.23,
+       0.36
+      ],
+      "hex_m36": [
+       3.22,
+       0.43
+      ],
+      "hex_m24": [
+       3.22,
+       0.5
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.97,
+     "dy_mm": 0.81,
+     "dyaw_deg": 0.638,
+     "res_max_mm": 4.21,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.99,
+       1.77
+      ],
+      "bore_m16": [
+       7.04,
+       0.85
+      ],
+      "bore_m30": [
+       7.1,
+       -0.11
+      ],
+      "hex_m30": [
+       7.78,
+       1.72
+      ],
+      "hex_m36": [
+       7.83,
+       0.8
+      ],
+      "hex_m24": [
+       7.88,
+       -0.06
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.97,
+    "dy_mm": 0.81,
+    "dyaw_deg": 0.638,
+    "seats": {
+     "bore_m24": [
+      6.99,
+      1.77
+     ],
+     "bore_m16": [
+      7.04,
+      0.85
+     ],
+     "bore_m30": [
+      7.1,
+      -0.11
+     ],
+     "hex_m30": [
+      7.78,
+      1.72
+     ],
+     "hex_m36": [
+      7.83,
+      0.8
+     ],
+     "hex_m24": [
+      7.88,
+      -0.06
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.6,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7010,
+   "truth_fixture": [
+    0.5963,
+    0.0245,
+    -85.54
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.978,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.7,
+     "dy_mm": 1.4,
+     "dyaw_deg": -0.274
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.71,
+      0.99
+     ],
+     "bore_m16": [
+      -0.74,
+      1.38
+     ],
+     "bore_m30": [
+      -0.77,
+      1.79
+     ],
+     "hex_m30": [
+      -1.05,
+      1.0
+     ],
+     "hex_m36": [
+      -1.08,
+      1.4
+     ],
+     "hex_m24": [
+      -1.1,
+      1.77
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.01,
+      -0.62
+     ],
+     "bore_m24": [
+      0.04,
+      -0.76
+     ],
+     "bore_m30": [
+      3.48,
+      -0.71
+     ],
+     "hex_m24": [
+      2.4,
+      -1.73
+     ],
+     "hex_m30": [
+      -1.8,
+      3.0
+     ],
+     "hex_m36": [
+      3.42,
+      -2.1
+     ]
+    },
+    "rim0": {
+     "dx_mm": 1.55,
+     "dy_mm": -0.51,
+     "dyaw_deg": 0.514,
+     "res_max_mm": 4.85,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       1.55,
+       0.26
+      ],
+      "bore_m16": [
+       1.61,
+       -0.48
+      ],
+      "bore_m30": [
+       1.67,
+       -1.25
+      ],
+      "hex_m30": [
+       2.18,
+       0.24
+      ],
+      "hex_m36": [
+       2.24,
+       -0.5
+      ],
+      "hex_m24": [
+       2.3,
+       -1.2
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 5.26,
+     "dy_mm": -0.15,
+     "dyaw_deg": 1.154,
+     "res_max_mm": 3.68,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       5.25,
+       1.59
+      ],
+      "bore_m16": [
+       5.4,
+       -0.07
+      ],
+      "bore_m30": [
+       5.55,
+       -1.8
+      ],
+      "hex_m30": [
+       6.68,
+       1.54
+      ],
+      "hex_m36": [
+       6.82,
+       -0.12
+      ],
+      "hex_m24": [
+       6.96,
+       -1.67
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 5.26,
+    "dy_mm": -0.15,
+    "dyaw_deg": 1.154,
+    "seats": {
+     "bore_m24": [
+      5.25,
+      1.59
+     ],
+     "bore_m16": [
+      5.4,
+      -0.07
+     ],
+     "bore_m30": [
+      5.55,
+      -1.8
+     ],
+     "hex_m30": [
+      6.68,
+      1.54
+     ],
+     "hex_m36": [
+      6.82,
+      -0.12
+     ],
+     "hex_m24": [
+      6.96,
+      -1.67
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.6,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7014,
+   "truth_fixture": [
+    0.5751,
+    0.0144,
+    -95.46
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.978,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.95,
+     "dy_mm": -0.42,
+     "dyaw_deg": 1.059
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.68,
+      1.15
+     ],
+     "bore_m16": [
+      -1.81,
+      -0.37
+     ],
+     "bore_m30": [
+      -1.94,
+      -1.95
+     ],
+     "hex_m30": [
+      -0.4,
+      0.88
+     ],
+     "hex_m36": [
+      -0.53,
+      -0.64
+     ],
+     "hex_m24": [
+      -0.65,
+      -2.06
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      3.69,
+      -0.12
+     ],
+     "bore_m24": [
+      0.32,
+      -0.35
+     ],
+     "bore_m30": [
+      3.31,
+      -0.2
+     ],
+     "hex_m24": [
+      5.85,
+      1.19
+     ],
+     "hex_m30": [
+      -0.9,
+      2.63
+     ],
+     "hex_m36": [
+      0.72,
+      3.36
+     ]
+    },
+    "rim0": {
+     "dx_mm": 2.27,
+     "dy_mm": 1.07,
+     "dyaw_deg": -0.137,
+     "res_max_mm": 3.75,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       2.23,
+       0.87
+      ],
+      "bore_m16": [
+       2.25,
+       1.07
+      ],
+      "bore_m30": [
+       2.27,
+       1.27
+      ],
+      "hex_m30": [
+       2.06,
+       0.91
+      ],
+      "hex_m36": [
+       2.08,
+       1.1
+      ],
+      "hex_m24": [
+       2.1,
+       1.29
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 5.84,
+     "dy_mm": 1.53,
+     "dyaw_deg": 0.69,
+     "res_max_mm": 2.18,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.02,
+       2.56
+      ],
+      "bore_m16": [
+       5.93,
+       1.57
+      ],
+      "bore_m30": [
+       5.84,
+       0.54
+      ],
+      "hex_m30": [
+       6.85,
+       2.38
+      ],
+      "hex_m36": [
+       6.76,
+       1.39
+      ],
+      "hex_m24": [
+       6.68,
+       0.46
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 5.84,
+    "dy_mm": 1.53,
+    "dyaw_deg": 0.69,
+    "seats": {
+     "bore_m24": [
+      6.02,
+      2.56
+     ],
+     "bore_m16": [
+      5.93,
+      1.57
+     ],
+     "bore_m30": [
+      5.84,
+      0.54
+     ],
+     "hex_m30": [
+      6.85,
+      2.38
+     ],
+     "hex_m36": [
+      6.76,
+      1.39
+     ],
+     "hex_m24": [
+      6.68,
+      0.46
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.6,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7002,
+   "truth_fixture": [
+    0.5683,
+    -0.0297,
+    -76.5
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.85,
+     "dy_mm": 0.54,
+     "dyaw_deg": 1.431
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -2.21,
+      2.67
+     ],
+     "bore_m16": [
+      -1.7,
+      0.67
+     ],
+     "bore_m30": [
+      -1.17,
+      -1.41
+     ],
+     "hex_m30": [
+      -0.46,
+      2.89
+     ],
+     "hex_m36": [
+      0.05,
+      0.89
+     ],
+     "hex_m24": [
+      0.53,
+      -0.98
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.55,
+      1.17
+     ],
+     "bore_m24": [
+      1.04,
+      -0.08
+     ],
+     "bore_m30": [
+      3.83,
+      0.84
+     ],
+     "hex_m24": [
+      5.28,
+      3.02
+     ],
+     "hex_m30": [
+      2.54,
+      -0.11
+     ],
+     "hex_m36": [
+      2.55,
+      1.39
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.5,
+     "dy_mm": 1.08,
+     "dyaw_deg": -0.282,
+     "res_max_mm": 2.77,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.56,
+       0.66
+      ],
+      "bore_m16": [
+       3.47,
+       1.06
+      ],
+      "bore_m30": [
+       3.37,
+       1.47
+      ],
+      "hex_m30": [
+       3.22,
+       0.62
+      ],
+      "hex_m36": [
+       3.12,
+       1.02
+      ],
+      "hex_m24": [
+       3.04,
+       1.39
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.33,
+     "dy_mm": 1.4,
+     "dyaw_deg": 0.205,
+     "res_max_mm": 2.94,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.29,
+       1.71
+      ],
+      "bore_m16": [
+       7.36,
+       1.42
+      ],
+      "bore_m30": [
+       7.43,
+       1.12
+      ],
+      "hex_m30": [
+       7.54,
+       1.74
+      ],
+      "hex_m36": [
+       7.61,
+       1.45
+      ],
+      "hex_m24": [
+       7.67,
+       1.18
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.33,
+    "dy_mm": 1.4,
+    "dyaw_deg": 0.205,
+    "seats": {
+     "bore_m24": [
+      7.29,
+      1.71
+     ],
+     "bore_m16": [
+      7.36,
+      1.42
+     ],
+     "bore_m30": [
+      7.43,
+      1.12
+     ],
+     "hex_m30": [
+      7.54,
+      1.74
+     ],
+     "hex_m36": [
+      7.61,
+      1.45
+     ],
+     "hex_m24": [
+      7.67,
+      1.18
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.6,
+   "host": "modal"
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "seed": 7013,
+   "truth_fixture": [
+    0.6058,
+    -0.0093,
+    -81.69
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.98,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.69,
+     "dy_mm": -0.22,
+     "dyaw_deg": -0.821
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.62,
+      -1.46
+     ],
+     "bore_m16": [
+      -1.79,
+      -0.28
+     ],
+     "bore_m30": [
+      -1.96,
+      0.94
+     ],
+     "hex_m30": [
+      -2.64,
+      -1.47
+     ],
+     "hex_m36": [
+      -2.8,
+      -0.3
+     ],
+     "hex_m24": [
+      -2.95,
+      0.8
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.96,
+      0.22
+     ],
+     "bore_m24": [
+      -0.12,
+      -0.21
+     ],
+     "bore_m30": [
+      3.29,
+      0.19
+     ],
+     "hex_m24": [
+      -0.2,
+      2.8
+     ],
+     "hex_m30": [
+      -7.64,
+      1.78
+     ],
+     "hex_m36": [
+      2.45,
+      0.2
+     ]
+    },
+    "rim0": {
+     "dx_mm": 1.02,
+     "dy_mm": 0.9,
+     "dyaw_deg": -0.766,
+     "res_max_mm": 8.04,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       1.08,
+       -0.25
+      ],
+      "bore_m16": [
+       0.93,
+       0.84
+      ],
+      "bore_m30": [
+       0.77,
+       1.98
+      ],
+      "hex_m30": [
+       0.14,
+       -0.27
+      ],
+      "hex_m36": [
+       -0.02,
+       0.82
+      ],
+      "hex_m24": [
+       -0.16,
+       1.85
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 4.76,
+     "dy_mm": 1.24,
+     "dyaw_deg": -0.164,
+     "res_max_mm": 5.14,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       4.78,
+       1.0
+      ],
+      "bore_m16": [
+       4.74,
+       1.23
+      ],
+      "bore_m30": [
+       4.71,
+       1.48
+      ],
+      "hex_m30": [
+       4.57,
+       0.99
+      ],
+      "hex_m36": [
+       4.54,
+       1.23
+      ],
+      "hex_m24": [
+       4.51,
+       1.45
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 4.76,
+    "dy_mm": 1.24,
+    "dyaw_deg": -0.164,
+    "seats": {
+     "bore_m24": [
+      4.78,
+      1.0
+     ],
+     "bore_m16": [
+      4.74,
+      1.23
+     ],
+     "bore_m30": [
+      4.71,
+      1.48
+     ],
+     "hex_m30": [
+      4.57,
+      0.99
+     ],
+     "hex_m36": [
+      4.54,
+      1.23
+     ],
+     "hex_m24": [
+      4.51,
+      1.45
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 5.8,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7000,
+   "truth_fixture": [
+    0.5707,
+    0.0401,
+    -93.07
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.98,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.73,
+     "dy_mm": -1.27,
+     "dyaw_deg": -0.046
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.74,
+      -1.34
+     ],
+     "bore_m16": [
+      -1.74,
+      -1.27
+     ],
+     "bore_m30": [
+      -1.74,
+      -1.2
+     ],
+     "hex_m30": [
+      -1.8,
+      -1.33
+     ],
+     "hex_m36": [
+      -1.8,
+      -1.26
+     ],
+     "hex_m24": [
+      -1.79,
+      -1.2
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.76,
+      -1.02
+     ],
+     "bore_m24": [
+      0.76,
+      -1.09
+     ],
+     "bore_m30": [
+      3.51,
+      -0.7
+     ],
+     "hex_m24": [
+      0.71,
+      2.3
+     ],
+     "hex_m30": [
+      2.45,
+      -0.83
+     ],
+     "hex_m36": [
+      3.45,
+      -2.76
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.9,
+     "dy_mm": -0.73,
+     "dyaw_deg": -0.855,
+     "res_max_mm": 4.97,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.72,
+       -2.01
+      ],
+      "bore_m16": [
+       3.79,
+       -0.78
+      ],
+      "bore_m30": [
+       3.87,
+       0.5
+      ],
+      "hex_m30": [
+       2.68,
+       -1.82
+      ],
+      "hex_m36": [
+       2.76,
+       -0.59
+      ],
+      "hex_m24": [
+       2.83,
+       0.57
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.51,
+     "dy_mm": -0.29,
+     "dyaw_deg": -0.077,
+     "res_max_mm": 4.2,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.5,
+       -0.4
+      ],
+      "bore_m16": [
+       7.5,
+       -0.29
+      ],
+      "bore_m30": [
+       7.51,
+       -0.18
+      ],
+      "hex_m30": [
+       7.41,
+       -0.39
+      ],
+      "hex_m36": [
+       7.41,
+       -0.28
+      ],
+      "hex_m24": [
+       7.42,
+       -0.17
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.51,
+    "dy_mm": -0.29,
+    "dyaw_deg": -0.077,
+    "seats": {
+     "bore_m24": [
+      7.5,
+      -0.4
+     ],
+     "bore_m16": [
+      7.5,
+      -0.29
+     ],
+     "bore_m30": [
+      7.51,
+      -0.18
+     ],
+     "hex_m30": [
+      7.41,
+      -0.39
+     ],
+     "hex_m36": [
+      7.41,
+      -0.28
+     ],
+     "hex_m24": [
+      7.42,
+      -0.17
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 6.1,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7005,
+   "truth_fixture": [
+    0.6091,
+    -0.0195,
+    -104.63
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.88,
+     "dy_mm": -1.31,
+     "dyaw_deg": 1.616
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -2.1,
+      1.0
+     ],
+     "bore_m16": [
+      -2.66,
+      -1.26
+     ],
+     "bore_m30": [
+      -3.24,
+      -3.62
+     ],
+     "hex_m30": [
+      -0.24,
+      0.29
+     ],
+     "hex_m36": [
+      -0.79,
+      -1.97
+     ],
+     "hex_m24": [
+      -1.31,
+      -4.09
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      5.09,
+      -0.26
+     ],
+     "bore_m24": [
+      -0.1,
+      0.5
+     ],
+     "bore_m30": [
+      3.51,
+      -0.37
+     ],
+     "hex_m24": [
+      5.44,
+      1.66
+     ],
+     "hex_m30": [
+      2.26,
+      -0.46
+     ],
+     "hex_m36": [
+      2.46,
+      0.28
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.35,
+     "dy_mm": 0.16,
+     "dyaw_deg": -0.333,
+     "res_max_mm": 3.38,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.18,
+       -0.31
+      ],
+      "bore_m16": [
+       3.3,
+       0.15
+      ],
+      "bore_m30": [
+       3.43,
+       0.63
+      ],
+      "hex_m30": [
+       2.8,
+       -0.16
+      ],
+      "hex_m36": [
+       2.92,
+       0.3
+      ],
+      "hex_m24": [
+       3.04,
+       0.74
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.85,
+     "dy_mm": 0.74,
+     "dyaw_deg": 0.617,
+     "res_max_mm": 2.92,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.16,
+       1.62
+      ],
+      "bore_m16": [
+       6.94,
+       0.76
+      ],
+      "bore_m30": [
+       6.71,
+       -0.14
+      ],
+      "hex_m30": [
+       7.87,
+       1.35
+      ],
+      "hex_m36": [
+       7.65,
+       0.48
+      ],
+      "hex_m24": [
+       7.44,
+       -0.33
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.85,
+    "dy_mm": 0.74,
+    "dyaw_deg": 0.617,
+    "seats": {
+     "bore_m24": [
+      7.16,
+      1.62
+     ],
+     "bore_m16": [
+      6.94,
+      0.76
+     ],
+     "bore_m30": [
+      6.71,
+      -0.14
+     ],
+     "hex_m30": [
+      7.87,
+      1.35
+     ],
+     "hex_m36": [
+      7.65,
+      0.48
+     ],
+     "hex_m24": [
+      7.44,
+      -0.33
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 0.8,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7010,
+   "truth_fixture": [
+    0.5963,
+    0.0245,
+    -85.54
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.978,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.7,
+     "dy_mm": 1.4,
+     "dyaw_deg": -0.274
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.71,
+      0.99
+     ],
+     "bore_m16": [
+      -0.74,
+      1.38
+     ],
+     "bore_m30": [
+      -0.77,
+      1.79
+     ],
+     "hex_m30": [
+      -1.05,
+      1.0
+     ],
+     "hex_m36": [
+      -1.08,
+      1.4
+     ],
+     "hex_m24": [
+      -1.1,
+      1.77
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.01,
+      -0.62
+     ],
+     "bore_m24": [
+      0.04,
+      -0.76
+     ],
+     "bore_m30": [
+      3.48,
+      -0.71
+     ],
+     "hex_m24": [
+      2.4,
+      -1.73
+     ],
+     "hex_m30": [
+      -1.8,
+      3.0
+     ],
+     "hex_m36": [
+      3.42,
+      -2.1
+     ]
+    },
+    "rim0": {
+     "dx_mm": 1.55,
+     "dy_mm": -0.51,
+     "dyaw_deg": 0.514,
+     "res_max_mm": 4.85,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       1.55,
+       0.26
+      ],
+      "bore_m16": [
+       1.61,
+       -0.48
+      ],
+      "bore_m30": [
+       1.67,
+       -1.25
+      ],
+      "hex_m30": [
+       2.18,
+       0.24
+      ],
+      "hex_m36": [
+       2.24,
+       -0.5
+      ],
+      "hex_m24": [
+       2.3,
+       -1.2
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 5.26,
+     "dy_mm": -0.15,
+     "dyaw_deg": 1.154,
+     "res_max_mm": 3.68,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       5.25,
+       1.59
+      ],
+      "bore_m16": [
+       5.4,
+       -0.07
+      ],
+      "bore_m30": [
+       5.55,
+       -1.8
+      ],
+      "hex_m30": [
+       6.68,
+       1.54
+      ],
+      "hex_m36": [
+       6.82,
+       -0.12
+      ],
+      "hex_m24": [
+       6.96,
+       -1.67
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 5.26,
+    "dy_mm": -0.15,
+    "dyaw_deg": 1.154,
+    "seats": {
+     "bore_m24": [
+      5.25,
+      1.59
+     ],
+     "bore_m16": [
+      5.4,
+      -0.07
+     ],
+     "bore_m30": [
+      5.55,
+      -1.8
+     ],
+     "hex_m30": [
+      6.68,
+      1.54
+     ],
+     "hex_m36": [
+      6.82,
+      -0.12
+     ],
+     "hex_m24": [
+      6.96,
+      -1.67
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 0.7,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7008,
+   "truth_fixture": [
+    0.575,
+    0.0335,
+    -97.26
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.59,
+     "dy_mm": -1.88,
+     "dyaw_deg": 1.462
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -2.16,
+      0.28
+     ],
+     "bore_m16": [
+      -2.4,
+      -1.81
+     ],
+     "bore_m30": [
+      -2.65,
+      -3.99
+     ],
+     "hex_m30": [
+      -0.41,
+      -0.14
+     ],
+     "hex_m36": [
+      -0.64,
+      -2.23
+     ],
+     "hex_m24": [
+      -0.87,
+      -4.2
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.1,
+      -0.06
+     ],
+     "bore_m24": [
+      0.59,
+      -0.22
+     ],
+     "bore_m30": [
+      3.1,
+      -0.24
+     ],
+     "hex_m24": [
+      5.38,
+      3.05
+     ],
+     "hex_m30": [
+      -1.16,
+      0.11
+     ],
+     "hex_m36": [
+      0.61,
+      -0.23
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.5,
+     "dy_mm": 0.29,
+     "dyaw_deg": -0.996,
+     "res_max_mm": 4.75,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.17,
+       -1.17
+      ],
+      "bore_m16": [
+       3.37,
+       0.25
+      ],
+      "bore_m30": [
+       3.57,
+       1.73
+      ],
+      "hex_m30": [
+       1.98,
+       -0.86
+      ],
+      "hex_m36": [
+       2.18,
+       0.56
+      ],
+      "hex_m24": [
+       2.36,
+       1.89
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.05,
+     "dy_mm": 0.78,
+     "dyaw_deg": -0.135,
+     "res_max_mm": 2.52,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.01,
+       0.59
+      ],
+      "bore_m16": [
+       7.04,
+       0.78
+      ],
+      "bore_m30": [
+       7.06,
+       0.98
+      ],
+      "hex_m30": [
+       6.85,
+       0.63
+      ],
+      "hex_m36": [
+       6.87,
+       0.82
+      ],
+      "hex_m24": [
+       6.9,
+       1.0
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.05,
+    "dy_mm": 0.78,
+    "dyaw_deg": -0.135,
+    "seats": {
+     "bore_m24": [
+      7.01,
+      0.59
+     ],
+     "bore_m16": [
+      7.04,
+      0.78
+     ],
+     "bore_m30": [
+      7.06,
+      0.98
+     ],
+     "hex_m30": [
+      6.85,
+      0.63
+     ],
+     "hex_m36": [
+      6.87,
+      0.82
+     ],
+     "hex_m24": [
+      6.9,
+      1.0
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.2,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7003,
+   "truth_fixture": [
+    0.5645,
+    0.0338,
+    -96.24
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.979,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.07,
+     "dy_mm": -1.35,
+     "dyaw_deg": 0.061
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.05,
+      -1.26
+     ],
+     "bore_m16": [
+      -1.06,
+      -1.34
+     ],
+     "bore_m30": [
+      -1.07,
+      -1.43
+     ],
+     "hex_m30": [
+      -0.98,
+      -1.27
+     ],
+     "hex_m36": [
+      -0.99,
+      -1.36
+     ],
+     "hex_m24": [
+      -1.0,
+      -1.44
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.19,
+      -0.09
+     ],
+     "bore_m24": [
+      0.95,
+      -0.76
+     ],
+     "bore_m30": [
+      3.43,
+      -0.68
+     ],
+     "hex_m24": [
+      4.25,
+      -2.44
+     ],
+     "hex_m30": [
+      2.52,
+      -0.52
+     ],
+     "hex_m36": [
+      3.26,
+      -2.61
+     ]
+    },
+    "rim0": {
+     "dx_mm": 2.87,
+     "dy_mm": -1.16,
+     "dyaw_deg": 0.317,
+     "res_max_mm": 2.01,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       2.96,
+       -0.69
+      ],
+      "bore_m16": [
+       2.91,
+       -1.14
+      ],
+      "bore_m30": [
+       2.86,
+       -1.62
+      ],
+      "hex_m30": [
+       3.34,
+       -0.78
+      ],
+      "hex_m36": [
+       3.29,
+       -1.23
+      ],
+      "hex_m24": [
+       3.24,
+       -1.66
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.45,
+     "dy_mm": -0.69,
+     "dyaw_deg": 1.13,
+     "res_max_mm": 2.55,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.76,
+       0.98
+      ],
+      "bore_m16": [
+       6.6,
+       -0.64
+      ],
+      "bore_m30": [
+       6.43,
+       -2.33
+      ],
+      "hex_m30": [
+       8.12,
+       0.68
+      ],
+      "hex_m36": [
+       7.96,
+       -0.94
+      ],
+      "hex_m24": [
+       7.81,
+       -2.46
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.45,
+    "dy_mm": -0.69,
+    "dyaw_deg": 1.13,
+    "seats": {
+     "bore_m24": [
+      6.76,
+      0.98
+     ],
+     "bore_m16": [
+      6.6,
+      -0.64
+     ],
+     "bore_m30": [
+      6.43,
+      -2.33
+     ],
+     "hex_m30": [
+      8.12,
+      0.68
+     ],
+     "hex_m36": [
+      7.96,
+      -0.94
+     ],
+     "hex_m24": [
+      7.81,
+      -2.46
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.6,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7011,
+   "truth_fixture": [
+    0.6119,
+    0.034,
+    -101.42
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -3.01,
+     "dy_mm": -0.03,
+     "dyaw_deg": 1.085
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -2.57,
+      1.54
+     ],
+     "bore_m16": [
+      -2.86,
+      0.01
+     ],
+     "bore_m30": [
+      -3.17,
+      -1.59
+     ],
+     "hex_m30": [
+      -1.29,
+      1.13
+     ],
+     "hex_m36": [
+      -1.59,
+      -0.4
+     ],
+     "hex_m24": [
+      -1.86,
+      -1.84
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.14,
+      -0.49
+     ],
+     "bore_m24": [
+      -0.32,
+      -0.46
+     ],
+     "bore_m30": [
+      2.83,
+      -0.84
+     ],
+     "hex_m24": [
+      5.39,
+      0.16
+     ],
+     "hex_m30": [
+      1.71,
+      -1.12
+     ],
+     "hex_m36": [
+      4.91,
+      -0.15
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.12,
+     "dy_mm": -0.48,
+     "dyaw_deg": -0.008,
+     "res_max_mm": 3.43,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.11,
+       -0.5
+      ],
+      "bore_m16": [
+       3.11,
+       -0.48
+      ],
+      "bore_m30": [
+       3.12,
+       -0.47
+      ],
+      "hex_m30": [
+       3.1,
+       -0.49
+      ],
+      "hex_m36": [
+       3.1,
+       -0.48
+      ],
+      "hex_m24": [
+       3.11,
+       -0.47
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.65,
+     "dy_mm": 0.05,
+     "dyaw_deg": 0.895,
+     "res_max_mm": 3.31,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.01,
+       1.35
+      ],
+      "bore_m16": [
+       6.77,
+       0.08
+      ],
+      "bore_m30": [
+       6.51,
+       -1.23
+      ],
+      "hex_m30": [
+       8.06,
+       1.01
+      ],
+      "hex_m36": [
+       7.82,
+       -0.26
+      ],
+      "hex_m24": [
+       7.59,
+       -1.44
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.65,
+    "dy_mm": 0.05,
+    "dyaw_deg": 0.895,
+    "seats": {
+     "bore_m24": [
+      7.01,
+      1.35
+     ],
+     "bore_m16": [
+      6.77,
+      0.08
+     ],
+     "bore_m30": [
+      6.51,
+      -1.23
+     ],
+     "hex_m30": [
+      8.06,
+      1.01
+     ],
+     "hex_m36": [
+      7.82,
+      -0.26
+     ],
+     "hex_m24": [
+      7.59,
+      -1.44
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 0.8,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7004,
+   "truth_fixture": [
+    0.5759,
+    0.047,
+    -78.71
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.982,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.93,
+     "dy_mm": 0.51,
+     "dyaw_deg": -0.104
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.91,
+      0.36
+     ],
+     "bore_m16": [
+      -1.94,
+      0.51
+     ],
+     "bore_m30": [
+      -1.97,
+      0.66
+     ],
+     "hex_m30": [
+      -2.04,
+      0.35
+     ],
+     "hex_m36": [
+      -2.07,
+      0.5
+     ],
+     "hex_m24": [
+      -2.09,
+      0.63
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.31,
+      -0.24
+     ],
+     "bore_m24": [
+      1.09,
+      -1.64
+     ],
+     "bore_m30": [
+      -13.22,
+      11.16
+     ],
+     "hex_m24": [
+      -6.84,
+      -8.12
+     ],
+     "hex_m30": [
+      1.96,
+      -0.9
+     ],
+     "hex_m36": [
+      2.18,
+      0.25
+     ]
+    },
+    "rim0": {
+     "dx_mm": -0.05,
+     "dy_mm": 0.26,
+     "dyaw_deg": -1.423,
+     "res_max_mm": 15.45,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       0.17,
+       -1.87
+      ],
+      "bore_m16": [
+       -0.21,
+       0.15
+      ],
+      "bore_m30": [
+       -0.6,
+       2.25
+      ],
+      "hex_m30": [
+       -1.59,
+       -1.98
+      ],
+      "hex_m36": [
+       -1.96,
+       0.03
+      ],
+      "hex_m24": [
+       -2.31,
+       1.93
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 3.76,
+     "dy_mm": 0.6,
+     "dyaw_deg": -0.917,
+     "res_max_mm": 16.46,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       3.91,
+       -0.77
+      ],
+      "bore_m16": [
+       3.66,
+       0.53
+      ],
+      "bore_m30": [
+       3.4,
+       1.88
+      ],
+      "hex_m30": [
+       2.78,
+       -0.85
+      ],
+      "hex_m36": [
+       2.53,
+       0.45
+      ],
+      "hex_m24": [
+       2.3,
+       1.67
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": -1.93,
+    "dy_mm": 0.51,
+    "dyaw_deg": -0.104,
+    "seats": {
+     "bore_m24": [
+      -1.91,
+      0.36
+     ],
+     "bore_m16": [
+      -1.94,
+      0.51
+     ],
+     "bore_m30": [
+      -1.97,
+      0.66
+     ],
+     "hex_m30": [
+      -2.04,
+      0.35
+     ],
+     "hex_m36": [
+      -2.07,
+      0.5
+     ],
+     "hex_m24": [
+      -2.09,
+      0.63
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.981905460357666
+   },
+   "wall_s": 1.7,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7009,
+   "truth_fixture": [
+    0.5576,
+    -0.0174,
+    -97.15
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": 0.34,
+     "dy_mm": -0.7,
+     "dyaw_deg": 0.773
+    },
+    "kp_seats": {
+     "bore_m24": [
+      0.57,
+      0.44
+     ],
+     "bore_m16": [
+      0.44,
+      -0.66
+     ],
+     "bore_m30": [
+      0.31,
+      -1.81
+     ],
+     "hex_m30": [
+      1.5,
+      0.22
+     ],
+     "hex_m36": [
+      1.37,
+      -0.89
+     ],
+     "hex_m24": [
+      1.25,
+      -1.93
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.69,
+      -2.41
+     ],
+     "bore_m24": [
+      0.82,
+      0.44
+     ],
+     "bore_m30": [
+      3.56,
+      0.19
+     ],
+     "hex_m24": [
+      4.0,
+      5.57
+     ],
+     "hex_m30": [
+      -0.0,
+      2.72
+     ],
+     "hex_m36": [
+      1.87,
+      4.11
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.94,
+     "dy_mm": 1.66,
+     "dyaw_deg": -1.071,
+     "res_max_mm": 6.34,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       3.59,
+       0.08
+      ],
+      "bore_m16": [
+       3.8,
+       1.61
+      ],
+      "bore_m30": [
+       4.01,
+       3.2
+      ],
+      "hex_m30": [
+       2.31,
+       0.41
+      ],
+      "hex_m36": [
+       2.52,
+       1.94
+      ],
+      "hex_m24": [
+       2.71,
+       3.38
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.49,
+     "dy_mm": 2.15,
+     "dyaw_deg": -0.206,
+     "res_max_mm": 3.81,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.43,
+       1.85
+      ],
+      "bore_m16": [
+       7.46,
+       2.14
+      ],
+      "bore_m30": [
+       7.5,
+       2.45
+      ],
+      "hex_m30": [
+       7.18,
+       1.91
+      ],
+      "hex_m36": [
+       7.22,
+       2.2
+      ],
+      "hex_m24": [
+       7.25,
+       2.48
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.49,
+    "dy_mm": 2.15,
+    "dyaw_deg": -0.206,
+    "seats": {
+     "bore_m24": [
+      7.43,
+      1.85
+     ],
+     "bore_m16": [
+      7.46,
+      2.14
+     ],
+     "bore_m30": [
+      7.5,
+      2.45
+     ],
+     "hex_m30": [
+      7.18,
+      1.91
+     ],
+     "hex_m36": [
+      7.22,
+      2.2
+     ],
+     "hex_m24": [
+      7.25,
+      2.48
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.5,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7006,
+   "truth_fixture": [
+    0.567,
+    0.0225,
+    -78.21
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.983,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.5,
+     "dy_mm": 1.41,
+     "dyaw_deg": 0.464
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.59,
+      2.1
+     ],
+     "bore_m16": [
+      -1.45,
+      1.45
+     ],
+     "bore_m30": [
+      -1.31,
+      0.77
+     ],
+     "hex_m30": [
+      -1.02,
+      2.15
+     ],
+     "hex_m36": [
+      -0.88,
+      1.5
+     ],
+     "hex_m24": [
+      -0.75,
+      0.88
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      8.05,
+      -0.8
+     ],
+     "bore_m24": [
+      1.16,
+      -1.4
+     ],
+     "bore_m30": [
+      3.69,
+      -0.23
+     ],
+     "hex_m24": [
+      0.5,
+      3.13
+     ],
+     "hex_m30": [
+      1.98,
+      -0.6
+     ],
+     "hex_m36": [
+      2.12,
+      -0.5
+     ]
+    },
+    "rim0": {
+     "dx_mm": 3.69,
+     "dy_mm": 0.08,
+     "dyaw_deg": -1.072,
+     "res_max_mm": 4.54,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       3.88,
+       -1.53
+      ],
+      "bore_m16": [
+       3.58,
+       -0.01
+      ],
+      "bore_m30": [
+       3.26,
+       1.57
+      ],
+      "hex_m30": [
+       2.56,
+       -1.63
+      ],
+      "hex_m36": [
+       2.26,
+       -0.11
+      ],
+      "hex_m24": [
+       1.97,
+       1.31
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 7.49,
+     "dy_mm": 0.41,
+     "dyaw_deg": -0.541,
+     "res_max_mm": 3.51,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       7.59,
+       -0.4
+      ],
+      "bore_m16": [
+       7.43,
+       0.36
+      ],
+      "bore_m30": [
+       7.27,
+       1.16
+      ],
+      "hex_m30": [
+       6.92,
+       -0.45
+      ],
+      "hex_m36": [
+       6.77,
+       0.31
+      ],
+      "hex_m24": [
+       6.62,
+       1.03
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 7.49,
+    "dy_mm": 0.41,
+    "dyaw_deg": -0.541,
+    "seats": {
+     "bore_m24": [
+      7.59,
+      -0.4
+     ],
+     "bore_m16": [
+      7.43,
+      0.36
+     ],
+     "bore_m30": [
+      7.27,
+      1.16
+     ],
+     "hex_m30": [
+      6.92,
+      -0.45
+     ],
+     "hex_m36": [
+      6.77,
+      0.31
+     ],
+     "hex_m24": [
+      6.62,
+      1.03
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.8,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7007,
+   "truth_fixture": [
+    0.5572,
+    0.0417,
+    -101.61
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.981,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -2.57,
+     "dy_mm": -1.44,
+     "dyaw_deg": 1.4
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -2.0,
+      0.59
+     ],
+     "bore_m16": [
+      -2.39,
+      -1.39
+     ],
+     "bore_m30": [
+      -2.78,
+      -3.46
+     ],
+     "hex_m30": [
+      -0.36,
+      0.06
+     ],
+     "hex_m36": [
+      -0.74,
+      -1.92
+     ],
+     "hex_m24": [
+      -1.1,
+      -3.78
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      3.36,
+      -0.39
+     ],
+     "bore_m24": [
+      0.75,
+      -0.41
+     ],
+     "bore_m30": [
+      3.47,
+      -1.21
+     ],
+     "hex_m24": [
+      5.9,
+      3.72
+     ],
+     "hex_m30": [
+      -0.36,
+      2.31
+     ],
+     "hex_m36": [
+      1.76,
+      2.58
+     ]
+    },
+    "rim0": {
+     "dx_mm": 2.86,
+     "dy_mm": 1.02,
+     "dyaw_deg": -0.522,
+     "res_max_mm": 4.02,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       2.63,
+       0.26
+      ],
+      "bore_m16": [
+       2.78,
+       1.0
+      ],
+      "bore_m30": [
+       2.95,
+       1.76
+      ],
+      "hex_m30": [
+       2.02,
+       0.47
+      ],
+      "hex_m36": [
+       2.18,
+       1.2
+      ],
+      "hex_m24": [
+       2.32,
+       1.89
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 6.37,
+     "dy_mm": 1.56,
+     "dyaw_deg": 0.404,
+     "res_max_mm": 3.15,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.54,
+       2.15
+      ],
+      "bore_m16": [
+       6.43,
+       1.58
+      ],
+      "bore_m30": [
+       6.31,
+       0.98
+      ],
+      "hex_m30": [
+       7.01,
+       1.99
+      ],
+      "hex_m36": [
+       6.9,
+       1.42
+      ],
+      "hex_m24": [
+       6.79,
+       0.88
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 6.37,
+    "dy_mm": 1.56,
+    "dyaw_deg": 0.404,
+    "seats": {
+     "bore_m24": [
+      6.54,
+      2.15
+     ],
+     "bore_m16": [
+      6.43,
+      1.58
+     ],
+     "bore_m30": [
+      6.31,
+      0.98
+     ],
+     "hex_m30": [
+      7.01,
+      1.99
+     ],
+     "hex_m36": [
+      6.9,
+      1.42
+     ],
+     "hex_m24": [
+      6.79,
+      0.88
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.9,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7013,
+   "truth_fixture": [
+    0.6058,
+    -0.0093,
+    -81.69
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.98,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.69,
+     "dy_mm": -0.22,
+     "dyaw_deg": -0.821
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.62,
+      -1.46
+     ],
+     "bore_m16": [
+      -1.79,
+      -0.28
+     ],
+     "bore_m30": [
+      -1.96,
+      0.94
+     ],
+     "hex_m30": [
+      -2.64,
+      -1.47
+     ],
+     "hex_m36": [
+      -2.8,
+      -0.3
+     ],
+     "hex_m24": [
+      -2.95,
+      0.8
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.96,
+      0.22
+     ],
+     "bore_m24": [
+      -0.12,
+      -0.21
+     ],
+     "bore_m30": [
+      3.29,
+      0.19
+     ],
+     "hex_m24": [
+      -0.2,
+      2.8
+     ],
+     "hex_m30": [
+      -7.64,
+      1.78
+     ],
+     "hex_m36": [
+      2.45,
+      0.2
+     ]
+    },
+    "rim0": {
+     "dx_mm": 1.02,
+     "dy_mm": 0.9,
+     "dyaw_deg": -0.766,
+     "res_max_mm": 8.04,
+     "accepted": false,
+     "seats": {
+      "bore_m24": [
+       1.08,
+       -0.25
+      ],
+      "bore_m16": [
+       0.93,
+       0.84
+      ],
+      "bore_m30": [
+       0.77,
+       1.98
+      ],
+      "hex_m30": [
+       0.14,
+       -0.27
+      ],
+      "hex_m36": [
+       -0.02,
+       0.82
+      ],
+      "hex_m24": [
+       -0.16,
+       1.85
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 4.76,
+     "dy_mm": 1.24,
+     "dyaw_deg": -0.164,
+     "res_max_mm": 5.14,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       4.78,
+       1.0
+      ],
+      "bore_m16": [
+       4.74,
+       1.23
+      ],
+      "bore_m30": [
+       4.71,
+       1.48
+      ],
+      "hex_m30": [
+       4.57,
+       0.99
+      ],
+      "hex_m36": [
+       4.54,
+       1.23
+      ],
+      "hex_m24": [
+       4.51,
+       1.45
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 4.76,
+    "dy_mm": 1.24,
+    "dyaw_deg": -0.164,
+    "seats": {
+     "bore_m24": [
+      4.78,
+      1.0
+     ],
+     "bore_m16": [
+      4.74,
+      1.23
+     ],
+     "bore_m30": [
+      4.71,
+      1.48
+     ],
+     "hex_m30": [
+      4.57,
+      0.99
+     ],
+     "hex_m36": [
+      4.54,
+      1.23
+     ],
+     "hex_m24": [
+      4.51,
+      1.45
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 0.8,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7012,
+   "truth_fixture": [
+    0.6262,
+    0.0334,
+    -89.66
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.976,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -0.97,
+     "dy_mm": 1.04,
+     "dyaw_deg": 0.529
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -0.91,
+      1.84
+     ],
+     "bore_m16": [
+      -0.9,
+      1.08
+     ],
+     "bore_m30": [
+      -0.89,
+      0.28
+     ],
+     "hex_m30": [
+      -0.26,
+      1.76
+     ],
+     "hex_m36": [
+      -0.25,
+      1.0
+     ],
+     "hex_m24": [
+      -0.25,
+      0.29
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      4.6,
+      -0.17
+     ],
+     "bore_m24": [
+      0.09,
+      -0.66
+     ],
+     "bore_m30": [
+      2.61,
+      -0.72
+     ],
+     "hex_m24": [
+      0.5,
+      1.54
+     ],
+     "hex_m30": [
+      -4.51,
+      0.76
+     ],
+     "hex_m36": [
+      1.75,
+      0.25
+     ]
+    },
+    "rim0": {
+     "dx_mm": 1.34,
+     "dy_mm": 0.16,
+     "dyaw_deg": -0.676,
+     "res_max_mm": 5.16,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       1.25,
+       -0.85
+      ],
+      "bore_m16": [
+       1.25,
+       0.12
+      ],
+      "bore_m30": [
+       1.25,
+       1.13
+      ],
+      "hex_m30": [
+       0.42,
+       -0.75
+      ],
+      "hex_m36": [
+       0.42,
+       0.22
+      ],
+      "hex_m24": [
+       0.42,
+       1.13
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 4.98,
+     "dy_mm": 0.57,
+     "dyaw_deg": 0.058,
+     "res_max_mm": 2.97,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       4.98,
+       0.65
+      ],
+      "bore_m16": [
+       4.99,
+       0.57
+      ],
+      "bore_m30": [
+       4.99,
+       0.48
+      ],
+      "hex_m30": [
+       5.06,
+       0.65
+      ],
+      "hex_m36": [
+       5.06,
+       0.56
+      ],
+      "hex_m24": [
+       5.06,
+       0.48
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 4.98,
+    "dy_mm": 0.57,
+    "dyaw_deg": 0.058,
+    "seats": {
+     "bore_m24": [
+      4.98,
+      0.65
+     ],
+     "bore_m16": [
+      4.99,
+      0.57
+     ],
+     "bore_m30": [
+      4.99,
+      0.48
+     ],
+     "hex_m30": [
+      5.06,
+      0.65
+     ],
+     "hex_m36": [
+      5.06,
+      0.56
+     ],
+     "hex_m24": [
+      5.06,
+      0.48
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.0,
+   "host": "modal"
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "seed": 7014,
+   "truth_fixture": [
+    0.5751,
+    0.0144,
+    -95.46
+   ],
+   "stages": {
+    "at_home": true,
+    "fixture_colour": "cyan",
+    "ee_minus_home_mm": [
+     -0.01,
+     -0.18,
+     0.15
+    ],
+    "n_fixture_dets": 1,
+    "det_conf": 0.978,
+    "kp_detected": true,
+    "kp_observed_seats": [
+     "bore_m16",
+     "bore_m24",
+     "bore_m30",
+     "hex_m24",
+     "hex_m30",
+     "hex_m36"
+    ],
+    "kp": {
+     "dx_mm": -1.95,
+     "dy_mm": -0.42,
+     "dyaw_deg": 1.059
+    },
+    "kp_seats": {
+     "bore_m24": [
+      -1.68,
+      1.15
+     ],
+     "bore_m16": [
+      -1.81,
+      -0.37
+     ],
+     "bore_m30": [
+      -1.94,
+      -1.95
+     ],
+     "hex_m30": [
+      -0.4,
+      0.88
+     ],
+     "hex_m36": [
+      -0.53,
+      -0.64
+     ],
+     "hex_m24": [
+      -0.65,
+      -2.06
+     ]
+    },
+    "rim_raw_seats": {
+     "bore_m16": [
+      3.69,
+      -0.12
+     ],
+     "bore_m24": [
+      0.32,
+      -0.35
+     ],
+     "bore_m30": [
+      3.31,
+      -0.2
+     ],
+     "hex_m24": [
+      5.85,
+      1.19
+     ],
+     "hex_m30": [
+      -0.9,
+      2.63
+     ],
+     "hex_m36": [
+      0.72,
+      3.36
+     ]
+    },
+    "rim0": {
+     "dx_mm": 2.27,
+     "dy_mm": 1.07,
+     "dyaw_deg": -0.137,
+     "res_max_mm": 3.75,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       2.23,
+       0.87
+      ],
+      "bore_m16": [
+       2.25,
+       1.07
+      ],
+      "bore_m30": [
+       2.27,
+       1.27
+      ],
+      "hex_m30": [
+       2.06,
+       0.91
+      ],
+      "hex_m36": [
+       2.08,
+       1.1
+      ],
+      "hex_m24": [
+       2.1,
+       1.29
+      ]
+     }
+    },
+    "rim": {
+     "dx_mm": 5.84,
+     "dy_mm": 1.53,
+     "dyaw_deg": 0.69,
+     "res_max_mm": 2.18,
+     "accepted": true,
+     "seats": {
+      "bore_m24": [
+       6.02,
+       2.56
+      ],
+      "bore_m16": [
+       5.93,
+       1.57
+      ],
+      "bore_m30": [
+       5.84,
+       0.54
+      ],
+      "hex_m30": [
+       6.85,
+       2.38
+      ],
+      "hex_m36": [
+       6.76,
+       1.39
+      ],
+      "hex_m24": [
+       6.68,
+       0.46
+      ]
+     }
+    }
+   },
+   "used": {
+    "dx_mm": 5.84,
+    "dy_mm": 1.53,
+    "dyaw_deg": 0.69,
+    "seats": {
+     "bore_m24": [
+      6.02,
+      2.56
+     ],
+     "bore_m16": [
+      5.93,
+      1.57
+     ],
+     "bore_m30": [
+      5.84,
+      0.54
+     ],
+     "hex_m30": [
+      6.85,
+      2.38
+     ],
+     "hex_m36": [
+      6.76,
+      1.39
+     ],
+     "hex_m24": [
+      6.68,
+      0.46
+     ]
+    },
+    "source": "hybrid",
+    "rim_residual_max": null,
+    "fixture_confidence": 0.95
+   },
+   "wall_s": 1.0,
+   "host": "modal"
+  }
+ ],
+ "args": {
+  "state": "perception",
+  "tasks": "bolt_and_nut_to_fixture,cov_bolt_m30_hole,cov_washer_over_bore_m30,cov2_through_washer_m24",
+  "pack": "configs/fastener_tasks_v3",
+  "seeds": "7000-7014",
+  "arms": [
+   ""
+  ]
+ }
+}
