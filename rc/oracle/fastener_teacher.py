@@ -716,7 +716,9 @@ class Teacher:
             if self.last_descend or k == len(offsets) - 1:
                 break
             tip_z = float((self.pose(name)[0] + g.tip_x * self.pose(name)[1][:, 0])[2])
-            if tip_z < top - 0.003:          # already in the bore: let go, gravity and the chamfer finish it
+            # in the bore: let go, gravity and the bore finish it. With a camera source the hand frame can be a few
+            # mm off and a bolt jammed shallow tips over when let go, so keep searching until it is 2 cm in.
+            if tip_z < top - (0.003 if self.inhand_reliable else 0.02):
                 break
             self.trace.events.append(f"{self.step}: {name} stalled on the bore rim, offset {k + 1}")
             p_now, R_now = self.site_cmd()
