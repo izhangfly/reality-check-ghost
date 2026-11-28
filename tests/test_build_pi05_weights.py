@@ -117,6 +117,19 @@ def test_build_pi05_weights_refuses_overlapping_output(tmp_path):
         build(ckpt, tok, tmp_path, "bfloat16", 16, "absolute", lic)
 
 
+def test_build_pi05_weights_refuses_sharded_checkpoint(tmp_path):
+    ckpt = tmp_path / "checkpoint"
+    tok = tmp_path / "paligemma"
+    write_fake_checkpoint(ckpt)
+    write_fake_tokenizer(tok)
+    (ckpt / "model.safetensors").unlink()
+    (ckpt / "model.safetensors.index.json").write_text("{}")
+    lic = write_license(tmp_path)
+
+    with pytest.raises(RuntimeError, match="single unsharded"):
+        build(ckpt, tok, tmp_path / "weights", "bfloat16", 16, "absolute", lic)
+
+
 def test_build_pi05_weights_refuses_incomplete_checkpoint(tmp_path):
     ckpt = tmp_path / "checkpoint"
     tok = tmp_path / "paligemma"

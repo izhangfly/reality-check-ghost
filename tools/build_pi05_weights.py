@@ -101,8 +101,8 @@ def replace_strings(value: Any, old: str, new: str) -> Any:
 def copy_checkpoint(checkpoint: Path, out: Path, horizon: int) -> None:
     required = ("config.json", "policy_preprocessor.json", "policy_postprocessor.json")
     missing = [name for name in required if not (checkpoint / name).is_file()]
-    if not any((checkpoint / name).is_file() for name in ("model.safetensors", "model.safetensors.index.json")):
-        missing.append("model.safetensors or model.safetensors.index.json")
+    if not (checkpoint / "model.safetensors").is_file():
+        missing.append("model.safetensors (LeRobot loads a single unsharded safetensors file)")
     if missing:
         raise RuntimeError(f"checkpoint {checkpoint} is missing: {', '.join(missing)}")
     shutil.copytree(checkpoint, out / "policy")
