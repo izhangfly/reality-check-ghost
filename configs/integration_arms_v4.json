@@ -53,6 +53,30 @@
    },
    "parent": "S6C_alex",
    "note": "SUB7 build-sub7 e2e6e6e (sub6 + #100 corrections + #115 ordered_retry + soft_hold_min) + det_alex_v1"
+  },
+  {
+   "name": "S7C_SUB7B",
+   "base": "e8b4f3a",
+   "merge": [],
+   "weights": "alex1",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1"
+   },
+   "parent": "S7B_SUB7",
+   "note": "SUB7B build-sub7b e8b4f3a = sub7 + #132 miss_refutes_push_pred + #111 phantom_bolt_reach + #128 touch_onedge (flags on in build) + det_alex_v1"
+  },
+  {
+   "name": "S8_SUB8",
+   "base": "6f606e7a",
+   "merge": [],
+   "weights": "alex1",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1"
+   },
+   "parent": "S7C_SUB7B",
+   "note": "SUB8 build-sub8 6f606e7a + det_alex_v1"
   }
  ]
 }

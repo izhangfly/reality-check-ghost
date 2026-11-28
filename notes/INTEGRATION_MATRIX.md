@@ -239,3 +239,24 @@ HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15
 | S6C_alex | 70.3 | 73.4 | - | - |
 | S7B_SUB7 | 75.1 | 78.6 | +4.8 [+1.5, +8.4] | - |
 | S7C_SUB7B | 76.4 | 80.8 | +6.1 [+2.6, +10.0] | S7B_SUB7: +1.3 [+0.4, +2.6] |
+
+## SUB7B (e8b4f3a) vs SUB8 (build-sub8 6f606e7), det_alex_v1, suite v7s, judge timing, 196/200
+No policy_errors, exceptions or stops in either arm. The large single-rep swings are b&n s2179 eval (SUB8 stalls at step 1200: 80.6 -> 7.5) and tray s2108 (SUB7B stalls: 0 -> 100.3).
+Guard-fired pairs dropped: 0. Common reps (every arm has them): 199/200 (hl1 151, b&n 32, tray 16).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S7C_SUB7B | 79.9 | 75.8 | 84.1 | 100.9 | 176/199 | 0 | 23 | 0 | - | - | - | - | - |
+| S8_SUB8 | 80.7 | 76.1 | 81.8 | 107.1 | 176/199 | 0 | 23 | 0 | +0.8 [-0.4, +2.3] | +0.3 [+0.2, +0.5] | -2.3 [-6.8, +0.1] | - | - |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- S7C_SUB7B: 81.3 (n=149) / 72.7 (n=50)
+- S8_SUB8: 82.1 (n=149) / 71.8 (n=50)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| S7C_SUB7B | 74.0 | 78.6 | - | - |
+| S8_SUB8 | 74.3 | 79.4 | +0.3 [+0.1, +0.5] | - |
