@@ -1,0 +1,48 @@
+[teacher] loaded (controller=teacher, perception=real)
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_to_tray               s101 OK   110.6 pts  102 st 24.12 ms/act err 0 | washer->tray:ok 
+[teacher-sub] bolt_to_tray               s100 OK   106.6 pts  134 st 12.51 ms/act err 0 | bolt->tray:ok 
+[teacher] loaded (controller=teacher, perception=real)
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_and_nut_to_fixture    s101 OK    76.7 pts  394 st 13.96 ms/act err 0 | small_bolt->bore_m16:ok nut->hex_m30:ok 
+[teacher-sub] bolt_and_nut_to_fixture    s100 OK    73.9 pts  749 st 17.54 ms/act err 0 | small_bolt->bore_m16:ok nut->hex_m30:ok 
+{
+ "bolt_and_nut_to_fixture": {
+  "n": 2,
+  "success": 2,
+  "mean_points": 75.3,
+  "mean_steps_success": 571.5,
+  "mean_quality_success": 0.325,
+  "errors": 0
+ },
+ "bolt_to_tray": {
+  "n": 2,
+  "success": 2,
+  "mean_points": 108.6,
+  "mean_steps_success": 118.0,
+  "mean_quality_success": 1.0,
+  "errors": 0
+ }
+}
+TOTAL 4/4 in 60s
+[phase-err] bolt_m16x50/lying/approach               {'n': 3, 'xy_mm': '4.2/11.7', 'z_mm': '185.3/199.0', 'along_mm': '17.6/106.7', 'axis_deg': '6.7/99.8'}
+[phase-err] bolt_m16x50/lying/close                  {'n': 4, 'xy_mm': '2.4/10.9', 'z_mm': '185.3/200.1', 'along_mm': '17.0/118.5', 'axis_deg': '7.6/42.3'}
+[phase-err] bolt_m16x50/lying/descend                {'n': 4, 'xy_mm': '2.4/10.8', 'z_mm': '185.3/200.1', 'along_mm': '17.0/118.7', 'axis_deg': '7.6/42.3'}
+[phase-err] bolt_m16x50/lying/insert                 {'n': 2, 'xy_mm': '4.0/4.6', 'z_mm': '188.8/188.9', 'along_mm': '187.8/188.0', 'axis_deg': '4.6/4.8'}
+[phase-err] bolt_m16x50/lying/release                {'n': 3, 'xy_mm': '2.3/14.1', 'z_mm': '208.8/218.9', 'along_mm': '189.0/214.4', 'axis_deg': '3.7/46.8'}
+[phase-err] bolt_m16x50/standing/push                {'n': 1, 'xy_mm': '1.2/1.2', 'z_mm': '194.9/194.9', 'along_mm': '160.1/160.1', 'axis_deg': '1.9/1.9'}
+[phase-err] bolt_m16x50/tilted/approach              {'n': 1, 'xy_mm': '3.0/3.0', 'z_mm': '186.1/186.1', 'along_mm': '151.7/151.7', 'axis_deg': '2.4/2.4'}
+[phase-err] bolt_m30x100/standing/approach           {'n': 1, 'xy_mm': '4.2/4.2', 'z_mm': '186.8/186.8', 'along_mm': '186.8/186.8', 'axis_deg': '0.9/0.9'}
+[phase-err] bolt_m30x100/standing/close              {'n': 1, 'xy_mm': '3.8/3.8', 'z_mm': '186.8/186.8', 'along_mm': '186.8/186.8', 'axis_deg': '0.9/0.9'}
+[phase-err] bolt_m30x100/standing/descend            {'n': 1, 'xy_mm': '3.8/3.8', 'z_mm': '186.8/186.8', 'along_mm': '186.8/186.8', 'axis_deg': '0.9/0.9'}
+[phase-err] bolt_m30x100/standing/release            {'n': 1, 'xy_mm': '4.9/4.9', 'z_mm': '188.2/188.2', 'along_mm': '188.2/188.2', 'axis_deg': '1.1/1.1'}
+[phase-err] nut_m30/flat/approach                    {'n': 2, 'xy_mm': '7.0/8.1', 'z_mm': '186.9/186.9', 'yaw60_deg': '13.5/17.4'}
+[phase-err] nut_m30/flat/close                       {'n': 2, 'xy_mm': '4.8/5.0', 'z_mm': '186.9/186.9', 'yaw60_deg': '2.0/2.8'}
+[phase-err] nut_m30/flat/descend                     {'n': 2, 'xy_mm': '4.8/5.0', 'z_mm': '186.9/186.9', 'yaw60_deg': '2.0/2.8'}
+[phase-err] nut_m30/flat/insert                      {'n': 2, 'xy_mm': '1.0/1.1', 'z_mm': '188.4/189.0', 'yaw60_deg': '0.0/0.0'}
+[phase-err] nut_m30/flat/release                     {'n': 2, 'xy_mm': '1.1/1.3', 'z_mm': '192.1/193.1', 'yaw60_deg': '0.0/0.0'}
+[phase-err] washer_m33/flat/approach                 {'n': 1, 'xy_mm': '2.7/2.7', 'z_mm': '187.0/187.0'}
+[phase-err] washer_m33/flat/close                    {'n': 1, 'xy_mm': '1.3/1.3', 'z_mm': '187.0/187.0'}
+[phase-err] washer_m33/flat/descend                  {'n': 1, 'xy_mm': '1.3/1.3', 'z_mm': '187.0/187.0'}
+[phase-err] washer_m33/flat/release                  {'n': 1, 'xy_mm': '0.4/0.4', 'z_mm': '189.8/189.8'}
+wrote results/2026-11-28-ian/runs/smoke_f864e36_perc_v2.json
