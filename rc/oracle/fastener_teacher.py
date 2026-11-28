@@ -73,6 +73,12 @@ class TeacherConfig:
     align_steps_pocket: int = 20
     flat_align_steps: int = 10        # washer over a hole: servo steps at the release height
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait
+    # camera sources, stale/phantom tracks (issue #50): after a release the part's track is reset (perception re-finds
+    # it around its seat, hint "track_reset") and a still-stale estimate gets one more look before 'placed (own
+    # estimate)'; a FRESH estimate away from the seat (< 25 cm) is believed (the part fell) instead of taken for a phantom
+    track_reset: bool = False
+    miss_relook: bool = False   # ... a forced wrist look (and track reset) after every missed grasp, before the retry
+    seat_phantoms: bool = False # ... non-goal tracks first seen inside a seat after the teacher filled it are dropped
     tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
                                     # grasp), or "side" (side grasp, turned head-up in the air)
     push_nut_depth: float = 0.004   # on-edge nut: pad tips this far below its top edge while pushing
@@ -147,6 +153,8 @@ class Teacher:
         self.pushes: dict[str, list[str]] = {}  # part -> reported state before each push
         self.miss_spots: dict[str, list[np.ndarray]] = {}   # part -> estimated xy at each missed grasp
         self.suspect: dict[str, np.ndarray] = {}            # part -> xy where its estimate is not trusted
+        self._occupied: dict[str, tuple[str, int]] = {}     # seat -> (part, step) the teacher filled it (seat_phantoms)
+        self._looked: dict[str, int] = {}                   # part -> release step of its last confirm look (track_reset)
 
     # ================================================================ low level
     @property
@@ -190,6 +198,8 @@ class Teacher:
         """The source's state; with a camera source each part keeps the kit size of its first confident reading
         (seed 107: a pushed M30 nut re-read as an M36 mid-episode, so every grasp of it was judged missed)."""
         s = self.src.observe(step)
+        if s is not None and self.cfg.seat_phantoms and getattr(self, "_occupied", None):
+            s = self._drop_seat_phantoms(s)
         if s is None or not self.cfg.lock_kit or bool(getattr(self.src, "inhand_reliable", False)):
             return s
         parts = None
@@ -1325,7 +1335,8 @@ class Teacher:
         seat0 = self.s.seats.get(goal.seat) if goal.seat else None
         if seat0 is not None and self._released_at_seat(goal, pp) and (
                 self._seat_seen_filled(goal, seat0, step) or (cur is not None and float(
-                    np.linalg.norm(cur.pos[:2] - seat0.xy)) > (0.15 if cur.shape == "bolt" else 0.06))):
+                    np.linalg.norm(cur.pos[:2] - seat0.xy)) > (0.15 if cur.shape == "bolt" else 0.06)
+                    and not self._fresh_off_seat(cur, seat0, step))):
             # the hand let it go at the seat and the look sees a part of this size there, or the contrary estimate
             # is further than a dropped part can go (a phantom / re-assigned detection): it is placed
             return True
@@ -1431,6 +1442,59 @@ class Teacher:
                     and err < fit + math.radians(3))
         return False
 
+    # ---------------------------------------------- stale / phantom tracks (camera sources, issue #50)
+    def _reset_track(self, name: str, on: bool, since: int | None = None) -> bool:
+        """Tell a camera source the part's estimate is stale unless newer than `since` (its release step; default now:
+        a grasp at it just missed): it re-associates the track around the seat / the miss spot on its next look."""
+        if not on or self.inhand_reliable or name not in self.s.parts:
+            return False
+        self.src.hint(getattr(Hint, "TRACK_RESET", "track_reset"), name, self.step if since is None else since)
+        return True
+
+    def _fresh_off_seat(self, cur, seat, step: int) -> bool:
+        """track_reset: a confident estimate newer than the release puts the part off its seat, but no further than a
+        dropped part lands (hl1 camera: 3-17 cm): it fell, so it is not taken for a phantom / re-assigned track."""
+        return (self.cfg.track_reset and cur.stamp > step + 2 and cur.confidence >= 0.5
+                and float(np.linalg.norm(cur.pos[:2] - seat.xy)) < 0.25)
+
+    def _confirm_look(self, goal, seat) -> Iterator[Action]:
+        """track_reset: a part let go at its seat whose estimate no look has refreshed since gets one more forced look
+        at the seat (track reset first) before trust_own_placement may accept the hand's estimate."""
+        name = goal.part
+        if self.inhand_reliable or seat is None or name not in self.placed or name not in self.s.parts:
+            return
+        step = self.placed[name][0]
+        if self.s.parts[name].stamp > step + 2 or self._looked.get(name) == step:
+            return
+        self._looked[name] = step
+        self._reset_track(name, True, step)
+        yield from self.verify_look(name, seat)
+        found = self.s.parts[name].stamp > step + 2
+        self.trace.events.append(f"{self.step}: {name} confirm look {'found it' if found else 'stale (not found)'}")
+
+    def _occupy(self, goal) -> None:
+        if goal.seat and not self.inhand_reliable:
+            self._occupied[goal.seat] = (goal.part, self.step)
+
+    def _drop_seat_phantoms(self, s: FastenerState) -> FastenerState:
+        """seat_phantoms: a track that is no goal's part and was first seen inside a hole or pocket after the teacher
+        filled it is the seated part read again (a seated bolt head as an M36 nut): not an obstacle, not a part."""
+        keep = {g.part for g in s.goals} | {g.on for g in s.goals if g.on}
+        drop = set()
+        for n, p in s.parts.items():
+            if n in keep or n == self.held:
+                continue
+            for sid, (_part, st) in self._occupied.items():
+                seat = s.seats.get(sid)
+                if seat is None or seat.kind == TRAY or p.stamp <= st:
+                    continue
+                if float(np.linalg.norm(p.pos[:2] - seat.xy)) < max(seat.radius, 0.5 * seat.across_flats) + 0.01:
+                    drop.add(n)
+                    break
+        if not drop:
+            return s
+        return _dc_replace(s, parts={n: p for n, p in s.parts.items() if n not in drop})
+
     def do_goal(self, goal) -> Iterator[Action]:
         name = goal.part
         seat = self.s.seats[goal.seat] if goal.seat else None
@@ -1441,9 +1505,16 @@ class Teacher:
         for attempt in range(self.cfg.max_attempts):
             self.trace.attempts[name] = attempt + 1
             if self.seat_ok(goal):
+                self._occupy(goal)
                 return
+            if self.cfg.track_reset:
+                yield from self._confirm_look(goal, seat)
+                if self.seat_ok(goal):
+                    self._occupy(goal)
+                    return
             if self.trust_own_placement(goal):
                 self.trace.events.append(f"{self.step}: {name} placed (own estimate; perception stale)")
+                self._occupy(goal)
                 return
             self._xy_corr = np.zeros(3)
             self.grasp_kind = ""
@@ -1508,6 +1579,7 @@ class Teacher:
                     # a full refresh with the wrist look); if it still says the same spot, try the other goals first
                     yield from self.gripper(self.preshape(g.width), max_steps=10)
                     yield from self.lift(0.08)
+                    self._reset_track(name, self.cfg.miss_relook)
                     yield from self.relook(name, force=True)
                     now = self.pose(name)[0][:2]
                     if float(np.linalg.norm(now - spot)) < 0.01:
@@ -1520,10 +1592,13 @@ class Teacher:
                     # passes above it if it really is flat
                     yield from self.gripper(self.preshape(g.width), max_steps=10)
                     yield from self.lift(0.08)
+                    self._reset_track(name, self.cfg.miss_relook)
                     yield from self.push_over_nut(name, fallback=True)
                     continue
                 yield from self.gripper(self.preshape(g.width), max_steps=10)
                 yield from self.lift(0.08)
+                if self._reset_track(name, self.cfg.miss_relook):
+                    yield from self.relook(name, force=True)      # fresh estimate (fingers out of view) for the retry
                 continue
             self.held, self.T_sp = None, None
             self.measure_hold(name)                    # grasp frame from the estimate right after the re-look
@@ -1552,9 +1627,11 @@ class Teacher:
                 raise NotImplementedError(f"{g.shape} to {seat.kind}")
             yield from self.hold(6)
             yield from self.lift(0.05)
+            self._reset_track(name, self.cfg.track_reset, self.placed[name][0] if name in self.placed else None)
             if not self.inhand_reliable and seat is not None and self.cfg.verify_steps:
                 yield from self.verify_look(name, seat)
             if self.seat_ok(goal):
+                self._occupy(goal)
                 return
 
     def _goal_done(self, goal) -> bool:
