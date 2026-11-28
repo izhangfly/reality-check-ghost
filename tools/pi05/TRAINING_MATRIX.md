@@ -17,14 +17,13 @@ joints+gripper, `action`[7] absolute next joint positions+gripper, 3 cams
 360x640, 20 fps, instruction per frame. Deployment converts absolutes to
 deltas: `joint_delta = pred - tracked_q_cmd`.
 
-## Jobs (one H100 each, parallel — answers four questions at once)
+## Job (ONE model, swarm of H100s — data-parallel, not a sweep)
 
-| job | data | config | question |
-|---|---|---|---|
-| pi05-mixed | corpus + cleaned real demos | chunk 50, batch 32, steps 20k, augment on | does sim+real beat sim-only? |
-| pi05-sim | corpus only | same | pure-sim ceiling |
-| pi05-real | cleaned real demos only | same | real-only ceiling (Sunday final relevance) |
-| pi05-mixed-lora | corpus + cleaned real | use_peft, steps 8k | fast-iteration variant for the RSI loop |
+`tools/pi05/modal_pi05_swarm.py` — torchrun + accelerate data-parallel
+(lerobot 0.7.0 native). 4×H100, per-rank batch 32 → effective 128, 20k steps
+in ~1 h instead of ~4 h on one GPU. Data = merged corpus + cleaned real demos
+(`--dataset.exclude_episodes` drops dirty ones; audit output in the release
+notes). Config: chunk 50, lr 1e-5, warmup 500, save every 2500.
 
 Queue shape (worker runs `tools/run_job.py`; module already allowed):
 
