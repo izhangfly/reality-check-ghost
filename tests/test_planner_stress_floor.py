@@ -102,3 +102,13 @@ def test_bolt_in_a_seat_reference_is_not_moved():
     assert _goals("Lay the washer over the hole that fits the smaller bolt, then insert that bolt through it.",
                   parts) == [(0, "over:bore_m24"), (1, "through:bore_m24:0")]
     assert _goals("Put the M24 bolt in the hole that fits the larger bolt.", parts) == [(1, "bore_m30")]
+
+
+def test_while_you_is_the_task_not_an_aside():
+    """'while you put the bolt ...' instructs; only a descriptive 'while/though ... ,' clause is an aside."""
+    parts = [_p("bolt_m16x50", 0.64, -0.29), _p("bolt_m24x70", 0.64, -0.48), _p("nut_m30", 0.8, -0.21),
+             _p("washer_m12", 0.9, -0.4)]
+    assert _goals("Avoid knocking the M24 bolt over while you put the M16 bolt into its hole.", parts) == [(0, "bore_m16")]
+    assert _goals("Avoid touching the washers while you seat the nut in its hex pocket.", parts) == [(2, "hex_m30")]
+    assert _goals("Seat the nut in its hex pocket while avoiding the M24 bolt.", parts) == [(2, "hex_m30")]
+    assert _goals("While the nut is on its edge, seat the nut in its hex pocket.", parts) == [(2, "hex_m30")]

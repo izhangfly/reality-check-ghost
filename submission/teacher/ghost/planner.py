@@ -186,7 +186,9 @@ def _bound_span(t: str, a: int, b: int, grouped: bool) -> tuple[int, int]:
 
 
 # A subordinate clause describes, it doesn't instruct: "Even though the nut is on its edge, seat the M30 nut ..."
-_ASIDE = re.compile(r"\b(?:even though|though|although|while|whereas|because|since|even if|unless|now that)\b[^,.;:]*")
+# ("while you put the bolt in its hole" / "while avoiding the nut" is the instruction itself, not an aside)
+_ASIDE = re.compile(r"\b(?:even though|though|although|while|whereas|because|since|even if|unless|now that)\b"
+                    r"(?!\s+(?:you|we|i)\b)(?!\s+\w+ing\b)[^,.;:]*")
 
 
 # "the hole that matches the larger bolt", "the pocket that fits the M30 nut", "the hole meant for the bolt"
