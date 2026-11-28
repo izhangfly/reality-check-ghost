@@ -57,7 +57,7 @@ class TeacherConfig:
     pad_table_clear: float = 0.003   # pad tips this far above the table when grasping
     preshape_margin: float = 0.022   # pre-grasp pad gap: part width + this
     release_margin: float = 0.012    # release gap: part width + this
-    max_attempts: int = 4
+    max_attempts: int = 6
     head_grasp: bool = True     # lying bolt to a hole: grasp the hex head (release closer to the seat)
     look_steps: int = 0
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait         # hold this many steps at the pre-grasp hover (a perception source re-looks)
