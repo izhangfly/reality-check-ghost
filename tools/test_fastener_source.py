@@ -33,6 +33,7 @@ def main() -> None:
     ap.add_argument("--seeds", default="0-9")
     ap.add_argument("--tasks", default="bolt_to_tray,bolt_and_nut_to_fixture")
     ap.add_argument("--hover", type=float, default=0.22)
+    ap.add_argument("--random-yaw", action="store_true", help="hover with a random gripper yaw (bias rotates with the camera?)")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     import mujoco
@@ -86,7 +87,8 @@ def main() -> None:
                 elif shape == "nut":
                     r["yaw60_err0_deg"] = round(math.degrees(yaw60(ps.yaw - math.atan2(TR[1, 0], TR[0, 0]))), 1)
                 rows.append(r)
-            # wrist re-look above each goal part
+            # wrist re-look above each goal part (steps only increase: a smaller step means a new episode)
+            k_step = 0
             for g in e.task.goals:
                 pn = next((k for k, v in pmap.items() if v == g.part), None)
                 if pn is None:
@@ -94,18 +96,40 @@ def main() -> None:
                 tp = truth[g.part][2]
                 ps = st.parts[pn]
                 target = np.array([ps.pos[0], ps.pos[1], ps.pos[2] + a.hover])
-                q = ik.solve(target, down_mat(0.0), np.asarray(HOME_Q, float)).q
+                gyaw = float(np.random.default_rng(seed * 13 + k_step).uniform(-math.pi, math.pi)) if a.random_yaw else 0.0
+                q = ik.solve(target, down_mat(gyaw), np.asarray(HOME_Q, float)).q
                 e.data.qpos[:6] = q
                 mujoco.mj_forward(e.model, e.data)
                 raw = e._obs()
-                o2 = cell._to_obs(raw, 1)
+                k_step += 1
+                o2 = cell._to_obs(raw, k_step)
                 req2 = obs_to_envelope(o2, "t", cameras=("wrist", "left", "right"), goal_camera="goal")
-                req2["step"] = 1
-                est.hint("hover", pn, 1)
-                st2 = est.update(req2, 1)
+                req2["step"] = k_step
+                est.hint("hover", pn, k_step)
+                st2 = est.update(req2, k_step)
                 p2 = st2.parts[pn]
                 rr = next(x for x in rows if x["task"] == task and x["seed"] == seed and x["part"] == g.part)
                 rr["err_relook_mm"] = round(1000 * float(np.linalg.norm(p2.pos[:2] - tp[:2])), 1)
+                # follow-up look: re-aim 0.14 m above the corrected estimate, as the teacher does on its way down
+                target2 = np.array([p2.pos[0], p2.pos[1], p2.pos[2] + 0.14])
+                q2 = ik.solve(target2, down_mat(gyaw), q).q
+                e.data.qpos[:6] = q2
+                mujoco.mj_forward(e.model, e.data)
+                k_step += est.followup_steps
+                o3 = cell._to_obs(e._obs(), k_step)
+                req3 = obs_to_envelope(o3, "t", cameras=("wrist", "left", "right"), goal_camera="goal")
+                req3["step"] = k_step
+                st3 = est.update(req3, k_step)
+                p3 = st3.parts[pn]
+                rr["err_follow_mm"] = round(1000 * float(np.linalg.norm(p3.pos[:2] - tp[:2])), 1)
+                # signed error in the wrist camera frame (x right, y up in the image) for bias analysis
+                ci = e.model.camera("wrist").id
+                Rc = np.asarray(e.data.cam_xmat[ci]).reshape(3, 3)
+                de = Rc.T @ np.array([p3.pos[0] - tp[0], p3.pos[1] - tp[1], 0.0])
+                rr["cam_dx_mm"], rr["cam_dy_mm"] = round(1000 * float(de[0]), 1), round(1000 * float(de[1]), 1)
+                if truth[g.part][1] == "nut":
+                    TR = truth[g.part][3]
+                    rr["yaw60_err_follow_deg"] = round(math.degrees(yaw60(p3.yaw - math.atan2(TR[1, 0], TR[0, 0]))), 1)
                 if truth[g.part][1] == "bolt":
                     rr["axis_cos_relook"] = round(float(p2.R[:, 0] @ truth[g.part][3][:, 0]), 3)
                 elif truth[g.part][1] == "nut":
@@ -118,7 +142,7 @@ def main() -> None:
                               for r in rows if r["task"] == task and r["seed"] == seed and r["is_goal"]), flush=True)
     gl = [r for r in rows if r["is_goal"]]
     print(f"\ngoals right: {goal_ok}/{goal_n}")
-    for key in ("err0_mm", "err_relook_mm"):
+    for key in ("err0_mm", "err_relook_mm", "err_follow_mm"):
         v = [r[key] for r in gl if key in r]
         if v:
             print(f"goal parts {key}: median {np.median(v):.1f}  p90 {np.percentile(v, 90):.1f}  n {len(v)}")
