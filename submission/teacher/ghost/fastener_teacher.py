@@ -159,6 +159,10 @@ class TeacherConfig:
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
+    # issue #80, camera sources: a plan ordered only by weak sequencing ("A, then B"; planner order_cue == "weak") is a
+    # SOFT order: goals still go in the stated order, but a goal that comes back unmet (stuck: misses, lay-downs, touch
+    # skip, budget) no longer blocks the later goals; the next round returns to it. Strong cues keep the hard order.
+    soft_then: bool = False
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
@@ -2089,6 +2093,15 @@ class Teacher:
         except (KeyError, ValueError):
             return False
 
+    def _hard_order(self) -> bool:
+        """Ordered plan that must not skip ahead. soft_then (camera sources): a weakly ordered plan is soft."""
+        if not self.s.ordered:
+            return False
+        if self.cfg.soft_then and not self.inhand_reliable and \
+                (getattr(self.s, "extra", None) or {}).get("order_cue") == "weak":
+            return False
+        return True
+
     def order_goals(self) -> list:
         goals = list(self.s.goals)
         if self.s.ordered:
@@ -2131,6 +2144,9 @@ class Teacher:
                         self.held, self.T_sp = None, None
                         yield from self.hold(5)
                 if self.s.ordered and not self._goal_done(goal):
+                    if not self._hard_order():
+                        self.trace.events.append(f"{self.step}: soft order: {goal.part} not done, next goal")
+                        continue
                     # an ordered task latches failure if a later goal lands first: come back to this one (next
                     # round) rather than skip ahead
                     self.trace.events.append(f"{self.step}: ordered: {goal.part} not done, not skipping ahead")
@@ -2315,7 +2331,7 @@ class Teacher:
                     self.held, self.T_sp = None, None
                     self._wd_force = None
                     yield from self.hold(5)
-                if self.s.ordered and not self._goal_done(g):
+                if self._hard_order() and not self._goal_done(g):
                     break                          # ordered: never place a later goal before this one
             yield from self._park()
 
