@@ -1,0 +1,67 @@
+"""Watchdog (issue #46): a teacher that parked believing every goal placed, but is still being stepped, re-looks and
+re-opens the goal instead of idling to the step limit. Needs RC_ENGINE (skipped without the engine)."""
+from __future__ import annotations
+
+import math
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+pytest.importorskip("mujoco")
+
+
+def _cell():
+    from rc.sim.tabletop_env import TabletopCell, engine_root
+    if not (engine_root() / "rc_engine").is_dir():
+        pytest.skip("RC_ENGINE not set to the contestant pack's engine/ folder")
+    return TabletopCell(render=False)
+
+
+class StaleSeated:
+    """A camera-like source (in-hand not reliable) that reports every goal part already lying in its tray seat until
+    the first VERIFY look after the park, then the truth: the park-and-idle case of a wrong own estimate."""
+    inhand_reliable = False
+
+    def __init__(self, cell):
+        from rc.oracle.fastener_state import TruthSource
+        self.t, self.hints, self.fooled = TruthSource(cell), [], True
+
+    def observe(self, step):
+        s = self.t.observe(step)
+        if not self.fooled:
+            return s
+        from rc.oracle.fastener_geom import rot_z
+        parts = dict(s.parts)
+        for g in s.goals:
+            seat, p = s.seats[g.seat], parts[g.part]
+            z = seat.floor_z + p.kit.lying_radius
+            parts[g.part] = replace(p, pos=np.array([seat.xy[0], seat.xy[1], z]), R=rot_z(seat.yaw), pose_class="")
+        return replace(s, parts=parts)
+
+    def hint(self, event, part, step):
+        self.hints.append((step, event))
+        if event == "verify":
+            self.fooled = False
+
+
+@pytest.mark.parametrize("on", [False, True])
+def test_watchdog_breaks_park_and_idle(on):
+    from rc.oracle.fastener_teacher import TeacherConfig, run_episode
+    cfg = TeacherConfig(watchdog=on)
+    r = run_episode(_cell(), "bolt_to_tray", 102, nudge=False, cfg=cfg, source=StaleSeated)
+    assert r["error"] is None, r
+    if on:
+        assert r["success"], r
+        assert any("wd pass 1" in e for e in r["events"]), r["events"]
+    else:
+        assert not r["success"] and r["steps"] == 1200
+
+
+def test_watchdog_off_is_unchanged():
+    """Flag off: the same episode as before the change (step for step)."""
+    from rc.oracle.fastener_teacher import TeacherConfig, run_episode
+    cell = _cell()
+    a = run_episode(cell, "bolt_to_tray", 103, nudge=True)
+    b = run_episode(cell, "bolt_to_tray", 103, nudge=True, cfg=TeacherConfig(watchdog=False))
+    assert a["success"] == b["success"] and a["steps"] == b["steps"] and math.isclose(a["score"], b["score"])
