@@ -51,15 +51,16 @@ See the table at the end (filled in as runs land).
 | #13 + #14, seeds 100-111 (Ian, 13:24) | 8/12 (103 fixed, 100 lost) | 12/12 |
 | this branch 0d9c9c4, failing seeds 100,102,103,105,107 | 4/5 (107: nut re-read as M36) | |
 | this branch b15d714, seeds 100-111 | **12/12, 77.76 pts** | **12/12, 107.59** |
-| this branch 374c309 (+ main b480d9d), fresh seeds 112-123 | **11/12, 71.98 pts** (120: see below) | **12/12, 108.75** |
+| this branch 374c309 (+ main b480d9d), fresh seeds 112-123 | 11/12, 71.98 pts (120: see below) | **12/12, 108.75** |
+| + flat-nut fix (ca9b9ba), fresh seeds 112-123 | **12/12, 77.63 pts** (120 fixed, the other 11 identical) | not re-run (nut-only change) |
 
 Seed 100 on #13 + #14 (`pr14_s100`): the same leaning-M16 cause (re-look, then 6 pushes of a leaning bolt, goal
 abandoned); the nut seated.
 
 Seed 120 (fresh): the first push laid the M30 nut flat, perception kept reading it on edge (9 mm high, conf 0.99),
-and the "grasp as is" fallback still aimed with the on-edge pose: 7 misses. Fix on branch `camera-path-flatnut`
-(ca9b9ba, one commit on top): pose() aims at a flat nut. Checked on seeds 120, 103, 107 only (3/3); not yet on the
-full 100-123 set, so it is not in this PR.
+and the "grasp as is" fallback still aimed with the on-edge pose: 7 misses. Fixed in this PR (cherry-pick of
+ca9b9ba): pose() aims at a flat nut. Seeds 112-123 bolt_and_nut 12/12; seeds 100-111 not re-run with it here
+(Tejas's session ran 100-111 on 374c309).
 
 Command: `nice -n 15 python tools/eval_teacher_submission.py --state perception --tasks bolt_and_nut_to_fixture,bolt_to_tray --seeds 100-111 --workers 3`
 (RC_ENGINE = f864e36 engine, RC_WEIGHTS_DIR = det_real_v2). JSON: `$RC_STORE/runs/fastener/cam_fix2_{100-111,112-123}.json`.
