@@ -173,7 +173,11 @@ class Teacher:
             return
         ps, Rs = self.r.site_live()
         sp = self.s.parts[name]
-        pp, Rp = sp.pos, sp.R
+        pp, Rp = self.pose(name)
+        ge = getattr(self, "_grasp_est", None)
+        if not self.inhand_reliable and ge is not None and ge[0] == name:
+            pp, Rp = ge[1], ge[2]          # aimed-at estimate (later looks are occluded by the fingers)
+            self._grasp_est = None
         tp, tR = Rs.T @ (pp - ps), Rs.T @ Rp
         if not self.inhand_reliable:
             tp = tp.copy()
@@ -300,9 +304,14 @@ class Teacher:
         yield from self.go_high(g_open, hover_pose()[0], hover_pose()[1])
         yield from self.move(hover_pose, cfg.v_fast, grip=g_open, tol_p=0.004, tol_r=0.03)
         self.src.hint(Hint.HOVER, name, self.step)
-        if cfg.look_steps:
-            yield from self.hold(cfg.look_steps, g_open)
+        look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
+        if look:            # a camera source re-looks (twice) from here: track its estimate while hovering
+            yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
         self._set_phase(f"descend:{name}")
+        if not self.inhand_reliable:     # fingers occlude the part on the way down: commit to the hover estimate
+            frozen = tgt()
+            tgt = lambda: frozen  # noqa: E731
+            self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
         yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
         self._set_phase(f"close:{name}")
         yield from self.gripper(0.0, max_steps=30)
@@ -340,6 +349,15 @@ class Teacher:
         if name == self.held and self.T_sp is not None and not self.inhand_reliable:
             return self.part_from_site(*self.r.site_live())
         ps = self.s.parts[name]
+        if not self.inhand_reliable:     # a resting part's height is known from the kit: drop the camera's z
+            cls = ps.cls()
+            rest = None
+            if cls == "flat" or (cls == "lying" and ps.shape == "bolt"):
+                rest = self.s.table_z + ps.kit.lying_radius
+            elif cls == "on_edge":
+                rest = self.s.table_z + 0.5 * ps.kit.across_flats
+            if rest is not None and abs(float(ps.pos[2]) - rest) < 0.03 and float(ps.pos[2]) < 0.06:
+                return np.array([ps.pos[0], ps.pos[1], rest]), ps.R
         return ps.pos, ps.R
 
     def _topdown_R(self, closing: np.ndarray) -> np.ndarray:
