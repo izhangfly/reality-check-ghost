@@ -38,6 +38,8 @@ class NoiseSpec:
     fix_yaw: float = 0.2          # deg
     held_err: float = 0.0015      # m, in-hand pose error of a held part (grasp geometry)
     period: int = 1               # steps between perception refreshes
+    swap: str = ""                # "a/b": a size misread; part a is reported where part b is (and b where a is),
+                                  # each keeping its own size label (tests the teacher's size check by touch)
 
     def scaled(self, k: float) -> "NoiseSpec":
         return replace(self, **{f: getattr(self, f) * k for f in ("pos_far", "pos_near", "pos_jitter", "axis_far",
@@ -103,6 +105,12 @@ class NoisyTruthSource:
             self.last.step = step
             return self.last
         s = self.truth.observe(step)
+        if sp.swap:
+            a, b = sp.swap.split("/")
+            if a in s.parts and b in s.parts:
+                pa, pb = s.parts[a], s.parts[b]
+                s.parts[a] = replace(pb, name=a, kit_id=pa.kit_id, pose_class="")
+                s.parts[b] = replace(pa, name=b, kit_id=pb.kit_id, pose_class="")
         parts = {}
         for n, p in s.parts.items():
             if n not in self.bias:
@@ -126,8 +134,8 @@ class NoisyTruthSource:
         return out
 
 
-def factory(scale: float = 1.0):
-    """`--state noisy[:scale]` for tools/teacher_fastener.py."""
+def factory(scale: float = 1.0, **over):
+    """`--state noisy[:scale[:k=v,...]]` for tools/teacher_fastener.py (e.g. noisy:1:swap=bolt/decoy_l)."""
     def make(cell):
-        return NoisyTruthSource(cell, NoiseSpec().scaled(scale))
+        return NoisyTruthSource(cell, replace(NoiseSpec().scaled(scale), **over))
     return make

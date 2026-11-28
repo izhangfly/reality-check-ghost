@@ -205,6 +205,8 @@ class Hint:
     RELEASED = "released"      # part let go in/near its seat: check where it ended
     VERIFY = "verify"          # wrist camera ~22 cm above the seat, looking down, part just placed: re-measure it
     PLACE_PRE = "place_pre"    # held part over its seat, before the final insertion
+    SIZE = "size"              # touch (pad gap) says the part in the hand is not the size its label claims; a
+                               # source with `touch_size(part, kit_id, gap_m, step)` gets the measured kit too
 
 
 class StateSource(Protocol):
