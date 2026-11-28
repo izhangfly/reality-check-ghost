@@ -182,6 +182,19 @@
    },
    "parent": "S11c",
    "note": "SUB12 build-sub12 5075ccc = sub11 + soft_final_depth=0.002 + onedge_grasp=True, HF 3e3a6a1"
+  },
+  {
+   "name": "S11n",
+   "base": "7da8b55",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": "S10",
+   "note": "SUB11n build-sub11n 7da8b55 = sub10 + #171 perf + #172 seatcheck (no #169), HF 3e3a6a1"
   }
  ]
 }
