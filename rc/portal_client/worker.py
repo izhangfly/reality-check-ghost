@@ -63,7 +63,7 @@ def _kill(proc: subprocess.Popen) -> None:
 
 
 def run_job(pc: PortalClient, job: dict, cmd_template: str, *, heartbeat_s: float = 20.0, workdir: Path,
-            tail_lines: int = 300, echo: bool = True) -> str:
+            tail_lines: int = 300, echo: bool = True, worker: str | None = None) -> str:
     jid = job["id"]
     job_dir = Path(workdir) / f"job-{jid}"
     job_dir.mkdir(parents=True, exist_ok=True)
@@ -75,11 +75,13 @@ def run_job(pc: PortalClient, job: dict, cmd_template: str, *, heartbeat_s: floa
     try:
         cmd = render_command(cmd_template, job, spec_file, result_file, job_dir)
     except (KeyError, IndexError, ValueError) as e:
-        pc.finish_job(jid, "failed", result={"error": f"command template: {e}"}, log_tail=f"[worker] template error: {e}")
+        pc.finish_job(jid, "failed", result={"error": f"command template: {e}"}, log_tail=f"[worker] template error: {e}",
+                      worker=worker)
         return "failed"
     env = dict(os.environ, RC_JOB_ID=str(jid), RC_JOB_KIND=job["kind"], RC_JOB_SPEC=json.dumps(job.get("spec")),
                RC_JOB_SPEC_FILE=str(spec_file), RC_JOB_RESULT_FILE=str(result_file), RC_JOB_DIR=str(job_dir))
-    tail.append(f"[worker {socket.gethostname()}] job {jid} ({job['kind']}): {cmd}")
+    worker_label = worker or socket.gethostname()
+    tail.append(f"[worker {worker_label}@{socket.gethostname()}] job {jid} ({job['kind']}): {cmd}")
     t0 = time.time()
     proc = subprocess.Popen(cmd, shell=True, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                             bufsize=1, start_new_session=True)
@@ -96,13 +98,14 @@ def run_job(pc: PortalClient, job: dict, cmd_template: str, *, heartbeat_s: floa
     th = threading.Thread(target=reader, daemon=True)
     th.start()
     cancelled = False
+    lost = False
     last_hb = 0.0
     try:
         while proc.poll() is None:
             if time.time() - last_hb >= heartbeat_s:
                 last_hb = time.time()
                 try:
-                    hb = pc.heartbeat(jid, log_tail="\n".join(tail))
+                    hb = pc.heartbeat(jid, log_tail="\n".join(tail), worker=worker)
                     if hb and hb.get("cancel"):
                         tail.append("[worker] job cancelled on the portal: stopping the command")
                         cancelled = True
@@ -110,18 +113,25 @@ def run_job(pc: PortalClient, job: dict, cmd_template: str, *, heartbeat_s: floa
                         break
                 except PortalError as e:
                     tail.append(f"[worker] heartbeat failed: {e}")
+                    if e.status in (403, 409):
+                        tail.append("[worker] job ownership lost or finished elsewhere: stopping the duplicate command")
+                        lost = True
+                        _kill(proc)
+                        break
             time.sleep(0.5)
     except KeyboardInterrupt:
         _kill(proc)
         th.join(timeout=5)
         tail.append("[worker] interrupted (Ctrl-C)")
         pc.finish_job(jid, "failed", result={"error": "worker interrupted", "duration_s": round(time.time() - t0, 1)},
-                      log_tail="\n".join(tail))
+                      log_tail="\n".join(tail), worker=worker)
         raise
     th.join(timeout=10)
     rc = proc.wait()
     if cancelled:
         return "cancelled"
+    if lost:
+        return "lost"
     result: dict = {}
     if result_file.exists():
         try:
@@ -133,7 +143,12 @@ def run_job(pc: PortalClient, job: dict, cmd_template: str, *, heartbeat_s: floa
     status = "done" if rc == 0 else "failed"
     tail.append(f"[worker] exit code {rc} -> {status}")
     run_id = result.get("run_id") if isinstance(result.get("run_id"), int) else None
-    pc.finish_job(jid, status, result=result, log_tail="\n".join(tail), run_id=run_id)
+    try:
+        pc.finish_job(jid, status, result=result, log_tail="\n".join(tail), run_id=run_id, worker=worker)
+    except PortalError as e:
+        if e.status in (403, 409):
+            return "lost"
+        raise
     return status
 
 
@@ -155,7 +170,7 @@ def run_worker(pc: PortalClient, kinds: list[str], cmd_template: str, *, name: s
             job = None
         if job:
             print(f"[worker] claimed job {job['id']} ({job['kind']})", file=sys.stderr)
-            status = run_job(pc, job, cmd_template, heartbeat_s=heartbeat_s, workdir=wd, echo=echo)
+            status = run_job(pc, job, cmd_template, heartbeat_s=heartbeat_s, workdir=wd, echo=echo, worker=name)
             print(f"[worker] job {job['id']} {status}", file=sys.stderr)
             done += 1
             if once or (max_jobs and done >= max_jobs):
