@@ -114,7 +114,7 @@ def copy_checkpoint(checkpoint: Path, out: Path, horizon: int) -> None:
         path = out / "policy" / name
         data = json.loads(path.read_text())
         data = replace_strings(data, "google/paligemma-3b-pt-224", "/weights/tokenizer")
-        if name == "config.json" and isinstance(data, dict):
+        if horizon and name == "config.json" and isinstance(data, dict):
             # The judged API can consume at most 16 newly returned actions per HTTP call. Generating only
             # that horizon avoids paying for the base checkpoint's unused 50-action tail; pi05 has no
             # fixed-length action positional table, so horizon is a runtime/config property. Benchmark this
@@ -204,7 +204,7 @@ def write_root_config(out: Path, dtype: str, chunk_len: int, action_mode: str) -
 
 
 def build(checkpoint: Path, tokenizer: Path, out: Path, dtype: str, chunk_len: int,
-          action_mode: str, gemma_license: Path | None = None, horizon: int = 16) -> dict:
+          action_mode: str, gemma_license: Path | None = None, horizon: int = 0) -> dict:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -233,11 +233,11 @@ def main() -> None:
     ap.add_argument("--dtype", choices=["bfloat16", "float32"], default="bfloat16")
     ap.add_argument("--chunk-len", type=int, default=16, help="actions returned per /act call (1-16)")
     ap.add_argument("--action-mode", choices=["absolute", "delta"], default="absolute")
-    ap.add_argument("--horizon", type=int, default=16,
-                    help="rewrite the checkpoint's generated action horizon; benchmark before use")
+    ap.add_argument("--horizon", type=int, default=0,
+                    help="optionally rewrite the checkpoint's generated action horizon; 0 preserves it")
     args = ap.parse_args()
-    if not 1 <= args.chunk_len <= 16 or not 1 <= args.horizon <= 50:
-        raise RuntimeError("--chunk-len must be 1..16 and --horizon must be 1..50")
+    if not 1 <= args.chunk_len <= 16 or not 0 <= args.horizon <= 50:
+        raise RuntimeError("--chunk-len must be 1..16 and --horizon must be 0..50")
     print(json.dumps(build(args.checkpoint, args.tokenizer, args.out, args.dtype, args.chunk_len,
                            args.action_mode, args.gemma_license, args.horizon), indent=2))
 

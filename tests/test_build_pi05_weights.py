@@ -48,7 +48,7 @@ def test_build_pi05_weights_layout_and_rewrites(tmp_path):
     lic = write_license(tmp_path)
     out = tmp_path / "weights"
 
-    result = build(ckpt, tok, out, "bfloat16", 16, "absolute", lic)
+    result = build(ckpt, tok, out, "bfloat16", 16, "absolute", lic, horizon=16)
 
     assert (out / "policy" / "model.safetensors").is_file()
     assert (out / "tokenizer" / "tokenizer.json").is_file()
