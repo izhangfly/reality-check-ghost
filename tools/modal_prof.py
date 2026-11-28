@@ -23,7 +23,7 @@ IGNORE = [".git", ".board", ".secrets", "**/__pycache__", "**/*.pyc", ".venv", "
 image = (     # tools/modal_eval.py's CPU image
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("libgl1", "libegl1", "libosmesa6", "libglib2.0-0", "libgomp1")
-    .pip_install("torch==2.15.0", "torchvision==0.29.2", index_url="https://download.pytorch.org/whl/cpu")
+    .pip_install("torch==2.15.0", "torchvision==0.29.2", **({"index_url": "https://download.pytorch.org/whl/cpu"} if not os.environ.get("RC_MODAL_GPU") else {}))
     .pip_install("mujoco==4.0.1", "numpy==2.5.5", "opencv-python-headless==5.1.0.95", "pillow==13.0.0",
                  "scipy==1.18.1", "pyyaml==6.0.4", "ultralytics==8.4.216")
     .env({"RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
@@ -37,7 +37,7 @@ app = modal.App("rc-perc-prof", image=image)
 _READY: dict = {}
 
 
-@app.function(cpu=2.0, memory=6144, timeout=1800, max_containers=int(os.environ.get("RC_MODAL_MAX", "40")))
+@app.function(cpu=2.0, memory=6144, timeout=1800, gpu=os.environ.get("RC_MODAL_GPU") or None, max_containers=int(os.environ.get("RC_MODAL_MAX", "40")))
 def prof(job: tuple, envs: str, cfg: str = "") -> dict:
     task, seed, pack, profile = job
     os.chdir("/repo")
@@ -56,7 +56,7 @@ def prof(job: tuple, envs: str, cfg: str = "") -> dict:
 @app.local_entrypoint()
 def main(tasks: str = "bolt_to_tray,bolt_and_nut_to_fixture", pack: str = "", seeds: str = "7000-7003",
          profile: str = "public", out: str = "", tasks2: str = "", pack2: str = "", seeds2: str = "",
-         profile2: str = "public"):
+         profile2: str = "public", joblist: str = ""):
     """A second job group (--tasks2/--pack2/--seeds2/--profile2) runs in the same app."""
     sys.path.insert(0, str(ROOT / "tools"))
     sys.path.insert(0, str(ROOT))
@@ -65,8 +65,11 @@ def main(tasks: str = "bolt_to_tray,bolt_and_nut_to_fixture", pack: str = "", se
     envs = os.environ.get("RC_PROF_ENV", "")
     cfg = os.environ.get("RC_PROF_CFG", "")       # TeacherConfig overrides for this arm, e.g. plan_step_s=0
     jobs = []
+    for item in filter(None, joblist.split(",")):      # explicit "task:seed[:pack[:profile]]" rows
+        t, sd, *rest = item.split(":")
+        jobs.append((t, int(sd), rest[0] if rest else "", rest[1] if len(rest) > 1 else "public"))
     for ts, pk, sd, pf in ((tasks, pack, seeds, profile), (tasks2, pack2, seeds2, profile2)):
-        if not ts:
+        if not ts or joblist:
             continue
         tl = pack_ids(pk) if pk and ts == "all" else ts.split(",")
         jobs += [(t, s, pk, pf) for t in tl for s in parse_seeds(sd)]
