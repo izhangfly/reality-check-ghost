@@ -12,6 +12,10 @@ Additions, measurement only (the policy and the engine see nothing different):
   - every /step `info.protective_stop` ({limit, value, step}) is recorded per repetition,
   - peak memory: RSS of the policy process tree plus GPU memory in use (nvidia-smi), sampled every 0.5 s,
   - /act latency over all calls (p50/p95/max) and the per-repetition /act total against the budget.
+  - per repetition (#120): the teacher's compute-guard fires as the policy itself logs them (`[teacher] episode
+    compute ... perception off` = RC_TEACHER_LEAN_S), the /act total, and whether it passed the package's
+    HOLD default (50 s), plus the pack's PUBLISHED_FROM. The gate deliberately runs at the package's TRUE timings
+    (no RC_TIME_SCALE: it replicates the judge on the judge's GPU); the in-process harnesses scale instead.
 
 Env contract (read at import time, on the local side; champion_gate.py sets every one):
     CG_PACK      pack root (engine/, runner/, checks/ are added to the image)
@@ -62,6 +66,10 @@ img = (
                   ">/dev/null && rm -rf /var/lib/apt/lists/*) || true")
     .env({"PYTHONUNBUFFERED": "1"})
 )
+_PACK_SHA = ""
+if _PACK and Path(_PACK, "PUBLISHED_FROM").is_file():
+    _PACK_SHA = Path(_PACK, "PUBLISHED_FROM").read_text().strip()
+img = img.env({"CG_PACK_PUBLISHED_FROM": _PACK_SHA})
 if _PACK:
     img = (img.add_local_dir(f"{_PACK}/engine", f"{R_PACK}/engine", ignore=_IGN)
            .add_local_dir(f"{_PACK}/runner", f"{R_PACK}/runner", ignore=_IGN)
@@ -290,6 +298,8 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
             ordinal += 1
             t1 = time.monotonic()
             stops.clear()
+            pol_log.flush()
+            log_at = Path("/tmp/policy.log").stat().st_size
             try:
                 r = run_episode(engine=engine, policy=policy, task=task, label=labels[task["task_id"]], seed=seed,
                                 ordinal=ordinal, settings=settings, schema_version=schema_version,
@@ -302,7 +312,18 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
                 continue
             results.append(r)
             all_ms += [float(x) for x in r.act_ms if isinstance(x, (int, float))]
+            try:
+                with open("/tmp/policy.log", errors="replace") as fh:
+                    fh.seek(log_at)
+                    rep_log = fh.read()
+            except OSError:
+                rep_log = ""
+            act_total = sum(float(x) for x in r.act_ms if isinstance(x, (int, float))) / 1000.0
             row = {"task": r.task_id, "seed": r.seed, "profile": prof, "success": r.success, "score": r.score,
+                   "engine_sha": os.environ.get("CG_PACK_PUBLISHED_FROM", ""), "time_scale": 1.0,
+                   "act_total_s": round(act_total, 2),
+                   "guard_fires": {"lean": rep_log.count("perception off for the rest"),
+                                   "hold_default_passed": int(act_total > 50.0)},
                    "doneness": r.doneness, "speed": r.speed, "quality": r.quality,
                    "quality_limit": r.quality_limit, "steps": r.steps, "completed": r.completed,
                    "end_reason": r.end_reason, "failure_code": r.failure_code, "message": (r.message or "")[:300],
