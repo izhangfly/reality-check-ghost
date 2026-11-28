@@ -49,8 +49,8 @@ def plan_goals(instruction: str, state) -> tuple[list[GoalState], bool, list[str
                 goals.append(GoalState(name, "", on=base))
             else:
                 goals.append(GoalState(name, "", on=base))      # seat filled below from the washer's goal
-        else:
-            goals.append(GoalState(name, g.dest))
+        else:       # keep the asked pose: "stand the bolt on its head in the tray" -> pose "standing"
+            goals.append(GoalState(name, g.dest, pose=getattr(g, "pose", "") or ""))
     over = {gs.seat: gs.part for gs in goals if shape[gs.part] == "washer" and gs.seat.startswith("bore_")}
     for gs in goals:
         if shape[gs.part] != "bolt":
