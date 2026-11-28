@@ -25,6 +25,7 @@ import argparse
 import io
 import json
 import shutil
+import sys
 import tarfile
 import time
 import uuid
@@ -117,6 +118,34 @@ def _remove(path: Path) -> None:
         path.unlink()
 
 
+def _encoder_opens(encoder, width: int, height: int) -> bool:
+    """Probe whether an auto-selected hardware encoder can open on this machine."""
+    from fractions import Fraction
+
+    import av
+
+    try:
+        ctx = av.CodecContext.create(encoder.vcodec, "w")
+        ctx.width = width
+        ctx.height = height
+        ctx.pix_fmt = encoder.pix_fmt
+        ctx.time_base = Fraction(1, 20)
+        ctx.open()
+        return True
+    except Exception:  # noqa: BLE001  any libav initialisation failure means the hardware is unusable here
+        return False
+
+
+def _rgb_encoder(vcodec: str, width: int, height: int):
+    from lerobot.configs.video import RGBEncoderConfig
+
+    encoder = RGBEncoderConfig(vcodec=vcodec)
+    if vcodec == "auto" and encoder.vcodec != "libsvtav1" and not _encoder_opens(encoder, width, height):
+        print(f"[import] auto-selected encoder {encoder.vcodec} cannot open here; using libsvtav1", file=sys.stderr)
+        encoder = RGBEncoderConfig(vcodec="libsvtav1")
+    return encoder
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--src", required=True, help="folder with <task>/<seed>.tar archives")
@@ -135,7 +164,6 @@ def main() -> None:
 
     import os
 
-    from lerobot.configs.video import RGBEncoderConfig
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
     src = Path(a.src)
@@ -162,7 +190,7 @@ def main() -> None:
     try:
         ds = LeRobotDataset.create(repo_id=f"local/{out.name}", fps=20, features=features(a.height, a.width),
                                    root=stage, robot_type="ur12e_2f140", use_videos=True,
-                                   rgb_encoder=RGBEncoderConfig(vcodec=a.vcodec),
+                                   rgb_encoder=_rgb_encoder(a.vcodec, a.width, a.height),
                                    encoder_threads=a.encoder_threads or None)
         t0, n, frames, skipped = time.time(), 0, 0, []
         per_task: dict[str, int] = {}
