@@ -171,6 +171,15 @@ class Trace:
     events: list[str] = field(default_factory=list)
 
 
+
+class GoalRebound(Exception):
+    """The state source re-bound goals between parts (state.extra["goal_epoch"] moved): re-plan the goal loop."""
+
+
+def _goal_epoch(s) -> int:
+    ex = getattr(s, "extra", None)
+    return int(ex.get("goal_epoch", 0)) if isinstance(ex, dict) else 0
+
 class Teacher:
     """One episode's controller. `actions()` is a generator of (joint_delta[6], gripper) for every step."""
 
@@ -366,8 +375,14 @@ class Teacher:
         if s is None or not self.cfg.lock_kit or bool(getattr(self.src, "inhand_reliable", False)):
             return s
         parts = None
+        revised = (s.extra or {}).get("kit_revised") or {} if isinstance(getattr(s, "extra", None), dict) else {}
         for n, p in s.parts.items():
             k0 = self._kit0.get(n)
+            if revised.get(n) == p.kit_id and k0 != p.kit_id:
+                # the source re-measured this part's size on dedicated wrist looks (KitNet, kitnet.py): accept it
+                self._kit0[n] = p.kit_id
+                self.trace.events.append(f"{step}: {n} size revised {k0} -> {p.kit_id} by the source")
+                continue
             if k0 is None:
                 if p.confidence >= 0.5:
                     self._kit0[n] = p.kit_id
@@ -674,6 +689,8 @@ class Teacher:
         look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
         if look:            # a camera source re-looks (twice) from here: track its estimate while hovering
             yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
+        if _goal_epoch(self.s) != getattr(self, "_goal_epoch_seen", 0) and getattr(self, "_rebinds", 0) < 4:
+            raise GoalRebound(f"{name} at hover")            # nothing in the hand yet: re-plan before descending
         self._set_phase(f"descend:{name}")
         if not self.inhand_reliable:     # fingers occlude the part on the way down: commit to the hover estimate
             frozen = tgt()
@@ -2013,15 +2030,25 @@ class Teacher:
         self.want_kit = {g.part: self.s.parts[g.part].kit_id for g in self.s.goals if g.part in self.s.parts}
         goals = self.order_goals()
         self._goals_at_start = bool(goals)     # the judge-time wrapper restarts a controller that began with none
+        self._goal_epoch_seen, self._rebinds = _goal_epoch(self.s), 0
         self._round = 0
         while True:
             step0 = self.step
+            rebound = False
             for goal in goals:
                 if self._round and self._goal_done(goal):
                     continue
                 for _try in range(2):
                     try:
                         yield from self.do_goal(goal)
+                        break
+                    except GoalRebound as exc:
+                        # perception found two parts read swapped (or a part's size, hence its seat, changed):
+                        # nothing is held yet, so take the source's goals and start the loop again
+                        self._rebinds += 1
+                        self.trace.events.append(f"{self.step}: goals re-bound by the source ({exc}): "
+                                                 f"{[(g.part, g.seat or g.on) for g in self.s.goals]}")
+                        rebound = True
                         break
                     except Exception as exc:  # noqa: BLE001
                         # a bad estimate (NaN pose, a part that vanished from the state) or a skill bug on an odd
@@ -2030,11 +2057,19 @@ class Teacher:
                         self.trace.events.append(f"{self.step}: {goal.part} skill error {type(exc).__name__}: {exc}")
                         self.held, self.T_sp = None, None
                         yield from self.hold(5)
+                if rebound:
+                    break
                 if self.s.ordered and not self._goal_done(goal):
                     # an ordered task latches failure if a later goal lands first: come back to this one (next
                     # round) rather than skip ahead
                     self.trace.events.append(f"{self.step}: ordered: {goal.part} not done, not skipping ahead")
                     break
+            if rebound:
+                # the re-bound goals ask for their parts' current (source-revised) sizes
+                self.want_kit = {g.part: self.s.parts[g.part].kit_id for g in self.s.goals if g.part in self.s.parts}
+                goals = self.order_goals()
+                self._goal_epoch_seen = _goal_epoch(self.s)
+                continue
             self._round += 1
             unmet = [g for g in goals if not self._goal_done(g)]
             if not self.cfg.revisit_goals or not unmet or self.step == step0 or self._round > 6:
