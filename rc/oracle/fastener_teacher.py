@@ -84,7 +84,7 @@ class TeacherConfig:
     head_grasp_low_gap: float = 0.001
     head_grasp_max_len: float = 0.08 # ... only for bolts up to this length (m)
     look_steps: int = 0
-    phantom_bolt_reach: bool = False  # camera: a released-in-bore bolt seen further than its length + 2 cm
+    phantom_bolt_reach: bool = True   # sub7b-build: on. camera: a released-in-bore bolt seen further than its length + 2 cm
                                       # from the seat is a phantom (trust the placement, no re-grasp)
     comply_gain: float = 0.5    # insertion descents follow sideways deflection of the wrist (0 = off)
     pocket_comply: float = 0.5  # the same for a nut going into its pocket
@@ -125,7 +125,7 @@ class TeacherConfig:
     # face, so its reading looks like a smaller or a bigger nut ("touch reads nut_m36 (44.9 mm), not nut_m30: put
     # back ... goal skipped"). With touch_onedge, a reject that a wanted nut held on edge explains (and no part of the
     # measured size is in the scene) puts it down and pushes it over along the axis the pads give, then grasps again.
-    touch_onedge: bool = False
+    touch_onedge: bool = True        # sub7b-build: on
     touch_onedge_max: int = 2        # such pushes per part before the plain reject applies
     touch_onedge_tol: float = 0.003  # around the on-edge readings (thickness hold; face hold up to across corners)
     # census #116 (v4_01 tray M24, both seeds 0 pts): the only bolt in the scene, read 31.5 mm on a shank grasp = its own
