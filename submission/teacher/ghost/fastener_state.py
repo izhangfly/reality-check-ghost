@@ -204,6 +204,7 @@ class Hint:
     HOVER = "hover"            # site above the part, wrist camera looking down at it, before the final descent
     GRASPED = "grasped"        # gripper closed on the part, lifted a little: re-measure the part in the hand
     RELEASED = "released"      # part let go in/near its seat: check where it ended
+    VERIFY = "verify"          # wrist camera ~22 cm above the seat, looking down, part just placed: re-measure it
     PLACE_PRE = "place_pre"    # held part over its seat, before the final insertion
 
 
