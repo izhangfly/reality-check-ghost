@@ -118,6 +118,10 @@ class TeacherConfig:
                                      # target (sim: held +0.38..+0.57 mm, empty +0.00 exactly); the full-close band
                                      # passes an empty soft close as held, so misses and carry drops went unseen
     soft_hold_min: float = 0.00015   # reading above the soft target that counts as a part between the pads (m)
+    descend_z_comp: float = 0.0      # thin washers / small nuts: if the live site settles above the grasp pose (far
+                                     # reach: the extended arm sags ~1.1 mm, so the pads close over a 2.5 mm washer
+                                     # and pin it instead of catching the rim), command it lower by the lag, up to
+                                     # this much (m; 0 = off)
     touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
                                      # size match) instead of skipping the goal. Off: a decoy in a seat zeroes the
                                      # whole rep, a skipped goal loses only that goal
@@ -705,6 +709,16 @@ class Teacher:
             tgt = lambda: frozen  # noqa: E731
             self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
         yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
+        kd = self.s.parts[name].kit
+        if cfg.descend_z_comp > 0 and ((kd.shape == "washer" and kd.thickness < 0.004) or
+                                       (kd.shape == "nut" and kd.across_flats < 0.02)):
+            p_t, R_t = tgt()
+            dz = float(self.r.site_live()[0][2] - p_t[2])
+            if dz > 0.0004:
+                low = p_t - np.array([0.0, 0.0, min(dz, cfg.descend_z_comp)])
+                self.trace.events.append(f"{self.step}: {name} site settled {1000 * dz:.1f} mm high: lower")
+                yield from self.move((low, R_t), cfg.v_fine, grip=g_open, tol_p=0.0005, tol_r=0.01, settle=0.001,
+                                     max_steps=30)
         self._set_phase(f"close:{name}")
         k = self.s.parts[name].kit
         self._soft_gap = (max(0.0, width - cfg.soft_close_depth)
