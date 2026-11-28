@@ -134,3 +134,9 @@ Real path, seeds 100-111, median/p90 of the target part's error vs truth when th
 0/2 on every bolt-to-hole: leaning M16 estimate z 11 vs 32 mm (in-hand frame off, insertion stalls on the rim);
 estimates stale after release/verify (pre-grasp table pose kept to step 554); pushes without re-look knock
 standing bolts 0.4-0.5 m away; "placed (own estimate; perception stale)" with the bolt 14.6 cm off.
+
+## 06:10 kick-off readiness
+- `ghost/arm.py` collisions use the teacher's `fastener_geom.TABLE_Z` (one constant for the real cell's -0.187).
+- Kick-off runbook in `submission/teacher/README.md`.
+- HeldPartTracker on vs off on the pack's 6 hole/pocket tasks, seeds 0-1: 0/12 both (stays off).
+Checks: `pytest tests/test_teacher_submission.py` 7 passed; truth seeds 100-105 12/12; selftest ALL PASS.

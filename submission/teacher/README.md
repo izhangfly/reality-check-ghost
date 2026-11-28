@@ -16,3 +16,22 @@ repo by `tools/build_teacher_submission.py`; nothing here may import `rc.*`, the
 
 Check: `python scripts/selftest.py --weights $RC_WEIGHTS_DIR` must end with ALL PASS; `pytest tests/test_teacher_submission.py`
 compares the NumPy arm with the engine.
+
+## Kick-off runbook (new engine, e.g. the real-cell `v3-cell` engine)
+
+1. `git pull` main; point `RC_ENGINE` at the new engine's `engine/` folder.
+2. Re-measure the engine tables: `python tools/calib_teacher_runtime.py`. That rewrites `ghost/calib.json` (gripper
+   reading→gap, pad corners, collision spheres) and prints an FK body-frame check, which must stay at ~0 mm.
+3. Frame constants, if observations move to the robot base frame: the teacher's `rc/oracle/fastener_geom.TABLE_Z`
+   (−0.187 on the real cell; `ghost/arm.py` reads the same constant). `ghost/kin.BASE_WORLD` stays zero when
+   observations are in the base frame. Perception's cell config: `/weights/perception/cell.json` (Ian).
+4. `python tools/build_teacher_submission.py --sync`, then `pytest tests/test_teacher_submission.py`.
+   `test_judge_robot_covers_teacher_robot_io` catches a teacher `RobotIO` method the package doesn't implement.
+5. Truth check (should match the sim teacher): `python tools/eval_teacher_submission.py --state truth --seeds 0-7`.
+6. Real path: `python tools/eval_teacher_submission.py --state perception --seeds 0-11`, plus `--pack configs/fastener_tasks --tasks all`.
+7. Build the two repos: `python tools/build_teacher_submission.py --out DIR --selftest --weights $RC_WEIGHTS_DIR --weights-out WDIR`.
+   Push DIR to the public GitHub repo; upload WDIR as a public, ungated HF model repo (it becomes `/weights`).
+
+Switches, for evaluation only: `RC_TEACHER_FREEZE=0` disables DescentFreeze; `RC_TEACHER_TRACKER=1` enables HeldPartTracker
+(off: the teacher owns the held part; A/B results are in `notes/SKILLS_PROGRESS.md`). `RC_TEACHER_DEBUG=1` prints
+controller tracebacks.
