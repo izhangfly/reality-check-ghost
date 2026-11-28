@@ -1,5 +1,5 @@
 # Vendored from rc/oracle/fastener_safety.py by tools/build_teacher_submission.py --sync. Do not edit here.
-"""Safety governor for the UR12e safety box of contestant pack a4979fc (contestants/SAFETY.md; pure NumPy, judge-safe).
+"""Safety governor for the UR12e safety box of the real-arm engine (contestants/SAFETY.md; pure NumPy, judge-safe).
 
 The engine checks every 5 ms physics substep, in practice and in judged runs, and ends the repetition as an
 unsuccessful `protective_stop` on the first step with
@@ -16,7 +16,7 @@ with a margin:
      FK at the new target (falls back to the largest safe fraction of the step);
   3. the predicted flange speed, max(|J_tool0(q0 + dq) dq|, |p_tool0(q0 + dq) - p_tool0(q0)|) / 50 ms, scaled down
      to `vmax`. The engine's servo (lookahead filter + velocity feed-forward) tracks a constant step to within 1 %
-     and a step after a faster one to within ~3 % of the larger of the two (servo study on a4979fc), so 0.50 m/s
+     and a step after a faster one to within ~3 % of the larger of the two (servo study on the engine), so 0.50 m/s
      keeps the real peak near 0.52 m/s, well under 0.6.
 
 The FK chain is the engine's ur12e.xml (the same static transforms as submission/teacher/ghost/kin.py; its joint

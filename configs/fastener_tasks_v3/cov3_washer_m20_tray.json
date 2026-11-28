@@ -1,0 +1,59 @@
+{
+ "task_id": "cov3_washer_m20_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Stand-in: the M20 washer into the tray, the M33 washer stays out.",
+ "instructions": [
+  "Put the smaller washer in the tray.",
+  "Move the M20 washer to the tray."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m20",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.15
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.87,
+     -0.07
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "tray"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "tray"
+   ]
+  }
+ ],
+ "notes": "Stand-in hidden task (not organiser content): a small part package part the public tasks never move (tools/teacher_touch_cal.py calibrates touch sizing on these). Real-cell engine layout as tools/port_pack_v3.py."
+}
