@@ -94,6 +94,18 @@ class TeacherConfig:
     align_steps_pocket: int = 20
     flat_align_steps: int = 10        # washer over a hole: servo steps at the release height
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait
+    # seatcheck_v1 (camera sources, default off): the VERIFY look also asks perception for its learned seated /
+    # near-miss / empty verdict on the wrist view (hint "verify_sc"; state.extra["seat_filled"][seat]). p_seated above
+    # seatcheck_accept = placed, no re-attempt; below seatcheck_retry = not placed, whatever the estimate says
+    seatcheck: bool = True  # sub11b: on (#172);
+    seatcheck_accept: float = 0.9
+    seatcheck_retry: float = 0.03   # PR #104 had 0.1: false rejects at p 0.06-0.09 on sub10
+    # seatcheck_through=False: no verdict on a seat that a bolt-through-washer goal uses (the washer over the bore and
+    # the bolt through it): that layout was held out of seatcheck_v1's training families and reads as empty
+    seatcheck_through: bool = False
+    # seatcheck_mouth=False: a washer over a bore that it barely covers (outer diameter <= bore + both chamfers + 4 mm,
+    # e.g. M20 over the M16 bore) looks like the open bore when seated: its 'not seated' verdicts are ignored
+    seatcheck_mouth: bool = False
     tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
                                     # grasp), or "side" (side grasp, turned head-up in the air)
     push_nut_depth: float = 0.004   # on-edge nut: pad tips this far below its top edge while pushing
@@ -2368,7 +2380,7 @@ class Teacher:
         Rs = self._topdown_R(R[:, 1])
         above = np.array([seat.xy[0], seat.xy[1], seat.top_z + 0.22])
         yield from self.move((above, Rs), self.cfg.v_fast, tol_p=0.01, tol_r=0.05, max_steps=60)
-        self.src.hint(Hint.VERIFY, name, self.step)
+        self.src.hint("verify_sc" if self.cfg.seatcheck else Hint.VERIFY, name, self.step)
         yield from self.hold(self.cfg.verify_steps)
 
     def trust_own_placement(self, goal) -> bool:
@@ -2568,12 +2580,16 @@ class Teacher:
                 self.trace.events.append(f"{self.step}: {name} left for the later goals ({self._ep_left()} steps left)")
                 return
             self.trace.attempts[name] = attempt + 1
-            if self.seat_ok(goal):
+            sc = self._seatcheck(goal)
+            if sc:
+                self.trace.events.append(f"{self.step}: {name} placed (seatcheck)")
+                return
+            if sc is None and self.seat_ok(goal):
                 return
             if getattr(self, "_gave_up", {}).get(name) == getattr(self, "_round", 0):
                 self.trace.events.append(f"{self.step}: {name} laid down {self._laydowns.get(name, 0)} times, other goals first")
                 return
-            if self.trust_own_placement(goal):
+            if sc is None and self.trust_own_placement(goal):
                 self.trace.events.append(f"{self.step}: {name} placed (own estimate; perception stale)")
                 return
             self._xy_corr = np.zeros(3)
@@ -2830,7 +2846,8 @@ class Teacher:
                 yield from self.verify_look(name, seat)
                 if self.cfg.verify_seat:
                     yield from self._verify_seat(goal, name, seat)
-            if self.seat_ok(goal):
+            sc = self._seatcheck(goal)
+            if sc or (sc is None and self.seat_ok(goal)):
                 return
 
     def _place(self, goal, name: str, g, seat) -> Iterator[Action]:
@@ -2853,6 +2870,9 @@ class Teacher:
         part = self.alias.get(goal.part, goal.part) if hasattr(self, "alias") else goal.part
         g2 = goal if part == goal.part else type(goal)(**{**goal.__dict__, "part": part})
         try:
+            sc = self._seatcheck(g2)
+            if sc is not None:
+                return sc
             return self.seat_ok(g2) or self.trust_own_placement(g2)
         except (KeyError, ValueError):
             return False
@@ -2865,6 +2885,44 @@ class Teacher:
                 (getattr(self.s, "extra", None) or {}).get("order_cue") == "weak":
             return False
         return True
+
+    def _seatcheck(self, goal) -> bool | None:
+        """seatcheck_v1 verdict on this goal's seat from a look made after the part's last release: True (seated),
+        False (empty / near-miss: not placed) or None (no fresh verdict, flag off, or unsure)."""
+        if not self.cfg.seatcheck or self.inhand_reliable or not goal.seat or goal.part not in self.placed:
+            return None
+        if not self.cfg.seatcheck_through and any(g.seat == goal.seat and g.on for g in getattr(self.s, "goals", ())):
+            return None
+        e = (self.s.extra or {}).get("seat_filled", {}).get(goal.seat)
+        if not e or e.get("part") != goal.part or int(e.get("step", -1)) < self.placed[goal.part][0]:
+            return None
+        p = float(e["p"][0])
+        seen = self.__dict__.setdefault("_sc_logged", set())
+        if (goal.seat, int(e["step"])) not in seen:    # one trace line per verdict
+            seen.add((goal.seat, int(e["step"])))
+            what = ("says seated" if p > self.cfg.seatcheck_accept else
+                    "says not seated" if p < self.cfg.seatcheck_retry else "unsure")
+            self.trace.events.append(f"{self.step}: {goal.part} seatcheck {what} (p {p:.2f}, look at {e['step']})")
+        if p > self.cfg.seatcheck_accept:
+            return True
+        if p < self.cfg.seatcheck_retry:
+            if goal.part in getattr(self, "_misread", ()):
+                return None     # verify_seat: a grasp where a look put it off its seat found nothing (physical evidence)
+            if not self.cfg.seatcheck_mouth and Teacher._sc_mouth_washer(self, goal):
+                return None
+            return False
+        return None
+
+    def _sc_mouth_washer(self, goal) -> bool:
+        """seatcheck_mouth: the goal is a washer over a bore whose mouth (bore + chamfers) it barely covers."""
+        try:
+            k = self.s.parts[goal.part].kit
+            seat = self.s.seats[goal.seat]
+        except (AttributeError, KeyError, TypeError):
+            return False
+        if k.shape != "washer" or seat.kind != HOLE or not seat.diameter:
+            return False
+        return float(k.outer_diameter) <= float(seat.diameter) + 2.0 * float(seat.chamfer) + 0.004
 
     def order_goals(self) -> list:
         goals = list(self.s.goals)
@@ -2953,6 +3011,8 @@ class Teacher:
         goal through trust_own_placement's own fresh-look rule."""
         if not getattr(self, "_insert_stalled", {}).get(name) or name not in self.placed:
             return
+        if self._seatcheck(goal):
+            return          # seatcheck: the learned verdict on the look just made says seated (no re-detect, no re-open)
         step = self.placed[name][0]
         cur = self.s.parts.get(name)
         if self.seat_ok(goal) or (self._seat_seen_filled(goal, seat, step)

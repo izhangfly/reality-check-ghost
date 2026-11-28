@@ -35,7 +35,7 @@ def _nut(pos, stamp=40, cls="flat"):
 
 def _teacher(ordered=False, n_goals=2, **cfg):
     t = Teacher.__new__(Teacher)
-    t.cfg = TeacherConfig(**{"watchdog": False, **cfg})   # unit stub: no observe() for the watchdog wrapper
+    t.cfg = TeacherConfig(**{"watchdog": False, "seatcheck": False, **cfg})   # (seatcheck off: stub state has no .extra) unit stub: no observe() for the watchdog wrapper
     t.src = _Src()
     t.step = 0
     t.trace = Trace()
