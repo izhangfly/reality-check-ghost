@@ -3,7 +3,8 @@
   "v2": "/home/deploy/team/weights-kestrel-eb4a01b",
   "v3": "/home/deploy/team/weights-det-real-v3/det_real_v3",
   "alex1": "/home/deploy/team/weights-det-alex/det_alex_v1",
-  "k2b16": "/home/deploy/team/weights-kestrel-2b16b2e"
+  "k2b16": "/home/deploy/team/weights-kestrel-2b16b2e",
+  "k3e3a": "/home/deploy/team/weights-kestrel-3e3a6a1"
  },
  "arms": [
   {
@@ -142,6 +143,45 @@
    },
    "parent": "S95",
    "note": "SUB10 8b20cf5 = sub9.5 + #154 lean_topdown + goal_step_cap=450"
+  },
+  {
+   "name": "S11b",
+   "base": "16050208",
+   "merge": [],
+   "weights": "k2b16",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": "S10",
+   "note": "SUB11b build-sub11b 16050208 = sub10 + #169 wob_skip_inhand_look + wob_press"
+  },
+  {
+   "name": "S11c",
+   "base": "8bd2a72",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": "S11b",
+   "note": "SUB11c build-sub11b 8bd2a72 = 1605020 + #172 seatcheck=True, HF kestrel-loop@3e3a6a1 (2b16b2e + seatcheck.pt)"
+  },
+  {
+   "name": "S12",
+   "base": "5075ccc",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": "S11c",
+   "note": "SUB12 build-sub12 5075ccc = sub11 + soft_final_depth=0.002 + onedge_grasp=True, HF 3e3a6a1"
   }
  ]
 }

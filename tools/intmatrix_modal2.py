@@ -194,6 +194,11 @@ def _worker(arm: str, weights: str, cfg: str, job: list, q, env: dict | None = N
         sh["env"] = os.environ.get("RC_STATEHEAD")
         sh["file"] = os.path.exists(f"/weights/{weights}/perception/statehead.ts")
         r["statehead"] = sh
+        gp = sys.modules.get("ghost.perception")
+        sc = getattr(gp, "_SC", "no-attr") if gp is not None else "no-module"
+        r["seatcheck"] = {"loaded": (sc not in (None, False, "no-attr", "no-module")),
+                          "state": sc if isinstance(sc, str) else (None if sc is None else (False if sc is False else type(sc).__name__)),
+                          "file": os.path.exists(f"/weights/{weights}/perception/seatcheck.pt")}
     except Exception as exc:  # noqa: BLE001
         r["statehead"] = {"err": repr(exc)[:120]}
     if r.get("error"):

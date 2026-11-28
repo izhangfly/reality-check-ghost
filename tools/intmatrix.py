@@ -443,7 +443,11 @@ def report2(names: list[str], base: str) -> str:
     suite = json.loads((ROOT / "configs" / os.environ.get("IM_SUITE", "integration_suite_v2.json")).read_text())
     keys = [(j[0], int(j[1])) for j in suite["jobs"]]
     prof = {(j[0], int(j[1])): j[2] for j in suite["jobs"]}
-    _extra = {t["task"] for t in suite["tasks"] if t.get("pack") == "onbolt"}   # extra cells, reported separately
+    _groups: dict = {}
+    for t in suite["tasks"]:
+        if t.get("pack") in ("onbolt", "thinwasher", "smallnut"):
+            _groups.setdefault(t["pack"], set()).add(t["task"])
+    _extra = set().union(*_groups.values()) if _groups else set()   # extra cells, reported separately
     keys_by = {"tray": [k for k in keys if k[0] == "bolt_to_tray"],
                "bn": [k for k in keys if k[0] == "bolt_and_nut_to_fixture"],
                "hl1": [k for k in keys if not k[0].startswith("bolt_") and k[0] not in _extra]}
@@ -490,9 +494,11 @@ def report2(names: list[str], base: str) -> str:
         pv = [float(d[k].get("points") or 0) for k in d if prof[k] == "public"]
         ev = [float(d[k].get("points") or 0) for k in d if prof[k] == "eval"]
         L.append(f"- {n}: {sum(pv) / max(len(pv), 1):.1f} (n={len(pv)}) / {sum(ev) / max(len(ev), 1):.1f} (n={len(ev)})")
-    xk = [k for k in keys if k[0] in _extra and all(k in data[n] for n in names)]
-    if xk:
-        L += ["", f"Extra cells (washer on standing bolt), n={len(xk)} paired: mean pts / success, paired d vs base [90% CI]:", ""]
+    for gname, gset in sorted(_groups.items()):
+      xk = [k for k in keys if k[0] in gset and all(k in data[n] for n in names)]
+      if xk:
+        L += ["", f"Extra cells ({gname}), n={len(xk)} paired: mean pts / success, paired d vs base [90% CI], "
+                  "episodes with a wrong-size part moved / with est!=true kit at a grasp:", ""]
         for n in names:
             v = [float(data[n][k].get("points") or 0) for k in xk]
             sc = sum(bool(data[n][k].get("success")) for k in xk)
@@ -502,7 +508,9 @@ def report2(names: list[str], base: str) -> str:
                 rng = random.Random(2)
                 bs = sorted(sum(rng.choice(diffs) for _ in diffs) / len(diffs) for _ in range(4000))
                 dd = f" | d {sum(diffs) / len(diffs):+.1f} [{bs[200]:+.1f}, {bs[3799]:+.1f}]"
-            L.append(f"- {n}: {sum(v) / len(v):.1f} / {sc}/{len(xk)}{dd}")
+            wm = sum(1 for k in xk if data[n][k].get("wrong_size_moved"))
+            km = sum(1 for k in xk if data[n][k].get("kit_mismatch"))
+            L.append(f"- {n}: {sum(v) / len(v):.1f} / {sc}/{len(xk)}{dd} | wrong-size moved {wm}, kit mismatch {km}")
     L += ["", "Max single /act (ms) per arm over all rows (act_ms_max):", ""]
     for n in names:
         am = [float(r.get("act_ms_max") or 0) for r in data[n].values()]
