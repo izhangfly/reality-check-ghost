@@ -265,10 +265,12 @@ class TeacherConfig:
     # SOFT order: goals still go in the stated order, but a goal that comes back unmet (stuck: misses, lay-downs, touch
     # skip, budget) no longer blocks the later goals; the next round returns to it. Strong cues keep the hard order.
     soft_then: bool = True       # sub8-build: on
-    # loss audit #8b (flag, default off), camera sources, 2-goal ORDERED task: under a soft order the later goal used to
-    # go first whenever the first goal came back unmet, also when its part was never seen or had not moved from its
-    # step-0 spot (6 of 14 order violations). Now: full re-detection, verdicts cleared, and the first goal again before
-    # the later one, at most ordered_look_max times per goal (then the soft order applies as before).
+    # loss audit #8b (flag, default off), camera sources, 2-goal ORDERED task. (1) A part the step-0 look missed drops its
+    # goal from the plan (planner note "no nut for ..."), so the goal that is left goes first (8 of 31 order violations in
+    # 291 sweep reps; 18 more reps lost the dropped goal outright): before any goal, full re-detection and a re-plan
+    # (the source's "replan" hint), at most ordered_look_max looks. (2) Under a soft order the later goal used to go
+    # first whenever the first goal came back unmet, also when its part had not moved from its step-0 spot: full
+    # re-detection, verdicts cleared and the first goal again, at most ordered_look_max times per goal.
     ordered_look_first: bool = False
     ordered_look_max: int = 2
     ordered_look_unmoved: float = 0.02   # the part counts as unmoved within this of its step-0 xy (m)
@@ -3085,6 +3087,28 @@ class Teacher:
             return False                         # the last goal: nothing to skip ahead to
         return True
 
+    def _plan_missing(self) -> int:
+        """Mentions of the instruction the planner found no part for (the source notes it in the state's extra)."""
+        try:
+            return int((getattr(self.s, "extra", None) or {}).get("plan_missing", 0))
+        except (TypeError, ValueError):
+            return 0
+
+    def _find_missing_goals(self) -> Iterator[Action]:
+        """ordered_look_first: full re-detection with every camera, then the source plans the instruction again on
+        what it sees. At most ordered_look_max looks (each ~15 steps); then whatever plan there is stands."""
+        for k in range(max(1, self.cfg.ordered_look_max)):
+            n0 = self._plan_missing()
+            yield from self._request_redetect(f"plan has {n0} unresolved mention(s): look {k + 1}")
+            self._last_redetect = self.step
+            self.src.hint("replan", "", self.step)
+            yield from self.hold(3)
+            n1 = self._plan_missing()
+            self.trace.events.append(f"{self.step}: ordered: look {k + 1} for the missing goal part(s): unresolved "
+                                     f"{n0} -> {n1}, {len(self.s.goals)} goal(s)")
+            if n1 == 0:
+                break
+
     def _look_first(self, goal) -> bool:
         """ordered_look_first: a soft order, a 2-goal task, this goal is unmet and its part is unseen (no estimate) or
         still where step 0 put it (never moved), and fewer than ordered_look_max holds so far for this goal."""
@@ -3168,6 +3192,11 @@ class Teacher:
         if self.cfg.watchdog and self.cfg.wd_sanity and not self.inhand_reliable:
             self.src = _PlausibleParts(self.src, self.trace)
             self.s = self._observe(self.step)
+        if self._plan_missing() > 0 and self.cfg.ordered_look_first and self.s.ordered and not self.inhand_reliable:
+            # an ordered instruction names a part the step-0 look did not find: the plan has fewer goals than the
+            # instruction, and the goals that are left would go first. Look for it before any goal.
+            yield from self._find_missing_goals()
+            self.want_kit = {g.part: self.s.parts[g.part].kit_id for g in self.s.goals if g.part in self.s.parts}
         goals = self.order_goals()
         self._pos0 = {n: np.array(p.pos, float) for n, p in self.s.parts.items()}   # step-0 estimates (ordered_look_first)
         self._goals_at_start = bool(goals)     # the judge-time wrapper restarts a controller that began with none
