@@ -37,7 +37,7 @@ import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
 from .fastener_safety import contact_excess, govern, path_safe, servo_filter_step, snap_speed, violation
-from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
+from .fastener_state import HOLE, KIT, POCKET, TRAY, WASHER, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
 # Size by touch. Pad gap (m, from the gripper reading through the engine's free-motion calibration) while squeezing
@@ -2013,12 +2013,16 @@ class Teacher:
             self._learn_seat_offset(name, seat)          # (a line offset is the hand's tilt, not the fixture)
             learned_now = not np.array_equal(fc0, self._fix_corr)
         v2 = self.cfg.bore_probe_v2
-        if self.cfg.bore_probe and not on and ((v2 and tip_z < top - 0.002) or
+        through_w = v2 and bool(on) and on in self.s.parts and self.s.parts[on].kit.shape == WASHER
+        if self.cfg.bore_probe and (not on or through_w) and ((v2 and tip_z < top - 0.002) or
                                                (not v2 and not self.inhand_reliable and tip_z < top - 0.02)):
             # the bore's xy is the camera fixture estimate: centre the shank in the bore by touch, and learn the
             # fixture's offset from it for the seats that come later. Contact lag makes one round noisy (~1.5 mm
             # residual), so iterate until the correction is under 0.5 mm (max 3 rounds).
             reach = max(seat.radius - 0.5 * g.diameter, 0.0) + self.cfg.probe_reach_extra
+            if through_w:
+                # don't shove the seated washer: lateral reach capped by its hole clearance (#150)
+                reach = min(reach, max(0.5 * (self.s.parts[on].kit.hole - g.diameter) - 0.0005, 0.0))
             self._probe_seat = seat.seat_id
             last = None
             for _round in range(5 if v2 else 1):
