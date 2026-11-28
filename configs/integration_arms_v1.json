@@ -1,0 +1,134 @@
+{
+ "weights": {
+  "v2": "/home/deploy/team/weights-kestrel-eb4a01b",
+  "v3": "/home/deploy/team/weights-det-real-v3/det_real_v3"
+ },
+ "arms": [
+  {
+   "name": "BASE",
+   "base": "ce1f7b5",
+   "merge": [],
+   "weights": "v2",
+   "parent": null,
+   "note": "main ce1f7b5 (governor #42 + planner #40 + gate #44) + det_real_v2"
+  },
+  {
+   "name": "BASE_AA",
+   "base": "ce1f7b5",
+   "merge": [],
+   "weights": "v2",
+   "parent": "BASE",
+   "note": "A/A repeat of BASE (noise floor of the pairing)"
+  },
+  {
+   "name": "BASE_v3",
+   "base": "ce1f7b5",
+   "merge": [],
+   "weights": "v3",
+   "parent": "BASE",
+   "note": "main + det_real_v3 (detector alone)"
+  },
+  {
+   "name": "P43",
+   "base": "ce1f7b5",
+   "merge": [
+    "origin/teacher-small-parts"
+   ],
+   "weights": "v2",
+   "parent": "BASE",
+   "note": "+#43 teacher-small-parts",
+   "union": [
+    "origin/teacher-small-parts"
+   ]
+  },
+  {
+   "name": "P17",
+   "base": "ce1f7b5",
+   "merge": [
+    "origin/teacher-touch-size"
+   ],
+   "weights": "v2",
+   "parent": "BASE",
+   "note": "+#17 teacher-touch-size"
+  },
+  {
+   "name": "P36v3",
+   "base": "ce1f7b5",
+   "merge": [
+    "origin/perc-rim-bias-rotated"
+   ],
+   "weights": "v3",
+   "parent": "BASE_v3",
+   "note": "+#36 newest head, det_real_v3"
+  },
+  {
+   "name": "P45",
+   "base": "ce1f7b5",
+   "merge": [
+    "origin/32-planner-stress"
+   ],
+   "weights": "v2",
+   "parent": "BASE",
+   "note": "+#45 planner round 2+3"
+  },
+  {
+   "name": "P53",
+   "base": "ce1f7b5",
+   "merge": [
+    "origin/26-teacher-precision-timeouts"
+   ],
+   "weights": "v2",
+   "parent": "BASE",
+   "note": "+#53 (branch 26) teacher precision + timeouts"
+  },
+  {
+   "name": "SUB3",
+   "base": "origin/sub3-candidate",
+   "merge": [],
+   "weights": "v2",
+   "parent": "BASE",
+   "note": "SUB3 candidate as built by Tejas's delegate: origin/sub3-candidate = main + #43 + #53 (branch 26) + touch-centring off; #17 not in it"
+  },
+  {
+   "name": "SUB3_tc",
+   "base": "54abb1d",
+   "merge": [],
+   "weights": "v2",
+   "parent": "SUB3",
+   "note": "sub3-candidate one commit back: touch-centring ON (tests the delegate's 'off' default)"
+  },
+  {
+   "name": "SUB3_P17",
+   "base": "origin/sub3-candidate",
+   "merge": [
+    "origin/teacher-touch-size"
+   ],
+   "weights": "v2",
+   "parent": "SUB3",
+   "note": "SUB3 + #17"
+  },
+  {
+   "name": "SUB4",
+   "base": "origin/sub3-candidate",
+   "merge": [
+    "origin/perc-rim-bias-rotated",
+    "origin/32-planner-stress"
+   ],
+   "weights": "v3",
+   "parent": "SUB3",
+   "note": "SUB4 candidate = SUB3 + #36 (det_real_v3) + #45"
+  },
+  {
+   "name": "S4_57",
+   "base": "origin/sub3-candidate",
+   "merge": [
+    "origin/perc-rim-bias-rotated",
+    "origin/32-planner-stress",
+    "origin/34b-safety-camera"
+   ],
+   "weights": "v3",
+   "parent": "SUB4",
+   "note": "SUB4 + #57 (34b-safety-camera: snap-speed governor)"
+  }
+ ]
+}

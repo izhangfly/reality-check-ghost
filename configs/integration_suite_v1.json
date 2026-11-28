@@ -1,0 +1,4138 @@
+{
+ "suite": "integration_suite_v1",
+ "issue": 58,
+ "state": "perception (camera path: the package's own ghost.perception, judged-like request envelope)",
+ "harness": "tools/intmatrix_modal.py -> tools/eval_teacher_submission.run_one (official engine limits), this branch's tree; only the built package + detector weights vary per arm",
+ "engine": "/home/deploy/team/pack-60b22ac/x/reality-check-practice/engine (60b22ac)",
+ "seeds": [
+  2000,
+  2001,
+  2002,
+  2003,
+  2004,
+  2005,
+  2006,
+  2007
+ ],
+ "seed_note": "fresh, reserved for the integration matrix (never used for tuning)",
+ "profiles": "public, or 'eval' = v4 profiles/eval.json (team wide profile, not the organisers') on 2/8 seeds per task (fixed draw per task id)",
+ "nudge": "none (the 60b22ac real-cell engine has no nudge option)",
+ "weights_rule": "hidden-like weighted score over stand-ins only: 2 goals 1.0, 1 goal seat/pose 0.7, 3+ goals 0.5, 1 goal tray 0.4; public tasks weight 0 (reported as public mean)",
+ "sources": {
+  "v3": {
+   "ref": "ce1f7b5",
+   "path": "configs/fastener_tasks_v3",
+   "note": "main ce1f7b5, 26 stand-ins"
+  },
+  "v4": {
+   "ref": "d5d0eb3",
+   "path": "configs/fastener_tasks_v4",
+   "note": "origin/hidden-standins-v4 d5d0eb3 (tools/gen_standins.py seed 0), 54 stand-ins + profiles/eval.json (team wide profile)"
+  }
+ },
+ "files_sha256": {
+  "v3/cov2_clutter_to_tray.json": "4c09b732cbe36086eb34dc0f974051d22a9c1d364364b3ef70f85f382a06e9c1",
+  "v3/cov2_decoy_bolt_m24.json": "a441086c4ffa7f64f19cc7a264e0989c486d92fce1dc9fbc2c35e0188c5a19b5",
+  "v3/cov2_decoy_nut_m30.json": "c637e01a61eb4c7db4db15baee7541f1e9142f5707815b47dd8d87b13b9e0b7a",
+  "v3/cov2_nut_then_bolt_ordered.json": "bcbc74a778d058a2e922a6a598d710f0a6a986987828a493e3215355dab5ebe5",
+  "v3/cov2_sort_bolt_two_nuts.json": "b73cbc52615f899ac95c484a3bbffefc6939ab984b7f74449f5ba8322aa8ef8e",
+  "v3/cov2_sort_three_bolts.json": "20d8a709fa6093f11281c76eda9896eb77fefc5fb20b88bad67beed5f8cee406",
+  "v3/cov2_stand_m16_tray.json": "64495fea1dff8fe77cbe3163b645cd829f7e7ea8cb30fdacfcf34ec36f6fc03a",
+  "v3/cov2_stand_m30_tray.json": "ec4e9e5191e90e3338ead6440932b0b96c5b2984771484a043f1a5685c1e9724",
+  "v3/cov2_through_washer_m24.json": "3d8305604d615f29bee26ae4dc22cfb6dffb029fb0aa9f1fdf961fee95feeeb5",
+  "v3/cov_bolt_m16_hole.json": "56b2b42d1a09c61efe7bc4cd761244869e3c641c263ffd4e5493068d2b881581",
+  "v3/cov_bolt_m16_tray.json": "b85679cec335b36c96221dec20cfa168ce2ba0b9efc6a1c9d33694908ee0dc53",
+  "v3/cov_bolt_m24_hole.json": "f10d59da9b5bb64d5284392309386c59f26f4415957c7350ff7e2d85e9f02f48",
+  "v3/cov_bolt_m30_hole.json": "a33859279d4b1d1418177fc69263a26cbb31a354bd71cfe509072e84a3768d20",
+  "v3/cov_bolt_nut_washer.json": "431338c9732d401f9483bbf40dcc61e0bbeec29a1d4f71647124d4ad8ce84059",
+  "v3/cov_bolt_standing_tray.json": "41fc702a18fa6943a7681f295dc48a3bddfe5a4bc00c3099aead68d7b9f5251b",
+  "v3/cov_bolt_through_washer.json": "8d4a8ab417667be402033467ddf292bd6ec67a598fc50e3ed237700d5d63cca4",
+  "v3/cov_nut_m24_pocket.json": "3619c9513ea63090ed75f4b9287a00f629006ab56c0bfff4b9d37e3203ad74d9",
+  "v3/cov_nut_m30_pocket.json": "e83878559adee9467cca0e4ade416fe118fe978e3a1b0d5eaa8999fb59c95260",
+  "v3/cov_nut_m36_pocket.json": "25b262d27ba145facae6377490f52f6f2f3a4eb8237e6a1867ed9f55d816945e",
+  "v3/cov_nut_tray.json": "dc96c58f84aaf377a89c5d836a736c8e6562fbd13474bd437eb00f8b23fcd409",
+  "v3/cov_three_nuts.json": "3ce6ef627cad8b98775420fc1c8d389cdfba8a50d4e3b9505f1e0ba28f3b48bf",
+  "v3/cov_two_bolts_ordered.json": "a298a4275b7ed1f73af088affb49ea53beffd127ff0607bf6e16109fa791ea84",
+  "v3/cov_washer_on_bolt.json": "0dbb46c607349454f1fb5ba9202890004aca603abc36ee5a29106f0aba54fce5",
+  "v3/cov_washer_over_bore_m16.json": "4d6396956506b1706057d8b0810425f35ea91b4682e1ddb75d75a1e0fbdc1060",
+  "v3/cov_washer_over_bore_m30.json": "cd63c64c45b3c30ca28ff5e9aa2d07d7a1539ffc2ef5857103342ec7c2f16fc0",
+  "v3/cov_washer_tray.json": "fd31d6cd12b4e15636590086222ad1469f19e882b076dc1dcf96c0e3c554ec2e",
+  "v4/profiles/eval.json": "6a09850aa8e14d5fa111c614fa171a1d4f9ed25f3ff5ecdc97feef323a089bc4",
+  "v4/v4_00_tray_bolt_m16x50.json": "ab8d765c928388b845562d53460a163776d01e6cc1c2623f1168306bfb6e4669",
+  "v4/v4_01_tray_bolt_m24x70.json": "982a8dc858f2ebb3743c6622f34e89d3fabcc3a83a92e2e8b3c9888d299d7eb4",
+  "v4/v4_02_tray_bolt_m30x100.json": "29be051b5ae0c4f6ab4775b8e5e46dc85def807631ebb0a600248fba3f3be6f4",
+  "v4/v4_03_tray_nut_m12.json": "fd6c4c0397f06df4b05e1801a313f8a43f08c6b0873108d4357c31aafb7018e1",
+  "v4/v4_04_tray_nut_m16.json": "2643fa7edce1f882c3232c1e1f999eb394278f325464e7545108acfd92dcd837",
+  "v4/v4_05_tray_nut_m20.json": "cebb6b474873939d32f7c9d23588afa13d87bd00d5594742b61ed910c6000611",
+  "v4/v4_06_tray_nut_m24.json": "5ce964cdbf4622450e8f7383e08c86236b49b87c4cc0e4edabd33720165c653b",
+  "v4/v4_07_tray_nut_m30.json": "35a2f31981fcbc43e5cab185edbc03eaf5d27b9cd26ab908c17634d713ef8e80",
+  "v4/v4_08_tray_nut_m36.json": "5bc66d22eca1b9f69cec6ec5bda7fd6d2daa59c1764a871da60b0ee2c187b248",
+  "v4/v4_09_tray_washer_m12.json": "99c896d5e8a21e7ae9907772b3af7a8d2307672dec1a4e350d5a2660e6353eca",
+  "v4/v4_10_tray_washer_m16.json": "51473f4819d0d91a1f70334485828813ac17cac9299764b7aa4d45d9a3807e50",
+  "v4/v4_11_tray_washer_m20.json": "d333edc519dc6710db4e65b3fa1982aa7ce139e795efcecbeece5573d5b63626",
+  "v4/v4_12_tray_washer_m33.json": "34af7cef1f4b065916733ecc1adb4aba151c1725c56606061987daf46065bf2d",
+  "v4/v4_13_bore_bolt_m16x50.json": "868d9bd09ff7a831e663436bd565327f2a719acdf6a70487b359d5e2d21c6f29",
+  "v4/v4_14_bore_bolt_m24x70.json": "e6fb3a2a5dbc064cc8b6d8d6c4b1aaa82f692a2015216169988dd5adc64431c2",
+  "v4/v4_15_bore_bolt_m30x100.json": "c3a490b963a916de07355bfc1da2ca071428fb6a32f82144b7be306cdc84a4a6",
+  "v4/v4_16_hex_nut_m24.json": "d0688ff04148713ac4421928065cfca20598baa298afcecbba9ef4402446c3db",
+  "v4/v4_17_hex_nut_m30.json": "29ea76b80365bbc242f31160f764b35fd0d061b2fd5279ab7fc380eabdc0902e",
+  "v4/v4_18_hex_nut_m36.json": "2ac435e2d4ea2848244d68c52303da6be1a0f244ef882777303a74ea0902c849",
+  "v4/v4_19_over_washer_m33_bore_m16.json": "9a312f8328eee552081b70ee167aed6c206f2c45e9aee9b6e1651bbba3411ab3",
+  "v4/v4_20_over_washer_m33_bore_m24.json": "589df60f383b43765804d3196b3cc91df002311a938bfd786b6d85b3219f6ac1",
+  "v4/v4_21_over_washer_m33_bore_m30.json": "7a0eaff4a169b529f07d9ed50bb506077009ad1d72f5299f5be58233b25dc811",
+  "v4/v4_22_over_washer_m20_bore_m16.json": "4724f161d5cd94aa886bc7f2b93e8d87472be0c099a39a9a1cab467072196383",
+  "v4/v4_23_through_bolt_m16x50_washer.json": "32c158e61ff738c4f964ffd36acf23e49aa462be09bf5970eed198ab390ecb19",
+  "v4/v4_24_through_bolt_m24x70_washer.json": "c5d7bd52413f4a7e42ef8fe68444638c122d18de08f7e120335707e02ec19a23",
+  "v4/v4_25_through_bolt_m30x100_washe.json": "1a08df0a5e01dc302ecbbd19248534855a8c55583f29d81868c4d67d4bbc0ab7",
+  "v4/v4_26_onbolt_washer_m16_bolt_m16.json": "40c56b050ebccd20c377e8cb4b1f7c1a09494f80b9b04fb276f41088c91422f4",
+  "v4/v4_27_onbolt_washer_m20_bolt_m16.json": "ff66db84a962181f2c6e4e2dc92dad2f6cf13260e3132cf9f397130a4bf56a24",
+  "v4/v4_28_onbolt_washer_m33_bolt_m30.json": "fe61aea4e58c8cb9dc2d98250694aac47de6ddef28c5f5f67e223a6c1dbae27a",
+  "v4/v4_29_stand_bolt_m16x50.json": "03135d723cef7e84ed75f906c5b8973d3037fd5b6aef7c781587fb579df7c6b4",
+  "v4/v4_30_stand_bolt_m30x100.json": "703eadc61fa1c08eba3e8cfb3548ffbb009f030ce6a4985059e29fea63b38d0c",
+  "v4/v4_31_sort_bolts.json": "71818dc2977a213c3947c8e5c9bbf6ccbca14421052f7438427ef437a99652f1",
+  "v4/v4_32_sort_nuts.json": "5f5bd5eeb55df2dd8b7852e494efaea317a9ec5f510979b2cc52e8b91b679ba0",
+  "v4/v4_33_size_bolt.json": "f0111c398f42fa619f2b5cc0ca5b343777c0c5064d02f895cff554d7954e2953",
+  "v4/v4_34_size_nut.json": "35ea29517f96c448d3bb1e9a840e85c0e7061176528787f7012943604fa490e1",
+  "v4/v4_35_size_nut.json": "c1bc3a3813430d81ab6c655b4a90598849b1fa917a5efd69180d708bf83cc878",
+  "v4/v4_36_size_washer.json": "07c0f6f4a8fbaf1e9c1598d66bbe84e938e141c9d68c7e814519d4d3494bc99d",
+  "v4/v4_37_multi2_0.json": "4d8cd5b1e66ab37e1923c2f7a2f4dc1163460bfdfa494b36feddb828198d7f92",
+  "v4/v4_38_multi2_1.json": "08e8585a29de60cc93f1873071494a60c20660e18310c096203c5524377b0c1b",
+  "v4/v4_39_multi2_2.json": "243fb8e45e1d570d68915f241cb8b46b60dbf632f9292dc2360873e74bd9f6b2",
+  "v4/v4_40_multi2_3.json": "5723e70ddedd4250a0edf7fececd290f146ede0bac8e84e56b14c3fa32b2d5db",
+  "v4/v4_41_multi2_4.json": "5660f8780a230f2f1d51c20a558ffc330b60f9c9a527a5fdc45af75f889c240b",
+  "v4/v4_42_multi2_5.json": "5353d182d4f3dd5f605aa2eb6cb00c3cb4599610d69f17132646553b8a1b6b1d",
+  "v4/v4_43_multi2_6.json": "b2297d711b44e7f1a14313c3394e868b50cb52bed61b440b5f9bbdffb881ae2a",
+  "v4/v4_44_multi2o_0.json": "d154f85fe8db0749c91e53dbf85f50f4ae8077aeead14e704fa49c113103ffb0",
+  "v4/v4_45_multi2o_1.json": "49aab337d2597a5f6e547719c87968d01ece15fed10cc13bfedd7130aad0b29e",
+  "v4/v4_46_multi2o_2.json": "cdc7ca314e702607409b819a9d2387cbee05b1acff8c9c2d2e45796001defba3",
+  "v4/v4_47_multi2o_3.json": "0985e1943c9022ca18bdcec90f863c5f48c2bad608b86a62f3b09d6b7aa5166e",
+  "v4/v4_48_multi2o_4.json": "d1c411fe41cc7a034304705fd10c159482747ee55c14fac5684a7f94f376ac66",
+  "v4/v4_49_multi3_0.json": "92b89e7d3134a1e9c370ec0f5fc79075977840bd883e33e80d4df58c8a715551",
+  "v4/v4_50_multi3_1.json": "49d729a91798927d324103a2e4694f943478496d850d08abb71de39cbca6c865",
+  "v4/v4_51_multi3_2.json": "103945526ffc6886be092737016ec8611e1fb029acac47bcce488d4d4fe7aed5",
+  "v4/v4_52_multi3o_0.json": "299f236d8dc5cc7da57823971255aa5abb366d837d422b55c5f8c22d319fb059",
+  "v4/v4_53_multi3o_1.json": "4c7bc20f2679cd4fb6c44d657a5cadc9c854143ad053c9c450527ade6003e568"
+ },
+ "tasks": [
+  {
+   "task": "cov2_clutter_to_tray",
+   "pack": "v3",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov2_decoy_bolt_m24",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "cov2_decoy_nut_m30",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "cov2_nut_then_bolt_ordered",
+   "pack": "v3",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "cov2_sort_bolt_two_nuts",
+   "pack": "v3",
+   "n_goals": 3,
+   "weight": 0.5,
+   "band": "3+ goals",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov2_sort_three_bolts",
+   "pack": "v3",
+   "n_goals": 3,
+   "weight": 0.5,
+   "band": "3+ goals",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov2_stand_m16_tray",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov2_stand_m30_tray",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov2_through_washer_m24",
+   "pack": "v3",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "cov_bolt_m16_hole",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "cov_bolt_m16_tray",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "cov_bolt_m24_hole",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "cov_bolt_m30_hole",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "cov_bolt_nut_washer",
+   "pack": "v3",
+   "n_goals": 3,
+   "weight": 0.5,
+   "band": "3+ goals",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov_bolt_standing_tray",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov_bolt_through_washer",
+   "pack": "v3",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "cov_nut_m24_pocket",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov_nut_m30_pocket",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov_nut_m36_pocket",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov_nut_tray",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov_three_nuts",
+   "pack": "v3",
+   "n_goals": 3,
+   "weight": 0.5,
+   "band": "3+ goals",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov_two_bolts_ordered",
+   "pack": "v3",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "cov_washer_on_bolt",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov_washer_over_bore_m16",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov_washer_over_bore_m30",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "cov_washer_tray",
+   "pack": "v3",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_00_tray_bolt_m16x50",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_01_tray_bolt_m24x70",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_02_tray_bolt_m30x100",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_03_tray_nut_m12",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_04_tray_nut_m16",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_05_tray_nut_m20",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_06_tray_nut_m24",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_07_tray_nut_m30",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_08_tray_nut_m36",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_09_tray_washer_m12",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_10_tray_washer_m16",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_11_tray_washer_m20",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_12_tray_washer_m33",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_13_bore_bolt_m16x50",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_14_bore_bolt_m24x70",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_15_bore_bolt_m30x100",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_16_hex_nut_m24",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_17_hex_nut_m30",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_18_hex_nut_m36",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_19_over_washer_m33_bore_m16",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_20_over_washer_m33_bore_m24",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_21_over_washer_m33_bore_m30",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_22_over_washer_m20_bore_m16",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_23_through_bolt_m16x50_washer",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "v4_24_through_bolt_m24x70_washer",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "v4_25_through_bolt_m30x100_washe",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "v4_26_onbolt_washer_m16_bolt_m16",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_27_onbolt_washer_m20_bolt_m16",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_28_onbolt_washer_m33_bolt_m30",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_29_stand_bolt_m16x50",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_30_stand_bolt_m30x100",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_31_sort_bolts",
+   "pack": "v4",
+   "n_goals": 3,
+   "weight": 0.5,
+   "band": "3+ goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "v4_32_sort_nuts",
+   "pack": "v4",
+   "n_goals": 3,
+   "weight": 0.5,
+   "band": "3+ goals",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_33_size_bolt",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_34_size_nut",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_35_size_nut",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.7,
+   "band": "1 goal, seat/pose",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_36_size_washer",
+   "pack": "v4",
+   "n_goals": 1,
+   "weight": 0.4,
+   "band": "1 goal, tray",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_37_multi2_0",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_38_multi2_1",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_39_multi2_2",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_40_multi2_3",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_41_multi2_4",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_42_multi2_5",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_43_multi2_6",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_44_multi2o_0",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "v4_45_multi2o_1",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": true,
+   "ordered": true
+  },
+  {
+   "task": "v4_46_multi2o_2",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "v4_47_multi2o_3",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "v4_48_multi2o_4",
+   "pack": "v4",
+   "n_goals": 2,
+   "weight": 1.0,
+   "band": "2 goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "v4_49_multi3_0",
+   "pack": "v4",
+   "n_goals": 3,
+   "weight": 0.5,
+   "band": "3+ goals",
+   "decoys": true,
+   "ordered": false
+  },
+  {
+   "task": "v4_50_multi3_1",
+   "pack": "v4",
+   "n_goals": 3,
+   "weight": 0.5,
+   "band": "3+ goals",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_51_multi3_2",
+   "pack": "v4",
+   "n_goals": 3,
+   "weight": 0.5,
+   "band": "3+ goals",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "v4_52_multi3o_0",
+   "pack": "v4",
+   "n_goals": 3,
+   "weight": 0.5,
+   "band": "3+ goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "v4_53_multi3o_1",
+   "pack": "v4",
+   "n_goals": 3,
+   "weight": 0.5,
+   "band": "3+ goals",
+   "decoys": false,
+   "ordered": true
+  },
+  {
+   "task": "bolt_to_tray",
+   "pack": "public",
+   "n_goals": 1,
+   "weight": 0.0,
+   "band": "public (reported separately)",
+   "decoys": false,
+   "ordered": false
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "pack": "public",
+   "n_goals": 2,
+   "weight": 0.0,
+   "band": "public (reported separately)",
+   "decoys": false,
+   "ordered": false
+  }
+ ],
+ "jobs": [
+  [
+   "cov2_clutter_to_tray",
+   2000,
+   "eval"
+  ],
+  [
+   "cov2_clutter_to_tray",
+   2001,
+   "public"
+  ],
+  [
+   "cov2_clutter_to_tray",
+   2002,
+   "eval"
+  ],
+  [
+   "cov2_clutter_to_tray",
+   2003,
+   "public"
+  ],
+  [
+   "cov2_clutter_to_tray",
+   2004,
+   "public"
+  ],
+  [
+   "cov2_clutter_to_tray",
+   2005,
+   "public"
+  ],
+  [
+   "cov2_clutter_to_tray",
+   2006,
+   "public"
+  ],
+  [
+   "cov2_clutter_to_tray",
+   2007,
+   "public"
+  ],
+  [
+   "cov2_decoy_bolt_m24",
+   2000,
+   "public"
+  ],
+  [
+   "cov2_decoy_bolt_m24",
+   2001,
+   "eval"
+  ],
+  [
+   "cov2_decoy_bolt_m24",
+   2002,
+   "public"
+  ],
+  [
+   "cov2_decoy_bolt_m24",
+   2003,
+   "public"
+  ],
+  [
+   "cov2_decoy_bolt_m24",
+   2004,
+   "eval"
+  ],
+  [
+   "cov2_decoy_bolt_m24",
+   2005,
+   "public"
+  ],
+  [
+   "cov2_decoy_bolt_m24",
+   2006,
+   "public"
+  ],
+  [
+   "cov2_decoy_bolt_m24",
+   2007,
+   "public"
+  ],
+  [
+   "cov2_decoy_nut_m30",
+   2000,
+   "public"
+  ],
+  [
+   "cov2_decoy_nut_m30",
+   2001,
+   "public"
+  ],
+  [
+   "cov2_decoy_nut_m30",
+   2002,
+   "public"
+  ],
+  [
+   "cov2_decoy_nut_m30",
+   2003,
+   "public"
+  ],
+  [
+   "cov2_decoy_nut_m30",
+   2004,
+   "public"
+  ],
+  [
+   "cov2_decoy_nut_m30",
+   2005,
+   "public"
+  ],
+  [
+   "cov2_decoy_nut_m30",
+   2006,
+   "eval"
+  ],
+  [
+   "cov2_decoy_nut_m30",
+   2007,
+   "eval"
+  ],
+  [
+   "cov2_nut_then_bolt_ordered",
+   2000,
+   "public"
+  ],
+  [
+   "cov2_nut_then_bolt_ordered",
+   2001,
+   "public"
+  ],
+  [
+   "cov2_nut_then_bolt_ordered",
+   2002,
+   "eval"
+  ],
+  [
+   "cov2_nut_then_bolt_ordered",
+   2003,
+   "public"
+  ],
+  [
+   "cov2_nut_then_bolt_ordered",
+   2004,
+   "public"
+  ],
+  [
+   "cov2_nut_then_bolt_ordered",
+   2005,
+   "public"
+  ],
+  [
+   "cov2_nut_then_bolt_ordered",
+   2006,
+   "eval"
+  ],
+  [
+   "cov2_nut_then_bolt_ordered",
+   2007,
+   "public"
+  ],
+  [
+   "cov2_sort_bolt_two_nuts",
+   2000,
+   "eval"
+  ],
+  [
+   "cov2_sort_bolt_two_nuts",
+   2001,
+   "public"
+  ],
+  [
+   "cov2_sort_bolt_two_nuts",
+   2002,
+   "public"
+  ],
+  [
+   "cov2_sort_bolt_two_nuts",
+   2003,
+   "public"
+  ],
+  [
+   "cov2_sort_bolt_two_nuts",
+   2004,
+   "public"
+  ],
+  [
+   "cov2_sort_bolt_two_nuts",
+   2005,
+   "eval"
+  ],
+  [
+   "cov2_sort_bolt_two_nuts",
+   2006,
+   "public"
+  ],
+  [
+   "cov2_sort_bolt_two_nuts",
+   2007,
+   "public"
+  ],
+  [
+   "cov2_sort_three_bolts",
+   2000,
+   "public"
+  ],
+  [
+   "cov2_sort_three_bolts",
+   2001,
+   "public"
+  ],
+  [
+   "cov2_sort_three_bolts",
+   2002,
+   "public"
+  ],
+  [
+   "cov2_sort_three_bolts",
+   2003,
+   "eval"
+  ],
+  [
+   "cov2_sort_three_bolts",
+   2004,
+   "eval"
+  ],
+  [
+   "cov2_sort_three_bolts",
+   2005,
+   "public"
+  ],
+  [
+   "cov2_sort_three_bolts",
+   2006,
+   "public"
+  ],
+  [
+   "cov2_sort_three_bolts",
+   2007,
+   "public"
+  ],
+  [
+   "cov2_stand_m16_tray",
+   2000,
+   "eval"
+  ],
+  [
+   "cov2_stand_m16_tray",
+   2001,
+   "public"
+  ],
+  [
+   "cov2_stand_m16_tray",
+   2002,
+   "public"
+  ],
+  [
+   "cov2_stand_m16_tray",
+   2003,
+   "public"
+  ],
+  [
+   "cov2_stand_m16_tray",
+   2004,
+   "eval"
+  ],
+  [
+   "cov2_stand_m16_tray",
+   2005,
+   "public"
+  ],
+  [
+   "cov2_stand_m16_tray",
+   2006,
+   "public"
+  ],
+  [
+   "cov2_stand_m16_tray",
+   2007,
+   "public"
+  ],
+  [
+   "cov2_stand_m30_tray",
+   2000,
+   "public"
+  ],
+  [
+   "cov2_stand_m30_tray",
+   2001,
+   "eval"
+  ],
+  [
+   "cov2_stand_m30_tray",
+   2002,
+   "public"
+  ],
+  [
+   "cov2_stand_m30_tray",
+   2003,
+   "public"
+  ],
+  [
+   "cov2_stand_m30_tray",
+   2004,
+   "public"
+  ],
+  [
+   "cov2_stand_m30_tray",
+   2005,
+   "eval"
+  ],
+  [
+   "cov2_stand_m30_tray",
+   2006,
+   "public"
+  ],
+  [
+   "cov2_stand_m30_tray",
+   2007,
+   "public"
+  ],
+  [
+   "cov2_through_washer_m24",
+   2000,
+   "public"
+  ],
+  [
+   "cov2_through_washer_m24",
+   2001,
+   "public"
+  ],
+  [
+   "cov2_through_washer_m24",
+   2002,
+   "eval"
+  ],
+  [
+   "cov2_through_washer_m24",
+   2003,
+   "public"
+  ],
+  [
+   "cov2_through_washer_m24",
+   2004,
+   "public"
+  ],
+  [
+   "cov2_through_washer_m24",
+   2005,
+   "public"
+  ],
+  [
+   "cov2_through_washer_m24",
+   2006,
+   "public"
+  ],
+  [
+   "cov2_through_washer_m24",
+   2007,
+   "eval"
+  ],
+  [
+   "cov_bolt_m16_hole",
+   2000,
+   "public"
+  ],
+  [
+   "cov_bolt_m16_hole",
+   2001,
+   "public"
+  ],
+  [
+   "cov_bolt_m16_hole",
+   2002,
+   "public"
+  ],
+  [
+   "cov_bolt_m16_hole",
+   2003,
+   "public"
+  ],
+  [
+   "cov_bolt_m16_hole",
+   2004,
+   "public"
+  ],
+  [
+   "cov_bolt_m16_hole",
+   2005,
+   "public"
+  ],
+  [
+   "cov_bolt_m16_hole",
+   2006,
+   "eval"
+  ],
+  [
+   "cov_bolt_m16_hole",
+   2007,
+   "eval"
+  ],
+  [
+   "cov_bolt_m16_tray",
+   2000,
+   "public"
+  ],
+  [
+   "cov_bolt_m16_tray",
+   2001,
+   "public"
+  ],
+  [
+   "cov_bolt_m16_tray",
+   2002,
+   "eval"
+  ],
+  [
+   "cov_bolt_m16_tray",
+   2003,
+   "public"
+  ],
+  [
+   "cov_bolt_m16_tray",
+   2004,
+   "public"
+  ],
+  [
+   "cov_bolt_m16_tray",
+   2005,
+   "eval"
+  ],
+  [
+   "cov_bolt_m16_tray",
+   2006,
+   "public"
+  ],
+  [
+   "cov_bolt_m16_tray",
+   2007,
+   "public"
+  ],
+  [
+   "cov_bolt_m24_hole",
+   2000,
+   "public"
+  ],
+  [
+   "cov_bolt_m24_hole",
+   2001,
+   "eval"
+  ],
+  [
+   "cov_bolt_m24_hole",
+   2002,
+   "public"
+  ],
+  [
+   "cov_bolt_m24_hole",
+   2003,
+   "public"
+  ],
+  [
+   "cov_bolt_m24_hole",
+   2004,
+   "public"
+  ],
+  [
+   "cov_bolt_m24_hole",
+   2005,
+   "public"
+  ],
+  [
+   "cov_bolt_m24_hole",
+   2006,
+   "public"
+  ],
+  [
+   "cov_bolt_m24_hole",
+   2007,
+   "eval"
+  ],
+  [
+   "cov_bolt_m30_hole",
+   2000,
+   "public"
+  ],
+  [
+   "cov_bolt_m30_hole",
+   2001,
+   "public"
+  ],
+  [
+   "cov_bolt_m30_hole",
+   2002,
+   "eval"
+  ],
+  [
+   "cov_bolt_m30_hole",
+   2003,
+   "public"
+  ],
+  [
+   "cov_bolt_m30_hole",
+   2004,
+   "public"
+  ],
+  [
+   "cov_bolt_m30_hole",
+   2005,
+   "eval"
+  ],
+  [
+   "cov_bolt_m30_hole",
+   2006,
+   "public"
+  ],
+  [
+   "cov_bolt_m30_hole",
+   2007,
+   "public"
+  ],
+  [
+   "cov_bolt_nut_washer",
+   2000,
+   "eval"
+  ],
+  [
+   "cov_bolt_nut_washer",
+   2001,
+   "public"
+  ],
+  [
+   "cov_bolt_nut_washer",
+   2002,
+   "public"
+  ],
+  [
+   "cov_bolt_nut_washer",
+   2003,
+   "public"
+  ],
+  [
+   "cov_bolt_nut_washer",
+   2004,
+   "eval"
+  ],
+  [
+   "cov_bolt_nut_washer",
+   2005,
+   "public"
+  ],
+  [
+   "cov_bolt_nut_washer",
+   2006,
+   "public"
+  ],
+  [
+   "cov_bolt_nut_washer",
+   2007,
+   "public"
+  ],
+  [
+   "cov_bolt_standing_tray",
+   2000,
+   "eval"
+  ],
+  [
+   "cov_bolt_standing_tray",
+   2001,
+   "public"
+  ],
+  [
+   "cov_bolt_standing_tray",
+   2002,
+   "eval"
+  ],
+  [
+   "cov_bolt_standing_tray",
+   2003,
+   "public"
+  ],
+  [
+   "cov_bolt_standing_tray",
+   2004,
+   "public"
+  ],
+  [
+   "cov_bolt_standing_tray",
+   2005,
+   "public"
+  ],
+  [
+   "cov_bolt_standing_tray",
+   2006,
+   "public"
+  ],
+  [
+   "cov_bolt_standing_tray",
+   2007,
+   "public"
+  ],
+  [
+   "cov_bolt_through_washer",
+   2000,
+   "eval"
+  ],
+  [
+   "cov_bolt_through_washer",
+   2001,
+   "public"
+  ],
+  [
+   "cov_bolt_through_washer",
+   2002,
+   "public"
+  ],
+  [
+   "cov_bolt_through_washer",
+   2003,
+   "eval"
+  ],
+  [
+   "cov_bolt_through_washer",
+   2004,
+   "public"
+  ],
+  [
+   "cov_bolt_through_washer",
+   2005,
+   "public"
+  ],
+  [
+   "cov_bolt_through_washer",
+   2006,
+   "public"
+  ],
+  [
+   "cov_bolt_through_washer",
+   2007,
+   "public"
+  ],
+  [
+   "cov_nut_m24_pocket",
+   2000,
+   "public"
+  ],
+  [
+   "cov_nut_m24_pocket",
+   2001,
+   "public"
+  ],
+  [
+   "cov_nut_m24_pocket",
+   2002,
+   "public"
+  ],
+  [
+   "cov_nut_m24_pocket",
+   2003,
+   "public"
+  ],
+  [
+   "cov_nut_m24_pocket",
+   2004,
+   "eval"
+  ],
+  [
+   "cov_nut_m24_pocket",
+   2005,
+   "eval"
+  ],
+  [
+   "cov_nut_m24_pocket",
+   2006,
+   "public"
+  ],
+  [
+   "cov_nut_m24_pocket",
+   2007,
+   "public"
+  ],
+  [
+   "cov_nut_m30_pocket",
+   2000,
+   "public"
+  ],
+  [
+   "cov_nut_m30_pocket",
+   2001,
+   "eval"
+  ],
+  [
+   "cov_nut_m30_pocket",
+   2002,
+   "public"
+  ],
+  [
+   "cov_nut_m30_pocket",
+   2003,
+   "public"
+  ],
+  [
+   "cov_nut_m30_pocket",
+   2004,
+   "public"
+  ],
+  [
+   "cov_nut_m30_pocket",
+   2005,
+   "public"
+  ],
+  [
+   "cov_nut_m30_pocket",
+   2006,
+   "eval"
+  ],
+  [
+   "cov_nut_m30_pocket",
+   2007,
+   "public"
+  ],
+  [
+   "cov_nut_m36_pocket",
+   2000,
+   "public"
+  ],
+  [
+   "cov_nut_m36_pocket",
+   2001,
+   "eval"
+  ],
+  [
+   "cov_nut_m36_pocket",
+   2002,
+   "public"
+  ],
+  [
+   "cov_nut_m36_pocket",
+   2003,
+   "public"
+  ],
+  [
+   "cov_nut_m36_pocket",
+   2004,
+   "public"
+  ],
+  [
+   "cov_nut_m36_pocket",
+   2005,
+   "public"
+  ],
+  [
+   "cov_nut_m36_pocket",
+   2006,
+   "public"
+  ],
+  [
+   "cov_nut_m36_pocket",
+   2007,
+   "eval"
+  ],
+  [
+   "cov_nut_tray",
+   2000,
+   "public"
+  ],
+  [
+   "cov_nut_tray",
+   2001,
+   "public"
+  ],
+  [
+   "cov_nut_tray",
+   2002,
+   "public"
+  ],
+  [
+   "cov_nut_tray",
+   2003,
+   "eval"
+  ],
+  [
+   "cov_nut_tray",
+   2004,
+   "public"
+  ],
+  [
+   "cov_nut_tray",
+   2005,
+   "public"
+  ],
+  [
+   "cov_nut_tray",
+   2006,
+   "eval"
+  ],
+  [
+   "cov_nut_tray",
+   2007,
+   "public"
+  ],
+  [
+   "cov_three_nuts",
+   2000,
+   "public"
+  ],
+  [
+   "cov_three_nuts",
+   2001,
+   "public"
+  ],
+  [
+   "cov_three_nuts",
+   2002,
+   "eval"
+  ],
+  [
+   "cov_three_nuts",
+   2003,
+   "public"
+  ],
+  [
+   "cov_three_nuts",
+   2004,
+   "public"
+  ],
+  [
+   "cov_three_nuts",
+   2005,
+   "public"
+  ],
+  [
+   "cov_three_nuts",
+   2006,
+   "eval"
+  ],
+  [
+   "cov_three_nuts",
+   2007,
+   "public"
+  ],
+  [
+   "cov_two_bolts_ordered",
+   2000,
+   "public"
+  ],
+  [
+   "cov_two_bolts_ordered",
+   2001,
+   "eval"
+  ],
+  [
+   "cov_two_bolts_ordered",
+   2002,
+   "public"
+  ],
+  [
+   "cov_two_bolts_ordered",
+   2003,
+   "public"
+  ],
+  [
+   "cov_two_bolts_ordered",
+   2004,
+   "public"
+  ],
+  [
+   "cov_two_bolts_ordered",
+   2005,
+   "public"
+  ],
+  [
+   "cov_two_bolts_ordered",
+   2006,
+   "eval"
+  ],
+  [
+   "cov_two_bolts_ordered",
+   2007,
+   "public"
+  ],
+  [
+   "cov_washer_on_bolt",
+   2000,
+   "public"
+  ],
+  [
+   "cov_washer_on_bolt",
+   2001,
+   "eval"
+  ],
+  [
+   "cov_washer_on_bolt",
+   2002,
+   "public"
+  ],
+  [
+   "cov_washer_on_bolt",
+   2003,
+   "public"
+  ],
+  [
+   "cov_washer_on_bolt",
+   2004,
+   "public"
+  ],
+  [
+   "cov_washer_on_bolt",
+   2005,
+   "public"
+  ],
+  [
+   "cov_washer_on_bolt",
+   2006,
+   "eval"
+  ],
+  [
+   "cov_washer_on_bolt",
+   2007,
+   "public"
+  ],
+  [
+   "cov_washer_over_bore_m16",
+   2000,
+   "eval"
+  ],
+  [
+   "cov_washer_over_bore_m16",
+   2001,
+   "public"
+  ],
+  [
+   "cov_washer_over_bore_m16",
+   2002,
+   "eval"
+  ],
+  [
+   "cov_washer_over_bore_m16",
+   2003,
+   "public"
+  ],
+  [
+   "cov_washer_over_bore_m16",
+   2004,
+   "public"
+  ],
+  [
+   "cov_washer_over_bore_m16",
+   2005,
+   "public"
+  ],
+  [
+   "cov_washer_over_bore_m16",
+   2006,
+   "public"
+  ],
+  [
+   "cov_washer_over_bore_m16",
+   2007,
+   "public"
+  ],
+  [
+   "cov_washer_over_bore_m30",
+   2000,
+   "public"
+  ],
+  [
+   "cov_washer_over_bore_m30",
+   2001,
+   "public"
+  ],
+  [
+   "cov_washer_over_bore_m30",
+   2002,
+   "public"
+  ],
+  [
+   "cov_washer_over_bore_m30",
+   2003,
+   "public"
+  ],
+  [
+   "cov_washer_over_bore_m30",
+   2004,
+   "public"
+  ],
+  [
+   "cov_washer_over_bore_m30",
+   2005,
+   "public"
+  ],
+  [
+   "cov_washer_over_bore_m30",
+   2006,
+   "eval"
+  ],
+  [
+   "cov_washer_over_bore_m30",
+   2007,
+   "eval"
+  ],
+  [
+   "cov_washer_tray",
+   2000,
+   "public"
+  ],
+  [
+   "cov_washer_tray",
+   2001,
+   "eval"
+  ],
+  [
+   "cov_washer_tray",
+   2002,
+   "public"
+  ],
+  [
+   "cov_washer_tray",
+   2003,
+   "eval"
+  ],
+  [
+   "cov_washer_tray",
+   2004,
+   "public"
+  ],
+  [
+   "cov_washer_tray",
+   2005,
+   "public"
+  ],
+  [
+   "cov_washer_tray",
+   2006,
+   "public"
+  ],
+  [
+   "cov_washer_tray",
+   2007,
+   "public"
+  ],
+  [
+   "v4_00_tray_bolt_m16x50",
+   2000,
+   "public"
+  ],
+  [
+   "v4_00_tray_bolt_m16x50",
+   2001,
+   "public"
+  ],
+  [
+   "v4_00_tray_bolt_m16x50",
+   2002,
+   "public"
+  ],
+  [
+   "v4_00_tray_bolt_m16x50",
+   2003,
+   "public"
+  ],
+  [
+   "v4_00_tray_bolt_m16x50",
+   2004,
+   "public"
+  ],
+  [
+   "v4_00_tray_bolt_m16x50",
+   2005,
+   "eval"
+  ],
+  [
+   "v4_00_tray_bolt_m16x50",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_00_tray_bolt_m16x50",
+   2007,
+   "public"
+  ],
+  [
+   "v4_01_tray_bolt_m24x70",
+   2000,
+   "public"
+  ],
+  [
+   "v4_01_tray_bolt_m24x70",
+   2001,
+   "public"
+  ],
+  [
+   "v4_01_tray_bolt_m24x70",
+   2002,
+   "public"
+  ],
+  [
+   "v4_01_tray_bolt_m24x70",
+   2003,
+   "public"
+  ],
+  [
+   "v4_01_tray_bolt_m24x70",
+   2004,
+   "eval"
+  ],
+  [
+   "v4_01_tray_bolt_m24x70",
+   2005,
+   "public"
+  ],
+  [
+   "v4_01_tray_bolt_m24x70",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_01_tray_bolt_m24x70",
+   2007,
+   "public"
+  ],
+  [
+   "v4_02_tray_bolt_m30x100",
+   2000,
+   "public"
+  ],
+  [
+   "v4_02_tray_bolt_m30x100",
+   2001,
+   "public"
+  ],
+  [
+   "v4_02_tray_bolt_m30x100",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_02_tray_bolt_m30x100",
+   2003,
+   "public"
+  ],
+  [
+   "v4_02_tray_bolt_m30x100",
+   2004,
+   "public"
+  ],
+  [
+   "v4_02_tray_bolt_m30x100",
+   2005,
+   "eval"
+  ],
+  [
+   "v4_02_tray_bolt_m30x100",
+   2006,
+   "public"
+  ],
+  [
+   "v4_02_tray_bolt_m30x100",
+   2007,
+   "public"
+  ],
+  [
+   "v4_03_tray_nut_m12",
+   2000,
+   "public"
+  ],
+  [
+   "v4_03_tray_nut_m12",
+   2001,
+   "eval"
+  ],
+  [
+   "v4_03_tray_nut_m12",
+   2002,
+   "public"
+  ],
+  [
+   "v4_03_tray_nut_m12",
+   2003,
+   "public"
+  ],
+  [
+   "v4_03_tray_nut_m12",
+   2004,
+   "public"
+  ],
+  [
+   "v4_03_tray_nut_m12",
+   2005,
+   "eval"
+  ],
+  [
+   "v4_03_tray_nut_m12",
+   2006,
+   "public"
+  ],
+  [
+   "v4_03_tray_nut_m12",
+   2007,
+   "public"
+  ],
+  [
+   "v4_04_tray_nut_m16",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_04_tray_nut_m16",
+   2001,
+   "public"
+  ],
+  [
+   "v4_04_tray_nut_m16",
+   2002,
+   "public"
+  ],
+  [
+   "v4_04_tray_nut_m16",
+   2003,
+   "public"
+  ],
+  [
+   "v4_04_tray_nut_m16",
+   2004,
+   "eval"
+  ],
+  [
+   "v4_04_tray_nut_m16",
+   2005,
+   "public"
+  ],
+  [
+   "v4_04_tray_nut_m16",
+   2006,
+   "public"
+  ],
+  [
+   "v4_04_tray_nut_m16",
+   2007,
+   "public"
+  ],
+  [
+   "v4_05_tray_nut_m20",
+   2000,
+   "public"
+  ],
+  [
+   "v4_05_tray_nut_m20",
+   2001,
+   "eval"
+  ],
+  [
+   "v4_05_tray_nut_m20",
+   2002,
+   "public"
+  ],
+  [
+   "v4_05_tray_nut_m20",
+   2003,
+   "public"
+  ],
+  [
+   "v4_05_tray_nut_m20",
+   2004,
+   "public"
+  ],
+  [
+   "v4_05_tray_nut_m20",
+   2005,
+   "public"
+  ],
+  [
+   "v4_05_tray_nut_m20",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_05_tray_nut_m20",
+   2007,
+   "public"
+  ],
+  [
+   "v4_06_tray_nut_m24",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_06_tray_nut_m24",
+   2001,
+   "public"
+  ],
+  [
+   "v4_06_tray_nut_m24",
+   2002,
+   "public"
+  ],
+  [
+   "v4_06_tray_nut_m24",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_06_tray_nut_m24",
+   2004,
+   "public"
+  ],
+  [
+   "v4_06_tray_nut_m24",
+   2005,
+   "public"
+  ],
+  [
+   "v4_06_tray_nut_m24",
+   2006,
+   "public"
+  ],
+  [
+   "v4_06_tray_nut_m24",
+   2007,
+   "public"
+  ],
+  [
+   "v4_07_tray_nut_m30",
+   2000,
+   "public"
+  ],
+  [
+   "v4_07_tray_nut_m30",
+   2001,
+   "public"
+  ],
+  [
+   "v4_07_tray_nut_m30",
+   2002,
+   "public"
+  ],
+  [
+   "v4_07_tray_nut_m30",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_07_tray_nut_m30",
+   2004,
+   "public"
+  ],
+  [
+   "v4_07_tray_nut_m30",
+   2005,
+   "public"
+  ],
+  [
+   "v4_07_tray_nut_m30",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_07_tray_nut_m30",
+   2007,
+   "public"
+  ],
+  [
+   "v4_08_tray_nut_m36",
+   2000,
+   "public"
+  ],
+  [
+   "v4_08_tray_nut_m36",
+   2001,
+   "eval"
+  ],
+  [
+   "v4_08_tray_nut_m36",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_08_tray_nut_m36",
+   2003,
+   "public"
+  ],
+  [
+   "v4_08_tray_nut_m36",
+   2004,
+   "public"
+  ],
+  [
+   "v4_08_tray_nut_m36",
+   2005,
+   "public"
+  ],
+  [
+   "v4_08_tray_nut_m36",
+   2006,
+   "public"
+  ],
+  [
+   "v4_08_tray_nut_m36",
+   2007,
+   "public"
+  ],
+  [
+   "v4_09_tray_washer_m12",
+   2000,
+   "public"
+  ],
+  [
+   "v4_09_tray_washer_m12",
+   2001,
+   "public"
+  ],
+  [
+   "v4_09_tray_washer_m12",
+   2002,
+   "public"
+  ],
+  [
+   "v4_09_tray_washer_m12",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_09_tray_washer_m12",
+   2004,
+   "public"
+  ],
+  [
+   "v4_09_tray_washer_m12",
+   2005,
+   "eval"
+  ],
+  [
+   "v4_09_tray_washer_m12",
+   2006,
+   "public"
+  ],
+  [
+   "v4_09_tray_washer_m12",
+   2007,
+   "public"
+  ],
+  [
+   "v4_10_tray_washer_m16",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_10_tray_washer_m16",
+   2001,
+   "public"
+  ],
+  [
+   "v4_10_tray_washer_m16",
+   2002,
+   "public"
+  ],
+  [
+   "v4_10_tray_washer_m16",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_10_tray_washer_m16",
+   2004,
+   "public"
+  ],
+  [
+   "v4_10_tray_washer_m16",
+   2005,
+   "public"
+  ],
+  [
+   "v4_10_tray_washer_m16",
+   2006,
+   "public"
+  ],
+  [
+   "v4_10_tray_washer_m16",
+   2007,
+   "public"
+  ],
+  [
+   "v4_11_tray_washer_m20",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_11_tray_washer_m20",
+   2001,
+   "public"
+  ],
+  [
+   "v4_11_tray_washer_m20",
+   2002,
+   "public"
+  ],
+  [
+   "v4_11_tray_washer_m20",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_11_tray_washer_m20",
+   2004,
+   "public"
+  ],
+  [
+   "v4_11_tray_washer_m20",
+   2005,
+   "public"
+  ],
+  [
+   "v4_11_tray_washer_m20",
+   2006,
+   "public"
+  ],
+  [
+   "v4_11_tray_washer_m20",
+   2007,
+   "public"
+  ],
+  [
+   "v4_12_tray_washer_m33",
+   2000,
+   "public"
+  ],
+  [
+   "v4_12_tray_washer_m33",
+   2001,
+   "public"
+  ],
+  [
+   "v4_12_tray_washer_m33",
+   2002,
+   "public"
+  ],
+  [
+   "v4_12_tray_washer_m33",
+   2003,
+   "public"
+  ],
+  [
+   "v4_12_tray_washer_m33",
+   2004,
+   "public"
+  ],
+  [
+   "v4_12_tray_washer_m33",
+   2005,
+   "eval"
+  ],
+  [
+   "v4_12_tray_washer_m33",
+   2006,
+   "public"
+  ],
+  [
+   "v4_12_tray_washer_m33",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_13_bore_bolt_m16x50",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_13_bore_bolt_m16x50",
+   2001,
+   "public"
+  ],
+  [
+   "v4_13_bore_bolt_m16x50",
+   2002,
+   "public"
+  ],
+  [
+   "v4_13_bore_bolt_m16x50",
+   2003,
+   "public"
+  ],
+  [
+   "v4_13_bore_bolt_m16x50",
+   2004,
+   "public"
+  ],
+  [
+   "v4_13_bore_bolt_m16x50",
+   2005,
+   "public"
+  ],
+  [
+   "v4_13_bore_bolt_m16x50",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_13_bore_bolt_m16x50",
+   2007,
+   "public"
+  ],
+  [
+   "v4_14_bore_bolt_m24x70",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_14_bore_bolt_m24x70",
+   2001,
+   "public"
+  ],
+  [
+   "v4_14_bore_bolt_m24x70",
+   2002,
+   "public"
+  ],
+  [
+   "v4_14_bore_bolt_m24x70",
+   2003,
+   "public"
+  ],
+  [
+   "v4_14_bore_bolt_m24x70",
+   2004,
+   "public"
+  ],
+  [
+   "v4_14_bore_bolt_m24x70",
+   2005,
+   "public"
+  ],
+  [
+   "v4_14_bore_bolt_m24x70",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_14_bore_bolt_m24x70",
+   2007,
+   "public"
+  ],
+  [
+   "v4_15_bore_bolt_m30x100",
+   2000,
+   "public"
+  ],
+  [
+   "v4_15_bore_bolt_m30x100",
+   2001,
+   "public"
+  ],
+  [
+   "v4_15_bore_bolt_m30x100",
+   2002,
+   "public"
+  ],
+  [
+   "v4_15_bore_bolt_m30x100",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_15_bore_bolt_m30x100",
+   2004,
+   "eval"
+  ],
+  [
+   "v4_15_bore_bolt_m30x100",
+   2005,
+   "public"
+  ],
+  [
+   "v4_15_bore_bolt_m30x100",
+   2006,
+   "public"
+  ],
+  [
+   "v4_15_bore_bolt_m30x100",
+   2007,
+   "public"
+  ],
+  [
+   "v4_16_hex_nut_m24",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_16_hex_nut_m24",
+   2001,
+   "public"
+  ],
+  [
+   "v4_16_hex_nut_m24",
+   2002,
+   "public"
+  ],
+  [
+   "v4_16_hex_nut_m24",
+   2003,
+   "public"
+  ],
+  [
+   "v4_16_hex_nut_m24",
+   2004,
+   "eval"
+  ],
+  [
+   "v4_16_hex_nut_m24",
+   2005,
+   "public"
+  ],
+  [
+   "v4_16_hex_nut_m24",
+   2006,
+   "public"
+  ],
+  [
+   "v4_16_hex_nut_m24",
+   2007,
+   "public"
+  ],
+  [
+   "v4_17_hex_nut_m30",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_17_hex_nut_m30",
+   2001,
+   "public"
+  ],
+  [
+   "v4_17_hex_nut_m30",
+   2002,
+   "public"
+  ],
+  [
+   "v4_17_hex_nut_m30",
+   2003,
+   "public"
+  ],
+  [
+   "v4_17_hex_nut_m30",
+   2004,
+   "public"
+  ],
+  [
+   "v4_17_hex_nut_m30",
+   2005,
+   "public"
+  ],
+  [
+   "v4_17_hex_nut_m30",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_17_hex_nut_m30",
+   2007,
+   "public"
+  ],
+  [
+   "v4_18_hex_nut_m36",
+   2000,
+   "public"
+  ],
+  [
+   "v4_18_hex_nut_m36",
+   2001,
+   "public"
+  ],
+  [
+   "v4_18_hex_nut_m36",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_18_hex_nut_m36",
+   2003,
+   "public"
+  ],
+  [
+   "v4_18_hex_nut_m36",
+   2004,
+   "public"
+  ],
+  [
+   "v4_18_hex_nut_m36",
+   2005,
+   "public"
+  ],
+  [
+   "v4_18_hex_nut_m36",
+   2006,
+   "public"
+  ],
+  [
+   "v4_18_hex_nut_m36",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_19_over_washer_m33_bore_m16",
+   2000,
+   "public"
+  ],
+  [
+   "v4_19_over_washer_m33_bore_m16",
+   2001,
+   "public"
+  ],
+  [
+   "v4_19_over_washer_m33_bore_m16",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_19_over_washer_m33_bore_m16",
+   2003,
+   "public"
+  ],
+  [
+   "v4_19_over_washer_m33_bore_m16",
+   2004,
+   "eval"
+  ],
+  [
+   "v4_19_over_washer_m33_bore_m16",
+   2005,
+   "public"
+  ],
+  [
+   "v4_19_over_washer_m33_bore_m16",
+   2006,
+   "public"
+  ],
+  [
+   "v4_19_over_washer_m33_bore_m16",
+   2007,
+   "public"
+  ],
+  [
+   "v4_20_over_washer_m33_bore_m24",
+   2000,
+   "public"
+  ],
+  [
+   "v4_20_over_washer_m33_bore_m24",
+   2001,
+   "public"
+  ],
+  [
+   "v4_20_over_washer_m33_bore_m24",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_20_over_washer_m33_bore_m24",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_20_over_washer_m33_bore_m24",
+   2004,
+   "public"
+  ],
+  [
+   "v4_20_over_washer_m33_bore_m24",
+   2005,
+   "public"
+  ],
+  [
+   "v4_20_over_washer_m33_bore_m24",
+   2006,
+   "public"
+  ],
+  [
+   "v4_20_over_washer_m33_bore_m24",
+   2007,
+   "public"
+  ],
+  [
+   "v4_21_over_washer_m33_bore_m30",
+   2000,
+   "public"
+  ],
+  [
+   "v4_21_over_washer_m33_bore_m30",
+   2001,
+   "public"
+  ],
+  [
+   "v4_21_over_washer_m33_bore_m30",
+   2002,
+   "public"
+  ],
+  [
+   "v4_21_over_washer_m33_bore_m30",
+   2003,
+   "public"
+  ],
+  [
+   "v4_21_over_washer_m33_bore_m30",
+   2004,
+   "eval"
+  ],
+  [
+   "v4_21_over_washer_m33_bore_m30",
+   2005,
+   "public"
+  ],
+  [
+   "v4_21_over_washer_m33_bore_m30",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_21_over_washer_m33_bore_m30",
+   2007,
+   "public"
+  ],
+  [
+   "v4_22_over_washer_m20_bore_m16",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_22_over_washer_m20_bore_m16",
+   2001,
+   "public"
+  ],
+  [
+   "v4_22_over_washer_m20_bore_m16",
+   2002,
+   "public"
+  ],
+  [
+   "v4_22_over_washer_m20_bore_m16",
+   2003,
+   "public"
+  ],
+  [
+   "v4_22_over_washer_m20_bore_m16",
+   2004,
+   "public"
+  ],
+  [
+   "v4_22_over_washer_m20_bore_m16",
+   2005,
+   "public"
+  ],
+  [
+   "v4_22_over_washer_m20_bore_m16",
+   2006,
+   "public"
+  ],
+  [
+   "v4_22_over_washer_m20_bore_m16",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_23_through_bolt_m16x50_washer",
+   2000,
+   "public"
+  ],
+  [
+   "v4_23_through_bolt_m16x50_washer",
+   2001,
+   "public"
+  ],
+  [
+   "v4_23_through_bolt_m16x50_washer",
+   2002,
+   "public"
+  ],
+  [
+   "v4_23_through_bolt_m16x50_washer",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_23_through_bolt_m16x50_washer",
+   2004,
+   "eval"
+  ],
+  [
+   "v4_23_through_bolt_m16x50_washer",
+   2005,
+   "public"
+  ],
+  [
+   "v4_23_through_bolt_m16x50_washer",
+   2006,
+   "public"
+  ],
+  [
+   "v4_23_through_bolt_m16x50_washer",
+   2007,
+   "public"
+  ],
+  [
+   "v4_24_through_bolt_m24x70_washer",
+   2000,
+   "public"
+  ],
+  [
+   "v4_24_through_bolt_m24x70_washer",
+   2001,
+   "eval"
+  ],
+  [
+   "v4_24_through_bolt_m24x70_washer",
+   2002,
+   "public"
+  ],
+  [
+   "v4_24_through_bolt_m24x70_washer",
+   2003,
+   "public"
+  ],
+  [
+   "v4_24_through_bolt_m24x70_washer",
+   2004,
+   "public"
+  ],
+  [
+   "v4_24_through_bolt_m24x70_washer",
+   2005,
+   "public"
+  ],
+  [
+   "v4_24_through_bolt_m24x70_washer",
+   2006,
+   "public"
+  ],
+  [
+   "v4_24_through_bolt_m24x70_washer",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_25_through_bolt_m30x100_washe",
+   2000,
+   "public"
+  ],
+  [
+   "v4_25_through_bolt_m30x100_washe",
+   2001,
+   "public"
+  ],
+  [
+   "v4_25_through_bolt_m30x100_washe",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_25_through_bolt_m30x100_washe",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_25_through_bolt_m30x100_washe",
+   2004,
+   "public"
+  ],
+  [
+   "v4_25_through_bolt_m30x100_washe",
+   2005,
+   "public"
+  ],
+  [
+   "v4_25_through_bolt_m30x100_washe",
+   2006,
+   "public"
+  ],
+  [
+   "v4_25_through_bolt_m30x100_washe",
+   2007,
+   "public"
+  ],
+  [
+   "v4_26_onbolt_washer_m16_bolt_m16",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_26_onbolt_washer_m16_bolt_m16",
+   2001,
+   "public"
+  ],
+  [
+   "v4_26_onbolt_washer_m16_bolt_m16",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_26_onbolt_washer_m16_bolt_m16",
+   2003,
+   "public"
+  ],
+  [
+   "v4_26_onbolt_washer_m16_bolt_m16",
+   2004,
+   "public"
+  ],
+  [
+   "v4_26_onbolt_washer_m16_bolt_m16",
+   2005,
+   "public"
+  ],
+  [
+   "v4_26_onbolt_washer_m16_bolt_m16",
+   2006,
+   "public"
+  ],
+  [
+   "v4_26_onbolt_washer_m16_bolt_m16",
+   2007,
+   "public"
+  ],
+  [
+   "v4_27_onbolt_washer_m20_bolt_m16",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_27_onbolt_washer_m20_bolt_m16",
+   2001,
+   "public"
+  ],
+  [
+   "v4_27_onbolt_washer_m20_bolt_m16",
+   2002,
+   "public"
+  ],
+  [
+   "v4_27_onbolt_washer_m20_bolt_m16",
+   2003,
+   "public"
+  ],
+  [
+   "v4_27_onbolt_washer_m20_bolt_m16",
+   2004,
+   "eval"
+  ],
+  [
+   "v4_27_onbolt_washer_m20_bolt_m16",
+   2005,
+   "public"
+  ],
+  [
+   "v4_27_onbolt_washer_m20_bolt_m16",
+   2006,
+   "public"
+  ],
+  [
+   "v4_27_onbolt_washer_m20_bolt_m16",
+   2007,
+   "public"
+  ],
+  [
+   "v4_28_onbolt_washer_m33_bolt_m30",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_28_onbolt_washer_m33_bolt_m30",
+   2001,
+   "public"
+  ],
+  [
+   "v4_28_onbolt_washer_m33_bolt_m30",
+   2002,
+   "public"
+  ],
+  [
+   "v4_28_onbolt_washer_m33_bolt_m30",
+   2003,
+   "public"
+  ],
+  [
+   "v4_28_onbolt_washer_m33_bolt_m30",
+   2004,
+   "public"
+  ],
+  [
+   "v4_28_onbolt_washer_m33_bolt_m30",
+   2005,
+   "public"
+  ],
+  [
+   "v4_28_onbolt_washer_m33_bolt_m30",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_28_onbolt_washer_m33_bolt_m30",
+   2007,
+   "public"
+  ],
+  [
+   "v4_29_stand_bolt_m16x50",
+   2000,
+   "public"
+  ],
+  [
+   "v4_29_stand_bolt_m16x50",
+   2001,
+   "public"
+  ],
+  [
+   "v4_29_stand_bolt_m16x50",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_29_stand_bolt_m16x50",
+   2003,
+   "public"
+  ],
+  [
+   "v4_29_stand_bolt_m16x50",
+   2004,
+   "public"
+  ],
+  [
+   "v4_29_stand_bolt_m16x50",
+   2005,
+   "public"
+  ],
+  [
+   "v4_29_stand_bolt_m16x50",
+   2006,
+   "public"
+  ],
+  [
+   "v4_29_stand_bolt_m16x50",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_30_stand_bolt_m30x100",
+   2000,
+   "public"
+  ],
+  [
+   "v4_30_stand_bolt_m30x100",
+   2001,
+   "eval"
+  ],
+  [
+   "v4_30_stand_bolt_m30x100",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_30_stand_bolt_m30x100",
+   2003,
+   "public"
+  ],
+  [
+   "v4_30_stand_bolt_m30x100",
+   2004,
+   "public"
+  ],
+  [
+   "v4_30_stand_bolt_m30x100",
+   2005,
+   "public"
+  ],
+  [
+   "v4_30_stand_bolt_m30x100",
+   2006,
+   "public"
+  ],
+  [
+   "v4_30_stand_bolt_m30x100",
+   2007,
+   "public"
+  ],
+  [
+   "v4_31_sort_bolts",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_31_sort_bolts",
+   2001,
+   "public"
+  ],
+  [
+   "v4_31_sort_bolts",
+   2002,
+   "public"
+  ],
+  [
+   "v4_31_sort_bolts",
+   2003,
+   "public"
+  ],
+  [
+   "v4_31_sort_bolts",
+   2004,
+   "public"
+  ],
+  [
+   "v4_31_sort_bolts",
+   2005,
+   "public"
+  ],
+  [
+   "v4_31_sort_bolts",
+   2006,
+   "public"
+  ],
+  [
+   "v4_31_sort_bolts",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_32_sort_nuts",
+   2000,
+   "public"
+  ],
+  [
+   "v4_32_sort_nuts",
+   2001,
+   "public"
+  ],
+  [
+   "v4_32_sort_nuts",
+   2002,
+   "public"
+  ],
+  [
+   "v4_32_sort_nuts",
+   2003,
+   "public"
+  ],
+  [
+   "v4_32_sort_nuts",
+   2004,
+   "eval"
+  ],
+  [
+   "v4_32_sort_nuts",
+   2005,
+   "public"
+  ],
+  [
+   "v4_32_sort_nuts",
+   2006,
+   "public"
+  ],
+  [
+   "v4_32_sort_nuts",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_33_size_bolt",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_33_size_bolt",
+   2001,
+   "public"
+  ],
+  [
+   "v4_33_size_bolt",
+   2002,
+   "public"
+  ],
+  [
+   "v4_33_size_bolt",
+   2003,
+   "public"
+  ],
+  [
+   "v4_33_size_bolt",
+   2004,
+   "public"
+  ],
+  [
+   "v4_33_size_bolt",
+   2005,
+   "public"
+  ],
+  [
+   "v4_33_size_bolt",
+   2006,
+   "public"
+  ],
+  [
+   "v4_33_size_bolt",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_34_size_nut",
+   2000,
+   "public"
+  ],
+  [
+   "v4_34_size_nut",
+   2001,
+   "eval"
+  ],
+  [
+   "v4_34_size_nut",
+   2002,
+   "public"
+  ],
+  [
+   "v4_34_size_nut",
+   2003,
+   "public"
+  ],
+  [
+   "v4_34_size_nut",
+   2004,
+   "eval"
+  ],
+  [
+   "v4_34_size_nut",
+   2005,
+   "public"
+  ],
+  [
+   "v4_34_size_nut",
+   2006,
+   "public"
+  ],
+  [
+   "v4_34_size_nut",
+   2007,
+   "public"
+  ],
+  [
+   "v4_35_size_nut",
+   2000,
+   "public"
+  ],
+  [
+   "v4_35_size_nut",
+   2001,
+   "public"
+  ],
+  [
+   "v4_35_size_nut",
+   2002,
+   "public"
+  ],
+  [
+   "v4_35_size_nut",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_35_size_nut",
+   2004,
+   "public"
+  ],
+  [
+   "v4_35_size_nut",
+   2005,
+   "public"
+  ],
+  [
+   "v4_35_size_nut",
+   2006,
+   "public"
+  ],
+  [
+   "v4_35_size_nut",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_36_size_washer",
+   2000,
+   "public"
+  ],
+  [
+   "v4_36_size_washer",
+   2001,
+   "public"
+  ],
+  [
+   "v4_36_size_washer",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_36_size_washer",
+   2003,
+   "public"
+  ],
+  [
+   "v4_36_size_washer",
+   2004,
+   "public"
+  ],
+  [
+   "v4_36_size_washer",
+   2005,
+   "public"
+  ],
+  [
+   "v4_36_size_washer",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_36_size_washer",
+   2007,
+   "public"
+  ],
+  [
+   "v4_37_multi2_0",
+   2000,
+   "public"
+  ],
+  [
+   "v4_37_multi2_0",
+   2001,
+   "public"
+  ],
+  [
+   "v4_37_multi2_0",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_37_multi2_0",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_37_multi2_0",
+   2004,
+   "public"
+  ],
+  [
+   "v4_37_multi2_0",
+   2005,
+   "public"
+  ],
+  [
+   "v4_37_multi2_0",
+   2006,
+   "public"
+  ],
+  [
+   "v4_37_multi2_0",
+   2007,
+   "public"
+  ],
+  [
+   "v4_38_multi2_1",
+   2000,
+   "public"
+  ],
+  [
+   "v4_38_multi2_1",
+   2001,
+   "eval"
+  ],
+  [
+   "v4_38_multi2_1",
+   2002,
+   "public"
+  ],
+  [
+   "v4_38_multi2_1",
+   2003,
+   "public"
+  ],
+  [
+   "v4_38_multi2_1",
+   2004,
+   "eval"
+  ],
+  [
+   "v4_38_multi2_1",
+   2005,
+   "public"
+  ],
+  [
+   "v4_38_multi2_1",
+   2006,
+   "public"
+  ],
+  [
+   "v4_38_multi2_1",
+   2007,
+   "public"
+  ],
+  [
+   "v4_39_multi2_2",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_39_multi2_2",
+   2001,
+   "public"
+  ],
+  [
+   "v4_39_multi2_2",
+   2002,
+   "public"
+  ],
+  [
+   "v4_39_multi2_2",
+   2003,
+   "public"
+  ],
+  [
+   "v4_39_multi2_2",
+   2004,
+   "public"
+  ],
+  [
+   "v4_39_multi2_2",
+   2005,
+   "public"
+  ],
+  [
+   "v4_39_multi2_2",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_39_multi2_2",
+   2007,
+   "public"
+  ],
+  [
+   "v4_40_multi2_3",
+   2000,
+   "public"
+  ],
+  [
+   "v4_40_multi2_3",
+   2001,
+   "eval"
+  ],
+  [
+   "v4_40_multi2_3",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_40_multi2_3",
+   2003,
+   "public"
+  ],
+  [
+   "v4_40_multi2_3",
+   2004,
+   "public"
+  ],
+  [
+   "v4_40_multi2_3",
+   2005,
+   "public"
+  ],
+  [
+   "v4_40_multi2_3",
+   2006,
+   "public"
+  ],
+  [
+   "v4_40_multi2_3",
+   2007,
+   "public"
+  ],
+  [
+   "v4_41_multi2_4",
+   2000,
+   "public"
+  ],
+  [
+   "v4_41_multi2_4",
+   2001,
+   "public"
+  ],
+  [
+   "v4_41_multi2_4",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_41_multi2_4",
+   2003,
+   "public"
+  ],
+  [
+   "v4_41_multi2_4",
+   2004,
+   "public"
+  ],
+  [
+   "v4_41_multi2_4",
+   2005,
+   "public"
+  ],
+  [
+   "v4_41_multi2_4",
+   2006,
+   "public"
+  ],
+  [
+   "v4_41_multi2_4",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_42_multi2_5",
+   2000,
+   "public"
+  ],
+  [
+   "v4_42_multi2_5",
+   2001,
+   "public"
+  ],
+  [
+   "v4_42_multi2_5",
+   2002,
+   "public"
+  ],
+  [
+   "v4_42_multi2_5",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_42_multi2_5",
+   2004,
+   "public"
+  ],
+  [
+   "v4_42_multi2_5",
+   2005,
+   "public"
+  ],
+  [
+   "v4_42_multi2_5",
+   2006,
+   "public"
+  ],
+  [
+   "v4_42_multi2_5",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_43_multi2_6",
+   2000,
+   "public"
+  ],
+  [
+   "v4_43_multi2_6",
+   2001,
+   "public"
+  ],
+  [
+   "v4_43_multi2_6",
+   2002,
+   "public"
+  ],
+  [
+   "v4_43_multi2_6",
+   2003,
+   "public"
+  ],
+  [
+   "v4_43_multi2_6",
+   2004,
+   "eval"
+  ],
+  [
+   "v4_43_multi2_6",
+   2005,
+   "public"
+  ],
+  [
+   "v4_43_multi2_6",
+   2006,
+   "public"
+  ],
+  [
+   "v4_43_multi2_6",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_44_multi2o_0",
+   2000,
+   "public"
+  ],
+  [
+   "v4_44_multi2o_0",
+   2001,
+   "eval"
+  ],
+  [
+   "v4_44_multi2o_0",
+   2002,
+   "public"
+  ],
+  [
+   "v4_44_multi2o_0",
+   2003,
+   "public"
+  ],
+  [
+   "v4_44_multi2o_0",
+   2004,
+   "public"
+  ],
+  [
+   "v4_44_multi2o_0",
+   2005,
+   "public"
+  ],
+  [
+   "v4_44_multi2o_0",
+   2006,
+   "public"
+  ],
+  [
+   "v4_44_multi2o_0",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_45_multi2o_1",
+   2000,
+   "public"
+  ],
+  [
+   "v4_45_multi2o_1",
+   2001,
+   "eval"
+  ],
+  [
+   "v4_45_multi2o_1",
+   2002,
+   "public"
+  ],
+  [
+   "v4_45_multi2o_1",
+   2003,
+   "public"
+  ],
+  [
+   "v4_45_multi2o_1",
+   2004,
+   "public"
+  ],
+  [
+   "v4_45_multi2o_1",
+   2005,
+   "public"
+  ],
+  [
+   "v4_45_multi2o_1",
+   2006,
+   "public"
+  ],
+  [
+   "v4_45_multi2o_1",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_46_multi2o_2",
+   2000,
+   "public"
+  ],
+  [
+   "v4_46_multi2o_2",
+   2001,
+   "public"
+  ],
+  [
+   "v4_46_multi2o_2",
+   2002,
+   "public"
+  ],
+  [
+   "v4_46_multi2o_2",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_46_multi2o_2",
+   2004,
+   "public"
+  ],
+  [
+   "v4_46_multi2o_2",
+   2005,
+   "eval"
+  ],
+  [
+   "v4_46_multi2o_2",
+   2006,
+   "public"
+  ],
+  [
+   "v4_46_multi2o_2",
+   2007,
+   "public"
+  ],
+  [
+   "v4_47_multi2o_3",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_47_multi2o_3",
+   2001,
+   "public"
+  ],
+  [
+   "v4_47_multi2o_3",
+   2002,
+   "public"
+  ],
+  [
+   "v4_47_multi2o_3",
+   2003,
+   "public"
+  ],
+  [
+   "v4_47_multi2o_3",
+   2004,
+   "public"
+  ],
+  [
+   "v4_47_multi2o_3",
+   2005,
+   "eval"
+  ],
+  [
+   "v4_47_multi2o_3",
+   2006,
+   "public"
+  ],
+  [
+   "v4_47_multi2o_3",
+   2007,
+   "public"
+  ],
+  [
+   "v4_48_multi2o_4",
+   2000,
+   "public"
+  ],
+  [
+   "v4_48_multi2o_4",
+   2001,
+   "public"
+  ],
+  [
+   "v4_48_multi2o_4",
+   2002,
+   "public"
+  ],
+  [
+   "v4_48_multi2o_4",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_48_multi2o_4",
+   2004,
+   "public"
+  ],
+  [
+   "v4_48_multi2o_4",
+   2005,
+   "eval"
+  ],
+  [
+   "v4_48_multi2o_4",
+   2006,
+   "public"
+  ],
+  [
+   "v4_48_multi2o_4",
+   2007,
+   "public"
+  ],
+  [
+   "v4_49_multi3_0",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_49_multi3_0",
+   2001,
+   "public"
+  ],
+  [
+   "v4_49_multi3_0",
+   2002,
+   "public"
+  ],
+  [
+   "v4_49_multi3_0",
+   2003,
+   "public"
+  ],
+  [
+   "v4_49_multi3_0",
+   2004,
+   "public"
+  ],
+  [
+   "v4_49_multi3_0",
+   2005,
+   "public"
+  ],
+  [
+   "v4_49_multi3_0",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_49_multi3_0",
+   2007,
+   "public"
+  ],
+  [
+   "v4_50_multi3_1",
+   2000,
+   "eval"
+  ],
+  [
+   "v4_50_multi3_1",
+   2001,
+   "public"
+  ],
+  [
+   "v4_50_multi3_1",
+   2002,
+   "public"
+  ],
+  [
+   "v4_50_multi3_1",
+   2003,
+   "public"
+  ],
+  [
+   "v4_50_multi3_1",
+   2004,
+   "public"
+  ],
+  [
+   "v4_50_multi3_1",
+   2005,
+   "public"
+  ],
+  [
+   "v4_50_multi3_1",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_50_multi3_1",
+   2007,
+   "public"
+  ],
+  [
+   "v4_51_multi3_2",
+   2000,
+   "public"
+  ],
+  [
+   "v4_51_multi3_2",
+   2001,
+   "public"
+  ],
+  [
+   "v4_51_multi3_2",
+   2002,
+   "public"
+  ],
+  [
+   "v4_51_multi3_2",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_51_multi3_2",
+   2004,
+   "public"
+  ],
+  [
+   "v4_51_multi3_2",
+   2005,
+   "public"
+  ],
+  [
+   "v4_51_multi3_2",
+   2006,
+   "public"
+  ],
+  [
+   "v4_51_multi3_2",
+   2007,
+   "eval"
+  ],
+  [
+   "v4_52_multi3o_0",
+   2000,
+   "public"
+  ],
+  [
+   "v4_52_multi3o_0",
+   2001,
+   "public"
+  ],
+  [
+   "v4_52_multi3o_0",
+   2002,
+   "eval"
+  ],
+  [
+   "v4_52_multi3o_0",
+   2003,
+   "eval"
+  ],
+  [
+   "v4_52_multi3o_0",
+   2004,
+   "public"
+  ],
+  [
+   "v4_52_multi3o_0",
+   2005,
+   "public"
+  ],
+  [
+   "v4_52_multi3o_0",
+   2006,
+   "public"
+  ],
+  [
+   "v4_52_multi3o_0",
+   2007,
+   "public"
+  ],
+  [
+   "v4_53_multi3o_1",
+   2000,
+   "public"
+  ],
+  [
+   "v4_53_multi3o_1",
+   2001,
+   "eval"
+  ],
+  [
+   "v4_53_multi3o_1",
+   2002,
+   "public"
+  ],
+  [
+   "v4_53_multi3o_1",
+   2003,
+   "public"
+  ],
+  [
+   "v4_53_multi3o_1",
+   2004,
+   "public"
+  ],
+  [
+   "v4_53_multi3o_1",
+   2005,
+   "public"
+  ],
+  [
+   "v4_53_multi3o_1",
+   2006,
+   "eval"
+  ],
+  [
+   "v4_53_multi3o_1",
+   2007,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2000,
+   "eval"
+  ],
+  [
+   "bolt_to_tray",
+   2001,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2002,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2003,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2004,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2005,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2006,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2007,
+   "eval"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2000,
+   "eval"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2001,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2002,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2003,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2004,
+   "eval"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2005,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2006,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2007,
+   "public"
+  ]
+ ]
+}
