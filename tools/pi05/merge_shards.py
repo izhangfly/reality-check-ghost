@@ -19,7 +19,11 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--in", dest="inputs", nargs="+", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--skip", nargs="*", default=[],
+                    help="episodes to drop, as shard_path:episode_index (e.g. failed demos)")
     args = ap.parse_args()
+    skip = {tuple(s.rsplit(":", 1)) for s in args.skip}
+    skip = {(sp, int(ei)) for sp, ei in skip}
 
     out = Path(args.out)
     if out.exists():
@@ -42,6 +46,9 @@ def main() -> None:
     for shard in args.inputs:
         ds = LeRobotDataset(repo_id="shard", root=shard)
         for ep_row in ds.meta.episodes:
+            if (str(shard), int(ep_row["episode_index"])) in skip:
+                print(f"skipping {shard} ep {ep_row['episode_index']} (excluded)", flush=True)
+                continue
             lo, hi = int(ep_row["dataset_from_index"]), int(ep_row["dataset_to_index"])
             for i in range(lo, hi):
                 item = ds[i]

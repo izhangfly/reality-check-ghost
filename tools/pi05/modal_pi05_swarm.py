@@ -110,3 +110,14 @@ def main(spec_json: str) -> None:
     if fn is None:
         raise SystemExit("gpus must be 16 (2x8 clustered) or 8 (single node)")
     print(json.dumps(fn.remote(spec)))
+
+
+if __name__ == "__main__":
+    # Portal worker entry: `python -m tools.pi05.modal_pi05_swarm '<spec_json>'`
+    # re-executes this file under the Modal CLI so @app wiring resolves.
+    import subprocess
+    import sys
+
+    spec_json = sys.argv[1]
+    raise SystemExit(subprocess.call(["modal", "run", "--detach", __file__,
+                                      "--spec-json", spec_json]))
