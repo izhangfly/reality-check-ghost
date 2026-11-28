@@ -52,13 +52,18 @@ def _official_step(cell, action):
 def _apply_cfg(text: str) -> None:
     """Eval-only: override TeacherConfig fields in the package's teacher ("k=v,k=v"), for A/B runs."""
     if not text:
+        ft0 = sys.modules.get("ghost.fastener_teacher")
+        if ft0 is not None and ft0.TeacherConfig.__dict__.get("_rc_orig_init"):
+            ft0.TeacherConfig.__init__ = ft0.TeacherConfig._rc_orig_init     # drop earlier overrides
         return
     import dataclasses
     import ghost.fastener_teacher as ft
     kinds = {f.name: type(f.default) for f in dataclasses.fields(ft.TeacherConfig)}
     over = {k: kinds[k](v) if kinds[k] is not bool else v.lower() in ("1", "true", "yes")
             for k, v in (kv.split("=", 1) for kv in text.split(",") if kv)}
-    orig = ft.TeacherConfig.__init__
+    # idempotent: a later call replaces the earlier overrides (per-job cfg in tools/eval_fast.worker_run)
+    orig = ft.TeacherConfig.__dict__.get("_rc_orig_init") or ft.TeacherConfig.__init__
+    ft.TeacherConfig._rc_orig_init = orig
 
     def init(self, *a, **k):
         orig(self, *a, **k)
