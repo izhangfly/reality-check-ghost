@@ -113,8 +113,9 @@ class TeacherConfig:
     # M12 nut / M12 / M16 washer grasp was then 'put back' as a bigger kit and the goal skipped (0 pts on camera).
     touch_soft_model: bool = True    # under a soft close expect max(soft target + touch_soft_offset, TOUCH_GAP)
     touch_soft_offset: float = 0.0005   # reading above the soft target gap (sim: +0.38..+0.57 mm)
-    touch_keep_only: bool = True     # a touch reject with no other candidate of that kit keeps the part (best
-                                     # size match) instead of skipping the goal
+    touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
+                                     # size match) instead of skipping the goal. Off: a decoy in a seat zeroes the
+                                     # whole rep, a skipped goal loses only that goal
     grip_selftest: bool = True  # camera sources: close once in the air during the first transit (empty reading,
                                 # closing time -> sim or real gripper)
     lock_kit: bool = True       # camera sources: a part keeps the kit size of its first confident reading
@@ -1941,8 +1942,8 @@ class Teacher:
                 # source, and go for the part that really is the goal's size
                 sub = self.substitute(goal.part, name, want, wrong)
                 if sub is None and self.cfg.touch_keep_only:
-                    # the only candidate left for this kit: the best size match there is, so seat it (skipping the
-                    # goal scores nothing; a wrong-size part in the seat scores no worse)
+                    # the only candidate left for this kit: the best size match there is, so seat it (risk: if it is
+                    # a decoy, a decoy in a seat zeroes the rep; hence off by default)
                     self.trace.events.append(f"{self.step}: {name} touch reads {wrong} ({self.r.gap() * 1000:.1f} mm), "
                                              f"not {want}, but no other {want} candidate: keeping it")
                     wrong = None
