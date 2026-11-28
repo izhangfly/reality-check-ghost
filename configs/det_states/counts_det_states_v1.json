@@ -1,0 +1,178 @@
+{
+ "frames": 41930,
+ "by_mode": {
+  "place": 27466,
+  "roll": 14464
+ },
+ "by_cam": {
+  "left": 7675,
+  "right": 7564,
+  "wrist": 26691
+ },
+ "wrist_close": {
+  "close_or_episode": 15767,
+  "far": 10924
+ },
+ "unlabelled_visible": 0,
+ "instances_per_class": {
+  "bolt_m16x50": 10965,
+  "washer_m16": 8058,
+  "washer_m12": 5078,
+  "nut_m36": 5354,
+  "nut_m20": 4966,
+  "fixture": 37905,
+  "washer_m20": 7108,
+  "bolt_m30x100": 10723,
+  "nut_m30": 7220,
+  "washer_m33": 13721,
+  "nut_m16": 5775,
+  "bolt_m24x70": 11038,
+  "nut_m12": 4200,
+  "nut_m24": 7055
+ },
+ "class_share": {
+  "bolt_m16x50": 0.1083,
+  "washer_m16": 0.0796,
+  "washer_m12": 0.0501,
+  "nut_m36": 0.0529,
+  "nut_m20": 0.049,
+  "washer_m20": 0.0702,
+  "bolt_m30x100": 0.1059,
+  "nut_m30": 0.0713,
+  "washer_m33": 0.1355,
+  "nut_m16": 0.057,
+  "bolt_m24x70": 0.109,
+  "nut_m12": 0.0415,
+  "nut_m24": 0.0697
+ },
+ "instances_per_state": {
+  "bolt_standing": 7260,
+  "washer_on_bolt": 3170,
+  "free": 43865,
+  "fixture": 37905,
+  "through_washer": 3485,
+  "washer_on_seat": 6739,
+  "bolt_in_bore": 5169,
+  "held": 2259,
+  "bolt_leaning": 3284,
+  "bolt_lying": 13020,
+  "nut_in_pocket": 2478,
+  "tilted": 2447,
+  "on_edge": 5027,
+  "nut_on_seat": 2569,
+  "in_tray": 489
+ },
+ "state_x_class": {
+  "bolt_in_bore": {
+   "bolt_m16x50": 2180,
+   "bolt_m24x70": 1432,
+   "bolt_m30x100": 1557
+  },
+  "bolt_leaning": {
+   "bolt_m16x50": 844,
+   "bolt_m30x100": 1354,
+   "bolt_m24x70": 1086
+  },
+  "bolt_lying": {
+   "bolt_m16x50": 2945,
+   "bolt_m30x100": 4471,
+   "bolt_m24x70": 5604
+  },
+  "bolt_standing": {
+   "bolt_m16x50": 2982,
+   "bolt_m30x100": 2368,
+   "bolt_m24x70": 1910
+  },
+  "fixture": {
+   "fixture": 37905
+  },
+  "free": {
+   "washer_m12": 4422,
+   "nut_m36": 3074,
+   "nut_m20": 3007,
+   "washer_m16": 6056,
+   "washer_m20": 3964,
+   "nut_m30": 5027,
+   "washer_m33": 7057,
+   "nut_m16": 4219,
+   "nut_m24": 4302,
+   "nut_m12": 2737
+  },
+  "held": {
+   "bolt_m16x50": 279,
+   "washer_m16": 37,
+   "washer_m20": 94,
+   "washer_m33": 530,
+   "bolt_m24x70": 122,
+   "bolt_m30x100": 107,
+   "nut_m12": 45,
+   "nut_m16": 80,
+   "nut_m20": 201,
+   "nut_m24": 262,
+   "nut_m30": 200,
+   "nut_m36": 295,
+   "washer_m12": 7
+  },
+  "in_tray": {
+   "washer_m33": 98,
+   "nut_m36": 75,
+   "nut_m20": 260,
+   "nut_m16": 41,
+   "washer_m20": 2,
+   "nut_m30": 5,
+   "nut_m24": 8
+  },
+  "nut_in_pocket": {
+   "nut_m12": 425,
+   "nut_m16": 488,
+   "nut_m20": 626,
+   "nut_m24": 125,
+   "nut_m30": 814
+  },
+  "nut_on_seat": {
+   "nut_m24": 1365,
+   "nut_m36": 902,
+   "nut_m30": 302
+  },
+  "on_edge": {
+   "nut_m12": 602,
+   "nut_m20": 728,
+   "nut_m16": 658,
+   "nut_m24": 880,
+   "nut_m30": 865,
+   "nut_m36": 1005,
+   "washer_m12": 48,
+   "washer_m16": 35,
+   "washer_m20": 129,
+   "washer_m33": 77
+  },
+  "through_washer": {
+   "bolt_m16x50": 1735,
+   "bolt_m24x70": 884,
+   "bolt_m30x100": 866
+  },
+  "tilted": {
+   "nut_m12": 391,
+   "nut_m16": 289,
+   "nut_m20": 144,
+   "nut_m24": 113,
+   "washer_m12": 337,
+   "washer_m16": 405,
+   "washer_m20": 530,
+   "washer_m33": 228,
+   "nut_m36": 3,
+   "nut_m30": 7
+  },
+  "washer_on_bolt": {
+   "washer_m16": 575,
+   "washer_m20": 671,
+   "washer_m33": 1924
+  },
+  "washer_on_seat": {
+   "washer_m16": 950,
+   "washer_m20": 1718,
+   "washer_m33": 3807,
+   "washer_m12": 264
+  }
+ }
+}
