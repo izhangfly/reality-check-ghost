@@ -1,4 +1,4 @@
-"""Validate a gen_det_states dataset (shards or an extracted folder): label/meta/image counts and consistency, class and
+"""Validate a gen_det_hardpose dataset (shards or an extracted folder): label/meta/image counts and consistency, class and
 state counts, view and recipe mix, keypoint sanity, the adjacent-size confusion pairs present per frame, and overlays.
 
     python tools/check_det_states.py DIR_OR_TAR [...] --overlays OUT_DIR --n-overlays 24 [--json OUT.json]

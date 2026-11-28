@@ -1,4 +1,6 @@
-"""Hard part-state detector data (YOLO-pose, the det_real_v3 schema) and a frozen detector benchmark, on Modal.
+"""(Mode `scene` of the det-states family: tools/gen_det_states.py covers place / roll; this file the B4 scene mode.)
+
+Hard part-state detector data (YOLO-pose, the det_real_v3 schema) and a frozen detector benchmark, on Modal.
 
 Mode `scene` (det_hardpose_v1): every scene is a generated one-off engine task (public kit only, built from the public
 task rules: at most 4 task parts + up to 4 nut/washer clutter), reset by the engine on an engine-maxima variation
@@ -29,11 +31,11 @@ Mode `bench` (det_bench_v1): one frame per seed, all states and recipes plus pla
 public profile and half on the engine-maxima one, 25 % photometrically degraded; split val only; read-only (never
 train on it).
 
-    RC_DET_VOLUME=alex-det MODAL_PROFILE=jellyfishbound modal run tools/gen_det_states.py::scene \
+    RC_DET_VOLUME=alex-det MODAL_PROFILE=jellyfishbound modal run tools/gen_det_hardpose.py::scene \
         --name det_hardpose_v1 --seeds 970000-971799 --gpus 3
-    RC_DET_VOLUME=alex-det MODAL_PROFILE=jellyfishbound modal run tools/gen_det_states.py::bench \
+    RC_DET_VOLUME=alex-det MODAL_PROFILE=jellyfishbound modal run tools/gen_det_hardpose.py::bench \
         --name det_bench_v1 --seeds 990500-990999
-    python tools/gen_det_states.py local --mode scene --seeds 970000-970002 --out /tmp/hp   # one-box smoke test
+    python tools/gen_det_hardpose.py local --mode scene --seeds 970000-970002 --out /tmp/hp   # one-box smoke test
 """
 from __future__ import annotations
 
@@ -85,7 +87,7 @@ def _profile_doc(rng: random.Random, kind: str) -> dict:
             "sky_rotation": True, "rooms": ["workshop", "office", "industrial_bay", "real_cell"],
             "fixture_pose": {"xy_m": 0.06, "yaw_deg": 35},
             "clutter": {"max": rng.choice((3, 4)), "touching": True},
-            "notes": f"gen_det_states engine-maxima profile ({kind})"}
+            "notes": f"gen_det_hardpose engine-maxima profile ({kind})"}
 
 
 def plan_scene(seed: int, bench: bool = False) -> dict:
@@ -668,7 +670,7 @@ if modal is not None:
         tmp = Path(tempfile.mkdtemp())
         out_dir = Path(f"{BASE}/data/{name}/shards")
         out_dir.mkdir(parents=True, exist_ok=True)
-        jobs = [(g, bench, str(tmp / f"{'bn' if bench else 'hp'}_{call_id}_{i:03d}.tar")) for i, g in enumerate(groups)]
+        jobs = [(g, bench, str(tmp / f"{'bn' if bench else 'hp'}_{g[0]}_{g[-1]}.tar")) for g in groups]
         res = []
         with get_context("spawn").Pool(PROCS, initializer=init_worker, initargs=("/classes.json",),
                                        maxtasksperchild=4) as pool:
@@ -686,12 +688,12 @@ if modal is not None:
         groups = [seeds[i:i + group] for i in range(0, len(seeds), group)]
         per = math.ceil(len(groups) / calls)
         args = [(name, groups[i:i + per], bench, f"c{k:02d}") for k, i in enumerate(range(0, len(groups), per))]
-        print(f"[gen_det_states] {len(seeds)} seeds, {len(groups)} shards, {len(args)} calls -> "
+        print(f"[gen_det_hardpose] {len(seeds)} seeds, {len(groups)} shards, {len(args)} calls -> "
               f"{os.environ.get('RC_DET_VOLUME', 'alex-det')}:/team-det/data/{name}/shards gpu={GPU}", flush=True)
         t0, n, scenes, errs, recipes = time.time(), 0, 0, [], {}
         for r in render_call.starmap(args, order_outputs=False, return_exceptions=True):
             if isinstance(r, Exception):
-                print(f"[gen_det_states] call error {r!r}", flush=True)
+                print(f"[gen_det_hardpose] call error {r!r}", flush=True)
                 continue
             for s in r["shards"]:
                 n += s["images"]
@@ -699,12 +701,12 @@ if modal is not None:
                 errs += s["errors"]
                 for k, v in s["recipes"].items():
                     recipes[k] = recipes.get(k, 0) + v
-            print(f"[gen_det_states] {r['call']} done: total {n} images {scenes} scenes {time.time() - t0:.0f}s",
+            print(f"[gen_det_hardpose] {r['call']} done: total {n} images {scenes} scenes {time.time() - t0:.0f}s",
                   flush=True)
         summary = {"name": name, "seeds": [seeds[0], seeds[-1]], "scenes": scenes, "images": n, "recipes": recipes,
                    "errors": len(errs), "error_samples": errs[:5], "seconds": round(time.time() - t0), "gpu": GPU}
         print(json.dumps(summary, indent=1, default=str))
-        Path(os.environ.get("RC_SUMMARY", f"/tmp/gen_det_states_{name}.json")).write_text(json.dumps(summary, default=str))
+        Path(os.environ.get("RC_SUMMARY", f"/tmp/gen_det_hardpose_{name}.json")).write_text(json.dumps(summary, default=str))
 
     @app.local_entrypoint()
     def scene(name: str = "det_hardpose_v1", seeds: str = "970000-972199", gpus: int = 3, group: int = 12,

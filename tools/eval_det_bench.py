@@ -1,7 +1,7 @@
 """Frozen detector benchmark det_bench_v1: per-class / per-state / per-view tables and the hard-state pass bar.
 
 The benchmark is read-only (never train on it): shards under <volume>:/team-det/data/det_bench_v1/shards/*.tar
-(images|labels|meta/val/<stem>.*; tools/gen_det_states.py --mode bench and other bench writers). Frames without a meta
+(images|labels|meta/val/<stem>.*; tools/gen_det_hardpose.py::bench, tools/gen_det_states.py --bench). Frames without a meta
 file still count in the class / view tables (state "?").
 
 Per model (weights <volume>:/team-det/weights/<name>/perception/detector.pt):
@@ -55,10 +55,13 @@ def gt_objects(lab_text: str, meta: dict | None, w: int, h: int) -> list[dict]:
     import numpy as np
     out = []
     mobjs = (meta or {}).get("objects", [])
+    row_states = (meta or {}).get("rows")        # tools/gen_det_states.py frames: "cls:state" per label row
+    ri = -1
     for ln in lab_text.splitlines():
         v = ln.split()
         if len(v) < 5:
             continue
+        ri += 1
         c = int(v[0])
         cx, cy, bw, bh = map(float, v[1:5])
         box = ((cx - bw / 2) * w, (cy - bh / 2) * h, (cx + bw / 2) * w, (cy + bh / 2) * h)
@@ -67,8 +70,11 @@ def gt_objects(lab_text: str, meta: dict | None, w: int, h: int) -> list[dict]:
         m = next((o for o in mobjs if o["cls"] == NAMES[c] and abs(o["box"][0] - box[0]) < 1.5
                   and abs(o["box"][1] - box[1]) < 1.5), None)
         px = m["px"] if m else bw * w * bh * h * 0.6
+        st = m["state"] if m else "?"
+        if m is None and row_states and ri < len(row_states):
+            st = "b1:" + row_states[ri].split(":", 1)[-1]
         out.append({"cid": c, "cls": NAMES[c], "box": box, "kp": kp, "px": px,
-                    "state": m["state"] if m else "?", "corner": bool(m and m.get("corner_region")),
+                    "state": st, "corner": bool(m and m.get("corner_region")),
                     "set": m.get("set") if m else None, "trunc": bool(m and m.get("trunc")),
                     "kp_standing": m.get("kp_standing") if m else None})
     return out
@@ -246,6 +252,13 @@ if modal is not None:
         for sh in sorted(Path(f"{BASE}/data/{bench}/shards").glob("*.tar")):
             with tarfile.open(sh) as t:
                 t.extractall(data, filter="data")
+        b1 = {}                                       # gen_det_states.py per-frame state lines
+        for sl in sorted(Path(f"{BASE}/data/{bench}/states").glob("*.jsonl")):
+            for ln in sl.read_text().splitlines():
+                if ln.strip():
+                    x = _json.loads(ln)
+                    b1[x["stem"]] = {"view": x.get("cam"), "step0": x.get("k", 0) == 0, "profile": x.get("profile"),
+                                     "recipe": "b1:" + str(x.get("family") or x.get("mode")), "rows": x.get("rows")}
         imgs = sorted((data / "images" / "val").glob("*.jpg"))
         (data / "data.yaml").write_text(f"path: {data}\ntrain: images/val\nval: images/val\nkpt_shape: [6, 3]\n"
                                         "flip_idx: [0, 1, 2, 3, 4, 5]\nnames:\n"
@@ -264,7 +277,7 @@ if modal is not None:
                 for p, r in zip(batch, res):
                     h, wd = r.orig_shape
                     mp = data / "meta" / "val" / (p.stem + ".json")
-                    meta = _json.loads(mp.read_text()) if mp.exists() else None
+                    meta = _json.loads(mp.read_text()) if mp.exists() else b1.get(p.stem)
                     gts = gt_objects((data / "labels" / "val" / (p.stem + ".txt")).read_text(), meta, wd, h)
                     rows += score_frame(p.stem, gts, r, meta)
             out[mname] = {"imgsz": imgsz, "frames": len(imgs),
