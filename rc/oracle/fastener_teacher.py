@@ -129,6 +129,7 @@ class Teacher:
         self._noise_vec = np.zeros(6)
         self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
         self.pushed: dict[str, tuple[np.ndarray, np.ndarray]] = {}   # part -> (pose before the push, predicted xy)
+        self.force_flat: set[str] = set()     # nuts read on edge after pushes that should have laid them flat
         self._lying_ax: dict[str, np.ndarray] = {}    # bolt -> last horizontal head direction seen lying
         self.head_missed: set[str] = set()      # bolts whose head grasp missed once: shank grasp from then on
         self.pushes: dict[str, list[str]] = {}  # part -> reported state before each push
@@ -531,6 +532,14 @@ class Teacher:
             elif cls == "on_edge":
                 rest = self.s.table_z + 0.5 * ps.kit.across_flats
             pos = ps.pos
+            if name in self.force_flat and ps.shape == "nut":
+                if cls == "flat":
+                    self.force_flat.discard(name)
+                else:     # seed 120: pushed flat, still read on edge (9 mm high): aim at it lying flat there
+                    ax = ps.R[:, 2].copy()
+                    ax[2] = 0.0
+                    x = ax / np.linalg.norm(ax) if float(np.linalg.norm(ax)) > 0.3 else np.array([1.0, 0.0, 0.0])
+                    return np.array([pos[0], pos[1], self.s.table_z + 0.5 * ps.kit.thickness]), frame(z=UP, x=x)
             if name in self.pushed and cls == "flat":
                 before, pred = self.pushed[name]
                 if float(np.linalg.norm(pos[:2] - before[:2])) < 0.01:   # estimate still at the pre-push spot
@@ -1405,6 +1414,8 @@ class Teacher:
                 self.trace.events.append(f"{self.step}: {name} still '{st}' after {len(hist)} pushes: grasp it as is")
                 st = "flat" if g.shape == "nut" else "lying"
                 self._picked_state = st
+                if g.shape == "nut":
+                    self.force_flat.add(name)      # pose() then aims at a flat nut, not the on-edge reading
             if g.shape == "nut" and st == "on_edge":
                 hist.append(st)
                 yield from self.push_over_nut(name)
