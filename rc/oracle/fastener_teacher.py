@@ -90,6 +90,7 @@ class Teacher:
         self.T_sp: tuple[np.ndarray, np.ndarray] | None = None   # part pose in the site frame (p, R)
         self._noise_left = 0
         self._noise_vec = np.zeros(6)
+        self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
 
     # ================================================================ low level
     def _set_phase(self, name: str) -> None:
@@ -550,6 +551,9 @@ class Teacher:
         yield from self.gripper(g, max_steps=15)
         yield from self.hold(n_wait, g)
         p, R = self.site_cmd()
+        if self.held:      # where the hand let it go (the teacher's own estimate, used if perception goes stale)
+            pp, Rp = self.part_from_site(*self.r.site_live())
+            self.placed[self.held] = (self.step, pp, Rp)
         self.src.hint(Hint.RELEASED, self.held or "", self.step)
         self.held, self.T_sp = None, None
         yield from self.move((p + back, R), self.cfg.v_near, grip=g, tol_p=0.005, tol_r=0.05)
@@ -777,6 +781,25 @@ class Teacher:
     def state_of(self, name: str) -> str:
         return self.s.parts[name].cls()
 
+    def trust_own_placement(self, goal) -> bool:
+        """With a camera source: after a completed placement, believe the hand's estimate of where the part was
+        let go unless a fresh estimate (newer than the release, confident) puts it clearly out of its seat."""
+        if self.inhand_reliable or goal.part not in self.placed:
+            return False
+        step, pp, Rp = self.placed[goal.part]
+        cur = self.s.parts.get(goal.part)
+        if cur is not None and cur.stamp > step + 2 and cur.confidence >= 0.5:
+            return False                       # fresh look: seat_ok already judged it
+        saved = self.s.parts.get(goal.part)
+        if saved is None:
+            return False
+        from dataclasses import replace as _replace
+        self.s.parts[goal.part] = _replace(saved, pos=pp, R=Rp)
+        try:
+            return self.seat_ok(goal)
+        finally:
+            self.s.parts[goal.part] = saved
+
     def seat_ok(self, goal) -> bool:
         """The teacher's own (deliberately loose) seat test on the state, for retry decisions: a perception
         estimate is noisy near the engine's tolerances, so this asks "is it in the seat" rather than "is it
@@ -833,6 +856,9 @@ class Teacher:
         for attempt in range(self.cfg.max_attempts):
             self.trace.attempts[name] = attempt + 1
             if self.seat_ok(goal):
+                return
+            if self.trust_own_placement(goal):
+                self.trace.events.append(f"{self.step}: {name} placed (own estimate; perception stale)")
                 return
             self._xy_corr = np.zeros(3)
             self.grasp_kind = ""
@@ -914,7 +940,15 @@ class Teacher:
 
     def actions(self) -> Iterator[Action]:
         for goal in self.order_goals():
-            yield from self.do_goal(goal)
+            for _try in range(2):
+                try:
+                    yield from self.do_goal(goal)
+                    break
+                except (ValueError, FloatingPointError, np.linalg.LinAlgError, KeyError) as exc:
+                    # a bad estimate (NaN pose, a part that vanished from the state): drop the hand frame, re-look
+                    self.trace.events.append(f"{self.step}: {goal.part} skill error {type(exc).__name__}: {exc}")
+                    self.held, self.T_sp = None, None
+                    yield from self.hold(5)
         # park clear of the parts and wait for the hold
         self._set_phase("done")
         p, R = self.site_cmd()
