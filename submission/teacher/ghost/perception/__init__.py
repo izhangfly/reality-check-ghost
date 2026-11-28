@@ -92,6 +92,7 @@ class Estimator:
         self.held: str | None = None
         self.followup: tuple[str, int] | None = None
         self.followup_steps = 8
+        self.stale_steps = 20
         self.log: list[dict] = []
 
     # ----------------------------------------------------------------- public
@@ -110,8 +111,14 @@ class Estimator:
             ev, part, _ = self.pending.pop(0)
             self.pending.clear()
             if ev == "hover" and part in self.state.parts:
+                if step - self.last_full > self.stale_steps:
+                    self._full(obs, step, first=False)          # pushes and missed grasps move parts and flip them
                 if not self._wrist_relook(obs, step, part):
                     self._full(obs, step, first=False)          # the part moved (a missed grasp knocks it): find it
+                    self._wrist_relook(obs, step, part)
+            elif ev == "verify":
+                self._full(obs, step, first=False)              # re-classify (a seated bolt now stands in its hole)
+                if part in self.state.parts and part != self.held:
                     self._wrist_relook(obs, step, part)
                 # second look a few steps into the descent: the arm has re-aimed on the first correction, so the
                 # part sits nearer the image centre and larger in it
@@ -130,6 +137,45 @@ class Estimator:
         if self.state is not None and self.state.step != step:
             self.state = replace(self.state, step=step)
         return self.state
+
+    @staticmethod
+    def _hex_yaw(img: np.ndarray, d, cam, z_top: float) -> float | None:
+        """Flat-normal yaw (mod 60 deg) of a nut seen from above, from its outline: image gradients around the rim
+        point along the six flat normals, so the circular mean of 6*theta gives the hexagon's phase. The image
+        direction is mapped onto the nut's top plane through the wrist camera. None when the outline is weak."""
+        import cv2
+        h, w = img.shape[:2]
+        x0, y0, x1, y1 = [int(round(v)) for v in d.xyxy]
+        pad = int(0.15 * max(x1 - x0, y1 - y0))
+        x0, y0, x1, y1 = max(0, x0 - pad), max(0, y0 - pad), min(w, x1 + pad), min(h, y1 + pad)
+        if x1 - x0 < 16 or y1 - y0 < 16:
+            return None
+        g = cv2.cvtColor(np.ascontiguousarray(img[y0:y1, x0:x1]), cv2.COLOR_RGB2GRAY).astype(np.float32)
+        gx = cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3)
+        gy = cv2.Sobel(g, cv2.CV_32F, 0, 1, ksize=3)
+        mag = np.hypot(gx, gy)
+        cu = float(d.kpts_xy[0, 0]) - x0 if d.kpts_conf[0] > 0.3 else 0.5 * (x1 - x0)
+        cv_ = float(d.kpts_xy[0, 1]) - y0 if d.kpts_conf[0] > 0.3 else 0.5 * (y1 - y0)
+        r_out = 0.5 * min(d.xyxy[2] - d.xyxy[0], d.xyxy[3] - d.xyxy[1])
+        yy, xx = np.mgrid[0:g.shape[0], 0:g.shape[1]]
+        rr = np.hypot(xx - cu, yy - cv_)
+        wgt = mag * ((rr > 0.6 * r_out) & (rr < 1.15 * r_out))
+        if wgt.sum() < 1e-6:
+            return None
+        th = np.arctan2(gy, gx)
+        s = (wgt * np.exp(6j * th)).sum() / wgt.sum()
+        if abs(s) < 0.12:
+            return None
+        phi = np.angle(s) / 6.0                                 # image direction of one flat normal (y down)
+        u0, v0 = cu + x0, cv_ + y0
+        o0, r0 = cam.unproject_ray(u0, v0)
+        o1, r1 = cam.unproject_ray(u0 + 20.0 * math.cos(phi), v0 + 20.0 * math.sin(phi))
+        o0, r0, o1, r1 = (np.asarray(v, float) for v in (o0, r0, o1, r1))
+        if abs(r0[2]) < 1e-6 or abs(r1[2]) < 1e-6:
+            return None
+        p0 = o0 + (z_top - o0[2]) / r0[2] * r0
+        p1 = o1 + (z_top - o1[2]) / r1[2] * r1
+        return math.atan2(p1[1] - p0[1], p1[0] - p0[0])
 
     def _base_world(self) -> np.ndarray:
         """Observations are in the robot base frame; the policy world adds the cell's base offset (0 on the pack engine)."""
@@ -228,6 +274,20 @@ class Estimator:
                 claimed.add(i)
                 used.add(name)
                 self.log.append({"kind": "rematched_moved", "part": name, "moved_m": round(d, 3)})
+        # pass 3: a part that flipped (on-edge nut pushed flat) can come back with another size label; same shape,
+        # within 10 cm of its old spot, keeps its name and its original (multi-view) size
+        for name, q in old.items():
+            if name in used or name == self.held:
+                continue
+            cands = [(float(np.linalg.norm(q.pos[:2] - p.pos[:2])), i) for i, p in enumerate(parts)
+                     if i not in claimed and p.shape == q.shape]
+            if cands:
+                d, i = min(cands)
+                if d < 0.10:
+                    out[name] = replace(parts[i], name=name, kit_id=q.kit_id)
+                    claimed.add(i)
+                    used.add(name)
+                    self.log.append({"kind": "rematched_shape", "part": name, "moved_m": round(d, 3)})
         n_new = max([int(k[1:]) for k in old if k[1:].isdigit()] + [-1]) + 1
         for i, p in enumerate(parts):
             if i not in claimed:
@@ -249,8 +309,12 @@ class Estimator:
         parts = [p for p in (self._part(r, f"n{i}", step) for i, r in enumerate(raw.get("parts", []))) if p is not None]
         parts = self._clean(parts)
         if not first:
-            ee = np.asarray((obs.get("proprio") or {}).get("ee_pos") or [9, 9, 9], float) + self._base_world()
-            parts = [p for p in parts if float(np.linalg.norm(p.pos - ee)) > 0.07 and p.pos[2] < 0.15]
+            parts = [p for p in parts if p.pos[2] < 0.25 + self.state.table_z]          # nothing floats
+            if self.held is not None:
+                # while holding, a part at the gripper is the held one: never let it become a table part. After a
+                # release this must NOT apply, or the just-released part keeps its stale pre-grasp pose (Tejas's trace)
+                ee = np.asarray((obs.get("proprio") or {}).get("ee_pos") or [9, 9, 9], float) + self._base_world()
+                parts = [p for p in parts if float(np.linalg.norm(p.pos - ee)) > 0.07]
         if first:
             named = {f"p{i}": replace(p, name=f"p{i}") for i, p in enumerate(parts)}
             goals, ordered = self._plan(obs, named, seats)
@@ -385,10 +449,13 @@ class Estimator:
             if pts[0] is not None:
                 pos = np.array([pts[0][0], pts[0][1], cur.pos[2]])
             if cur.shape == "nut" and cls != FS.ON_EDGE and pts[0] is not None:
-                k = next((pts[i] for i in (1, 2) if pts[i] is not None), None)
-                if k is not None:
-                    v = k - pts[0]
-                    yaw = math.atan2(v[1], v[0]) - (math.pi / 2 if k is pts[2] else 0.0)
+                yaw = self._hex_yaw(img, d, cam, self.state.table_z + kit.thickness)
+                if yaw is None:                                     # weak outline: fall back to the keypoints
+                    k = next((pts[i] for i in (1, 2) if pts[i] is not None), None)
+                    if k is not None:
+                        v = k - pts[0]
+                        yaw = math.atan2(v[1], v[0]) - (math.pi / 2 if k is pts[2] else 0.0)
+                if yaw is not None:
                     R = FS.rotation_from_axis("nut", np.array([0.0, 0.0, 1.0]), yaw)
         # Measured camera-frame bias of the detector's centre keypoint for flat nuts and washers (pack engine, wrist at
         # 0.14-0.22 m, random gripper yaw, tools/test_fastener_source.py --random-yaw): the estimate sits ~3.9 mm
@@ -453,7 +520,7 @@ class CellPerceptionSource:
             return self._state
         fu = self.est.followup
         need = (self._state is None or step == 0 or bool(self.est.pending) or step - self.est.last_full >= self.est.refresh
-                or (fu is not None and step >= fu[1]))
+                or (fu is not None and step >= fu[1]))   # (verify/hover hints arrive through pending)
         if need:
             obs = self._env(self.cell.observe(), "cell", cameras=("wrist", "left", "right"), goal_camera="goal",
                             jpeg_quality=self.q)
