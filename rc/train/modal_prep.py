@@ -126,3 +126,19 @@ def import_corpus(src: str = "teacher/fastener_corpus_v1_a4979fc/episodes", out:
                   limit: int = 0, workers: int = 28, tasks: str = "", action_source: str = "auto"):
     print(json.dumps(import_remote.remote(src, out, limit=limit, workers=workers, tasks=tasks,
                                           action_source=action_source), indent=2))
+
+
+@app.local_entrypoint()
+def import_shards(src: str = "teacher/fastener_corpus_v1_a4979fc/episodes",
+                  out: str = "lerobot/fastener_corpus_v1_a4979fc_shards", workers: int = 16, action_source: str = "auto"):
+    """One import container per task folder -> <out>/<task> (LeRobot v3 each); merge with tools/pi05's shard merger."""
+    import subprocess as sp
+    listing = sp.run(["modal", "volume", "ls", "ghost-store", src], capture_output=True, text=True).stdout.split()
+    tasks = sorted({Path(p).name for p in listing if p.strip()})
+    print(f"[import-shards] {len(tasks)} tasks: {tasks}")
+    args = [(src, f"{out}/{t}", 0, workers, 144, 256, action_source, t) for t in tasks]
+    for res in import_remote.starmap(args, return_exceptions=True, order_outputs=False):
+        if isinstance(res, Exception):
+            print(f"[import-shards] error: {res!r}", flush=True)
+        else:
+            print(json.dumps({k: res.get(k) for k in ("volume_path", "episodes", "frames", "skipped", "import_s")}), flush=True)
