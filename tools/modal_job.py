@@ -8,8 +8,9 @@ Specs (JSON, the `spec` of `queue-job --kind train`):
               "epochs": 10, "batch": 64, "imgsz": 640, "lr0": 0.0005, "gpu": "H100"}
              data = a dataset folder $RC_STORE/det/<data> (data.yaml + classes.json, from tools/gen_det_data.py)
              on the worker machine; init / out = weights folders under $RC_STORE/weights (out must be new).
-  policy     {"trainer": "policy", ...rc.train.train.TrainSpec fields...}   (experimental: rc/train/modal_app.py,
-             needs the Modal secret rc-hf)
+  policy     {"trainer": "policy", "backbone": "smolvla"|"pi05", exactly one of "dataset_hf" /
+             "dataset_volume_path", plus rc.train.train.TrainSpec fields and optional profile/name/gpu/push_to}
+             (validated by rc.train.policy_spec; volume datasets need no HF secret, push_to requires rc-hf)
 
 Writes the job result (weights path, training metrics) to --result, which the worker posts to the portal.
 
@@ -28,6 +29,11 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from rc.train.policy_spec import validate_policy_spec  # noqa: E402
+
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 GPUS = ("H100", "A100", "A100-80GB", "L40S", "L4", "A10G")
 MODAL = str(Path(sys.executable).parent / "modal")     # the modal CLI next to the Python running this
@@ -105,17 +111,21 @@ def detector(spec: dict, store: Path, result: Path | None, run_key: str, job_id:
 
 
 def policy(spec: dict, spec_file: Path, result: Path | None, run_key: str, job_id: int | None) -> dict:
-    tmp = spec_file.with_name("policy_spec.json")
-    payload = {k: v for k, v in spec.items() if k != "trainer"}
+    payload = dict(spec)
     payload["_run_key"] = run_key
-    tmp.write_text(json.dumps(payload))
+    try:
+        clean = validate_policy_spec(payload)
+    except ValueError as exc:
+        fail(str(exc), result)
+    tmp = spec_file.with_name("policy_spec.json")
+    tmp.write_text(json.dumps(clean, indent=1))
     cmd = [MODAL, "run", str(ROOT / "rc" / "train" / "modal_app.py"), "--spec-file", str(tmp)]
     print(f"[modal_job] job_id={job_id or '-'} run_key={run_key}", flush=True)
     print("[modal_job] " + " ".join(cmd), flush=True)
     rc = subprocess.call(cmd, cwd=ROOT, env=dict(os.environ, PYTHONUNBUFFERED="1"))
     if rc != 0:
-        fail(f"modal run exited {rc} (policy training is experimental; it needs the Modal secret rc-hf)", result)
-    out = {"trainer": "policy", "exit": rc, "modal_run_key": run_key}
+        fail(f"modal run exited {rc} (check the dataset path; push_to/private HF data also need the rc-hf secret)", result)
+    out = {"trainer": "policy", "exit": rc, "spec": clean, "modal_run_key": run_key}
     if job_id is not None:
         out["job_id"] = job_id
     return out

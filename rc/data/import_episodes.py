@@ -4,12 +4,18 @@ Archive layout (as in the public `w3joe/rc-public-sim-episodes` set and, we expe
     images/{wrist,left,right}/NNNN.jpg   640x360 RGB at 20 Hz, one per observation (T+1)
     goal.jpg                             640x480 finished scene
     state.npy  (T+1, 20)                 joint_pos[6] joint_vel[6] gripper ee_pos[3] ee_quat_wxyz[4]
-    action.npy (T, 7)                    joint_delta_rad[6] absolute_gripper (0 closed, 1 open)
+    action.npy (T, 7)                    applied joint_delta_rad[6] + absolute_gripper (0 closed, 1 open)
+    action_teacher.npy (T, 7) optional   clean pre-noise teacher joint_delta_rad[6] + absolute_gripper
     metadata.json                        task, seed, success, instruction, ...
 
 Written features: observation.images.{left,right,wrist} (H x W, default 144 x 256, 16:9 like the cameras),
 observation.state (20), action (absolute joint target after the step + gripper, our default label),
-action_delta (the recorded delta + gripper), task = the episode's instruction.
+action_delta (the matching joint delta + gripper), task = the episode's instruction.
+
+Labels default to `--action-source auto`: when `action_teacher.npy` exists (fastener teacher recordings),
+`action_delta` is the clean pre-noise teacher action and `action` is the matching commanded joint target;
+otherwise both use the applied `action.npy` exactly as before. Use `--action-source applied` to force the
+applied actions, or `teacher` to skip archives without clean labels.
 
     python -m rc.data.import_episodes --src $RC_STORE/data/rc_public_sim/episodes --out fast_v1 --workers 3
 """
@@ -43,29 +49,62 @@ def features(h: int, w: int) -> dict:
     return f
 
 
-def load_episode(args: tuple[str, int, int]) -> dict | None:
+LABEL_SOURCES = ("auto", "teacher", "applied")
+
+
+def _npy(tf: tarfile.TarFile, name: str) -> np.ndarray:
+    member = tf.extractfile(name)
+    if member is None:
+        raise KeyError(f"missing {name}")
+    return np.load(io.BytesIO(member.read())).astype(np.float32)
+
+
+def _valid_actions(arr: np.ndarray) -> bool:
+    return arr.ndim == 2 and arr.shape[0] > 0 and arr.shape[1] == 7 and bool(np.isfinite(arr).all())
+
+
+def load_episode(args: tuple[str, int, int] | tuple[str, int, int, str]) -> dict | None:
     """Decode one archive into resized frames + labels (runs in a worker process)."""
-    path, h, w = args
+    path, h, w = args[:3]
+    action_source = args[3] if len(args) > 3 else "auto"
     try:
-        tf = tarfile.open(path)
-        get = lambda n: tf.extractfile(n).read()  # noqa: E731
-        meta = json.loads(get("metadata.json"))
-        if not meta.get("success", True):
-            return {"skip": "not a success", "path": path}
-        st = np.load(io.BytesIO(get("state.npy"))).astype(np.float32)
-        ac = np.load(io.BytesIO(get("action.npy"))).astype(np.float32)
-        T = len(ac)
-        if st.shape[0] < T or st.shape[1] != 20 or ac.shape[1] != 7:
-            return {"skip": f"shapes state {st.shape} action {ac.shape}", "path": path}
-        frames = {c: [] for c in CAMS}
-        for c in CAMS:
-            for t in range(T):
-                im = Image.open(io.BytesIO(get(f"images/{c}/{t:04d}.jpg"))).convert("RGB")
-                frames[c].append(np.asarray(im.resize((w, h), Image.BILINEAR)))
-        target = st[0, :6].astype(np.float64) + np.cumsum(ac[:, :6].astype(np.float64), axis=0)
-        absolute = np.concatenate([target.astype(np.float32), ac[:, 6:7]], axis=1)
-        return {"path": path, "meta": meta, "state": st[:T], "action": absolute, "delta": ac,
-                "frames": {c: np.stack(v) for c, v in frames.items()}}
+        with tarfile.open(path) as tf:
+            names = set(tf.getnames())
+            get = lambda n: tf.extractfile(n).read()  # noqa: E731
+            meta = json.loads(get("metadata.json"))
+            if not meta.get("success", True):
+                return {"skip": "not a success", "path": path}
+            st = _npy(tf, "state.npy")
+            applied = _npy(tf, "action.npy")
+            if not _valid_actions(applied):
+                return {"skip": f"bad action.npy shape/values {applied.shape}", "path": path}
+            teacher = (_npy(tf, "action_teacher.npy")
+                       if action_source != "applied" and "action_teacher.npy" in names else None)
+            if teacher is not None and (not _valid_actions(teacher) or teacher.shape != applied.shape):
+                return {"skip": f"bad action_teacher.npy shape/values {teacher.shape} vs {applied.shape}",
+                        "path": path}
+            if action_source == "teacher" and teacher is None:
+                return {"skip": "no action_teacher.npy", "path": path}
+            use_teacher = action_source != "applied" and teacher is not None
+            labels = teacher if use_teacher else applied
+            label_source = "teacher" if use_teacher else "applied"
+            T = len(labels)
+            if st.ndim != 2 or st.shape[0] < T or st.shape[1] != 20 or not np.isfinite(st[:T]).all():
+                return {"skip": f"bad state.npy shape/values {st.shape} for {T} actions", "path": path}
+            frames = {c: [] for c in CAMS}
+            for c in CAMS:
+                for t in range(T):
+                    im = Image.open(io.BytesIO(get(f"images/{c}/{t:04d}.jpg"))).convert("RGB")
+                    frames[c].append(np.asarray(im.resize((w, h), Image.BILINEAR)))
+            # Reconstruct the commanded joints before each step from the applied deltas. That baseline
+            # matters for DART/noise recordings: the clean teacher delta is relative to the visited command,
+            # not to a noiseless cumulative-sum trajectory. For applied labels this reduces to q0+cumsum(applied).
+            applied_cumsum = np.cumsum(applied[:, :6].astype(np.float64), axis=0)
+            command_before = st[0, :6].astype(np.float64) + applied_cumsum - applied[:, :6].astype(np.float64)
+            target = command_before + labels[:, :6].astype(np.float64)
+            absolute = np.concatenate([target.astype(np.float32), labels[:, 6:7]], axis=1)
+            return {"path": path, "meta": meta, "state": st[:T], "action": absolute, "delta": labels,
+                    "label_source": label_source, "frames": {c: np.stack(v) for c, v in frames.items()}}
     except Exception as exc:  # noqa: BLE001  a broken archive is skipped, not fatal
         return {"skip": f"{type(exc).__name__}: {exc}", "path": path}
 
@@ -79,6 +118,8 @@ def main() -> None:
     ap.add_argument("--height", type=int, default=144)
     ap.add_argument("--width", type=int, default=256)
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--action-source", choices=LABEL_SOURCES, default="auto",
+                    help="label source: auto = clean teacher actions when present, otherwise applied")
     a = ap.parse_args()
 
     import os
@@ -91,8 +132,13 @@ def main() -> None:
     for t in tasks:
         ps = sorted(str(p) for p in (src / t).glob("*.tar"))
         paths += ps[: a.limit] if a.limit else ps
-    # interleave tasks so a partial import is still balanced
-    paths.sort(key=lambda p: (int(Path(p).stem) % 997, p))
+    # interleave tasks so a partial import is still balanced (numeric seeds first; names need not be integers)
+    def sort_key(p: str) -> tuple[int, str]:
+        try:
+            return int(Path(p).stem) % 997, p
+        except ValueError:
+            return 997, p
+    paths.sort(key=sort_key)
     out = Path(a.out) if a.out.startswith("/") else Path(os.environ.get("RC_STORE", "/Volumes/YES/rc")) / "lerobot" / a.out
     if out.exists():
         shutil.rmtree(out)
@@ -100,8 +146,9 @@ def main() -> None:
                                robot_type="ur12e_2f140", use_videos=True)
     t0, n, frames, skipped = time.time(), 0, 0, []
     per_task: dict[str, int] = {}
+    label_sources: dict[str, int] = {}
     with Pool(a.workers) as pool, (out / "episodes_meta.jsonl").open("w") as mf:
-        for ep in pool.imap(load_episode, [(p, a.height, a.width) for p in paths], chunksize=1):
+        for ep in pool.imap(load_episode, [(p, a.height, a.width, a.action_source) for p in paths], chunksize=1):
             if ep is None or "skip" in ep:
                 skipped.append(ep)
                 continue
@@ -116,14 +163,17 @@ def main() -> None:
             ds.save_episode()
             meta = {k: ep["meta"].get(k) for k in ("task", "seed", "success", "score", "steps", "instruction",
                                                     "public_engine_commit")}
-            mf.write(json.dumps({"episode_index": n, "archive": ep["path"], **meta}) + "\n")
+            mf.write(json.dumps({"episode_index": n, "archive": ep["path"], "label_source": ep["label_source"],
+                                 **meta}) + "\n")
             per_task[meta["task"]] = per_task.get(meta["task"], 0) + 1
+            label_sources[ep["label_source"]] = label_sources.get(ep["label_source"], 0) + 1
             n += 1
             frames += T
             if n % 25 == 0:
                 print(f"[import] {n}/{len(paths)} episodes, {frames} frames, {time.time() - t0:.0f}s", flush=True)
     ds.finalize()
-    summary = {"episodes": n, "frames": frames, "per_task": per_task, "skipped": len(skipped),
+    summary = {"episodes": n, "frames": frames, "per_task": per_task, "label_sources": label_sources,
+               "action_source": a.action_source, "skipped": len(skipped),
                "skip_samples": skipped[:5], "seconds": round(time.time() - t0), "root": str(out)}
     (out / "import_summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary))

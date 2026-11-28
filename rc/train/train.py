@@ -52,6 +52,40 @@ class TrainSpec:
     action_key: str = "action"
     tags: dict = field(default_factory=dict)
 
+    def validate(self) -> "TrainSpec":
+        """Fail before a long-running job when the spec cannot describe a valid training run."""
+        if self.backbone not in ("act", "smolvla", "pi05"):
+            raise ValueError(f"backbone must be one of act/smolvla/pi05, got {self.backbone!r}")
+        if not self.dataset_root:
+            raise ValueError("dataset_root is required")
+        if self.views not in ("ghost", "raw", "auto"):
+            raise ValueError(f"views must be ghost/raw/auto, got {self.views!r}")
+        for name in ("steps", "batch_size", "chunk_size", "n_action_steps", "save_freq"):
+            v = getattr(self, name)
+            if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+                raise ValueError(f"{name} must be a positive integer, got {v!r}")
+        if isinstance(self.num_workers, bool) or not isinstance(self.num_workers, int) or self.num_workers < 0:
+            raise ValueError(f"num_workers must be a non-negative integer, got {self.num_workers!r}")
+        if self.n_action_steps > self.chunk_size:
+            raise ValueError(f"n_action_steps ({self.n_action_steps}) must be <= chunk_size ({self.chunk_size})")
+        if self.lr is not None and (not isinstance(self.lr, (int, float)) or isinstance(self.lr, bool) or self.lr <= 0):
+            raise ValueError(f"lr must be positive, got {self.lr!r}")
+        if not 0.0 <= float(self.view_dropout) <= 1.0:
+            raise ValueError(f"view_dropout must be in [0, 1], got {self.view_dropout!r}")
+        if float(self.state_noise) < 0.0:
+            raise ValueError(f"state_noise must be non-negative, got {self.state_noise!r}")
+        if self.image_keys is not None:
+            if not isinstance(self.image_keys, (list, tuple)) or not self.image_keys:
+                raise ValueError("image_keys must be a non-empty list when set")
+            bad = [k for k in self.image_keys if not isinstance(k, str) or not k.startswith("observation.images.")]
+            if bad:
+                raise ValueError(f"image_keys must be observation.images.* feature names, got {bad!r}")
+        if not self.state_key or not self.action_key:
+            raise ValueError("state_key and action_key must be non-empty")
+        if not isinstance(self.tags, dict):
+            raise ValueError("tags must be a JSON object/dict")
+        return self
+
 
 def _device(pref: str) -> str:
     if pref != "auto":
@@ -89,6 +123,7 @@ def select_features(ds_features: dict, views: str, image_keys: list[str] | None 
 
 
 def build_config(spec: TrainSpec):
+    spec.validate()
     from lerobot.configs.default import DatasetConfig
     from lerobot.configs.train import TrainPipelineConfig
     from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
@@ -106,6 +141,12 @@ def build_config(spec: TrainSpec):
         if spec.init_from:
             policy.pretrained_path = Path(spec.init_from)
     elif spec.backbone in ("smolvla", "pi05"):
+        # Importing the concrete config module registers its "type" in LeRobot's choice registry;
+        # without this, from_pretrained() fails in a fresh process before any other policy import.
+        if spec.backbone == "smolvla":
+            from lerobot.policies.smolvla.configuration_smolvla import SmolVLAConfig  # noqa: F401
+        else:
+            from lerobot.policies.pi05.configuration_pi05 import PI05Config  # noqa: F401
         from lerobot.configs.policies import PreTrainedConfig
         src = spec.init_from or PRETRAINED[spec.backbone]
         policy = PreTrainedConfig.from_pretrained(src)
@@ -202,6 +243,7 @@ def main() -> None:
     ap.add_argument("--profile", default="", help="preset from rc.train.profiles (mac-smoke, mac-act, cloud-pi05, ...)")
     ap.add_argument("--steps", type=int, default=2000)
     ap.add_argument("--batch-size", type=int, default=8)
+    ap.add_argument("--num-workers", type=int, default=2)
     ap.add_argument("--chunk-size", type=int, default=30)
     ap.add_argument("--init-from", default=None)
     ap.add_argument("--out", default="")
@@ -217,12 +259,13 @@ def main() -> None:
         from rc.train.profiles import get as get_profile
         prof = get_profile(a.profile)
         for attr, key in (("backbone", "backbone"), ("steps", "steps"), ("batch_size", "batch_size"),
-                          ("chunk_size", "chunk_size"), ("peft", "use_peft")):
+                          ("chunk_size", "chunk_size"), ("peft", "use_peft"), ("num_workers", "num_workers")):
             if key in prof and getattr(a, attr) == ap.get_default(attr):
                 setattr(a, attr, prof[key])
     spec = TrainSpec(backbone=a.backbone, dataset_root=a.dataset, dataset_repo_id=a.repo_id, views=a.views,
                      steps=a.steps, batch_size=a.batch_size, chunk_size=a.chunk_size, init_from=a.init_from,
-                     output_dir=a.out, device=a.device, use_peft=a.peft, augment=a.augment, view_dropout=a.view_dropout, state_noise=a.state_noise, seed=a.seed,
+                     output_dir=a.out, device=a.device, use_peft=a.peft, augment=a.augment, view_dropout=a.view_dropout,
+                     state_noise=a.state_noise, seed=a.seed, num_workers=a.num_workers,
                      image_keys=[k for k in a.image_keys.split(",") if k] or None)
     print(json.dumps(run(spec, portal=not a.no_portal), indent=2))
 
