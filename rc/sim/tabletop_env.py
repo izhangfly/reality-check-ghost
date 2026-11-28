@@ -50,8 +50,12 @@ class TabletopCell:
 
     def __init__(self, render: bool = True, nudge: bool = False, mask_size: tuple[int, int] = (360, 640)):
         _import_engine()
-        from rc_engine.schema import JointDelta as EngineDelta, goal_image
+        from rc_engine.schema import JointDelta as EngineDelta
         from rc_engine.tasks.tabletop import TabletopEnv
+        try:                                    # pack engine 742e99b: one 640x480 goal picture by goal id
+            from rc_engine.schema import goal_image
+        except ImportError:                     # real-cell engine (28 Nov, schema v3): three goal views per episode
+            goal_image = None
         self._EngineEnv, self._EngineDelta, self._goal_image = TabletopEnv, EngineDelta, goal_image
         self.render = render
         self.nudge = nudge
@@ -98,14 +102,20 @@ class TabletopCell:
         self.env = self._get(task_id)
         self.env.render = self.render
         self.task_id, self.seed = task_id, int(seed)
-        opts = {"nudge": True} if (self.nudge if nudge is None else nudge) else None
+        want_nudge = self.nudge if nudge is None else nudge
+        # the real-cell engine has no nudge option (judged scenes "vary more than the public ranges" instead)
+        opts = {"nudge": True} if (want_nudge and self._goal_image is not None) else None
         raw = self.env.reset(int(seed), opts) if opts else self.env.reset(int(seed))
         self._goal = None
+        self._goals: dict[str, np.ndarray] = {}
         if self.render:
             try:
-                self._goal = np.asarray(self._goal_image(self.env.spec.goal_id()))
+                if self._goal_image is not None:
+                    self._goal = np.asarray(self._goal_image(self.env.spec.goal_id()))
+                else:
+                    self._goals = {k: np.asarray(v) for k, v in self.env.episode_goal.frames().items()}
             except Exception:  # noqa: BLE001  the goal picture is best effort for in-process runs
-                self._goal = None
+                self._goal, self._goals = None, {}
         self.last = None
         self._obs = self._to_obs(raw, 0)
         return self._obs
@@ -149,7 +159,7 @@ class TabletopCell:
                        ee_quat=np.asarray(raw.ee_quat, float))
         ep = self.env.episode
         instr = getattr(ep, "instruction", "") or ""
-        goals = {"goal": self._goal} if self._goal is not None else {}
+        goals = {"goal": self._goal} if self._goal is not None else dict(getattr(self, "_goals", {}) or {})
         return SimObs(task_id=self.task_id, step=step, instruction=instr, images=images, proprio=prop,
                       goal_images=goals)
 

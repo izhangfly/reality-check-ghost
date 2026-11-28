@@ -21,7 +21,9 @@ EPISODE_STEPS = 300                 # 15 s per episode
 MAX_JOINT_DELTA = 0.05              # rad per 50 ms step, per joint
 MAX_CHUNK = 16                      # action_chunk length limit
 JPEG_QUALITY = 90                   # engine default
-ENVELOPE_IMAGE_SIZE = (640, 480)    # (width, height) of every camera JPEG in /act
+ENVELOPE_IMAGE_SIZE: tuple[int, int] | None = None
+# The judged runner sends each camera at its native size (640x360 on both the pack and the real-cell engine). This
+# was (640, 480) from the rehearsal contract until 28 Nov: every local test before then stretched frames to 4:3.
 SCHEMA_VERSION = 2
 CONTRACT = "v0"
 
@@ -283,6 +285,10 @@ def obs_to_envelope(obs: SimObs, episode_id: str, *, cameras: tuple[str, ...] = 
     }
     if goal_camera and goal_camera in obs.goal_images:
         env["goal"] = encode_jpeg_b64(obs.goal_images[goal_camera], jpeg_quality)
+    elif goal_camera and all(r in obs.goal_images for r in ("wrist", "left", "right")):
+        # schema v3 (real-cell engine, 28 Nov): the finished scene from all three camera roles
+        env["goal"] = {r: encode_jpeg_b64(obs.goal_images[r], jpeg_quality) for r in ("wrist", "left", "right")}
+        env["schema_version"] = max(int(env["schema_version"]), 3)
     return env
 
 

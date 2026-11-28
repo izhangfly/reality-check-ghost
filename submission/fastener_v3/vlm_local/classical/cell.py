@@ -51,6 +51,9 @@ PROFILES: dict[str, dict] = {
         "side_cameras_base": {"left": [[1.0258, 0.3027, 0.0043], [-0.57209, 0.82018, -0.00376, -0.09034, -0.05846, 0.99419]],
                               "right": [[1.1212, -0.1976, 0.3731], [0.43279, 0.90074, -0.03695, -0.59615, 0.3167, 0.73777]]},
         "home_ee_z_obs": 0.0146,
+        # printed fixture rgba (0.27, 0.79, 0.95): bright cyan on a dark wood table (new engine 8eda78f renders:
+        # fixture B-R +130..+165, lum 150-190; table B-R -10..-15, lum 50-70; grey parts B-R ~0, lum 105-130)
+        "fixture_colour": "cyan",
     },
 }
 
@@ -81,6 +84,7 @@ TABLE_Y = (_tc[1] - 0.5 * _ts[1], _tc[1] + 0.5 * _ts[1])
 
 FIXTURE_NOMINAL_XY = (float(CELL["fixture_nominal"][0]), float(CELL["fixture_nominal"][1]))
 FIXTURE_NOMINAL_YAW = math.radians(float(CELL["fixture_nominal"][2]))
+FIXTURE_COLOUR = str(CELL.get("fixture_colour", "pack"))   # "pack": light fixture on a blue table; "cyan": real cell
 
 REFERENCE_ORIGIN = tuple(CELL["reference_origin"])
 LAYOUT_SHIFT = (FIXTURE_NOMINAL_XY[0] - REFERENCE_ORIGIN[0], FIXTURE_NOMINAL_XY[1] - REFERENCE_ORIGIN[1])

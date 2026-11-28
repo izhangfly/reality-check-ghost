@@ -544,9 +544,15 @@ def _edge_maps(img: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.
     R, G, B = f[..., 0], f[..., 1], f[..., 2]
     lum = 0.299 * R + 0.587 * G + 0.114 * B
     br = B - R
-    s_br = np.clip((22.0 - br) / 10.0, -1.0, 1.0)
-    soft_fix = np.where(lum < 48.0, np.minimum(s_br, -0.5), s_br)
-    soft_tbl = 0.6 * np.clip((br - 10.0) / 12.0, -1.0, 1.0) + 0.4 * np.clip((105.0 - lum) / 25.0, -1.0, 1.0)
+    if _cell.FIXTURE_COLOUR == "cyan":
+        # real cell: cyan fixture (B-R > +100), dark warm wood table (B-R < 0, lum < 90), neutral grey parts
+        soft_fix = np.clip((br - 60.0) / 30.0, -1.0, 1.0)
+        soft_fix = np.where(lum < 60.0, np.minimum(soft_fix, -0.5), soft_fix)
+        soft_tbl = 0.6 * np.clip((5.0 - br) / 10.0, -1.0, 1.0) + 0.4 * np.clip((95.0 - lum) / 25.0, -1.0, 1.0)
+    else:
+        s_br = np.clip((22.0 - br) / 10.0, -1.0, 1.0)
+        soft_fix = np.where(lum < 48.0, np.minimum(s_br, -0.5), s_br)
+        soft_tbl = 0.6 * np.clip((br - 10.0) / 12.0, -1.0, 1.0) + 0.4 * np.clip((105.0 - lum) / 25.0, -1.0, 1.0)
     gx = np.zeros_like(lum)
     gy = np.zeros_like(lum)
     gx[:, 1:-1] = np.abs(f[:, 2:, :] - f[:, :-2, :]).mean(axis=-1)
@@ -615,14 +621,18 @@ def _fit_fixture_pose(
     Each view tuple is (cam, soft_fix, grad_fine, grad_coarse, robot_mask).
     """
     nom = np.array([FIXTURE_ORIGIN[0], FIXTURE_ORIGIN[1], 0.0])
+    c0, s0 = math.cos(FIXTURE_NOMINAL_YAW), math.sin(FIXTURE_NOMINAL_YAW)
     coarse_samples = []
     for cam, _sf, _gf, _gc, _rm in views:
-        pl, il = _fixture_silhouette_samples(cam.pos - nom, n_per_edge=8)
+        rel = cam.pos - nom              # camera in the fixture's nominal local frame (silhouette edges it can see)
+        pl, il = _fixture_silhouette_samples(np.array([c0 * rel[0] + s0 * rel[1], -s0 * rel[0] + c0 * rel[1], rel[2]]),
+                                             n_per_edge=8)
         coarse_samples.append((pl, il))
 
     xs = np.linspace(FIXTURE_ORIGIN[0] - 0.055, FIXTURE_ORIGIN[0] + 0.055, 11)
     ys = np.linspace(FIXTURE_ORIGIN[1] - 0.055, FIXTURE_ORIGIN[1] + 0.055, 11)
-    yaws = np.radians(np.linspace(-20.0, 20.0, 11))
+    # yaw grid around the cell's nominal yaw (0 in the pack engine, -90 deg in the real cell), +-20 deg
+    yaws = FIXTURE_NOMINAL_YAW + np.radians(np.linspace(-20.0, 20.0, 11))
     gx, gy, gyaw = np.meshgrid(xs, ys, yaws, indexing="ij")
     grid = np.stack([gx.ravel(), gy.ravel(), gyaw.ravel()], axis=-1)
 
