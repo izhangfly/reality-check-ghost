@@ -8,7 +8,9 @@ from rc.oracle import fastener_teacher as ft
 
 
 def _t(step, **cfg):
-    return SimpleNamespace(step=step, cfg=ft.TeacherConfig(**cfg))
+    t = SimpleNamespace(step=step, cfg=ft.TeacherConfig(**cfg), s=SimpleNamespace(step=step))
+    t._ep_left = lambda: ft.Teacher._ep_left(t)       # the episode's step (state), as the ladder counts it
+    return t
 
 
 def test_defaults_on():
