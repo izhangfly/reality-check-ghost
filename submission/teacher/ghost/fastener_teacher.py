@@ -168,6 +168,12 @@ class TeacherConfig:
                                 # each later goal placed adds its progress point, score.py incomplete_score)
     hold_check: bool = False    # carry: the pads closing past the part's width (it slipped out) stop the carry at once
     hold_check_margin: float = 0.03   # gripper-reading units below the grasp's own reading that count as a slip
+    insert_search: bool = False # rim / lead-in stall: coarse rings spaced at the seat's capture radius (bore chamfer
+                                # 8 mm, pocket lead-in 4 mm) out to ~12 mm before giving up, and the seat offset a
+                                # successful search reveals shifts every later seat (camera fixture error)
+    search_learn: bool = True   # ... that last part (off: search only; the offset can include a hand-frame error)
+    staged_release: bool = False    # washers and nuts under 20 mm: crack the pads open, rise 1 cm, then open fully
+    staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
     verify_seat: bool = False   # an insertion that never dropped in is not 'placed' on the hand's estimate alone: the
                                 # cameras must see it in the seat, else the goal is re-opened
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
@@ -1092,7 +1098,7 @@ class Teacher:
         end = p + fwd * d
         Rs = self._topdown_R(np.array([-d[1], d[0], 0.0]),       # pads side by side across the push line
                              p=np.array([end[0], end[1], z_tip + reach]))
-        yield from self.gripper(0.0, max_steps=12)
+        yield from self.gripper(0.0, max_steps=20)      # real 2F-140 close: 13-16 steps, p90 19 (REAL_DATA_CHECK)
         yield from self.go_high(0.0, np.array([start[0], start[1], z_tip + reach + 0.06]), Rs)
         yield from self.move((np.array([start[0], start[1], z_tip + reach + 0.05]), Rs), self.cfg.v_fast, grip=0.0)
         yield from self.move((np.array([start[0], start[1], z_tip + reach]), Rs), self.cfg.v_near, grip=0.0)
@@ -1104,11 +1110,21 @@ class Teacher:
     def release(self, width: float, back: np.ndarray, n_wait: int = 6) -> Iterator[Action]:
         g = self.r.grip_for_gap(width + self.cfg.release_margin)
         self._set_phase(f"release:{self.held}")
+        staged = None
+        if self.cfg.staged_release and self.held in self.s.parts and (
+                self.s.parts[self.held].shape == "washer" or self._small(self.held)):
+            # a light part flicks off a pad that springs fully open: crack the pads just past it, rise 1 cm slowly
+            # (it stays on its seat), then open fully
+            staged = self.part_from_site(*self.r.site_live())
+            yield from self.gripper(self.r.grip_for_gap(width + self.cfg.staged_crack), max_steps=16)
+            p0, R0 = self.site_cmd()
+            yield from self.move((p0 + np.array([0.0, 0.0, 0.01]), R0), self.cfg.v_fine, tol_p=0.001, tol_r=0.02,
+                                 max_steps=20)
         yield from self.gripper(g, max_steps=15)
         yield from self.hold(n_wait, g)
         p, R = self.site_cmd()
         if self.held:      # where the hand let it go (the teacher's own estimate, used if perception goes stale)
-            pp, Rp = self.part_from_site(*self.r.site_live())
+            pp, Rp = staged if staged is not None else self.part_from_site(*self.r.site_live())
             self.placed[self.held] = (self.step, pp, Rp)
         self.src.hint(Hint.RELEASED, self.held or "", self.step)
         self.held, self.T_sp = None, None
@@ -1299,7 +1315,13 @@ class Teacher:
         offsets = [(0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0012, 0.0024)
                                   for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
         n_rim = self.cfg.rim_tries_cam
-        if capped and self.cfg.rim_wide_cam > 0.0024:
+        if self.cfg.insert_search and not self.inhand_reliable:
+            # the 45 deg mouth chamfer (8 mm) self-centres a tip that lands on it: rings 4 mm apart cover a camera
+            # fixture error out to ~12 mm; the narrow ring first (a tilted hold), the last entry is never tried
+            offsets = (offsets[:4] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0045, 0.0085)
+                                      for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)] + [(0.0, 0.0)])
+            n_rim = len(offsets) - 1
+        elif capped and self.cfg.rim_wide_cam > 0.0024:
             # the narrow search failed `laydown_cap` times: search wider rings (8 directions each) before laying it down
             rings = np.linspace(0.0036, self.cfg.rim_wide_cam, max(1, int(round((self.cfg.rim_wide_cam - 0.0024) / 0.0012))))
             wide = [(r * math.cos(a), r * math.sin(a)) for r in rings for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
@@ -1329,6 +1351,9 @@ class Teacher:
                                  tol_p=0.001, tol_r=0.02, max_steps=20)
         tip_z = float((self.pose(name)[0] + g.tip_x * self.pose(name)[1][:, 0])[2])
         self._insert_stalled[name] = bool(k > 0 or not self.last_descend)
+        if self.cfg.insert_search and k > 0 and not self.inhand_reliable and tip_z < top - 0.02 \
+                and float(np.hypot(*offsets[k])) > 0.003:
+            self._learn_seat_offset(name, seat)
         if self.cfg.bore_probe and not self.inhand_reliable and not on and tip_z < top - 0.02:
             # the bore's xy is the camera fixture estimate: centre the shank in the bore by touch, and learn the
             # fixture's offset from it for the seats that come later
@@ -1546,8 +1571,13 @@ class Teacher:
         tries = [(0.0, 0.0, 0.0)]
         tries += [(r * math.cos(a), r * math.sin(a), 0.0) for r in (0.002, 0.004)
                   for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+        if self.cfg.insert_search and not self.inhand_reliable:
+            # past the 4 mm lead-in: coarse rings 3 mm apart out to 10 mm (a camera fixture error)
+            tries += [(r * math.cos(a), r * math.sin(a), 0.0) for r in (0.007, 0.010)
+                      for a in np.linspace(math.pi / 6, 2 * math.pi + math.pi / 6, 6, endpoint=False)]
         tries += [(0.0, 0.0, 12.0), (0.0, 0.0, -12.0), (0.0, 0.0, 24.0), (0.0, 0.0, -24.0)]
         Rq = Rp
+        search, guided = self.cfg.insert_search and not self.inhand_reliable, False
         for k, (ox, oy, off) in enumerate(tries):
             Rq = rot_z(math.radians(off)) @ Rp
             dxy = np.array([ox, oy, 0.0])
@@ -1559,13 +1589,28 @@ class Teacher:
             seated = self.last_descend
             if seated:
                 break
-            if float(self.pose(name)[0][2]) - 0.5 * g.thickness < seat.floor_z + 0.003:
+            low = float(self.pose(name)[0][2]) - 0.5 * g.thickness < seat.floor_z + 0.003
+            r_off = float(math.hypot(ox, oy))
+            if low and search and r_off > 0.001 and not guided:
+                # insert_search: low but stalled at a search offset = the nut tipped into the lead-in on that side:
+                # the pocket lies further out that way. Step out along it instead of letting a tilted nut go.
+                guided = True
+                u = np.array([ox, oy]) / r_off
+                tries[k + 1:k + 1] = [(float(u[0] * r), float(u[1] * r), 0.0) for r in (r_off + 0.003, r_off + 0.006)
+                                      if r <= 0.0125]
+                self.trace.events.append(f"{self.step}: {name} tipped into the lead-in at "
+                                         f"{np.round(1000 * np.array([ox, oy]), 1).tolist()} mm: searching further that way")
+                continue
+            if low:
                 seated = self.cfg.pocket_probe   # down on the floor already (the last mm stalled): let go
                 break
             self.trace.events.append(f"{self.step}: {name} stalled on the pocket, try {k + 1}")
             if k >= 10 and self.inhand_reliable:
                 break
         self._insert_stalled[name] = not (k == 0 and seated)
+        if self.cfg.insert_search and seated and k > 0 and not self.inhand_reliable and \
+                float(np.hypot(tries[k][0], tries[k][1])) > 0.003:
+            self._learn_seat_offset(name, seat)
         if seated and self.cfg.pocket_probe and not self.inhand_reliable:
             # the pocket's xy comes from the camera fixture estimate (often 5-7 mm off): find its centre by touch,
             # along two flat normals of the pocket
@@ -1922,7 +1967,7 @@ class Teacher:
                 if not self.inhand_reliable and len(spots) >= 2 and float(np.linalg.norm(spots[-1] - spots[-2])) < 0.01:
                     # two misses at the same estimated spot: the estimate is suspect. Look again (a stale state gets
                     # a full refresh with the wrist look); if it still says the same spot, try the other goals first
-                    yield from self.gripper(self.preshape(g.width), max_steps=10)
+                    yield from self.gripper(self.preshape(g.width), max_steps=16)
                     yield from self.lift(0.08)
                     yield from self.relook(name, force=True)
                     now = self.pose(name)[0][:2]
@@ -1934,11 +1979,11 @@ class Teacher:
                 if g.shape == "nut" and not self.inhand_reliable and name not in self.pushed:
                     # cameras confuse a nut on edge with a flat one: a push at on-edge height tips it if so, and
                     # passes above it if it really is flat
-                    yield from self.gripper(self.preshape(g.width), max_steps=10)
+                    yield from self.gripper(self.preshape(g.width), max_steps=16)
                     yield from self.lift(0.08)
                     yield from self.push_over_nut(name, fallback=True)
                     continue
-                yield from self.gripper(self.preshape(g.width), max_steps=10)
+                yield from self.gripper(self.preshape(g.width), max_steps=16)
                 yield from self.lift(0.08)
                 continue
             wrong = self.touch_mismatch(name, want)
@@ -1952,7 +1997,7 @@ class Teacher:
                 tell = getattr(self.src, "touch_size", None)
                 if callable(tell):
                     tell(name, wrong, float(self.r.gap()), self.step)
-                yield from self.gripper(self.preshape(g.width), max_steps=10)
+                yield from self.gripper(self.preshape(g.width), max_steps=16)
                 yield from self.lift(0.08)
                 sub = self.substitute(goal.part, name, want, wrong)
                 if sub is None:
@@ -1986,7 +2031,7 @@ class Teacher:
                 self.trace.events.append(f"{self.step}: {name} dropped during the carry")
                 self.held, self.T_sp = None, None
                 self.placed.pop(name, None)
-                yield from self.gripper(self.preshape(g.width), max_steps=10)
+                yield from self.gripper(self.preshape(g.width), max_steps=16)
                 yield from self.relook(name, force=True)
                 continue
             yield from self.hold(6)
@@ -2071,6 +2116,19 @@ class Teacher:
         self.src.hint(getattr(Hint, "REDETECT", Hint.RELEASED), "", self.step)
         yield from self.hold(4)
 
+    def _learn_seat_offset(self, name: str, seat) -> None:
+        """insert_search: the held part just dropped into its seat at a search offset, so the seat really is where
+        the part's axis is now. Shift every seat by the difference (the camera fixture estimate is off as a whole),
+        as learn_fixture_offset does after a bore probe."""
+        pp, Rp = self.pose(name)
+        k = self.s.parts[name].kit
+        axis_xy = 0.5 * (pp[:2] + (pp + k.tip_x * Rp[:, 0])[:2]) if k.shape == "bolt" else pp[:2]
+        corr = axis_xy - (np.asarray(seat.xy, float) - self._fix_corr)
+        if self.cfg.search_learn and self.cfg.fixture_corr and float(np.linalg.norm(corr)) <= self.cfg.fixture_corr_max + 0.002:
+            self._fix_corr = corr
+            self.trace.events.append(f"{self.step}: {name} found its seat {1000 * float(np.linalg.norm(corr)):.1f} mm "
+                                     f"from the estimate: fixture offset {np.round(1000 * corr, 1).tolist()} mm")
+
     def _verify_seat(self, goal, name: str, seat) -> Iterator[Action]:
         """verify_seat: the insertion stalled at least once (rim contact; the part may have slid up in the pads, so
         the hand's estimate of how deep it went is not to be trusted) and no look since the release confirms the
@@ -2080,8 +2138,10 @@ class Teacher:
         if not getattr(self, "_insert_stalled", {}).get(name) or name not in self.placed:
             return
         step = self.placed[name][0]
-        if self.seat_ok(goal) or self._seat_seen_filled(goal, seat, step):
-            return
+        cur = self.s.parts.get(name)
+        if self.seat_ok(goal) or (self._seat_seen_filled(goal, seat, step)
+                                  and not (cur is not None and cur.stamp > step + 2 and cur.confidence >= 0.5)):
+            return          # in the seat, or something of its size is seen there and no fresh look says otherwise
         reset = getattr(Hint, "TRACK_RESET", None)
         if reset is not None:
             self.src.hint(reset, name, step)
@@ -2092,8 +2152,7 @@ class Teacher:
         where = (f"{1000 * float(np.linalg.norm(cur.pos[:2] - seat.xy)):.0f} mm from the seat, {cur.cls()}"
                  if fresh else "not re-found")
         self.trace.events.append(f"{self.step}: {name} verify-in-seat: {where}")
-        if fresh and cur.confidence >= 0.5 and (cur.cls() in ("lying", "on_edge")
-                                                or float(np.linalg.norm(cur.pos[:2] - seat.xy)) > 0.02):
+        if fresh and cur.confidence >= 0.5 and not self.seat_ok(goal):
             self.placed.pop(name, None)          # seen out of its seat: the hand's estimate is no longer believed
 
     def _order_skip(self, goal=None) -> bool:
@@ -2114,11 +2173,26 @@ class Teacher:
         a leaning bolt). Always takes steps, so the loop in actions() ends with the budget."""
         lvl = self._ladder = getattr(self, "_ladder", 0) + 1
         names = [self.alias.get(g.part, g.part) for g in unmet]
-        yield from self._request_redetect(f"ladder {lvl}: {names} unmet, {self._ep_left()} steps left")
+        if self.step - getattr(self, "_last_redetect", -10**6) >= 60:
+            yield from self._request_redetect(f"ladder {lvl}: {names} unmet, {self._ep_left()} steps left")
+            self._last_redetect = self.step
+        else:
+            # the last rung found nothing to do either: wait (cheap; no full look) rather than re-detect every few
+            # steps (each full look costs /act compute)
+            self._set_phase("redetect")
+            yield from self.hold(20)
         gave_up = getattr(self, "_gave_up", {})
-        for n in names:
+        for g in unmet:
+            n = self.alias.get(g.part, g.part)
             for d in (self.suspect, self.miss_spots, self.pushes, gave_up):
                 d.pop(n, None)
+            want = self.want_kit.get(g.part)
+            if lvl % 2 == 0 and want and self.touch_kit.get(n, want) != want:
+                # touch ruled the goal's part out and nothing replaced it (an off-axis grip reads another size):
+                # grasp and measure it once more
+                self.touch_kit.pop(n, None)
+                self.alias.pop(g.part, None)
+                self.trace.events.append(f"{self.step}: ladder {lvl}: {n} re-measured by touch (was ruled out)")
             if lvl % 2 == 0:
                 if n in self.head_missed:
                     self.head_missed.discard(n)

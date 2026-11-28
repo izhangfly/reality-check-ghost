@@ -34,6 +34,7 @@ def _teacher(ordered=False, n_goals=2, **cfg):
     t.held = None
     t.alias, t.suspect, t.miss_spots, t.pushes = {}, {}, {}, {}
     t.head_missed = set()
+    t.touch_kit = {}
     t._order_bailed = set()
     t._hold_read = None
     t._insert_stalled = {}
@@ -168,3 +169,36 @@ def test_verify_seat_keeps_placement_when_not_refound():
     t.s.parts = {"p0": types.SimpleNamespace(stamp=5, confidence=0.9, pos=np.zeros(3), cls=lambda: "standing")}
     list(t._verify_seat(_goal("p0"), "p0", types.SimpleNamespace(xy=np.zeros(2))))
     assert "p0" in t.placed                            # stale estimate: the hand's estimate still decides
+
+
+def test_ladder_throttles_full_looks():
+    t = _teacher(ladder=True)
+    _run(t)
+    looks = [h[2] for h in t.src.hints if h[0] == Hint.RELEASED and h[1] == ""]
+    assert len(looks) >= 2 and min(b - a for a, b in zip(looks, looks[1:])) >= 60   # /act compute: one per 60 steps
+
+
+def test_ladder_re_measures_a_touch_ruled_out_part():
+    t = _teacher(ladder=True)
+    t.want_kit = {"p0": "nut_m30"}
+    t.touch_kit = {"p0": "nut_m20"}
+    list(t._ladder_step([_goal("p0")]))
+    assert t.touch_kit == {"p0": "nut_m20"}            # first rung: re-detect only
+    list(t._ladder_step([_goal("p0")]))
+    assert "p0" not in t.touch_kit                     # second rung: grasped and measured once more
+
+
+def test_site_pose_prefers_fk_of_joints():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "submission" / "teacher"))
+    from ghost.kin import HOME_Q, fk_pose
+    from ghost.runtime_view import RuntimeView
+    v = RuntimeView()
+    q = HOME_Q + 0.1
+    v.update({"joint_pos": list(q), "ee_pos": [9.0, 9.0, 9.0], "ee_quat": [1.0, 0.0, 0.0, 0.0]})
+    p, R = v.site_pose()
+    p0, R0 = fk_pose(q)
+    assert np.allclose(p, p0) and np.allclose(R, R0)   # the real runner's ee_* palm frame differs: never used
+    v.update({"ee_pos": [0.1, 0.2, 0.3], "ee_quat": [1.0, 0.0, 0.0, 0.0]})
+    assert np.allclose(v.site_pose()[0], [0.1, 0.2, 0.3])   # no joints: ee_* fallback
