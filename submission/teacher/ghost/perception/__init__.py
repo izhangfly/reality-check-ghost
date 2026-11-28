@@ -67,7 +67,13 @@ SEAT_SPEC = {
 }
 BLOCK_TOP_Z, BLOCK_X, HALF_FOOTPRINT = 0.115, (-0.026, 0.125), (0.125, 0.115)
 # (camera-right, camera-up) correction in metres added to wrist re-look positions, per shape (see _wrist_relook)
-WRIST_BIAS_M = {"nut": (0.0039, 0.0024), "washer": (0.0038, 0.0)}
+# Recalibrated 28 Nov 15:50 for the 157.5 deg tool mount (engine 60b22ac, det_real_v3, 26 stand-ins x seeds 0-3):
+# the old values (nut 3.9/2.4, washer 3.8/0 mm) were fitted to the unrotated wrist view and added 5-6 mm.
+WRIST_BIAS_M = {"nut": (-0.0018, -0.0003), "washer": (-0.0009, -0.0042)}
+# A wrist re-look moves a part only when it disagrees with the current estimate by more than this: since the step-0
+# estimate (both tripods + the home wrist view, det_real_v3) is 1.4-6 mm and a single re-look is noisier (sd 3-8 mm),
+# the re-look is a change detector (pushed parts, missed grasps), not a refinement. Orientation updates still apply.
+RELOOK_MOVE_GATE_M = 0.010
 # Leaning bolts (engine tabletop.lean_pose): on the head against the block's -y face, tip rim on the face, tilted
 # tip_over_angle + U(3, 8) deg from vertical. With the fixture known, only the position along the face is free.
 TIP_OVER_DEG = {"bolt_m16x50": 26.66, "bolt_m24x70": 28.21, "bolt_m30x100": 25.99}
@@ -84,7 +90,7 @@ def lean_face(nominal_yaw: float) -> tuple[np.ndarray, float, tuple[float, float
     depth = (BLOCK_X[1], BLOCK_Y[1], -BLOCK_X[0], -BLOCK_Y[0])[k]
     span = BLOCK_Y if k % 2 == 0 else BLOCK_X
     return out, depth, span
-LYING_BOLT_ALONG_BIAS = 0.045
+LYING_BOLT_ALONG_BIAS = -0.077   # was 0.045 on the unrotated wrist view; residual there now -0.122 of the full length
 # Size re-measurement in the wrist look. Lying-bolt length (M30 measured 118.0 vs 118.7 mm) and, since 28 Nov
 # afternoon, flat-nut across-flats from the outline with the calibration below. Uncalibrated (reading compared with
 # the raw AF) it moved correctly-sized M30 nuts to hex_m24. Keypoint spacing echoes the detector's belief: unused.
@@ -687,6 +693,8 @@ class Estimator:
                 pos = pos + bias[0] * right / np.linalg.norm(right) + bias[1] * up / np.linalg.norm(up)
         parts = dict(self.state.parts)
         new_kit = self._measure_kit(cur, cls, pts, d, (w, h)) or cur.kit_id
+        if float(np.linalg.norm(pos[:2] - cur.pos[:2])) < RELOOK_MOVE_GATE_M:
+            pos = cur.pos.copy()          # agrees with the current estimate: keep the (better) multi-view position
         parts[name] = replace(cur, pos=pos, R=R, kit_id=new_kit, stamp=step, confidence=max(cur.confidence, float(d.conf)))
         goals = self.state.goals
         if new_kit != cur.kit_id:
