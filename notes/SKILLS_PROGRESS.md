@@ -122,3 +122,10 @@ Real path, seeds 100-111, median/p90 of the target part's error vs truth when th
 - Most remaining nut failures: teacher logs "placed (own estimate; perception stale)" with the nut 5-10 mm off
   (on the pocket rim): the placement check trusts its own estimate.
 - M30 standing bolt close error 10.7 mm (along 11). Washer 1.8 mm.
+
+## 05:35 after B merged to main (package e193858)
+- Fix: teacher RobotIO grew `joint_vel()`; the package held every step (truth 0/12) until JudgeRobot got it. New test
+  checks JudgeRobot covers every `self.r.*` call in the vendored teacher.
+- Real path, seeds 100-123 (n=24 per task): **bolt_to_tray 24/24, 109.4 pts, Q 1.0, 112 steps; bolt_and_nut 9/24,
+  35.0 pts** (Q 0.49 and 356 steps on success; small bolt 15/24, nut 14/24).
+  `python tools/eval_teacher_submission.py --state perception --seeds 100-123 --workers 3`
