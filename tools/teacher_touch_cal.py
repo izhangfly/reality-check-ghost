@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 TASKS = ("bolt_to_tray,bolt_and_nut_to_fixture,cov_bolt_m16_hole,cov_bolt_m24_hole,cov_bolt_m30_hole,cov_bolt_m16_tray,"
          "cov_nut_m24_pocket,cov_nut_m30_pocket,cov_nut_m36_pocket,cov_washer_tray,cov_washer_over_bore_m16,"
          "cov3_nut_m12_tray,cov3_nut_m16_tray,cov3_nut_m20_tray,cov3_washer_m12_tray,cov3_washer_m16_tray,"
-         "cov3_washer_m20_tray,cov2_stand_m30_tray")
+         "cov3_washer_m20_tray,cov3_washer_m16_on_bolt,cov2_stand_m30_tray,cov2_stand_m16_tray,cov_bolt_standing_tray")
 _CELL = None
 
 
@@ -43,6 +43,14 @@ def _job(args):
         _CELL = TabletopCell(render=False)
     holder = {}
     orig = ft.Teacher.__init__
+    og = ft.Teacher.grasped
+
+    def grasped(self, name):        # calibration: holding = both pads touch the part (sim contact), not the reading
+        view = getattr(self.r, "view", None)
+        if view is not None and hasattr(view, "pad_contacts"):
+            return view.pad_contacts(name) == 2
+        return og(self, name)
+    ft.Teacher.grasped = grasped
 
     def init(self, *a, **k):
         orig(self, *a, **k)
@@ -52,6 +60,7 @@ def _job(args):
         r = ft.run_episode(_CELL, task, seed, source=factory(0.0), cfg=ft.TeacherConfig(touch_check=False))
     finally:
         ft.Teacher.__init__ = orig
+        ft.Teacher.grasped = og
     t = holder["t"]
     kits = {n: p.kit_id for n, p in t.src.truth.observe(0).parts.items()}
     return [{"task": task, "seed": seed, "kit": kits.get(n, k), "label": k, "kind": kind, "gap": gap}

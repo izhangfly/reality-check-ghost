@@ -36,9 +36,23 @@ from typing import Any, Callable, Iterator
 import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
-from .fastener_state import HOLE, POCKET, TRAY, FastenerState, Hint, StateSource
+from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
+# Size by touch. Pad gap (m, from the gripper reading through the engine's free-motion calibration) while squeezing
+# each kit at a full close, per grasp kind; engine f864e36, `tools/teacher_touch_cal.py` (repeatable to 0.1 mm). The
+# 2F-140 linkage gives under load, so the gap reads well under the true width; the M12 nut reads like an empty close.
+TOUCH_GAP: dict[tuple[str, str], float] = {
+    ("bolt_m16x50", "shank"): 0.00281, ("bolt_m24x70", "shank"): 0.01378, ("bolt_m30x100", "shank"): 0.02021,
+    ("bolt_m16x50", "head"): 0.01427, ("bolt_m24x70", "head"): 0.03150, ("bolt_m30x100", "head"): 0.04580,
+    ("nut_m12", ""): -0.00023, ("nut_m16", ""): 0.00870, ("nut_m20", ""): 0.01793, ("nut_m24", ""): 0.02541,
+    ("nut_m30", ""): 0.03622, ("nut_m36", ""): 0.04605,
+    ("washer_m12", ""): 0.00405, ("washer_m16", ""): 0.01350, ("washer_m20", ""): 0.02185, ("washer_m33", ""): 0.04981,
+}
+SIM_EMPTY_READING = 0.073       # gripper reading at a full close on nothing (engine; the real 2F-140 reads ~0.01)
+# The real UR12e cell's gripper stops ~0.05 lower on the same part (w3joe/reality-check-dataset v3.0, full closes:
+# M30 nut 0.308 vs sim 0.358, M30 shank 0.203 vs 0.255, M33 washer ~0.40 vs 0.446; notes/REAL_DATA_CHECK.md)
+REAL_READING_OFFSET = -0.05
 UP = np.array([0.0, 0.0, 1.0])
 
 Action = tuple[np.ndarray, float]
@@ -85,6 +99,11 @@ class TeacherConfig:
     centre_drag_nut: float = 0.00075    # in-hand offset the last squeeze leaves along the pads, per turn sign
     centre_drag_washer: float = 0.00055
     centre_open: float = 0.022          # pad gap over the part width while turning between squeezes
+    touch_check: bool = True    # size check by touch: the closed pad gap must match the goal part's size (sim
+                                # platform only; on the real gripper it logs, see grip_selftest)
+    touch_tol: float = 0.0035   # |gap - expected| beyond this, and nearer another kit's reading: wrong part
+    grip_selftest: bool = True  # camera sources: close once in the air during the first transit (empty reading,
+                                # closing time -> sim or real gripper)
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
@@ -123,6 +142,13 @@ class Teacher:
         self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
         self.pushed: dict[str, tuple[np.ndarray, np.ndarray]] = {}   # part -> (pose before the push, predicted xy)
         self.head_missed: set[str] = set()      # bolts whose head grasp missed once: shank grasp from then on
+        self.want_kit: dict[str, str] = {}
+        self.touch_kit: dict[str, str] = {}     # part -> kit measured by touch (overrides the source's label)
+        self.alias: dict[str, str] = {}         # goal part -> the part that touch says really is it
+        self.touch_log: list[tuple[int, str, str, str, float]] = []   # (step, part, kit, grasp kind, gap)
+        self.platform = "sim" if self.inhand_reliable else ""   # "sim" | "real" | "" (not measured yet)
+        self.empty_reading = SIM_EMPTY_READING
+        self._cal_reads: list[float] | None = None
 
     # ================================================================ low level
     @property
@@ -150,7 +176,106 @@ class Teacher:
         yield np.asarray(dq, float), float(grip)
         self.q = self.r.q_cmd()      # the commanded target after the (clamped, scaled) step
         self.step += 1
+        if self._cal_reads is not None:
+            self._cal_reads.append(self._reading())
         self.s = self.src.observe(self.step)
+        if self.touch_kit:
+            self._apply_touch_kits()
+
+    def _apply_touch_kits(self) -> None:
+        from dataclasses import replace as _replace
+        parts = self.s.parts
+        for n, k in self.touch_kit.items():
+            if n in parts and parts[n].kit_id != k and KIT[k].shape == parts[n].shape:
+                parts[n] = _replace(parts[n], kit_id=k)
+
+    # ---------------------------------------------------------------- size by touch
+    def _reading(self) -> float:
+        f = getattr(self.r, "gripper_obs", None)
+        return float(f()) if callable(f) else float(self.r.grip_for_gap(self.r.gap()))
+
+    @staticmethod
+    def touch_expected(kit_id: str, kind: str) -> float:
+        """Sim pad gap while squeezing this kit (TOUCH_GAP), grasp kind "head" or anything else (shank)."""
+        k = KIT[kit_id]
+        key = (kit_id, ("head" if kind == "head" else "shank") if k.shape == "bolt" else "")
+        if key in TOUCH_GAP:
+            return TOUCH_GAP[key]
+        w = k.across_flats * 2 / math.sqrt(3) if kind == "head" else k.width
+        return 1.25 * w - 0.02
+
+    def expected_reading(self, kit_id: str, kind: str) -> float:
+        """Gripper reading expected when squeezing this kit on this platform."""
+        r = float(self.r.grip_for_gap(self.touch_expected(kit_id, kind)))   # free motion: reading == command
+        if self.touch_expected(kit_id, kind) <= 0.0:
+            r = self.empty_reading if self.platform == "real" else SIM_EMPTY_READING
+        return r + (REAL_READING_OFFSET if self.platform == "real" else 0.0)
+
+    def grip_selftest(self, travel: Callable[[], Iterator[Action]]) -> Iterator[Action]:
+        """Run `travel` (a move generator) with the gripper commanded shut, recording the readings; finish the close
+        in place if the move was too short. Sets `empty_reading` and `platform`: the engine's gripper reads 0.073
+        closed and shuts in ~4 steps, the real 2F-140 reads ~0.01 and takes 13-16 steps (real dataset)."""
+        self._cal_reads = [self._reading()]
+        try:
+            yield from travel()
+            reads = self._cal_reads
+            if len(reads) < 4 or abs(reads[-1] - reads[-2]) > 0.002 or reads[-1] > 0.2:
+                yield from self.gripper(0.0, max_steps=30)
+            reads = list(self._cal_reads)
+        finally:
+            self._cal_reads = None
+        r0 = float(np.min(reads[-3:]))
+        start = next((i for i in range(1, len(reads)) if reads[i] < reads[0] - 0.01), 0)
+        stop = next((i for i in range(start + 1, len(reads)) if abs(reads[i] - reads[i - 1]) < 0.002), len(reads))
+        dur = stop - start
+        self.empty_reading = r0
+        self.platform = "real" if (r0 < 0.045 or dur >= 12) else "sim"
+        self.trace.events.append(f"{self.step}: gripper self-test: closed reading {r0:.3f}, {dur} steps -> {self.platform}")
+
+    def touch_classify(self, name: str, gap: float) -> tuple[str, float, float]:
+        """(best kit of this part's shape for the gap, its residual, the current label's residual); sim gaps."""
+        cur = self.s.parts[name].kit_id
+        kind = getattr(self, "grasp_kind", "") if KIT[cur].shape == "bolt" else ""
+        res = {kid: abs(gap - self.touch_expected(kid, kind)) for kid, k in KIT.items() if k.shape == KIT[cur].shape}
+        best = min(res, key=res.get)
+        return best, res[best], res[cur]
+
+    def touch_mismatch(self, name: str, want: str) -> str | None:
+        """After a successful close: the kit touch says this is, if it is clearly not `want`; else None. Acts on the
+        engine's gripper only (the table is the engine's); with the real gripper it only logs."""
+        gap = float(self.r.gap())
+        kind = getattr(self, "grasp_kind", "")
+        self.touch_log.append((self.step, name, self.s.parts[name].kit_id, kind, gap))
+        if not self.cfg.touch_check or self.platform != "sim":
+            return None
+        best, r_best, _ = self.touch_classify(name, gap)
+        r_want = abs(gap - self.touch_expected(want, kind if KIT[want].shape == "bolt" else ""))
+        if self.touch_expected(want, kind) < 0.0015 and gap < 0.0015:
+            return None                  # too small to tell from an empty close (M12 nut)
+        if best != want and r_want > self.cfg.touch_tol and r_best < r_want - 0.002:
+            return best
+        if best == want:
+            self.touch_kit[name] = want
+        return None
+
+    def substitute(self, goal_part: str, wrong: str, want: str, measured: str) -> str | None:
+        """Another part to try for a goal whose aimed-at part measured as `measured` instead of `want`: first the
+        part labelled `measured` (two labels swapped), then any other part labelled `want`, then the same-shape
+        part nearest in size; never one touch already ruled out or one already in a seat."""
+        shape = KIT[want].shape
+        cands = []
+        for n, p in self.s.parts.items():
+            if n == wrong or p.shape != shape or n == goal_part and n == wrong:
+                continue
+            tk = self.touch_kit.get(n)
+            if tk is not None and tk != want:
+                continue
+            if n in self.placed:
+                continue
+            rank = 0 if p.kit_id == measured else (1 if p.kit_id == want else 2)
+            size = abs(KIT[p.kit_id].width - KIT[want].width)
+            cands.append((rank, size, n))
+        return min(cands)[2] if cands else None
 
     def hold(self, n: int, grip: float | None = None) -> Iterator[Action]:
         g = self.grip if grip is None else grip
@@ -396,7 +521,12 @@ class Teacher:
             p, R = tgt()
             return p - hv * approach, R
 
-        yield from self.go_high(g_open, hover_pose()[0], hover_pose()[1])
+        if not self.platform and self.cfg.grip_selftest:
+            yield from self.grip_selftest(lambda: self.go_high(0.0, hover_pose()[0], hover_pose()[1]))
+        else:
+            if not self.platform:
+                self.platform = "sim"
+            yield from self.go_high(g_open, hover_pose()[0], hover_pose()[1])
         yield from self.move(hover_pose, cfg.v_fast, grip=g_open, tol_p=0.004, tol_r=0.03)
         self.src.hint(Hint.HOVER, name, self.step)
         look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
@@ -434,7 +564,7 @@ class Teacher:
         self._centre_sgn = sgn
         g_turn = self.r.grip_for_gap(self.s.parts[name].kit.width + self.cfg.centre_open)
         for i in range(n):
-            yield from self.gripper(g_turn, max_steps=8)
+            yield from self.gripper(g_turn, max_steps=20)
             R = R @ rot_z(sgn * math.radians(step_deg))
             yield from self.move((p, R), self.cfg.v_near, w=self.cfg.w_fast, grip=g_turn, tol_p=0.001, tol_r=0.01,
                                  max_steps=60)
@@ -465,18 +595,33 @@ class Teacher:
         yield from self.move((tgt, R), v or self.cfg.v_near, grip=self.grip, tol_p=0.005, tol_r=0.05)
 
     def grasped(self, name: str) -> bool:
-        """Holding from proprio only: the fingers stopped near the part's width (not closed on nothing)."""
+        """Holding from proprio only, in gripper-reading units so it holds on the engine and on the real 2F-140: the
+        fingers stopped clearly above an empty close and not far above this part's expected squeeze reading. A part
+        too thin to tell from an empty close (the M12 nut) counts as held (the next look checks it)."""
         k = self.s.parts[name].kit
+        kit_id = self.s.parts[name].kit_id
         head = getattr(self, "grasp_kind", "") == "head"
-        w = k.across_flats * 2 / math.sqrt(3) if head else k.width
-        gap = self.r.gap()       # reads ~10 mm under the true width while squeezing (linkage compliance)
-        if max(0.002, w - 0.016) < gap < w + 0.008:
-            return True
-        if head and self.cfg.head_catch_shank and k.shape == "bolt" and max(0.002, k.diameter - 0.016) < gap < k.diameter + 0.008:
-            # aimed at the head, closed on the shank next to it (the estimate was off along the axis): still held,
-            # as a shank grasp from here on
-            self.grasp_kind = ""
-            self.trace.events.append(f"{self.step}: {name} head grasp caught the shank")
+        kind = "head" if head else "shank"
+        r = self._reading()
+        empty = self.empty_reading if self.platform == "real" else SIM_EMPTY_READING
+        exp = self.expected_reading(kit_id, kind)
+        tiny = exp < empty + 0.02
+        upper = float(self.r.grip_for_gap((k.across_flats * 2 / math.sqrt(3) if head else k.width) + 0.008))
+        if (r > empty + 0.02 or tiny) and r < max(upper, exp + 0.06):
+            if head and self.cfg.head_catch_shank and k.shape == "bolt":
+                e_sh = self.expected_reading(kit_id, "shank")
+                if abs(r - e_sh) + 0.01 < abs(r - exp):
+                    # aimed at the head, closed on the shank next to it (the estimate was off along the axis):
+                    # still held, as a shank grasp from here on. Unless the reading is also another bolt's head
+                    # (an M16 head reads like an M24 shank): then re-grasp by the shank, where sizes are distinct
+                    gap = float(self.r.gap())
+                    if self.cfg.touch_check and self.platform == "sim" and any(
+                            abs(gap - TOUCH_GAP[(kid, "head")]) < self.cfg.touch_tol
+                            for kid, kk in KIT.items() if kk.shape == "bolt" and kid != kit_id):
+                        self.trace.events.append(f"{self.step}: {name} head-or-shank reading ambiguous: re-grasp")
+                        return False
+                    self.grasp_kind = ""
+                    self.trace.events.append(f"{self.step}: {name} head grasp caught the shank")
             return True
         return False
 
@@ -1264,10 +1409,17 @@ class Teacher:
                     and err < fit + math.radians(3))
         return False
 
-    def do_goal(self, goal) -> Iterator[Action]:
+    def do_goal(self, goal, want: str = "", depth: int = 0) -> Iterator[Action]:
+        from dataclasses import replace as _replace
+        if not want:
+            want = self.want_kit.get(goal.part) or self.s.parts[goal.part].kit_id   # the size the plan asked for
+            if goal.part in self.alias:
+                goal = _replace(goal, part=self.alias[goal.part])
         name = goal.part
         seat = self.s.seats[goal.seat] if goal.seat else None
         g = self.s.parts[name].kit
+        if self.touch_kit.get(name, want) != want:
+            return                                     # touch already ruled this part out and nothing replaced it
         for attempt in range(self.cfg.max_attempts):
             self.trace.attempts[name] = attempt + 1
             if self.seat_ok(goal):
@@ -1327,6 +1479,33 @@ class Teacher:
                 yield from self.gripper(self.preshape(g.width), max_steps=10)
                 yield from self.lift(0.08)
                 continue
+            wrong = self.touch_mismatch(name, want)
+            if wrong is not None:
+                # the wrong part (a size misread: an M24 for the M30): never seat it. Put it back down, tell the
+                # source, and go for the part that really is the goal's size
+                self.touch_kit[name] = wrong
+                self.trace.events.append(f"{self.step}: {name} touch reads {wrong} "
+                                         f"({self.r.gap() * 1000:.1f} mm), not {want}: put back")
+                self.src.hint(Hint.SIZE, name, self.step)
+                tell = getattr(self.src, "touch_size", None)
+                if callable(tell):
+                    tell(name, wrong, float(self.r.gap()), self.step)
+                yield from self.gripper(self.preshape(g.width), max_steps=10)
+                yield from self.lift(0.08)
+                sub = self.substitute(goal.part, name, want, wrong)
+                if sub is None:
+                    self.trace.events.append(f"{self.step}: no other {want} candidate, goal skipped")
+                    return
+                self.trace.events.append(f"{self.step}: trying {sub} as the {want}")
+                orig = next((gp for gp, a in self.alias.items() if a == name), name)
+                self.alias[orig] = sub
+                if self.s.parts[sub].kit_id == wrong:   # swapped labels: sub is the goal's size, name is sub's
+                    self.alias[sub] = name
+                    self.touch_kit.setdefault(sub, want)
+                    self._apply_touch_kits()
+                if depth < 2:                          # fresh attempts for the other part
+                    yield from self.do_goal(_replace(goal, part=sub), want=want, depth=depth + 1)
+                return
             self.held, self.T_sp = None, None
             self.measure_hold(name)                    # grasp frame from the estimate right after the re-look
             self._set_phase(f"lift:{name}")
@@ -1375,6 +1554,8 @@ class Teacher:
         return sorted(goals, key=key)
 
     def actions(self) -> Iterator[Action]:
+        # the size each goal asked for: the label its part was picked by, before any touch override
+        self.want_kit = {g.part: self.s.parts[g.part].kit_id for g in self.s.goals if g.part in self.s.parts}
         for goal in self.order_goals():
             for _try in range(2):
                 try:
