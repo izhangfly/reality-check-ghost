@@ -39,7 +39,7 @@ def _teacher(bias, **cfg):
 
 def test_defaults_off():
     c = TeacherConfig()
-    assert c.live_servo_bore is False and c.live_servo_pocket is False
+    assert c.live_servo_bore is False and c.live_servo_pocket is True     # sub8-build: pocket on
 
 
 def test_servo_cancels_steady_offset():
