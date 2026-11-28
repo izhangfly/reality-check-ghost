@@ -135,3 +135,35 @@ def test_judge_robot_covers_teacher_robot_io():
     used = set(re.findall(r"self\.r\.([a-z_]+)", (SUB / "ghost" / "fastener_teacher.py").read_text()))
     missing = [m for m in sorted(used) if not hasattr(JudgeRobot, m) and m not in ("pad_half", "arm")]
     assert not missing, missing
+
+
+def test_teacher_exception_restarts_and_traces(monkeypatch, capsys):
+    """RC_TEACHER_RESTART: an exception inside the teacher (its generator ends) no longer parks the arm for the
+    rest of the episode; RC_GHOST_TRACE prints the scene line, the exception and roll-up lines for a public task."""
+    _engine()
+    sys.path.insert(0, str(ROOT / "tools"))
+    import eval_teacher_submission as E
+    import policy.teacher as PT
+    from ghost import fastener_teacher as FT
+    real, hit = FT.Teacher.order_goals, []      # outside do_goal's own try: ends the generator
+
+    def boom(self, *a, **k):
+        if not hit:
+            hit.append(self.step)
+            raise ValueError("injected")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(FT.Teacher, "order_goals", boom)
+    monkeypatch.setattr(PT, "RESTART", True)
+    monkeypatch.setattr(PT, "TRACE", True)
+    E._init("truth", "", False, "official")
+    r = E.run_one(("bolt_to_tray", 100, True))
+    out = capsys.readouterr().out
+    lines = [x for x in out.splitlines() if x.startswith("[ghost] ")]
+    assert hit and r.get("success") and r["policy_errors"] == 1, r
+    assert any(" SCENE " in x and "goals=" in x for x in lines) and any("EXC act ValueError: injected" in x for x in lines)
+    assert len(lines) <= 16 and all(len(x) <= 900 for x in lines), len(lines)
+    monkeypatch.setattr(PT, "RESTART", False)
+    hit.clear()
+    r0 = E.run_one(("bolt_to_tray", 100, True))
+    assert hit and not r0.get("success")       # the old behaviour: one exception = a missed repetition
