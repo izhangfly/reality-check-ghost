@@ -25,8 +25,11 @@ sys.path.insert(0, os.environ.get("RC_FASTENER", str(HERE / "submission" / "fast
 
 _W: dict = {}
 
+from eval_fastener import MAX_WORKERS, limit_threads  # noqa: E402
+
 
 def _init():
+    limit_threads()
     from rc.sim.tabletop_env import TabletopCell
     _W["env"] = TabletopCell()
 
@@ -82,7 +85,7 @@ def main():
     a = ap.parse_args()
     from eval_fastener import parse_seeds
     jobs = [(t, s) for t in ("bolt_to_tray", "bolt_and_nut_to_fixture") for s in parse_seeds(a.seeds)]
-    with get_context("spawn").Pool(a.workers, initializer=_init) as pool:
+    with get_context("spawn").Pool(min(a.workers, MAX_WORKERS), initializer=_init) as pool:
         res = list(pool.imap_unordered(one, jobs))
     rows = [r for x in res for r in x["rows"] if r.get("match")]
     by = defaultdict(list)

@@ -37,10 +37,31 @@ def parse_seeds(s: str) -> list[int]:
     return out
 
 
+
+def limit_threads() -> None:
+    """One BLAS/OpenMP/torch thread per worker and low priority: Ian's 16 GB Mac froze on 28 Nov when ten workers
+    each spawned a full thread pool (load 100+, swap full). Call at the top of every worker initialiser."""
+    for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS"):
+        os.environ[k] = "1"
+    try:
+        os.nice(10)
+    except OSError:
+        pass
+    try:
+        import torch
+        torch.set_num_threads(1)
+        torch.set_num_interop_threads(1)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+MAX_WORKERS = 3   # hard cap for this Mac (16 GB, 10 cores); each worker holds an engine, renderers and a detector
+
 _W: dict = {}
 
 
 def _init(policy_path: str, factory: str, env_kw: dict, truth: bool = False) -> None:
+    limit_threads()
     os.environ.setdefault("PYTHONHASHSEED", "0")
     _W["truth"] = truth
     if policy_path and policy_path not in sys.path:
@@ -166,7 +187,7 @@ def main() -> None:
     t0 = time.time()
     rows: list[dict] = []
     ctx = get_context("spawn")
-    with ctx.Pool(a.workers, initializer=_init, initargs=(a.policy_path, a.factory, {}, a.truth)) as pool:
+    with ctx.Pool(min(a.workers, MAX_WORKERS), initializer=_init, initargs=(a.policy_path, a.factory, {}, a.truth)) as pool:
         for r in pool.imap_unordered(run_one, jobs):
             rows.append(r)
             g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else round(x['distance'], 3)}" for x in r.get("goals", []))

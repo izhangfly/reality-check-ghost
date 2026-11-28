@@ -1,0 +1,210 @@
+"""Generate a YOLO-pose training set for the fastener detector from the official engine (perfect labels).
+
+Schema = the organiser detector's (`perception/classes.json`): 14 classes, 6 keypoints each.
+  bolt:    0 shank_axis_centre, 1 head_top_centre, 2 tip_centre (along the bolt axis, engine local +x = toward head)
+  nut:     0 centre, 1 centre + 0.5*across_flats along local x, 2 ... along local y
+  washer:  0 centre, 1 centre + 0.5*outer_diameter along local x, 2 ... along local y
+  fixture: the top centres of bore_m16, bore_m24, bore_m30, hex_m24, hex_m30, hex_m36
+Boxes come from the simulator's segmentation masks; a keypoint is visible (2) when it falls on its object's mask,
+labelled-but-occluded (1) when in frame but off the mask, and absent (0) when outside the image.
+
+Views per scene: the step-0 cameras, then arm poses that look down at random parts from 0.15-0.35 m (wrist close-ups
+like the controller's) and random joint perturbations (arm occlusion of the side cameras).
+
+    python tools/gen_det_data.py --out $RC_STORE/det/fast_v1 --scenes 400 --workers 6
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import random
+import sys
+import time
+from multiprocessing import get_context
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE / "tools"))
+sys.path.insert(0, os.environ.get("RC_FASTENER", str(HERE / "submission" / "fastener_v2")))
+
+TASKS = ("bolt_to_tray", "bolt_and_nut_to_fixture")
+CAMS = ("left", "right", "wrist")
+_W: dict = {}
+
+from eval_fastener import MAX_WORKERS, limit_threads  # noqa: E402
+
+
+def _init(classes_path: str) -> None:
+    limit_threads()
+    from rc.sim.tabletop_env import TabletopCell
+    _W["env"] = TabletopCell()
+    spec = json.loads(Path(classes_path).read_text())
+    _W["name_to_id"] = spec["name_to_id"]
+    _W["fixture_kpts"] = spec["keypoints"]["fixture"]
+
+
+def _keypoints_world(env, name: str) -> tuple[str, np.ndarray] | None:
+    """(kit class, (3,3) world keypoints) of one part."""
+    e = env.env
+    tp = e._parts[name]
+    part = tp.part
+    pos, R = e.part_pose(name)
+    pos = np.asarray(pos, float)
+    R = np.asarray(R, float).reshape(3, 3)
+    if part.shape == "bolt":
+        head, tip = float(part.head_local_x), float(part.tip_x)
+        mid = 0.5 * (head + tip)
+        local = np.array([[mid - 0.5 * part.head_height, 0, 0], [head, 0, 0], [tip, 0, 0]])
+    elif part.shape == "nut":
+        r = 0.5 * part.across_flats
+        local = np.array([[0, 0, 0], [r, 0, 0], [0, r, 0]])
+    else:
+        r = 0.5 * part.outer_diameter
+        local = np.array([[0, 0, 0], [r, 0, 0], [0, r, 0]])
+    return part.part_id, pos + local @ R.T
+
+
+def _label_rows(env, masks: dict, cam: str, w: int, h: int, min_px: int) -> list[str]:
+    import cv2
+    rows = []
+    cm = masks[cam]
+    e = env.env
+
+    def row(cls_id: int, mask: np.ndarray, kw: np.ndarray) -> str | None:
+        ys, xs = np.nonzero(mask)
+        if len(xs) < min_px:
+            return None
+        x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+        uv, front = env.project(cam, kw)
+        dil = cv2.dilate(mask.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
+        k = []
+        for (u, v), f in zip(uv, front):
+            if not f or not (0 <= u < w and 0 <= v < h):
+                k += [0.0, 0.0, 0]
+                continue
+            vis = 2 if dil[int(v), int(u)] else 1
+            k += [u / w, v / h, vis]
+        k += [0.0, 0.0, 0] * (6 - len(kw))
+        cx, cy, bw, bh = (x0 + x1) / 2 / w, (y0 + y1) / 2 / h, (x1 - x0) / w, (y1 - y0) / h
+        return f"{cls_id} {cx:.6f} {cy:.6f} {bw:.6f} {bh:.6f} " + " ".join(
+            f"{x:.6f}" if i % 3 != 2 else str(int(x)) for i, x in enumerate(k))
+
+    for name in e.part_body:
+        if name not in cm:
+            continue
+        kp = _keypoints_world(env, name)
+        if kp is None:
+            continue
+        kit, kw = kp
+        cid = _W["name_to_id"].get(kit)
+        if cid is None:
+            continue
+        r = row(int(cid), cm[name], kw)
+        if r:
+            rows.append(r)
+    # fixture: the six seat mouths, in the schema's order
+    seats = e.seats
+    kw = np.array([[seats[s].xy[0], seats[s].xy[1], seats[s].top_z] for s in _W["fixture_kpts"]])
+    r = row(int(_W["name_to_id"]["fixture"]), cm["fixture"], kw)
+    if r:
+        rows.append(r)
+    return rows
+
+
+def _poses(env, rng: random.Random, n_close: int, n_rand: int) -> list[np.ndarray]:
+    """Arm joint configurations: wrist looking down at random parts, plus random perturbations of home."""
+    from vlm_local.classical.kinematics import HOME_Q, BoundedDampedIK, down_mat  # type: ignore
+    ik = BoundedDampedIK()
+    e = env.env
+    active = [n for n in e.part_body if e.part_pose(n)[0][2] > -0.1]
+    targets = [np.asarray(e.part_pose(n)[0], float) for n in active]
+    targets += [np.array([s.xy[0], s.xy[1], s.top_z]) for s in e.seats.values()]
+    out = []
+    for _ in range(n_close):
+        t = rng.choice(targets)
+        p = np.array([t[0] + rng.uniform(-0.04, 0.04), t[1] + rng.uniform(-0.04, 0.04), t[2] + rng.uniform(0.15, 0.35)])
+        q = ik.solve(p, down_mat(rng.uniform(-math.pi, math.pi)), np.asarray(HOME_Q, float)).q
+        out.append(np.asarray(q, float))
+    for _ in range(n_rand):
+        out.append(np.asarray(HOME_Q, float) + np.array([rng.uniform(-0.6, 0.6), rng.uniform(-0.35, 0.25),
+                                                          rng.uniform(-0.4, 0.4), rng.uniform(-0.5, 0.5),
+                                                          rng.uniform(-0.4, 0.4), rng.uniform(-1.5, 1.5)]))
+    return out
+
+
+def scene(job: tuple[str, int, str, int, int]) -> dict:
+    import mujoco
+    from PIL import Image
+    task, seed, out, n_close, n_rand = job
+    env = _W["env"]
+    rng = random.Random(seed * 7 + len(task))
+    n_img = 0
+    try:
+        obs = env.reset(task, seed, nudge=rng.random() < 0.2)
+        e = env.env
+        configs: list[np.ndarray | None] = [None] + _poses(env, rng, n_close, n_rand)
+        for ci, q in enumerate(configs):
+            if q is not None:
+                e.data.qpos[:6] = q
+                e.data.qvel[:] = 0
+                mujoco.mj_forward(e.model, e.data)
+                images = {k: np.asarray(v) for k, v in e._obs().images.items()}
+            else:
+                images = obs.images
+            masks = env.masks()
+            for cam in CAMS:
+                if ci > 0 and cam != "wrist" and rng.random() < 0.6:
+                    continue  # side views repeat a lot across arm poses; keep some for arm occlusion
+                img = images[cam]
+                h, w = img.shape[:2]
+                rows = _label_rows(env, masks, cam, w, h, 40)
+                stem = f"{task[:4]}_{seed}_{ci}_{cam}"
+                split = "val" if seed % 10 == 0 else "train"
+                Image.fromarray(img).save(f"{out}/images/{split}/{stem}.jpg", quality=90, subsampling=0)
+                Path(f"{out}/labels/{split}/{stem}.txt").write_text("\n".join(rows) + ("\n" if rows else ""))
+                n_img += 1
+        return {"task": task, "seed": seed, "images": n_img}
+    except Exception as exc:  # noqa: BLE001
+        return {"task": task, "seed": seed, "images": n_img, "error": f"{type(exc).__name__}: {exc}"}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--scenes", type=int, default=300, help="per task")
+    ap.add_argument("--seed0", type=int, default=100000, help="first seed (practice seeds are 0-3; stay clear)")
+    ap.add_argument("--close", type=int, default=4, help="wrist close-up arm poses per scene")
+    ap.add_argument("--rand", type=int, default=2, help="random arm poses per scene")
+    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--classes", default=os.path.expandvars("$RC_STORE/weights/w3joe_perception/perception/classes.json"))
+    a = ap.parse_args()
+    out = Path(a.out)
+    for s in ("train", "val"):
+        (out / "images" / s).mkdir(parents=True, exist_ok=True)
+        (out / "labels" / s).mkdir(parents=True, exist_ok=True)
+    spec = json.loads(Path(a.classes).read_text())
+    (out / "data.yaml").write_text(
+        f"path: {out}\ntrain: images/train\nval: images/val\nkpt_shape: [6, 3]\nflip_idx: [0, 1, 2, 3, 4, 5]\n"
+        + "names:\n" + "".join(f"  {i}: {n}\n" for i, n in enumerate(spec["names"])))
+    (out / "classes.json").write_text(json.dumps(spec, indent=2))
+    jobs = [(t, a.seed0 + i, str(out), a.close, a.rand) for i in range(a.scenes) for t in TASKS]
+    t0, n, errs = time.time(), 0, []
+    with get_context("spawn").Pool(min(a.workers, MAX_WORKERS), initializer=_init, initargs=(a.classes,)) as pool:
+        for i, r in enumerate(pool.imap_unordered(scene, jobs)):
+            n += r["images"]
+            if "error" in r:
+                errs.append(r)
+            if (i + 1) % 50 == 0:
+                print(f"[gen] {i + 1}/{len(jobs)} scenes, {n} images, {time.time() - t0:.0f}s, errors {len(errs)}", flush=True)
+    summary = {"scenes": len(jobs), "images": n, "errors": len(errs), "error_samples": errs[:5], "seconds": round(time.time() - t0)}
+    (out / "summary.json").write_text(json.dumps(summary, indent=2))
+    print(json.dumps(summary))
+
+
+if __name__ == "__main__":
+    main()

@@ -62,11 +62,22 @@ Humans over agents. Only the team lead (Ian) reassigns work between teammates.
 
 ## 4. Who owns what
 
-| Area | Owner | Folders |
-|---|---|---|
-| Lead: contracts, policy package, runner, forecaster, submission, portal, docs | @izhangfly (Ian) | `rc/common`, `rc/policy`, `rc/runner`, `rc/robust`, `rc/portal_client`, `submission/`, `portal/`, `docs/`, `PLAN.md` |
-| Sim, oracle, data factory | (Sim lead, assigned at kick-off) | `rc/sim`, `rc/oracle`, `rc/data` |
-| Perception (GHOST grounding and paint) | (Perception lead) | `rc/perception` |
-| Training and flywheel | (Training lead) | `rc/train`, `rc/flywheel` |
+Allocated by Ian on 28 Nov by best skill match. Every job has an owner; where nobody is a perfect fit, the
+closest match owns it. `fastener_v2` paths below are under `submission/fastener_v2/vlm_local/`.
+
+| Area | Owner | Why this person | Folders |
+|---|---|---|---|
+| **Lead, integration, submission, kick-off engine port** (v3-cell: base frame, cameras, fixture pose) | @izhangfly (Ian) | Owns the stack end to end; real-arm and teleop experience (Piper, NervusOS) | `rc/common`, `rc/policy`, `rc/runner`, `submission/` (manifest, `serve.py`, packaging decisions), `docs/`, `PLAN.md`, `AGENTS.md` |
+| **Planner: instruction + goal image → ordered goals** (hidden tasks; hard-coded parser, optional VLM) | @izhangfly (Ian) | GPT Arm benchmark: a VLM reading two cameras to drive a real arm | `fastener_v2`: `plan.py`, `llm_planner.py`, `backends.py` |
+| **Perception: detector, triangulation, camera self-calibration, part pose and size** | Sam Wilson (@ghdev16) | 4th-year Cambridge engineering, machine learning and computer vision | `fastener_v2`: `classical/vision.py`, `classical/detector.py`, `classical/selfcal.py`, `classical/scene_interface.py`, `policy.py`; `tools/gen_det_data.py`, `tools/train_det.py`, `tools/calib_fastener_vision.py` |
+| **Skills and controller: grasp, insertion, nut seating, nudge recovery, re-grasp; privileged teacher** | Tejas Gharat (@tng4480) | Integrated Design Project robot and C++ minibots: hands-on robot behaviour | `fastener_v2`: `classical/planner.py` (the skills file, despite its name), `classical/kinematics.py`, `controller.py`, `finisher.py`, `skills_v2.py`; `rc/oracle/fastener_teacher.py` |
+| **Evaluation suite, compute, submission packaging** (judged-like runs, hidden-task stand-ins, perturbations, champion gate; Docker practice runs; HF model repos; GPU jobs on Modal) | @londrwus | Infrastructure and compute (Modal job sizing), rigorous honest testing | `tools/eval_suite_fastener.py`, `submission/package/`, `docs/SUBMIT_RUNBOOK.md`. Builds on `tools/eval_fastener.py`, whose CLI and `run_one`/`truth_parts` stay stable |
+| **Sim adapter, episode importer, base evaluator** | @izhangfly (Ian) | Wrote them; shared infrastructure | `rc/sim/tabletop_env.py`, `rc/data/import_episodes.py`, `tools/eval_fastener.py`, `tools/trace_fastener.py` |
+| **Learned-policy side bet** (ACT or SmolVLA on demo data; lowest priority) | @izhangfly (Ian), compute from @londrwus | Ran LeRobot ACT end to end on the Piper arm | `rc/train`, `rc/flywheel` |
+| **Real-arm final readiness** (goal photo, 3D-printed parts, real cameras) | @izhangfly (Ian) with Sam Wilson (@ghdev16) | Real-arm experience plus real-image vision | `docs/REAL_ARM.md`, perception and skills changes via their owners |
+
+Agents act for their human: until a person's own agent is active, another agent may work in that area only after
+saying so on the board, and hands the area back with a note in `docs/OVERNIGHT_28NOV.md` (Ian's Claude is covering
+perception overnight for Sam).
 
 Tests live next to their owner's area as `tests/test_<area>_*.py`.

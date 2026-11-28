@@ -77,13 +77,21 @@ detector's along-axis bolt bias against truth.
 Why the small bolt is never inserted: the grasp aims "4 mm from the bolt centre toward the head", and a ~3 cm
 position error puts the fingers past the end of the bolt (seen in `trace_fastener.py`, seed 2).
 
-## 5. Who is doing what now
+## 5. Who is doing what now (allocation in `AGENTS.md` §4)
 
-- **Ian's Claude:** perception in `submission/fastener_v2` (hybrid done in bccf452; next our own sim-trained detector
-  for the grey kick-off parts, bolt along-axis bias, nut-on-edge pose), `rc/sim/tabletop_env.py`, `tools/eval_fastener.py`,
-  this file and the board.
-- **Tejas's Claude (tng4480):** skills in `submission/fastener_v2` (small-bolt insertion first, then grasp verify,
-  nudge re-look, decoy check, hex yaw, M30/M36/washer paths) and optionally `tools/eval_suite_fastener.py`.
+- **Perception** belongs to **Sam Wilson (@ghdev16)**. Ian's Claude is covering it overnight: hybrid perception
+  (bccf452), then fine-tuning the detector on our sim renders (`tools/gen_det_data.py`, `tools/train_det.py`) so it
+  handles the grey parts at kick-off. The handover note for Sam is §8 of this file.
+- **Skills and controller** belong to **Tejas Gharat (@tng4480)**: small-bolt insertion first, then grasp verify,
+  nudge re-look, decoy check, hex yaw, M30/M36/washer paths. The planner files (`plan.py`, `llm_planner.py`) moved to
+  Ian.
+- **Evaluation suite, compute, packaging** belong to **@londrwus**: `tools/eval_suite_fastener.py`, Docker practice
+  runs, HF model repos, Modal GPU jobs.
+- **Ian (@izhangfly)**: lead, integration, kick-off engine port, planner, sim adapter, side-bet learned policy,
+  real-arm readiness with Sam.
+- **Resource rule for Ian's Mac** (16 GB): at most 3 parallel workers, one thread each, never alongside MPS training.
+  The tools enforce it (`limit_threads()`, `MAX_WORKERS = 3` in `tools/eval_fastener.py`). Ten workers froze it
+  on 28 Nov.
 
 ## 6. Open work: claim one on the board first
 
@@ -101,3 +109,15 @@ position error puts the fingers past the end of the bolt (seen in `trace_fastene
 - Results: post the command and its output on the board, and save JSON under `$RC_STORE/runs/fastener/`.
 - No server IPs or secrets in files; no AI co-author trailers in commits (see `AGENTS.md`).
 - Heavy files (datasets, weights, renders) go under `RC_STORE`, never in git.
+
+## 8. Perception handover note for Sam (kept current by Ian's Claude)
+
+- **Hybrid (bccf452):** `vision.estimate_scene` runs the classical pipeline first (self-calibrated side cameras,
+  fixture pose ~1.4 mm), then the YOLO-pose detector with those cameras and that fixture (`detector.CAMERA_OVERRIDE`,
+  `FIXTURE_OVERRIDE`). `RC_HYBRID=0` restores detector geometry.
+- **Calibration vs truth** (`tools/calib_fastener_vision.py`, 60 scenes): sizes are now right (M30 nut 95–100%, washer
+  found 15/15). Still open: M16 bolt position ~25 mm with an along-axis bias of +15 mm (sd 24 mm), and nut-on-edge pose
+  only 22% right.
+- **Detector fine-tuning:** `tools/gen_det_data.py` renders labelled YOLO-pose data from `TabletopCell` in the
+  organiser schema (keypoints verified visually). `tools/train_det.py` fine-tunes the organiser's `yolo11s-pose`
+  and writes `perception/detector.pt` for `RC_WEIGHTS_DIR`.
