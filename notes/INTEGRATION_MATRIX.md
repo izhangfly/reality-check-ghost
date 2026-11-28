@@ -320,3 +320,24 @@ HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15
 |---|---|---|---|---|
 | S9 | 85.3 | 86.7 | - | - |
 | S95 | 86.7 | 87.8 | +1.4 [+0.3, +3.0] | - |
+
+## SUB9.5 (cacb762) vs SUB10 (8b20cf5), HF 2b16b2e, suite v10s, judge timing, 201/201
+Extra b&n seed 7002: public SUB9.5 0.0 (step limit) -> SUB10 82.9; eval (separate same-container pair, runs17e) 0.0 -> 83.0. No stops, policy errors or exceptions.
+Guard-fired pairs dropped: 0. Common reps (every arm has them): 201/201 (hl1 152, b&n 33, tray 16).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S95 | 87.2 | 85.4 | 76.9 | 107.7 | 189/201 | 0 | 12 | 0 | - | - | - | - | - |
+| S10 | 88.2 | 85.9 | 82.1 | 107.7 | 192/201 | 0 | 9 | 0 | +1.0 [+0.3, +2.0] | +0.5 [+0.0, +1.3] | +5.1 [+0.2, +10.4] | - | - |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- S95: 85.7 (n=151) / 86.2 (n=50)
+- S10: 87.3 (n=151) / 86.3 (n=50)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| S95 | 82.9 | 85.3 | - | - |
+| S10 | 83.4 | 86.3 | +0.5 [+0.0, +1.2] | - |

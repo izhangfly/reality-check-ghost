@@ -1,0 +1,2262 @@
+{
+ "suite": "integration_suite_v10s",
+ "issue": 58,
+ "yardstick": "contest total = (bolt_to_tray + bolt_and_nut_to_fixture + 6 x hl1)/8 (CONTEXT UPDATE 17:25); hl1 = mean over hl1 camera reps, tasks with >2 goals dropped; profile mix 3 public : 1 eval-like",
+ "sources": {
+  "hl1": {
+   "ref": "6542750",
+   "path": "configs/fastener_tasks_hl1",
+   "note": "PR #55 hl1 pack (validated hidden proxy); eval-like profile = its profiles/eval.json"
+  }
+ },
+ "seeds": "hl1 2008; b&n 2256-2287 (+7002 public extra); tray 2144-2159; judge timing",
+ "engine": "60b22ac",
+ "state": "perception",
+ "pairing": "every arm of a batch runs the same job in the same container (one process per arm)",
+ "files_sha256": {
+  "hl1/profiles/eval.json": "42afe38e95c27ec3f8f56d598c5e40efc9c9a52eab92faf7af1d09354dd49f9e",
+  "hl1/tr000_bolt_bore.json": "6ac5c02423b3410d9410f0b1ec5093b2657a619c21bda27f6eba7f2076af2f71",
+  "hl1/tr001_bolt_bore.json": "6c12e83d98c420f1e1a6f568b6a4a8eaac791d84da7ef0075c912b659521f18b",
+  "hl1/tr002_bolt_bore.json": "c765a24d5ce5c3db11e189a439654abcc8569b21eb9f1d457fe8fa9402fdc804",
+  "hl1/tr003_bolt_bore.json": "5369f5dd14294005d2e15a2285b90d6883e7cbc4ed86e81052689558edd5f679",
+  "hl1/tr004_bolt_bore.json": "1f43ddbd314af4ff7fb5fd125d0ab0a776830eae4214bfbd3ada0aa36b63e034",
+  "hl1/tr005_bolt_bore.json": "1eca0f8a2c451defbaecaefcc8b340c35993a50eff1175dfc716618223db2489",
+  "hl1/tr006_bolt_bore.json": "082c06582933a932f47f3ca2a71581aac2760fd5ae6553218516fa0cdcbd1030",
+  "hl1/tr007_bolt_bore.json": "e02b782b689748fcb6898f4e43e40e0d4a38eafbab624660f0d26c7d6df4e3ef",
+  "hl1/tr008_bolt_bore.json": "028f0c9441f368af750ef9649de8dd78c010ba4d887670170733756d40b89be3",
+  "hl1/tr009_bolt_bore.json": "06aa3cb5d7760b7920b87e18c8bbfd844d494c0413065630a02047c7f87c2cd0",
+  "hl1/tr010_bolt_bore.json": "047a12a3c971c305bb3068596ba4252aae4b5adb575b82d21fd3f83bd465b01a",
+  "hl1/tr011_bolt_bore.json": "022d951261bf85355ebdd90ee8f8f14b5a2d9ea24360456dbe0322c30f9f5893",
+  "hl1/tr012_bolt_bore.json": "64e223dac09d24162f3a948f96fa0a829a8f4ba643da4f635de02132d4a72100",
+  "hl1/tr013_bolt_bore.json": "6f5f18752ab838cd8b2bb149da01db41534363e7575e032a975070b6c9475e8a",
+  "hl1/tr014_bolt_bore.json": "91a2521f706f6abed5097dde8a085e48476cb7f9aa2fe35120d81518a52f8371",
+  "hl1/tr015_bolt_bore.json": "e7aaa3dbdc54aaf31c2c00c14d10ec5f1f4935e360f50518dd4d792975ec6e29",
+  "hl1/tr016_bolt_bore.json": "2c0715377b791578adef0e970d494eb5b8a77fb2bc86c19f471efee9015760db",
+  "hl1/tr017_bolt_bore.json": "3642cdf0dda73f8235c314724aeb16f3b6a2bc9b9efb5f88636910910d114f8f",
+  "hl1/tr018_bolt_bore.json": "851002d05daea08014a91b75fa6cfe7187585a17e48bc6d1e17c2c7301bb3027",
+  "hl1/tr019_bolt_bore.json": "9db4bb12325eeb6797dd36067c2a94a88d02935a463b50d5d5eebc65ce31f62d",
+  "hl1/tr020_bolt_bore.json": "862559311f9534874f429c3ae16bfabe3195f9137f6f5f19c6170dcbb9064e90",
+  "hl1/tr021_bolt_bore.json": "48eb7f3376e592c0c6654ac0dabe73426e7f3136aa3a5e2e1958a3d1541a833f",
+  "hl1/tr022_nut_pocket.json": "687b93863c7c9ca75b8237f110f90dd9cb27cdab802d5b5eb9d3bfb8d9434574",
+  "hl1/tr023_nut_pocket.json": "d927a5dc539b21742997fba9b00bc1e3a8d6b417e61380ff98a27e23e804b1a3",
+  "hl1/tr024_nut_pocket.json": "2499f723edbb822bf92a0556cd8915965b56a427f16fc88d3e1a65ed9a0c3fc7",
+  "hl1/tr025_nut_pocket.json": "b2054651fb1d7c15a7f8e5ba951ddb3a53173d18691afe45dc4211f28b38b2c1",
+  "hl1/tr026_nut_pocket.json": "e8d0a38e070018e577e2f47e86fa0ee0415029e317ef36427622b0bea5ff2186",
+  "hl1/tr027_nut_pocket.json": "42567b8298045ae574f75fabfa72795a34eaaf0d76e43c127deb9a190699c544",
+  "hl1/tr028_nut_pocket.json": "fdaf833a695465d5b1a070792413e6f803f7dbbe2e9556e044efeee52890089b",
+  "hl1/tr029_nut_pocket.json": "19722137d93f1e04b1f2b4d219bddb6901f8cfe472d195f0723f13e8a34534e6",
+  "hl1/tr030_nut_pocket.json": "58e027981f42de39f60c1c204430c4cef401215dddff363408cd3baa10f18079",
+  "hl1/tr031_nut_pocket.json": "3fa00328cc28138d54d1cdb047263cee4159a52c240960bc99f1c631a9539007",
+  "hl1/tr032_nut_pocket.json": "b57f8d664403c50042a987ba62cb639d7ccf86e9f59eac963bcbb5036522927a",
+  "hl1/tr033_nut_pocket.json": "ffb08da1c2774d834c8674862de39f968e7a05973293b994df124368bc977816",
+  "hl1/tr034_nut_pocket.json": "e0f741c8bb1a5649e4b04c44e588da91ebd88bb6bb8da6dfcc8d705d8e6f1b56",
+  "hl1/tr035_nut_pocket.json": "53268fd0cbb44f61ba757f7168b0ea47d1723417ce831a5736ec11ca71afddca",
+  "hl1/tr036_nut_pocket.json": "b168e34f724776ab2105b31e9767c056eedac7d9e78d8f0734c6be500e64ba30",
+  "hl1/tr037_nut_pocket.json": "585f2c68dbf610c7f1f3f41592748a6ff27fc480991866c4fb32805bf59fc5db",
+  "hl1/tr038_nut_pocket.json": "d044c2251aa690472d80d379730b2bb6496b50bd49d2f0af44b35dc9572df894",
+  "hl1/tr039_nut_pocket.json": "cfb8f7b7d64d0a11b2a3f8454f19f08d929998c6f4c738e95cdbcc72b49152b8",
+  "hl1/tr040_nut_pocket.json": "f4798fa36490ee9f7443a96092e72c4c83774a65ee833137c3bd13c6e7584b79",
+  "hl1/tr041_nut_pocket.json": "76c2312df45187f4ff6d7457f937847cac6b2897553e130a64d44c29df1b04d7",
+  "hl1/tr042_nut_pocket.json": "a265d539c4e8f3642cdbc8858715ffdb956d6ddd8a1a9cba757702c3de48f166",
+  "hl1/tr043_nut_pocket.json": "34dd292483ec602912842130f42cba9202625819961357ec9a1d414e6f360c69",
+  "hl1/tr044_washer_hole.json": "a2795657cee7dba978f6d481effd0b5f3119fc8fd252dccf61029f78b95e6447",
+  "hl1/tr045_washer_hole.json": "1eadfa9c7d33833dc2fbd0c710fa1e694452fcf7e5fef771c6f48e2db584cc91",
+  "hl1/tr046_washer_hole.json": "13adfe5b8ac4f4c0b3adbe69ac921dde3d8f80218c237ce6e8e454cab8c135a1",
+  "hl1/tr047_washer_hole.json": "478a3f4f1eb5875ff7691dbdb3cf26234b1faddca57b12a5cd296bed55495b8f",
+  "hl1/tr048_washer_hole.json": "b1b92f5838542e96e43a3d104c815e5e296ce4a2ba80850efa47fe089267338f",
+  "hl1/tr049_washer_hole.json": "7bb2f002ece94a4fa11a9a79c912cfeaa80b038b21bdfa39af029440520487a5",
+  "hl1/tr050_washer_hole.json": "220b8cf32553f4c800bcaef7de868ea541cbe7e2a98fd75f50ff954082a741b7",
+  "hl1/tr051_washer_hole.json": "90517985f0146c32d1a05c5a9af095f79e3a72c6e6f3a843f87e01de3e995fca",
+  "hl1/tr052_washer_hole.json": "0d427caade265cc3029d6216c79cc354818bab3ead9eb7b90c66a16c5d9c1d24",
+  "hl1/tr053_washer_hole.json": "5ee45fc2d4834a5507cb56cab5e39337386536e3bc2393ef9e0a430a8d8d7730",
+  "hl1/tr054_washer_hole.json": "9cf156ff22ce7321e75d849ffe6ae0fe633ed48ce31fcca6d03accefc48bf2fc",
+  "hl1/tr055_washer_hole.json": "8f211b2f0a43ea70cb2b8cbc8ae4a67760428bcac2b0e480f037a9a9ec7eda62",
+  "hl1/tr056_washer_hole.json": "ccb9bec3539c82eb32d9f3bfc5087854ea8fb44aa73e133ab516a31d820ea508",
+  "hl1/tr057_bolt_through.json": "b160cf25e49ce3805ccf3996c51866f1c940264ba34b75899c1675320b95cdd6",
+  "hl1/tr058_bolt_through.json": "427ba702080aa5711cff1d509828d68691748a344bf420912f8dd854e85de8c9",
+  "hl1/tr059_bolt_through.json": "2bd41a484ec71788bb9aab652d3f059de4fd560a4e492a980efe9cbae726d9cd",
+  "hl1/tr060_bolt_through.json": "cf14816c9a7c540abeec2d7162b58d8bbd3d346bbbf6eb84a26e88085e28b6f4",
+  "hl1/tr061_bolt_through.json": "c3dae955b9d04b7da6651723c06566915663ec8454171059b9096bb8b840743e",
+  "hl1/tr062_bolt_through.json": "66e7f6c253749aa68ba5d03d9e1230e01e96ed0d426c30600437ad53d349bf37",
+  "hl1/tr063_bolt_through.json": "98dea33f603a322ae11eb6b1d7b5772990f3a1f139744c911601ad3a4d653947",
+  "hl1/tr064_bolt_through.json": "8e68e350990d54284595fabb77f27a5469616177a3872adc0920e016df302698",
+  "hl1/tr065_bolt_through.json": "3cd79367d0d732b411a4dc99800d370b837a2c7adde2b4e992e3d318edc7a0ee",
+  "hl1/tr066_bolt_through.json": "aca6f1647ab9ae97e7588d41b4c6c68f1ecb0bb6b308b4ced1d0c38b24d5f270",
+  "hl1/tr067_bolt_through.json": "7e27c78a05e1cb363f0e03c9714eb7516cf5820a66adb3a7dc5fd9a985840e24",
+  "hl1/tr068_bolt_through.json": "233889b1e031ad970f0fed6619e5c19824c5b5991d7491f5f2f0ca2d619e5bd4",
+  "hl1/tr069_bolt_through.json": "928d7841e5d684b81741fcf0667dad9ab4cb7561269f661286eecb86ff7cfd32",
+  "hl1/tr070_bolt_through.json": "c4b93bfbe2f3bd08f5e0af8560d924f598ce5f22df61b59384cdccb07b2099f4",
+  "hl1/tr071_bolt_through.json": "98a4b92445da3201d7eafa8ee03565025a0684e3a453dc48dece09a557c86381",
+  "hl1/tr072_bolt_through.json": "359b363240033ce7e263cd6f20e6980361e7dd6effde8ded22338e4b602741e5",
+  "hl1/tr073_bolt_through.json": "4a20177f245c46d1735d9ab105b7460fd077842dde1e74f675bdef131161ece6",
+  "hl1/tr074_bolt_through.json": "d84a5d65e3fd5aa63d5391fe32e60ac8b9b4a103c11e07634878293f8265cee8",
+  "hl1/tr075_bolt_through.json": "df6a26edd82580ac6c0295985aba22c167e8c84cbd60265530e6b5bf0b80a902",
+  "hl1/tr076_washer_on_bolt.json": "9c1f139deaf0eaacf2393ef2112fd23267050a690f8747cb0b538536d1a6f186",
+  "hl1/tr077_washer_on_bolt.json": "fe706b7edd0752b7ae14e41ba637544d5169f0a400a522d109dc1fb7d48b39ab",
+  "hl1/tr078_washer_on_bolt.json": "fa150589823993c87324d55861648498b2406abc9dacec290aa764582dc62782",
+  "hl1/tr079_washer_on_bolt.json": "5fbb5f5341a53416318e8dc9c7c4502489e1dc3ca6e4546f1e937501b703786d",
+  "hl1/tr080_washer_on_bolt.json": "14827be80188980dd267eddeb5176886289e2b2c68bccd46a4825157e065f6cf",
+  "hl1/tr081_washer_on_bolt.json": "b8f0cf2c5fa8603dd9b386585d284a20080ee058c2d9587a81c59b7c315af578",
+  "hl1/tr082_washer_on_bolt.json": "2208b71e0c8edb81c645d2e889cfb356ef7d39269fbb1320c3a914a3b89ee5c6",
+  "hl1/tr083_washer_on_bolt.json": "1f483837ebc5a85146da0caac2f8c491d423b3e7df079d47a39da62a27701d4c",
+  "hl1/tr084_washer_on_bolt.json": "5abcd21017e580e3b184ff8010d9fe5fcb94a956307233f77f1c2f619e211d43",
+  "hl1/tr085_washer_on_bolt.json": "9ab0c98f2c02258b726730605c52095118349bf3e79c821e4337e5400055bc2e",
+  "hl1/tr086_washer_on_bolt.json": "02f868c3be9ac0df74441a3d3c74732d4fcd8e4ee51dfaa0ce8daecd1454d17c",
+  "hl1/tr087_washer_on_bolt.json": "abc22dc116e30eb44ce6f614aa301688c04f0c0c58ac35ac3b439910756e9a2d",
+  "hl1/tr088_washer_on_bolt.json": "a1302895c1a7ffba547b6e9d467a865de9069e771d3988f71848d2b106c86970",
+  "hl1/tr089_washer_on_bolt.json": "bd054ae7e7631d7043aac8e31e2bb1d34203e5813a1d60b53d2b7b881fd69c3e",
+  "hl1/tr090_washer_on_bolt.json": "4a8b3846fbcb662aeadf073b0e30b528066aa1da5b989a5e75031a83c6261c4d",
+  "hl1/tr091_washer_on_bolt.json": "65ea50fcf815ac848498be1e7ee73741bdb008434b6994b027665c0ec3eae8d0",
+  "hl1/tr092_washer_on_bolt.json": "c406e78edcbfe463f52ea31260221e0a61a96e1d8a2afe730a885a15d31ee88a",
+  "hl1/tr094_washer_on_bolt.json": "52b058846f65b1109f44f5054a86f9104fb3e5350b5ac15501b2e93356a487c3",
+  "hl1/tr095_bolt_stand_tray.json": "dd3f9137dc195cff67f696780074f4c3ebf47640126cf93f68edc0ce501f7e96",
+  "hl1/tr096_bolt_stand_tray.json": "915850fd8439c7ce4585b632cb141975daa07c46bd4df1f33abcc59740340526",
+  "hl1/tr097_bolt_stand_tray.json": "c2cf098dfc400cea843964d727857273f647b1d7135f412ac809500063cd0de4",
+  "hl1/tr098_bolt_stand_tray.json": "597bdc0d88f7a63b9db444a96fab6e61c8f663d0a19149d15be6296bc3e4510f",
+  "hl1/tr099_bolt_stand_tray.json": "628010f4d59d71726585171ad054e079c334934f4c7b20a0f78fe2365f57c074",
+  "hl1/tr100_bolt_stand_tray.json": "b5a115644939da0e42df1950f34ad49d4e79fe250450ec45ebca3a90debaec69",
+  "hl1/tr101_bolt_stand_tray.json": "c635034a10f7127ef6564dd755a6ff0690488e0d204792759562a50366ec5c29",
+  "hl1/tr102_bolt_stand_tray.json": "899a8fb670a5faef48be6a1105395e04a81ad0ebc33055c4466c08dfe59e82df",
+  "hl1/tr103_bolt_stand_tray.json": "c419366a070c573bc2649aebf25ef23d4c6fbbb37ff64969fa3b2dfe4009da50",
+  "hl1/tr104_bolt_stand_tray.json": "18a6683d0bce22aa8efa7256e48fabd1cf4b6ca425731ce5bec6b0f7fafd894f",
+  "hl1/tr105_bolt_stand_tray.json": "4917b8c1509aad97a52068360f7547a6b117bde71224175629d17e53612eca6e",
+  "hl1/tr106_bolt_stand_tray.json": "176d2b6e06ef7b6dd21c42193584b64347f894b8b08d6ec8f9d0d8c905809550",
+  "hl1/tr107_bolt_stand_tray.json": "7b04f896b31acf362ef6cdcbe54a0d45ec3531a17f290cfb9e926462c3c7add1",
+  "hl1/tr108_part_tray.json": "c0dcb7e797b2b76e6e7baf31f257101698ef9e81e5c137c5bf0ab6cb1914469b",
+  "hl1/tr109_part_tray.json": "3297805137ae18a1070edb5aceabc52ed0db78409e0dc79da5986c5360405656",
+  "hl1/tr110_part_tray.json": "fc8e6840f7c780ff679574b0f62dc65c06bbca11aea471a655e41b79f49e8340",
+  "hl1/tr111_part_tray.json": "88d22f2034e9403910f004dcd06718e815cc3ce98959acf1777fb3b38211c6e2",
+  "hl1/tr112_part_tray.json": "ee3bae5bec126db8b8f5497b49da231d1817bfa47bd9eb9d04edd21e92a6a42c",
+  "hl1/tr113_part_tray.json": "b16512b03767cc542058bb3702291f8a77ff1b2c0e1a9269d04f6811dc213159",
+  "hl1/tr114_part_tray.json": "2a57c23b4f53bfdd23995add866192c2a7ebd48c80372e6a24bb93185d30091e",
+  "hl1/tr115_part_tray.json": "a6c42d962c9538dde729a712a5280c173e5d333327b8d0e61a1b8806bfa07f63",
+  "hl1/tr116_part_tray.json": "287b5092aa5fa8ee59514e224676754b1875d039b1c73af4b430d3f030ee979f",
+  "hl1/tr118_part_tray.json": "58f767e859da89c27770add83d8cb2e0aa11e2b761a9ebdadd5e0aed6eeb48ae",
+  "hl1/tr119_sort_mixed.json": "e0ac53dc0ea57ddb49c66e308991fa094b97c4ca92cf8d3f784ccbc5b58b7a1c",
+  "hl1/tr120_sort_mixed.json": "4a393c922aef2dc7be80dfcd573fbf653b93f43507b5825b292d7694addbced9",
+  "hl1/tr121_sort_mixed.json": "25c63acc1f3c318cd422795926acc06d10fb481ca7834b818f5163512ca5a0b9",
+  "hl1/tr122_sort_mixed.json": "0f62e0020976fdbdc09916c2d8dd0710812db3b8277d771e06aecee305fd6248",
+  "hl1/tr123_sort_mixed.json": "9e2417ffb32df797f64e87ea3c3c8d51c7a0b23d32d44725ed81b212d2fd61c5",
+  "hl1/tr124_sort_mixed.json": "7db3543db63a538599758778c08637c77b6b58dfa62deb2a5a721485eaa0d8d7",
+  "hl1/tr125_sort_mixed.json": "1d12eb484d2b130ecf983320ac9cdc706ca0f95cf2d0c642ee8c274619f51197",
+  "hl1/tr126_sort_mixed.json": "32853f730e6927a8f1a3c61f4fc0db00fb46e7e1f4542a2b8e70209330b86368",
+  "hl1/tr127_sort_mixed.json": "d57609b2045d4566f18b8690b2c0cea3e8b47c973cc8104f6ae1a1e926557a35",
+  "hl1/tr128_sort_mixed.json": "4264ee3fb8895281bfc0222bd2e5af0704d620729cd3ca1eece09ef01ce0f507",
+  "hl1/tr129_sort_mixed.json": "1bfc2e77364b6b63e76811cae3a804c53924d1837b24316deb95454dbb26f3cc",
+  "hl1/tr130_sort_mixed.json": "d321fa3b3b7c3b5898fd6ebdcc680728f2ae492035b6d417e83cc0b82f519eb3",
+  "hl1/tr131_sort_mixed.json": "4fb6c7af2a88cfb2503b6898de240e2c13eb91301f46ce50cd2fd74f5d63188e",
+  "hl1/tr132_sort_mixed.json": "6f7592565178da3243f46bc66ae194c1b4bcf89491abfb4ebe7705b62fc97f99",
+  "hl1/tr134_sort_mixed.json": "5e415aa1ed9209801253189bdfd8037ccd0cf831b8af033a309e34f8d7358810",
+  "hl1/tr135_variants.json": "f90e9d5ffc4be5e8ac68aade0b013f8f367aa98bb936db93a0450a3d3747f002",
+  "hl1/tr136_variants.json": "80a85b559e5adfd52be5c8cf0d40b2923daa651f48b5bef8b20806993ae1b245",
+  "hl1/tr137_variants.json": "38d231aa76d445feccf14eea69d0cecdc7ded04212b7623b7b6dd3a565038c81",
+  "hl1/tr138_variants.json": "06205189816285ae36f7696b1843312a97c2dffc67014c1a82888831395ae90a",
+  "hl1/tr139_variants.json": "f8573b3c988164bb5490d8ecb4db6af19351a39e77e78c1515b199be9c8c4271",
+  "hl1/tr140_variants.json": "ca6451d3179b3b1e2eaefdd1da2eeb37b4a4fc3d3aa7ab77daa3f5320bf2784f",
+  "hl1/tr141_variants.json": "a8ed7e21c8e7a2b04d9689c7cd8d47b85981e7b623cc32678c3355a4bc635d78",
+  "hl1/tr142_variants.json": "2b85d1d7f6ec9e22903f8b7c01b8b69e3ccaaf4e565e5f573796f888438d4b9b",
+  "hl1/tr143_variants.json": "bc0f7d3ae84e43759b9982d37c0fd3d428623c5c7358de83b5e8da977e3e1f8b",
+  "hl1/tr144_variants.json": "17afa1a60fc2ecb59bc4b53abb87be6b6d8a59a4fb086a294bc33fc877529a68",
+  "hl1/tr145_public_like.json": "5e974bf16243613715f10623186658c6bac20bb20f35f3ec50d49d5c3b412b24",
+  "hl1/tr146_public_like.json": "e37aa8e127ceb9a82b0e5c492ec690b61c7df81744016bbaf2f5a32bcb280eb8",
+  "hl1/tr148_public_like.json": "b29a5b9cd4306cb3c7f179b1705c583095b542d2eccbcf44d5b56c7c7ce28dfe",
+  "hl1/tr149_public_like.json": "0287ac0bf0dd77cc827d305cee8acf31e61955e7edcf42f00ed2eac45e908ea9",
+  "hl1/tr150_public_like.json": "54e14b7e1067f53dbff5a7d361ebb6db451a7b814666bffacf4e919249f70579",
+  "hl1/tr151_public_like.json": "457ed71789138989e9af5b4e26aafa1c6e572fff03789ef30fe57a7079c416e9",
+  "hl1/tr152_public_like.json": "9dc68399d9447a6ae7fc22b8acb53a79bc7cc1f2a4c9518e3d799260bb88466b",
+  "hl1/tr153_public_like.json": "ab6afb80fa1c9b6768cebe376e54e31aea5a06e4b8b15569301aa35b21281ebe",
+  "hl1/tr154_public_like.json": "8cd39358b23be666fa1d20e695b9000664fdfa50104fe60ed99fee5339cf03b4",
+  "hl1/tr155_public_like.json": "010d3f40effd66de5c89fc2bc09aac46ea5fe6fcaf31c0d613162e3419096190",
+  "hl1/tr156_public_like.json": "5fc79e545bda037e941f130a3ebe1d0a5ea0c4e8b9c375ba04faf2ef65df19e8",
+  "hl1/tr157_public_like.json": "18ecceef474d4233b73cc97a8af8f192f15047e545474b9654e442db6afa8c1a",
+  "hl1/tr158_public_like.json": "731734ecfa423d560b4171b9865715c7f00e369fb9797d465554ff8cfb3150e3",
+  "hl1/tr159_public_like.json": "5dd859e3dd24cd66733381d743a7126f0b883cb80d1ed074fa3686ebae52af38"
+ },
+ "tasks": [
+  {
+   "task": "tr000_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr001_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr002_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr003_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr004_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr005_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr006_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr007_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr008_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr009_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr010_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr011_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr012_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr013_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr014_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr015_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr016_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr017_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr018_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr019_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr020_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr021_bolt_bore",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr022_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr023_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr024_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr025_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr026_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr027_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr028_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr029_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr030_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr031_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr032_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr033_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr034_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr035_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr036_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr037_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr038_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr039_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr040_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr041_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr042_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr043_nut_pocket",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr044_washer_hole",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr045_washer_hole",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr046_washer_hole",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr047_washer_hole",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr048_washer_hole",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr049_washer_hole",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr050_washer_hole",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr051_washer_hole",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr052_washer_hole",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr053_washer_hole",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr054_washer_hole",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr055_washer_hole",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr056_washer_hole",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr057_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr058_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr059_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr060_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr062_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr063_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr064_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr065_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr066_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr067_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr068_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr069_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr070_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr071_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr072_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr073_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr074_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr075_bolt_through",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr076_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr077_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr078_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr079_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr080_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr081_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr082_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr083_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr084_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr085_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr086_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr087_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr088_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr089_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr090_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr091_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr092_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr094_washer_on_bolt",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr095_bolt_stand_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr096_bolt_stand_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr097_bolt_stand_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr098_bolt_stand_tray",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr099_bolt_stand_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr100_bolt_stand_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr101_bolt_stand_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr102_bolt_stand_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr103_bolt_stand_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr104_bolt_stand_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr105_bolt_stand_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr106_bolt_stand_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr107_bolt_stand_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr108_part_tray",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr109_part_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr110_part_tray",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr111_part_tray",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr112_part_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr114_part_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr115_part_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr116_part_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr118_part_tray",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr119_sort_mixed",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr120_sort_mixed",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr121_sort_mixed",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr122_sort_mixed",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr123_sort_mixed",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr125_sort_mixed",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr126_sort_mixed",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr127_sort_mixed",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr128_sort_mixed",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr129_sort_mixed",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr130_sort_mixed",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr131_sort_mixed",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr134_sort_mixed",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr135_variants",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr136_variants",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr137_variants",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr138_variants",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr139_variants",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr140_variants",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr141_variants",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "extreme",
+   "weight": 0.15
+  },
+  {
+   "task": "tr142_variants",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr143_variants",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "easier",
+   "weight": 0.4
+  },
+  {
+   "task": "tr144_variants",
+   "pack": "hl1",
+   "n_goals": 1,
+   "band": "public_level",
+   "weight": 0.7
+  },
+  {
+   "task": "tr145_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr146_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr148_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr149_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr150_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr151_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr152_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr153_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr154_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr155_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr156_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr157_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr158_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "tr159_public_like",
+   "pack": "hl1",
+   "n_goals": 2,
+   "band": "bit_harder",
+   "weight": 1.0
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "pack": "public",
+   "n_goals": 2,
+   "band": "public",
+   "weight": 0
+  },
+  {
+   "task": "bolt_to_tray",
+   "pack": "public",
+   "n_goals": 1,
+   "band": "public",
+   "weight": 0
+  }
+ ],
+ "jobs": [
+  [
+   "tr014_bolt_bore",
+   2008,
+   "eval"
+  ],
+  [
+   "tr088_washer_on_bolt",
+   2008,
+   "eval"
+  ],
+  [
+   "tr059_bolt_through",
+   2008,
+   "eval"
+  ],
+  [
+   "tr050_washer_hole",
+   2008,
+   "eval"
+  ],
+  [
+   "tr035_nut_pocket",
+   2008,
+   "eval"
+  ],
+  [
+   "tr006_bolt_bore",
+   2008,
+   "eval"
+  ],
+  [
+   "tr053_washer_hole",
+   2008,
+   "eval"
+  ],
+  [
+   "tr153_public_like",
+   2008,
+   "eval"
+  ],
+  [
+   "tr081_washer_on_bolt",
+   2008,
+   "eval"
+  ],
+  [
+   "tr068_bolt_through",
+   2008,
+   "eval"
+  ],
+  [
+   "tr123_sort_mixed",
+   2008,
+   "eval"
+  ],
+  [
+   "tr005_bolt_bore",
+   2008,
+   "eval"
+  ],
+  [
+   "tr080_washer_on_bolt",
+   2008,
+   "eval"
+  ],
+  [
+   "tr029_nut_pocket",
+   2008,
+   "eval"
+  ],
+  [
+   "tr026_nut_pocket",
+   2008,
+   "eval"
+  ],
+  [
+   "tr071_bolt_through",
+   2008,
+   "eval"
+  ],
+  [
+   "tr021_bolt_bore",
+   2008,
+   "eval"
+  ],
+  [
+   "tr054_washer_hole",
+   2008,
+   "eval"
+  ],
+  [
+   "tr126_sort_mixed",
+   2008,
+   "eval"
+  ],
+  [
+   "tr159_public_like",
+   2008,
+   "eval"
+  ],
+  [
+   "tr148_public_like",
+   2008,
+   "eval"
+  ],
+  [
+   "tr078_washer_on_bolt",
+   2008,
+   "eval"
+  ],
+  [
+   "tr091_washer_on_bolt",
+   2008,
+   "public"
+  ],
+  [
+   "tr075_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr058_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr121_sort_mixed",
+   2008,
+   "public"
+  ],
+  [
+   "tr089_washer_on_bolt",
+   2008,
+   "public"
+  ],
+  [
+   "tr064_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr083_washer_on_bolt",
+   2008,
+   "public"
+  ],
+  [
+   "tr151_public_like",
+   2008,
+   "public"
+  ],
+  [
+   "tr079_washer_on_bolt",
+   2008,
+   "public"
+  ],
+  [
+   "tr076_washer_on_bolt",
+   2008,
+   "public"
+  ],
+  [
+   "tr044_washer_hole",
+   2008,
+   "public"
+  ],
+  [
+   "tr157_public_like",
+   2008,
+   "public"
+  ],
+  [
+   "tr042_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr086_washer_on_bolt",
+   2008,
+   "public"
+  ],
+  [
+   "tr103_bolt_stand_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr060_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr040_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr131_sort_mixed",
+   2008,
+   "public"
+  ],
+  [
+   "tr108_part_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr010_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr119_sort_mixed",
+   2008,
+   "public"
+  ],
+  [
+   "tr120_sort_mixed",
+   2008,
+   "public"
+  ],
+  [
+   "tr070_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr128_sort_mixed",
+   2008,
+   "public"
+  ],
+  [
+   "tr045_washer_hole",
+   2008,
+   "public"
+  ],
+  [
+   "tr156_public_like",
+   2008,
+   "public"
+  ],
+  [
+   "tr152_public_like",
+   2008,
+   "public"
+  ],
+  [
+   "tr037_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr067_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr112_part_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr072_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr145_public_like",
+   2008,
+   "public"
+  ],
+  [
+   "tr011_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr062_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr082_washer_on_bolt",
+   2008,
+   "public"
+  ],
+  [
+   "tr065_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr063_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr009_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr049_washer_hole",
+   2008,
+   "public"
+  ],
+  [
+   "tr090_washer_on_bolt",
+   2008,
+   "public"
+  ],
+  [
+   "tr130_sort_mixed",
+   2008,
+   "public"
+  ],
+  [
+   "tr127_sort_mixed",
+   2008,
+   "public"
+  ],
+  [
+   "tr146_public_like",
+   2008,
+   "public"
+  ],
+  [
+   "tr134_sort_mixed",
+   2008,
+   "public"
+  ],
+  [
+   "tr022_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr057_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr036_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr122_sort_mixed",
+   2008,
+   "public"
+  ],
+  [
+   "tr129_sort_mixed",
+   2008,
+   "public"
+  ],
+  [
+   "tr016_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr028_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr149_public_like",
+   2008,
+   "public"
+  ],
+  [
+   "tr073_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr017_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr092_washer_on_bolt",
+   2008,
+   "public"
+  ],
+  [
+   "tr150_public_like",
+   2008,
+   "public"
+  ],
+  [
+   "tr077_washer_on_bolt",
+   2008,
+   "public"
+  ],
+  [
+   "tr085_washer_on_bolt",
+   2008,
+   "public"
+  ],
+  [
+   "tr158_public_like",
+   2008,
+   "public"
+  ],
+  [
+   "tr024_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr155_public_like",
+   2008,
+   "public"
+  ],
+  [
+   "tr003_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr154_public_like",
+   2008,
+   "public"
+  ],
+  [
+   "tr019_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr074_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr066_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr095_bolt_stand_tray",
+   2008,
+   "eval"
+  ],
+  [
+   "tr041_nut_pocket",
+   2008,
+   "eval"
+  ],
+  [
+   "tr013_bolt_bore",
+   2008,
+   "eval"
+  ],
+  [
+   "tr047_washer_hole",
+   2008,
+   "eval"
+  ],
+  [
+   "tr097_bolt_stand_tray",
+   2008,
+   "eval"
+  ],
+  [
+   "tr104_bolt_stand_tray",
+   2008,
+   "eval"
+  ],
+  [
+   "tr101_bolt_stand_tray",
+   2008,
+   "eval"
+  ],
+  [
+   "tr020_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr096_bolt_stand_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr110_part_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr100_bolt_stand_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr105_bolt_stand_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr056_washer_hole",
+   2008,
+   "public"
+  ],
+  [
+   "tr004_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr107_bolt_stand_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr048_washer_hole",
+   2008,
+   "public"
+  ],
+  [
+   "tr031_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr046_washer_hole",
+   2008,
+   "public"
+  ],
+  [
+   "tr052_washer_hole",
+   2008,
+   "public"
+  ],
+  [
+   "tr027_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr106_bolt_stand_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr142_variants",
+   2008,
+   "public"
+  ],
+  [
+   "tr109_part_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr051_washer_hole",
+   2008,
+   "public"
+  ],
+  [
+   "tr055_washer_hole",
+   2008,
+   "public"
+  ],
+  [
+   "tr143_variants",
+   2008,
+   "public"
+  ],
+  [
+   "tr116_part_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr039_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr038_nut_pocket",
+   2008,
+   "eval"
+  ],
+  [
+   "tr102_bolt_stand_tray",
+   2008,
+   "eval"
+  ],
+  [
+   "tr084_washer_on_bolt",
+   2008,
+   "eval"
+  ],
+  [
+   "tr087_washer_on_bolt",
+   2008,
+   "eval"
+  ],
+  [
+   "tr001_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr018_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr136_variants",
+   2008,
+   "public"
+  ],
+  [
+   "tr069_bolt_through",
+   2008,
+   "public"
+  ],
+  [
+   "tr030_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr118_part_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr033_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr114_part_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr141_variants",
+   2008,
+   "public"
+  ],
+  [
+   "tr094_washer_on_bolt",
+   2008,
+   "public"
+  ],
+  [
+   "tr139_variants",
+   2008,
+   "public"
+  ],
+  [
+   "tr025_nut_pocket",
+   2008,
+   "eval"
+  ],
+  [
+   "tr023_nut_pocket",
+   2008,
+   "eval"
+  ],
+  [
+   "tr015_bolt_bore",
+   2008,
+   "eval"
+  ],
+  [
+   "tr144_variants",
+   2008,
+   "eval"
+  ],
+  [
+   "tr000_bolt_bore",
+   2008,
+   "eval"
+  ],
+  [
+   "tr099_bolt_stand_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr137_variants",
+   2008,
+   "public"
+  ],
+  [
+   "tr043_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr125_sort_mixed",
+   2008,
+   "public"
+  ],
+  [
+   "tr115_part_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr032_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr135_variants",
+   2008,
+   "public"
+  ],
+  [
+   "tr098_bolt_stand_tray",
+   2008,
+   "public"
+  ],
+  [
+   "tr138_variants",
+   2008,
+   "public"
+  ],
+  [
+   "tr008_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr002_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr034_nut_pocket",
+   2008,
+   "public"
+  ],
+  [
+   "tr012_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr007_bolt_bore",
+   2008,
+   "public"
+  ],
+  [
+   "tr140_variants",
+   2008,
+   "public"
+  ],
+  [
+   "tr111_part_tray",
+   2008,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2256,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2257,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2258,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2259,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2260,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2261,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2262,
+   "eval"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2263,
+   "eval"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2264,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2265,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2266,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2267,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2268,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2269,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2270,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2271,
+   "eval"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2272,
+   "eval"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2273,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2274,
+   "eval"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2275,
+   "eval"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2276,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2277,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2278,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2279,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2280,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2281,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2282,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2283,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2284,
+   "eval"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2285,
+   "eval"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2286,
+   "public"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   2287,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2144,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2145,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2146,
+   "eval"
+  ],
+  [
+   "bolt_to_tray",
+   2147,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2148,
+   "eval"
+  ],
+  [
+   "bolt_to_tray",
+   2149,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2150,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2151,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2152,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2153,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2154,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2155,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2156,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2157,
+   "public"
+  ],
+  [
+   "bolt_to_tray",
+   2158,
+   "eval"
+  ],
+  [
+   "bolt_to_tray",
+   2159,
+   "eval"
+  ],
+  [
+   "bolt_and_nut_to_fixture",
+   7002,
+   "public"
+  ]
+ ]
+}

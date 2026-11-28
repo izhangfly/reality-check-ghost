@@ -129,6 +129,19 @@
    },
    "parent": "S9",
    "note": "SUB9.5 cacb762 = sub9 + onedge_reacquire ON + servo_guard ON"
+  },
+  {
+   "name": "S10",
+   "base": "8b20cf5",
+   "merge": [],
+   "weights": "k2b16",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": "S95",
+   "note": "SUB10 8b20cf5 = sub9.5 + #154 lean_topdown + goal_step_cap=450"
   }
  ]
 }
