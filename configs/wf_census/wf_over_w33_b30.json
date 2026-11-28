@@ -1,0 +1,48 @@
+{
+ "task_id": "wf_over_w33_b30",
+ "kind": "tabletop",
+ "visibility": "public",
+ "instructions": [
+  "Place the M33 washer over the hole for the M30 bolt.",
+  "Lay the 33 mm washer flat over the M30 hole.",
+  "Put the M33 washer flat on top of the hole for the M30 bolt."
+ ],
+ "description": "Stand-in (wf census, generated): washer_m33 -> bore_m30",
+ "parts": [
+  {
+   "id": "washer_m33",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.676,
+     -0.222
+    ],
+    "jitter": [
+     0.035,
+     0.03
+    ],
+    "yaw_deg": 135,
+    "yaw_jitter_deg": 180
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer_m33",
+   "seat": "bore_m30"
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m30"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "notes": "Our own stand-in (not organiser content), generated from the public parts package and task schema."
+}
