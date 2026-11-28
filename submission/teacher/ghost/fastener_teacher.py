@@ -92,6 +92,16 @@ class TeacherConfig:
     align_steps_pocket: int = 20
     flat_align_steps: int = 10        # washer over a hole: servo steps at the release height
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait
+    # camera sources, stale/phantom tracks (issue #50), all off by default:
+    # miss_rescan: after two misses at the same spot, or a miss after a push, go to the start pose (arm out of the
+    # tripods' views) and ask for a full re-detection (all cameras) before retrying from the fresh estimate
+    miss_rescan: bool = False
+    # track_reset: a release counts as placed only on a detection newer than it (not the hand's own estimate or a
+    # synthetic release track); an unconfirmed release gets one more look, a new track of the part's shape that
+    # appeared near the seat since the grasp is adopted as the part, and a fresh off-seat estimate (< 25 cm) is
+    # believed (the part fell) instead of taken for a phantom, unless a grasp at it then misses near a hole/pocket
+    track_reset: bool = False
+    seat_phantoms: bool = False # non-goal tracks first seen inside a seat after the teacher filled it are dropped
     tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
                                     # grasp), or "side" (side grasp, turned head-up in the air)
     push_nut_depth: float = 0.004   # on-edge nut: pad tips this far below its top edge while pushing
@@ -202,6 +212,14 @@ class Teacher:
         self.force_flat: set[str] = set()     # nuts read on edge after pushes that should have laid them flat
         self._lying_ax: dict[str, np.ndarray] = {}    # bolt -> last horizontal head direction seen lying
         self.head_missed: set[str] = set()      # bolts whose head grasp missed once: shank grasp from then on
+        self._q0 = self.q.copy()                # start pose: the step-0 views (miss_rescan looks from here)
+        self._occupied: dict[str, tuple[str, int]] = {}     # seat -> (part, step) the teacher filled it (seat_phantoms)
+        self._looked: dict[str, int] = {}                   # part -> release step of its last confirm look
+        self._missed_after: dict[str, int] = {}             # part -> release step a later grasp at it missed after
+        self._pushed_at: dict[str, int] = {}                # part -> step of its last push (miss_rescan)
+        self._names_before: dict[str, set] = {}             # part -> track names when its last grasp started
+        if self.cfg.track_reset and not self.inhand_reliable:
+            self.src.hint("strict_claims", "", 0)   # perception: mark tracks put at a release point (not detections)
         self.want_kit: dict[str, str] = {}
         self.touch_kit: dict[str, str] = {}     # part -> kit measured by touch (overrides the source's label)
         self.alias: dict[str, str] = {}         # goal part -> the part that touch says really is it
@@ -364,6 +382,8 @@ class Teacher:
         (seed 107: a pushed M30 nut re-read as an M36 mid-episode, so every grasp of it was judged missed)."""
         s = self.src.observe(step)
         s = self._apply_fix_corr(s)
+        if s is not None and self.cfg.seat_phantoms and getattr(self, "_occupied", None):
+            s = self._drop_seat_phantoms(s)
         if s is None or not self.cfg.lock_kit or bool(getattr(self.src, "inhand_reliable", False)):
             return s
         parts = None
@@ -1705,9 +1725,15 @@ class Teacher:
         seat0 = self.s.seats.get(goal.seat) if goal.seat else None
         if seat0 is not None and self._released_at_seat(goal, pp) and (
                 self._seat_seen_filled(goal, seat0, step) or (cur is not None and float(
-                    np.linalg.norm(cur.pos[:2] - seat0.xy)) > (0.15 if cur.shape == "bolt" else 0.06))):
+                    np.linalg.norm(cur.pos[:2] - seat0.xy)) > (0.15 if cur.shape == "bolt" else 0.06)
+                    and not self._fresh_off_seat(cur, seat0, step))):
             # the hand let it go at the seat and the look sees a part of this size there, or the contrary estimate
             # is further than a dropped part can go (a phantom / re-assigned detection): it is placed
+            return True
+        if self.cfg.track_reset and seat0 is not None and cur is not None and self._misread_seated(cur, seat0, step) \
+                and self._released_at_seat(goal, pp):
+            # let go at the seat, and a grasp at the later estimate found nothing: that estimate is the seated part
+            # misread (public bolt_and_nut: the M16 in its bore read as lying 3 cm away)
             return True
         if cur is not None and cur.stamp > step + 2 and cur.confidence >= 0.5:
             # fresh look: believe it only if it puts the part clearly away from its seat (fell, bounced out)
@@ -1758,6 +1784,8 @@ class Teacher:
         for n, p in self.s.parts.items():
             if p.shape != k.shape or abs(p.kit.width - k.width) > 0.004 or p.stamp <= since:
                 continue
+            if self.cfg.track_reset and p.confidence < 0.5:
+                continue                         # a track put at the release point, not a detection
             if float(np.linalg.norm(p.pos[:2] - seat.xy)) < 0.008:
                 return True
         return False
@@ -1811,6 +1839,97 @@ class Teacher:
                     and err < fit + math.radians(3))
         return False
 
+    # ---------------------------------------------- stale / phantom tracks (camera sources, issue #50)
+    def _seen_ok(self, goal) -> bool:
+        """track_reset: after a release, the state's pose of the part counts only if a detection newer than the release
+        made it (not the pre-grasp pose, the hand's estimate or a low-confidence track put at the release point):
+        sub3 cov_bolt_m30_hole s400 went 'done' with the bolt toppled 10 cm away."""
+        if not self.cfg.track_reset or self.inhand_reliable or goal.part not in self.placed:
+            return True
+        cur = self.s.parts.get(goal.part)
+        return cur is not None and cur.stamp > self.placed[goal.part][0] + 2 and cur.confidence >= 0.5
+
+    def _fresh_off_seat(self, cur, seat, step: int) -> bool:
+        """track_reset: a confident estimate newer than the release puts the part off its seat: believe it (the part
+        fell or was dropped in the carry; truth repros c_thru_st_b16w20 s1/s7, c_tray_ly_w20 s1/s3 were 'placed'
+        6-20 cm off) instead of taking it for a phantom, except beyond 25 cm (further than a dropped part lands; a
+        washer on the block re-read 27-37 cm away at table height) or once a grasp at it missed near a hole/pocket."""
+        if not (self.cfg.track_reset and cur.stamp > step + 2 and cur.confidence >= 0.5):
+            return False
+        return float(np.linalg.norm(cur.pos[:2] - seat.xy)) < 0.25 and not self._misread_seated(cur, seat, step)
+
+    def _misread_seated(self, cur, seat, step: int) -> bool:
+        return (self._missed_after.get(cur.name) == step and seat.kind != TRAY
+                and float(np.linalg.norm(cur.pos[:2] - seat.xy)) < 0.06)
+
+    def _confirm_look(self, goal, seat) -> Iterator[Action]:
+        """track_reset: a part let go at its seat that no detection has confirmed since gets one more look at the seat.
+        If it is still unconfirmed, a new track of its shape that appeared within 20 cm of the seat since the grasp
+        (the part, toppled or dropped, read under a new id) is adopted as the part."""
+        name = goal.part
+        if seat is None or name not in self.placed or name not in self.s.parts or self._seen_ok(goal):
+            return
+        step = self.placed[name][0]
+        if self._looked.get(name) == step:
+            return
+        self._looked[name] = step
+        yield from self.verify_look(name, seat)
+        if self._seen_ok(goal):
+            self.trace.events.append(f"{self.step}: {name} confirm look found it")
+            return
+        shape = self.s.parts[name].shape
+        goal_parts = {g.part for g in self.s.goals} | {g.on for g in self.s.goals if g.on} | set(self.alias.values())
+        before = self._names_before.get(name, set(self.s.parts))
+        cands = [(float(np.linalg.norm(p.pos[:2] - seat.xy)), n) for n, p in self.s.parts.items()
+                 if n not in before and n not in goal_parts and p.shape == shape and p.stamp > step
+                 and p.confidence >= 0.5]
+        cands = [c for c in cands if c[0] < 0.20]
+        if cands:
+            d, n = min(cands)
+            orig = next((gp for gp, a in self.alias.items() if a == name), goal.part)
+            self.alias[orig] = n
+            self._adopted = n
+            self.touch_kit.setdefault(n, self.want_kit.get(orig) or self.s.parts[name].kit_id)
+            self.trace.events.append(f"{self.step}: {name} confirm look: not seen; adopting new track {n} "
+                                     f"{d * 1000:.0f} mm from the seat")
+        else:
+            self.trace.events.append(f"{self.step}: {name} confirm look: not seen")
+
+    def _rescan(self, name: str) -> Iterator[Action]:
+        """miss_rescan: back to the start pose (the step-0 views, arm out of the tripod images) and hint VERIFY there,
+        so the source runs a full re-detection with every camera before the retry."""
+        self._set_phase(f"rescan:{name}")
+        p, R = self.site_cmd()
+        yield from self.move((np.array([p[0], p[1], max(float(p[2]), self.transit_z)]), R), self.cfg.v_near,
+                             tol_p=0.01, tol_r=0.1, max_steps=80)
+        if self._box_ok(self._q0):
+            yield from self.move_joint(self._q0, 0.6)
+        self.src.hint(Hint.VERIFY, name, self.step)
+        yield from self.hold(max(self.cfg.verify_steps, 8))
+
+    def _occupy(self, goal) -> None:
+        if goal.seat and not self.inhand_reliable:
+            self._occupied[goal.seat] = (goal.part, self.step)
+
+    def _drop_seat_phantoms(self, s: FastenerState) -> FastenerState:
+        """seat_phantoms: a track that is no goal's part and was first seen inside a hole or pocket after the teacher
+        filled it is the seated part read again (a seated bolt head as an M36 nut): not an obstacle, not a part."""
+        keep = {g.part for g in s.goals} | {g.on for g in s.goals if g.on} | set(self.alias.values())
+        drop = set()
+        for n, p in s.parts.items():
+            if n in keep or n == self.held:
+                continue
+            for sid, (_part, st) in self._occupied.items():
+                seat = s.seats.get(sid)
+                if seat is None or seat.kind == TRAY or p.stamp <= st:
+                    continue
+                if float(np.linalg.norm(p.pos[:2] - seat.xy)) < max(seat.radius, 0.5 * seat.across_flats) + 0.01:
+                    drop.add(n)
+                    break
+        if not drop:
+            return s
+        return _dc_replace(s, parts={n: p for n, p in s.parts.items() if n not in drop})
+
     def do_goal(self, goal, want: str = "", depth: int = 0) -> Iterator[Action]:
         from dataclasses import replace as _replace
         if not want:
@@ -1827,13 +1946,20 @@ class Teacher:
             return                                     # still reported where grasps found nothing: later
         for attempt in range(self.cfg.max_attempts):
             self.trace.attempts[name] = attempt + 1
-            if self.seat_ok(goal):
+            if self.cfg.track_reset and not self.inhand_reliable:
+                self._adopted = None
+                yield from self._confirm_look(goal, seat)
+                if self._adopted:
+                    return                             # adopted another track as this part: the next round goes there
+            if self.seat_ok(goal) and self._seen_ok(goal):
+                self._occupy(goal)
                 return
             if getattr(self, "_gave_up", {}).get(name) == getattr(self, "_round", 0):
                 self.trace.events.append(f"{self.step}: {name} laid down {self._laydowns.get(name, 0)} times, other goals first")
                 return
             if self.trust_own_placement(goal):
                 self.trace.events.append(f"{self.step}: {name} placed (own estimate; perception stale)")
+                self._occupy(goal)
                 return
             self._xy_corr = np.zeros(3)
             self._soft_close = None
@@ -1853,15 +1979,18 @@ class Teacher:
                     self.force_flat.add(name)      # pose() then aims at a flat nut, not the on-edge reading
             if g.shape == "nut" and st == "on_edge":
                 hist.append(st)
+                self._pushed_at[name] = self.step
                 yield from self.push_over_nut(name)
                 continue
             tilted_push = 0 if (self.cfg.tilted_to_hole == "push" and seat is not None and seat.kind == HOLE) else 2
             if (g.shape == "bolt" and st == "standing" and seat is not None and seat.kind == HOLE) or \
                     (g.shape == "bolt" and st == "tilted" and attempt >= tilted_push):
                 hist.append(st)
+                self._pushed_at[name] = self.step
                 yield from self.push_over_bolt(name)
                 continue
             # -------- grasp
+            self._names_before[name] = set(self.s.parts)
             if g.shape == "bolt":
                 if st == "lying":
                     # by the head (let go nearer the seat) unless the bolt is long: a long bolt held at its head
@@ -1894,7 +2023,26 @@ class Teacher:
                 spot = np.array(aimed[1][:2] if aimed is not None and aimed[0] == name else self.pose(name)[0][:2])
                 spots = self.miss_spots.setdefault(name, [])
                 spots.append(spot)
-                if not self.inhand_reliable and len(spots) >= 2 and float(np.linalg.norm(spots[-1] - spots[-2])) < 0.01:
+                if name in self.placed:
+                    self._missed_after[name] = self.placed[name][0]
+                same = len(spots) >= 2 and float(np.linalg.norm(spots[-1] - spots[-2])) < 0.01
+                pushed = self._pushed_at.pop(name, None) is not None
+                if self.cfg.miss_rescan and not self.inhand_reliable and (same or pushed):
+                    # the part is not where the estimate says (a push or a knock moved it out of the wrist view):
+                    # full re-detection from the start pose, then retry from the fresh estimate
+                    yield from self.gripper(self.preshape(g.width), max_steps=10)
+                    yield from self.lift(0.08)
+                    yield from self._rescan(name)
+                    now = self.pose(name)[0][:2]
+                    moved = float(np.linalg.norm(now - spot)) >= 0.01
+                    self.trace.events.append(f"{self.step}: {name} rescan after {'a push' if pushed and not same else '2 misses'}:"
+                                             f" {'moved %.0f mm' % (1000 * float(np.linalg.norm(now - spot))) if moved else 'same spot'}")
+                    if not moved and same:
+                        self.suspect[name] = spot.copy()
+                        self.trace.events.append(f"{self.step}: {name} estimate suspect at the same spot, next goal")
+                        return
+                    continue
+                if not self.inhand_reliable and same:
                     # two misses at the same estimated spot: the estimate is suspect. Look again (a stale state gets
                     # a full refresh with the wrist look); if it still says the same spot, try the other goals first
                     yield from self.gripper(self.preshape(g.width), max_steps=10)
@@ -1967,7 +2115,8 @@ class Teacher:
             yield from self.lift(0.05)
             if not self.inhand_reliable and seat is not None and self.cfg.verify_steps:
                 yield from self.verify_look(name, seat)
-            if self.seat_ok(goal):
+            if self.seat_ok(goal) and self._seen_ok(goal):
+                self._occupy(goal)
                 return
 
     def _place(self, goal, name: str, g, seat) -> Iterator[Action]:
@@ -1990,7 +2139,7 @@ class Teacher:
         part = self.alias.get(goal.part, goal.part) if hasattr(self, "alias") else goal.part
         g2 = goal if part == goal.part else type(goal)(**{**goal.__dict__, "part": part})
         try:
-            return self.seat_ok(g2) or self.trust_own_placement(g2)
+            return (self.seat_ok(g2) and self._seen_ok(g2)) or self.trust_own_placement(g2)
         except (KeyError, ValueError):
             return False
 
