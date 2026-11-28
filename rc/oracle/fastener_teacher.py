@@ -1102,10 +1102,12 @@ class Teacher:
                 self.learn_fixture_offset(name, seat)
         else:
             yield from self.align_part_xy(name, c_xy, tgt[2], Rp, steps=4)
-        # back off straight up (the pads are open around the head): backing off along the horizontal site z swung
-        # wrist 2 past the real arm's y = 0.45 m safety plane (protective stop, b&n seeds 301 / 313)
-        yield from self.release(g.across_flats if self.grasp_kind == "head" else g.diameter, back=0.06 * UP,
-                                n_wait=self.cfg.release_wait + 2)
+        # Back off along the approach (release() turns it straight up when that would leave the safety box: wrist 2
+        # past y = 0.45 on b&n seeds 301 / 313). A shank grasp opens wider than the head's corners first: opened
+        # only to the shank (M30: 44 mm vs 53 mm corners) the pads catch the head on the way up and pull the bolt
+        # back out of its bore.
+        rel_w = g.across_flats if self.grasp_kind == "head" else max(g.diameter, g.across_flats * 2 / math.sqrt(3) + 0.002)
+        yield from self.release(rel_w, back=-0.06 * Rs[:, 2], n_wait=self.cfg.release_wait + 2)
 
     def lay_down(self, name: str) -> Iterator[Action]:
         """Put a held bolt down lying on the table (axis horizontal, site z down), away from the fixture."""
@@ -1750,6 +1752,11 @@ class Teacher:
                         self.trace.events.append(f"{self.step}: {goal.part} skill error {type(exc).__name__}: {exc}")
                         self.held, self.T_sp = None, None
                         yield from self.hold(5)
+                if self.s.ordered and not self._goal_done(goal):
+                    # an ordered task latches failure if a later goal lands first: come back to this one (next
+                    # round) rather than skip ahead
+                    self.trace.events.append(f"{self.step}: ordered: {goal.part} not done, not skipping ahead")
+                    break
             self._round += 1
             unmet = [g for g in goals if not self._goal_done(g)]
             if not self.cfg.revisit_goals or not unmet or self.step == step0 or self._round > 6:
