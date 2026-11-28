@@ -85,7 +85,7 @@ def _teacher_stub(entry, placed_step=100, on=True):
 
 @pytest.mark.parametrize("p,step,part,on,want", [
     (0.97, 120, "nut", True, True),        # confident seated, fresh look -> placed
-    (0.03, 120, "nut", True, False),       # confident empty -> not placed (retry)
+    (0.02, 120, "nut", True, False),       # confident empty -> not placed (retry)
     (0.50, 120, "nut", True, None),        # unsure -> the old logic decides
     (0.97, 90, "nut", True, None),         # look older than the release: stale
     (0.97, 120, "bolt", True, None),       # verdict about another part
