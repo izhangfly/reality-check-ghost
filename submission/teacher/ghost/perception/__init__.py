@@ -691,6 +691,7 @@ class Estimator:
             named = {f"p{i}": replace(p, name=f"p{i}") for i, p in enumerate(parts)}
             goals, ordered = self._plan(obs, named, seats)
             self.state = self.FS.FastenerState(step, str(obs.get("task_id") or ""), named, seats, fix, goals, ordered)
+            self.state.extra["order_cue"] = getattr(self, "_order_cue", "")   # teacher soft_then (#80)
         else:
             named = self._match(parts, self.state.parts)
             keep = dict(self.state.parts)
@@ -726,6 +727,7 @@ class Estimator:
             else:
                 goals.append(FS.GoalState(names[g.part], g.dest, pose=getattr(g, "pose", "")))
         self.log.append({"step": 0, "kind": "plan", "goals": [(g.part, g.seat, g.on) for g in goals], "notes": p.notes})
+        self._order_cue = getattr(p, "order_cue", "")
         return goals, bool(p.ordered)
 
     def _wrist_relook(self, obs: dict, step: int, name: str) -> bool:
