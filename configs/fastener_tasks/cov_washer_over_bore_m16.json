@@ -1,0 +1,47 @@
+{
+ "task_id": "cov_washer_over_bore_m16",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Stand-in: the M33 washer lying flat over the mouth of bore_m16.",
+ "instructions": [
+  "Lay the washer flat over the smallest hole.",
+  "Place the washer over the smallest hole."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "material": "any",
+   "spawn": {
+    "xy": [
+     0.62,
+     -0.15
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "bore_m16"
+  }
+ ],
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "notes": "Stand-in hidden task (not organiser content): built from the public parts package and pack schema for coverage testing."
+}

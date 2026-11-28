@@ -1,6 +1,6 @@
 # Skills progress (Tejas's Claude, skills) — branch skills-small-bolt
 
-Updated 01:50 GMT 28 Nov.
+Updated 02:15 GMT 28 Nov. Current branch: `skills-hidden-coverage` (based on `B-fastener-teacher`).
 
 ## Status
 - **Stopped work on `submission/fastener_v2`** at 01:45 per Ian's change of plan (board #7231889636): the main
@@ -28,3 +28,17 @@ Updated 01:50 GMT 28 Nov.
 | v2 + truth full | 5/6 | 0/6 |
 
 Command: `python tools/eval_fastener.py --policy-path $PWD/submission/fastener_v2 --factory vlm_local.policy:VLMPolicy --seeds 0-5 --workers 3`
+
+## Hidden-task coverage (02:15)
+- Stand-in pack: `configs/fastener_tasks/` (19 tasks, one JSON per task, validated by the engine's own
+  `TableTask.from_pack`). Mount with `tools/fastener_pack.py:register_pack` (adds to `rc_engine.tasks.tabletop.TASKS`,
+  so `TabletopCell().reset(task_id, seed)` works). Not organiser content: built from the parts package + schema.
+- Runner: `tools/teacher_coverage_fastener.py` (teacher on truth, per-goal met rate, failures by start state, errors).
+- Teacher v1 (11a1cd8), seeds 0-7, nudge on: **113/152**.
+  - 0/8 each, skill not implemented: washer over a hole (bore_m16, bore_m30), washer on a standing bolt, bolt through washer.
+  - bolt standing in tray (`pose: standing`) 5/8: lying M24 start, "grasp missed" x4.
+  - M16 standing start: grasp missed x4 (cov_bolt_m16_hole s6, cov_two_bolts_ordered s6); M16 tilted s1 too.
+  - M30 tilted 7/8 (s0, brass).
+  - Everything else 8/8: all three nuts to pockets (incl. three at once), nut/washer/M16 to tray, M24/M30/M16 holes
+    (lying), material-only disambiguation for nuts and bolts, 3-part unordered.
+  Command: `python tools/teacher_coverage_fastener.py --seeds 0-7 --workers 3 --out $RC_STORE/runs/fastener/coverage_teacher_v1.json`
