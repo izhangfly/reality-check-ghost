@@ -232,6 +232,7 @@ class Teacher:
         self._hold_read: float | None = None                # gripper reading right after the lift (hold_check)
         self._insert_stalled: dict[str, bool] = {}          # part -> its last insertion stalled at least once
         self._order_bailed: set[str] = set()                # ordered goals left for the later ones (ladder)
+        self._search_resume: dict = {}                      # seat -> pocket search index to resume at (insert_search)
 
     # ================================================================ low level
     @property
@@ -1572,12 +1573,19 @@ class Teacher:
         tries += [(r * math.cos(a), r * math.sin(a), 0.0) for r in (0.002, 0.004)
                   for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
         if self.cfg.insert_search and not self.inhand_reliable:
-            # past the 4 mm lead-in: coarse rings 3 mm apart out to 10 mm (a camera fixture error)
-            tries += [(r * math.cos(a), r * math.sin(a), 0.0) for r in (0.007, 0.010)
-                      for a in np.linspace(math.pi / 6, 2 * math.pi + math.pi / 6, 6, endpoint=False)]
+            # past the 4 mm lead-in: coarse rings out to 10 mm (a camera fixture error)
+            # (6 directions at 7 mm, 12 at 10 mm: neighbours ~5 mm apart, inside the lead-in's reach)
+            tries += [(r * math.cos(a), r * math.sin(a), 0.0) for r, n in ((0.007, 6), (0.010, 12))
+                      for a in np.linspace(math.pi / 6, 2 * math.pi + math.pi / 6, n, endpoint=False)]
         tries += [(0.0, 0.0, 12.0), (0.0, 0.0, -12.0), (0.0, 0.0, 24.0), (0.0, 0.0, -24.0)]
         Rq = Rp
         search, guided = self.cfg.insert_search and not self.inhand_reliable, False
+        seat_key = getattr(seat, "name", None) or tuple(np.round(np.asarray(seat.xy, float), 3))
+        resume = self._search_resume.get(seat_key, 0) if search else 0
+        if 0 < resume < len(tries) - 1:
+            # an earlier insertion here already stalled through the inner tries: carry on from where it stopped
+            tries = tries[:1] + tries[resume:]
+            self.trace.events.append(f"{self.step}: {name} search resumes at try {resume + 1}")
         for k, (ox, oy, off) in enumerate(tries):
             Rq = rot_z(math.radians(off)) @ Rp
             dxy = np.array([ox, oy, 0.0])
@@ -1608,6 +1616,8 @@ class Teacher:
             if k >= 10 and self.inhand_reliable:
                 break
         self._insert_stalled[name] = not (k == 0 and seated)
+        if search:
+            self._search_resume[seat_key] = 0 if seated else (resume + k if resume else k + 1)
         if self.cfg.insert_search and seated and k > 0 and not self.inhand_reliable and \
                 float(np.hypot(tries[k][0], tries[k][1])) > 0.003:
             self._learn_seat_offset(name, seat)
@@ -2125,6 +2135,7 @@ class Teacher:
         axis_xy = 0.5 * (pp[:2] + (pp + k.tip_x * Rp[:, 0])[:2]) if k.shape == "bolt" else pp[:2]
         corr = axis_xy - (np.asarray(seat.xy, float) - self._fix_corr)
         if self.cfg.search_learn and self.cfg.fixture_corr and float(np.linalg.norm(corr)) <= self.cfg.fixture_corr_max + 0.002:
+            self._learned_from = (name, np.array(self._fix_corr, float).copy())   # undone if verify re-opens it
             self._fix_corr = corr
             self.trace.events.append(f"{self.step}: {name} found its seat {1000 * float(np.linalg.norm(corr)):.1f} mm "
                                      f"from the estimate: fixture offset {np.round(1000 * corr, 1).tolist()} mm")
@@ -2154,6 +2165,13 @@ class Teacher:
         self.trace.events.append(f"{self.step}: {name} verify-in-seat: {where}")
         if fresh and cur.confidence >= 0.5 and not self.seat_ok(goal):
             self.placed.pop(name, None)          # seen out of its seat: the hand's estimate is no longer believed
+            lf = getattr(self, "_learned_from", None)
+            if lf is not None and lf[0] == name:
+                # the 'found' seat was a stall the hand mistook for a drop-in (the part slid up in the pads): the
+                # offset it taught is wrong too
+                self._fix_corr = lf[1]
+                self._learned_from = None
+                self.trace.events.append(f"{self.step}: {name} search offset undone (not in the seat after all)")
 
     def _order_skip(self, goal=None) -> bool:
         """ladder, ordered task: an earlier goal is still unmet and too few steps remain to finish it and the rest

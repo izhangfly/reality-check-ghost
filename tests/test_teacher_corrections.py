@@ -202,3 +202,19 @@ def test_site_pose_prefers_fk_of_joints():
     assert np.allclose(p, p0) and np.allclose(R, R0)   # the real runner's ee_* palm frame differs: never used
     v.update({"ee_pos": [0.1, 0.2, 0.3], "ee_quat": [1.0, 0.0, 0.0, 0.0]})
     assert np.allclose(v.site_pose()[0], [0.1, 0.2, 0.3])   # no joints: ee_* fallback
+
+
+def test_verify_seat_undoes_a_wrongly_learned_offset():
+    t = _teacher(verify_seat=True)
+    t._fix_corr = np.array([0.001, 0.0])
+    t._learned_from = ("p0", np.array([0.001, 0.0]))
+    t.seat_ok = lambda g: False
+    t._seat_seen_filled = lambda g, s, st: False
+    t.verify_look = lambda n, s: iter(())
+    t.placed["p0"] = (10, np.zeros(3), np.eye(3))
+    t._insert_stalled["p0"] = True
+    t._fix_corr = np.array([-0.0077, 0.0025])          # learned at the stall
+    t.s.parts = {"p0": types.SimpleNamespace(stamp=40, confidence=0.9, pos=np.array([0.012, 0.0, 0.0]),
+                                             cls=lambda: "flat")}
+    list(t._verify_seat(_goal("p0"), "p0", types.SimpleNamespace(xy=np.zeros(2))))
+    assert "p0" not in t.placed and np.allclose(t._fix_corr, [0.001, 0.0])
