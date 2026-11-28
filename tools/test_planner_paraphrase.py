@@ -60,6 +60,19 @@ CASES = [
     ("Put the bolt nearest the robot in the tray.", TWO_BOLTS_POS, [(0, "tray")]),
     ("Before seating the nut in its pocket, put the small bolt in its hole.", TWO_BOLTS_NUT, [(0, "bore_m16"), (2, "hex_m30")]),
     ("Seat the nut in its pocket after inserting the small bolt into its hole.", TWO_BOLTS_NUT, [(0, "bore_m16"), (2, "hex_m30")]),
+    # batch 2: quantifiers, references, sizes written other ways
+    ("Put both bolts into their matching holes.", TWO_BOLTS_NUT, [(0, "bore_m16"), (1, "bore_m24")]),
+    ("Insert each bolt into the hole that matches its size.", TWO_BOLTS_NUT, [(0, "bore_m16"), (1, "bore_m24")]),
+    ("Put the M16 bolt in the M16 hole.", TWO_BOLTS_NUT, [(0, "bore_m16")]),
+    ("Put the m24 bolt into its hole.", TWO_BOLTS_NUT, [(1, "bore_m24")]),
+    ("Place the M24x70 bolt in the hole that matches it.", TWO_BOLTS_NUT, [(1, "bore_m24")]),
+    ("Pick up the nut and drop it in the tray.", TWO_BOLTS_NUT, [(2, "tray")]),
+    ("Put the nut into the tray, then put the smaller bolt in its hole.", TWO_BOLTS_NUT, [(2, "tray"), (0, "bore_m16")]),
+    ("Take the washer and put it in the tray.", WASHER_BOLT, [(0, "tray")]),
+    ("Put the washer over the hole that the bolt goes in, then insert the bolt through the washer.", WASHER_BOLT, [(0, "bore_m30"), (1, "bore_m30")]),
+    ("Place the smallest nut and the largest nut into their pockets.", NUTS3, [(0, "hex_m24"), (2, "hex_m36")]),
+    ("Move the 30 mm nut to its matching hex pocket.", NUTS3, [(1, "hex_m30")]),
+    ("Seat the middle-sized nut in its pocket.", NUTS3, [(1, "hex_m30")]),
 ]
 
 

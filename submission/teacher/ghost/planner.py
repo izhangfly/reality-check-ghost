@@ -131,6 +131,11 @@ def _parse_mentions(text: str) -> list[_Mention]:
                 mt.other = True
         if "stainless steel" in pre[-25:]:
             mt.material = "stainless_steel"
+        mm = re.search(r"\b(\d{2})\s*-?\s*mm\b", pre[-20:])          # "the 30 mm nut", "a 16-mm bolt"
+        if mm and mt.size is None and int(mm.group(1)) in SIZE_OF.values():
+            mt.size = int(mm.group(1))
+        if re.search(r"\b(middle|medium|mid)(-sized|-size)?\b", pre[-25:]) and mt.rel_size is None:
+            mt.rel_size = "mid"
         pm = re.match(r"\s*(?:that is |which is |)(nearer|nearest|closer|closest|farther|farthest|further|furthest)"
                       r" (?:to |from )?(?:the )?(tray|robot|fixture|arm|block)", post)
         if pm:
@@ -211,7 +216,11 @@ def _pick(parts: list[dict], idx: list[int], m: _Mention, seats: dict) -> int | 
         return None
     if m.rel_size:
         sizes = [_size(parts[i].get("kit", "")) for i in idx]
-        target = min(sizes) if m.rel_size == "small" else max(sizes)
+        if m.rel_size == "mid":
+            u = sorted(set(sizes))
+            target = u[len(u) // 2]
+        else:
+            target = min(sizes) if m.rel_size == "small" else max(sizes)
         idx = [i for i, s in zip(idx, sizes) if s == target]
     ref = None
     if m.near or m.far:
