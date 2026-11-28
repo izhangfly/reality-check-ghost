@@ -34,7 +34,7 @@ class NoiseSpec:
     axis_far: float = 3.0         # deg, bolt axis error before a re-look
     axis_near: float = 1.5        # deg, after
     yaw_err: float = 4.0          # deg, nut flat yaw (mod 60)
-    fix_pos: float = 0.0015       # m
+    fix_pos: float = 0.0008       # m per axis (~1.1 mm total; Ian measured 1.4 mm for the classical fixture fit)
     fix_yaw: float = 0.2          # deg
     held_err: float = 0.0015      # m, in-hand pose error of a held part (grasp geometry)
     period: int = 1               # steps between perception refreshes

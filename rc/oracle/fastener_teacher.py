@@ -790,14 +790,52 @@ class Teacher:
         self.src.hint(Hint.PLACE_PRE, name, self.step)
         yield from self.align_part_xy(name, c[:2], pre[2], Rp, steps=10)
         self._set_phase(f"insert:{name}")
-        yield from self.move(lambda: self.site_for_part(self._corrected(c), Rp), self.cfg.v_fine, grip=0.0,
-                             tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=100)
-        yield from self.align_part_xy(name, c[:2], c[2], Rp, steps=6)
+        # Lower to just above the top face, then down to the floor; if the nut stalls on the lead-in (live site
+        # held above the command: proprio only), lift a little, turn it +-12/24 deg about its axis and try again.
+        top_c = c + np.array([0, 0, seat.top_z - seat.floor_z + 0.0015])
+        yield from self.move(lambda: self.site_for_part(self._corrected(top_c), Rp), self.cfg.v_near, grip=0.0,
+                             tol_p=0.0015, tol_r=0.01, settle=0.01, max_steps=60)
+        yield from self.align_part_xy(name, c[:2], top_c[2], Rp, steps=6)
+        seated = False
+        for off in (0.0, 12.0, -12.0, 24.0, -24.0):
+            Rq = rot_z(math.radians(off)) @ Rp
+            if off:
+                yield from self.move(lambda: self.site_for_part(self._corrected(top_c + np.array([0, 0, 0.002])), Rq),
+                                     self.cfg.v_near, grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
+            hist: list[float] = []
+            for _ in range(90):
+                ps_t, Rs_t = self.site_for_part(self._corrected(c), Rq)
+                dq, ep, er = self.arm.step_toward(self.q, ps_t, Rs_t, self.cfg.v_fine, 0.5)
+                yield from self._emit(dq, 0.0)
+                live_z = float(self.r.site_live()[0][2])
+                cmd_z = float(self.site_cmd()[0][2])
+                hist.append(live_z)
+                if ep < 0.001 and live_z - cmd_z < 0.002:
+                    seated = True
+                    break
+                # stalled: the hand has stopped going down (over 8 steps) while still well above the command
+                if len(hist) > 8 and hist[-9] - live_z < 0.0008 and live_z - cmd_z > 0.003:
+                    break
+            if seated:
+                break
+            self.trace.events.append(f"{self.step}: {name} stalled on the pocket at yaw offset {off:+.0f}")
+        if seated:
+            yield from self.align_part_xy(name, c[:2], c[2], Rq, steps=4)
         yield from self.release(g.across_flats, back=np.array([0, 0, 0.07]), n_wait=6)
 
     # ================================================================ goal logic
     def state_of(self, name: str) -> str:
-        return self.s.parts[name].cls()
+        ps = self.s.parts[name]
+        cls = ps.cls()
+        if cls == "standing" and not self.inhand_reliable and ps.shape == "bolt":
+            # cameras confuse a bolt leaning on the block's -y face with a standing one: near the face, lean it
+            fx = self.s.fixture
+            c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+            dx, dy = ps.pos[0] - fx.x, ps.pos[1] - fx.y
+            lx, ly = c * dx + sn * dy, -sn * dx + c * dy
+            if fx.block_x[0] - 0.01 < lx < fx.block_x[1] + 0.01 and -fx.half_footprint[1] - 0.06 < ly < -fx.half_footprint[1]:
+                return "tilted"
+        return cls
 
     def trust_own_placement(self, goal) -> bool:
         """With a camera source: after a completed placement, believe the hand's estimate of where the part was
@@ -807,7 +845,12 @@ class Teacher:
         step, pp, Rp = self.placed[goal.part]
         cur = self.s.parts.get(goal.part)
         if cur is not None and cur.stamp > step + 2 and cur.confidence >= 0.5:
-            return False                       # fresh look: seat_ok already judged it
+            # fresh look: believe it only if it puts the part clearly away from its seat (fell, bounced out)
+            seat = self.s.seats.get(goal.seat) if goal.seat else None
+            # a bolt let go with its tip deep in its bore cannot come out: keep believing the hand for holes
+            deep_in_hole = seat is not None and seat.kind == HOLE and cur.shape == "bolt"
+            if not deep_in_hole and (seat is None or float(np.linalg.norm(cur.pos[:2] - seat.xy)) > 0.03):
+                return False
         saved = self.s.parts.get(goal.part)
         if saved is None:
             return False
