@@ -60,9 +60,16 @@ class TeacherConfig:
     release_margin: float = 0.012    # release gap: part width + this
     max_attempts: int = 6
     head_grasp: bool = True     # lying bolt to a hole: grasp the hex head (release closer to the seat)
+    head_grasp_low: bool = True      # head grasp with the pads' lower edge at the bearing face ...
+    head_grasp_low_max_len: float = 0.055   # ... for short (light) bolts only: the M24 slips on the head strip
+    head_grasp_low_gap: float = 0.001
     head_grasp_max_len: float = 0.08 # ... only for bolts up to this length (m)
     look_steps: int = 0
     comply_gain: float = 0.5    # insertion descents follow sideways deflection of the wrist (0 = off)
+    pocket_comply: float = 0.5  # the same for a nut going into its pocket
+    align_tol_hole: float = 0.0004    # in-hand servo over a hole: stop within this (m)
+    align_tol_pocket: float = 0.0004  # ... over a pocket
+    align_steps_pocket: int = 20
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait
     tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
                                     # grasp), or "side" (side grasp, turned head-up in the air)
@@ -203,7 +210,8 @@ class Teacher:
         tp, tR = Rs.T @ (pp - ps), Rs.T @ Rp
         if not self.inhand_reliable:
             tp = tp.copy()
-            tp[1] = 0.0                                    # the squeeze centres the part between the pads
+            mid = getattr(self.r, "pad_mid_y", None)       # the squeeze centres the part between the pads
+            tp[1] = float(mid(self.r.gap())) if mid is not None else 0.0
             if sp.shape == "bolt":
                 a = tR[:, 0].copy()
                 a[1] = 0.0                                 # axis lies in the pad plane
@@ -499,6 +507,10 @@ class Teacher:
                     s = max(s, g.tip_x + self.cfg.stand_grasp_frac * (g.under_head_x - g.tip_x))
             if on_head:
                 s = g.head_x + 0.5 * g.head_height - float(self.r.pad_half[0]) - 0.001
+                if self.cfg.head_grasp_low and g.length <= self.cfg.head_grasp_low_max_len + 1e-6:
+                    # pad bottom edge just above the bearing face (the pads overhang the head's end): let go ~5 mm
+                    # above its rest, still vertical, instead of ~35 mm (it lands leaning in the bore)
+                    s = g.under_head_x + float(self.r.pad_half[0]) + self.cfg.head_grasp_low_gap
             c = p + s * R[:, 0]
             Rs = self._topdown_R(np.array([-a[1], a[0], 0.0]), p=c)
             tip_z = max(self.s.table_z + cfg.pad_table_clear, float(c[2]) - 0.5 * width - 0.004)
@@ -813,7 +825,7 @@ class Teacher:
                              tol_r=0.015, settle=0.01, max_steps=60)
         # fine xy alignment of the measured part over the hole (corrects sag / grasp slip)
         self.src.hint(Hint.PLACE_PRE, name, self.step)
-        yield from self.align_part_xy(name, c_xy, pre[2], Rp, steps=30)
+        yield from self.align_part_xy(name, c_xy, pre[2], Rp, steps=30, tol=self.cfg.align_tol_hole)
         self._set_phase(f"insert:{name}")
         # lowest bearing-face height with the pads clear of the top face
         _ps, _ = self.site_for_part(pre, Rp)
@@ -870,7 +882,7 @@ class Teacher:
         yield from self.release(g.diameter, back=np.array([0, 0, 0.06]), n_wait=self.cfg.release_wait)
 
     def descend_watch(self, target: Callable[[], tuple[np.ndarray, np.ndarray]], v: float,
-                      max_steps: int = 120) -> Iterator[Action]:
+                      max_steps: int = 120, comply_gain: float | None = None) -> Iterator[Action]:
         """Drive the command to `target`; afterwards `self.last_descend` is True if the live site followed (within
         the sag it had before the descent + 2 mm), False if it stalled (contact). Proprio only."""
         live0, cmd0 = self.r.site_live()[0], self.site_cmd()[0]
@@ -881,12 +893,13 @@ class Teacher:
         self.last_descend = False
         for i in range(max_steps):
             ps_t, Rs_t = target()
-            if self.cfg.comply_gain > 0:
+            gain = self.cfg.comply_gain if comply_gain is None else comply_gain
+            if gain > 0:
                 # a chamfer pushing the part toward the seat axis shows as the live wrist drifting sideways from the
                 # command: follow it (admittance), so the chamfer can guide the part in
                 dev = (self.r.site_live()[0] - self.site_cmd()[0])[:2] - bias_xy
                 if float(np.linalg.norm(dev)) > 0.0007:
-                    comply[:2] = np.clip(comply[:2] + self.cfg.comply_gain * dev, -0.006, 0.006)
+                    comply[:2] = np.clip(comply[:2] + gain * dev, -0.006, 0.006)
                 ps_t = ps_t + comply
             dq, ep, er = self.arm.step_toward(self.q, ps_t, Rs_t, v, 0.5)
             yield from self._emit(dq, 0.0)
@@ -1017,14 +1030,16 @@ class Teacher:
                              tol_r=0.01, settle=0.01, max_steps=60)
         self._xy_corr = np.zeros(3)
         self.src.hint(Hint.PLACE_PRE, name, self.step)
-        yield from self.align_part_xy(name, c[:2], pre[2], Rp, steps=10)
+        yield from self.align_part_xy(name, c[:2], pre[2], Rp, steps=self.cfg.align_steps_pocket,
+                                      tol=self.cfg.align_tol_pocket)
         self._set_phase(f"insert:{name}")
         # Lower to just above the top face, then down to the floor; if the nut stalls on the lead-in (live site
         # held above the command: proprio only), lift a little, turn it +-12/24 deg about its axis and try again.
         top_c = c + np.array([0, 0, seat.top_z - seat.floor_z + 0.0015])
         yield from self.move(lambda: self.site_for_part(self._corrected(top_c), Rp), self.cfg.v_near, grip=0.0,
                              tol_p=0.0015, tol_r=0.01, settle=0.01, max_steps=60)
-        yield from self.align_part_xy(name, c[:2], top_c[2], Rp, steps=6)
+        yield from self.align_part_xy(name, c[:2], top_c[2], Rp, steps=max(6, self.cfg.align_steps_pocket // 2),
+                                      tol=self.cfg.align_tol_pocket)
         seated = False
         # tries: as planned, then the hand frame is off sideways (2 / 4 mm rings), then the flats are off (yaw)
         tries = [(0.0, 0.0, 0.0)]
@@ -1038,7 +1053,8 @@ class Teacher:
             if k:
                 yield from self.move(lambda: self.site_for_part(self._corrected(top_c + dxy + np.array([0, 0, 0.002])), Rq),
                                      self.cfg.v_near, grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
-            yield from self.descend_watch(lambda: self.site_for_part(self._corrected(c) + dxy, Rq), self.cfg.v_fine, 90)
+            yield from self.descend_watch(lambda: self.site_for_part(self._corrected(c) + dxy, Rq), self.cfg.v_fine, 90,
+                                          comply_gain=self.cfg.pocket_comply)
             seated = self.last_descend
             if seated:
                 break
