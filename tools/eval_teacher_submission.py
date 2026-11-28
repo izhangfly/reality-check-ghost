@@ -14,8 +14,10 @@ Points are the engine's own (engine-v2), as in tools/eval_fastener.py.
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -50,7 +52,18 @@ def _official_step(cell, action):
 
 
 def _apply_cfg(text: str) -> None:
-    """Eval-only: override TeacherConfig fields in the package's teacher ("k=v,k=v"), for A/B runs."""
+    """Eval-only: override TeacherConfig fields in the package's teacher ("k=v,k=v"), for A/B runs.
+    `planner_v2=0|1` is not a TeacherConfig field: it sets the vendored planner's PLANNER_V2 flag (RC_PLANNER_V2)."""
+    pv2 = re.search(r"(?:^|,)planner_v2=([^,]*)", text or "")
+    text = ",".join(kv for kv in (text or "").split(",") if kv and not kv.startswith("planner_v2="))
+    for name in ("ghost.planner", "rc.planner.fastener_planner"):
+        try:
+            mod = importlib.import_module(name)
+        except ImportError:
+            continue
+        if "_rc_v2_default" not in mod.__dict__:
+            mod._rc_v2_default = mod.PLANNER_V2
+        mod.PLANNER_V2 = (pv2.group(1).lower() in ("1", "true", "yes")) if pv2 else mod._rc_v2_default
     if not text:
         ft0 = sys.modules.get("ghost.fastener_teacher")
         if ft0 is not None and ft0.TeacherConfig.__dict__.get("_rc_orig_init"):

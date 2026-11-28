@@ -21,6 +21,7 @@ Grounding resolves relative words against the parts actually seen: "smaller bolt
 from __future__ import annotations
 
 import math
+import os
 import re
 from dataclasses import dataclass, field
 
@@ -162,6 +163,14 @@ _AVOID = [
 # the arm idled: an exact 0 on every repetition.
 AVOID_CLAUSE_BOUND = True     # a tail covers only its own clause and at most the first part noun in it
 EMPTY_PLAN_FALLBACK = True    # tails that leave no goal at all are ignored (an empty plan scores 0 for certain)
+# planner_v2 (env RC_PLANNER_V2=1, default off; random sweep batch 7 planner cluster, #45):
+#  (b) "put the washer over the hole and push the bolt through the washer": "the washer" of the through clause is the
+#      washer already planned over a hole, never a second washer (a phantom second washer got its own goal);
+#  (c/d) "the middle(-sized) nut/washer/bolt" among an EVEN number of seen sizes (one unseen, or a phantom) never takes
+#      the largest size the kit makes (M36 nut, M33 washer, M30 bolt): it can't be the middle one;
+#  (e) a part sent to "its hole / its hex pocket" without a size ("the nut nearest the tray", "the bolt") is one that
+#      HAS such a seat: an M12-M20 nut (clutter or a phantom) never takes the reference and leaves the plan empty.
+PLANNER_V2 = os.environ.get("RC_PLANNER_V2", "0") == "1"
 _CLAUSE_END = re.compile(r"\s,|,|:|\b(?:and|while|then|so|but|before|after|when|whilst|instead)\b")
 _AVOID_LEAVE_BOUNDED = re.compile(r"\b(?:leave|leaving|keep|keeping)\s+(the\s[^.;,]*?)\s+(?:where it is|alone|untouched|"
                                   r"in place|as it is|on the table|out of [^.;,]*|where it was)")
@@ -449,6 +458,23 @@ def _pose(part: dict) -> str:
     return {"tilted": "leaning"}.get(p, p)
 
 
+_KIT_SIZES = {"bolt": (16, 24, 30), "nut": (12, 16, 20, 24, 30, 36), "washer": (12, 16, 20, 33)}   # public parts kit
+
+
+def _mid_index(sizes: list[int], kind: str) -> int:
+    """Index of 'the middle one' among the sorted sizes seen: the upper middle of an even count; with planner_v2 the
+    lower middle when the upper one is the largest size the kit makes (or the upper when the lower is the smallest):
+    an even count means a part is unseen (or a phantom is seen), and the kit's largest / smallest size can never be
+    the middle one."""
+    n = len(sizes)
+    if PLANNER_V2 and n >= 2 and n % 2 == 0:
+        lo, hi = sizes[(n - 1) // 2], sizes[n // 2]
+        ks = _KIT_SIZES.get(kind)
+        if ks and hi == max(ks) and lo != min(ks):
+            return (n - 1) // 2
+    return n // 2
+
+
 def _pick(parts: list[dict], idx: list[int], m: _Mention, seats: dict) -> int | None:
     if not idx:
         return None
@@ -463,13 +489,13 @@ def _pick(parts: list[dict], idx: list[int], m: _Mention, seats: dict) -> int | 
             # shares a named part's kind (RULES), so "the smallest of the three nuts" may well be the M12 itself
             sizes = main
         if m.rel_size == "mid":
-            target = sizes[len(sizes) // 2]
+            target = sizes[_mid_index(sizes, m.kind)]
         else:
             target = sizes[0] if m.rel_size == "small" else sizes[-1]
         hit = [i for i in idx if _size(parts[i].get("kit", "")) == target]
         if not hit:                              # the ranked part is taken: fall back to the rank among the rest
             ss = [_size(parts[i].get("kit", "")) for i in idx]
-            target = sorted(set(ss))[len(set(ss)) // 2] if m.rel_size == "mid" else (min(ss) if m.rel_size == "small" else max(ss))
+            target = sorted(set(ss))[_mid_index(sorted(set(ss)), m.kind)] if m.rel_size == "mid" else (min(ss) if m.rel_size == "small" else max(ss))
             hit = [i for i in idx if _size(parts[i].get("kit", "")) == target]
         idx = hit
     ref = None
@@ -589,7 +615,8 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
                 chosen.append((m, i))
             continue
         cands = _candidates(parts, m, used)
-        if m.rel_size and m.dest in ("hole", "pocket") and not m.dest_size and not m.dest_rel:
+        if (m.rel_size or (PLANNER_V2 and m.size is None)) and m.dest in ("hole", "pocket") and not m.dest_size \
+                and not m.dest_rel:
             # "the smallest nut in the hex pocket that matches its size": only parts that have such a seat can be
             # meant (an M12 clutter nut has no pocket); the tray takes any part, so ranks there stay as they are
             pre = "bore_m" if m.dest == "hole" else "hex_m"
@@ -607,7 +634,18 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
         if m.dest == "through" and m.on_mention is not None and m.kind == "bolt":
             # "the bolt through the washer into the M30 hole": washer over the hole first (unless it is already
             # there), then the bolt through it
-            w = _pick(parts, _candidates(parts, m.on_mention, {i} | used), m.on_mention, seats)
+            w = None
+            if PLANNER_V2:
+                # "... and push the bolt through the washer": the washer this instruction already lays over a hole
+                prior = [g for g in out.goals if g.dest.startswith("over:") and _kind(parts[g.part]) == "washer"]
+                seat0 = _bore_for(m, parts[i], seats)
+                same = [g for g in prior if g.dest == f"over:{seat0}"]
+                if same or (len(prior) == 1 and not m.dest_size and not m.dest_rel):
+                    w = (same or prior)[0].part
+                    if not same:
+                        m.dest_size = int(prior[0].dest.split("_m")[1])
+            if w is None:
+                w = _pick(parts, _candidates(parts, m.on_mention, {i} | used), m.on_mention, seats)
             if w is None:
                 w = _pick(parts, _candidates(parts, m.on_mention, {i}), m.on_mention, seats)
             seat = _bore_for(m, parts[i], seats)
