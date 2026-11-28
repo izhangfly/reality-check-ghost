@@ -138,3 +138,18 @@ def test_duplicate_detection_is_planned_once():
         [(0, "tray"), (1, "hex_m36")]
     far = [_p("nut_m36", 0.6, -0.2), _p("nut_m36", 0.8, -0.35)]             # two real M36 nuts: both stay
     assert len(_goals("Put both nuts in the tray.", far)) == 2
+
+
+def test_order_cues():
+    """Audit #8: 'afterward', 'subsequently', 'begin/start by/with' make the plan ordered; 'in order to' and
+    'the second bolt' do not."""
+    parts = [_p("bolt_m24x70", 0.64, -0.29), _p("nut_m30", 0.8, -0.21), _p("bolt_m16x50", 0.64, -0.46)]
+    for text in ("Put the M24 bolt in the tray. Afterward, seat the nut in its hex pocket.",
+                 "Put the M24 bolt in the tray, and subsequently seat the nut in its hex pocket.",
+                 "Begin by putting the M24 bolt in the tray; seat the nut in its hex pocket.",
+                 "Start with putting the M24 bolt in the tray, and seat the nut in its hex pocket."):
+        p = plan(text, parts, SEATS)
+        assert p.ordered and [(g.part, g.dest) for g in p.goals] == [(0, "tray"), (1, "hex_m30")], text
+    for text in ("Put the M24 bolt in the tray in order to clear the table, and seat the nut in its hex pocket.",
+                 "Put the second bolt in the tray and seat the nut in its hex pocket."):
+        assert not plan(text, parts, SEATS).ordered, text

@@ -42,7 +42,8 @@ LARGE = ("larger", "largest", "large", "bigger", "biggest", "big", "longer", "lo
          "wider", "wide")
 MID = ("middle", "medium", "mid")
 ORDER_WORDS = (" then ", "first", " before ", " after ", "followed by", "next,", "finally", "step one", "step 1", "1)",
-               "afterwards", "once ", "when you are done", "lastly", "to start")
+               "afterward", "once ", "when you are done", "lastly", "to start", "subsequently", "begin by",
+               "begin with", "start by", "start with", "to begin")   # not bare "second" / "in order" ("in order to")
 POSE_WORDS = {"standing": "standing", "upright": "standing", "vertical": "standing", "lying": "lying",
               "horizontal": "lying", "fallen": "lying", "leaning": "leaning", "tilted": "leaning", "propped": "leaning"}
 _GOAL_STANDING = re.compile(r"\b(standing|stood|upright|vertical(ly)?|on its head|head[- ]down)\b")
