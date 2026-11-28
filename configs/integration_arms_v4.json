@@ -78,6 +78,44 @@
    },
    "parent": "S7C_SUB7B",
    "note": "SUB8 build-sub8 6f606e7a + det_alex_v1"
+  },
+  {
+   "name": "S8w",
+   "base": "6f606e7",
+   "merge": [],
+   "weights": "k2b16",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1"
+   },
+   "parent": null,
+   "note": "SUB8 6f606e7 with HF kestrel-loop@2b16b2e weights (statehead file present, flag absent in code)"
+  },
+  {
+   "name": "S8SH",
+   "base": "e7003d8",
+   "merge": [],
+   "weights": "k2b16",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": "S8w",
+   "note": "SUB8 + #145 state head e7003d8 (RC_STATEHEAD=1)"
+  },
+  {
+   "name": "S9",
+   "base": "bdd9413",
+   "merge": [],
+   "weights": "k2b16",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": "S8SH",
+   "note": "SUB9 bdd9413 = + #146 onedge_abort"
   }
  ]
 }

@@ -128,11 +128,20 @@ def _worker(arm: str, weights: str, cfg: str, job: list, q, env: dict | None = N
              "trace": traceback.format_exc()[-1200:]}
     r.update(base)
     r["log_grep"] = _cap
-    try:                                     # module-level state-head status, if the package exposes one
-        import ghost.perception as _gp
-        r["statehead_mod"] = {k: repr(getattr(_gp, k))[:120] for k in dir(_gp) if "state" in k.lower() and "head" in k.lower()}
+    try:                                     # state head (#145): did it load, and was it used (SH_STATS telemetry)?
+        sh = {"loaded": None, "stats": {}}
+        for name, mod in list(sys.modules.items()):
+            if name.endswith("classical.statehead") and hasattr(mod, "_HEAD"):
+                h = getattr(mod, "_HEAD", {})
+                sh["loaded"] = (h.get("m") is not None) if "m" in h else "not-requested"
+                sh["module"] = name
+            if name.endswith("classical.detector") and hasattr(mod, "SH_STATS"):
+                sh["stats"] = {k: round(float(v), 2) for k, v in getattr(mod, "SH_STATS", {}).items()}
+        sh["env"] = os.environ.get("RC_STATEHEAD")
+        sh["file"] = os.path.exists(f"/weights/{weights}/perception/statehead.ts")
+        r["statehead"] = sh
     except Exception as exc:  # noqa: BLE001
-        r["statehead_mod"] = {"err": repr(exc)[:120]}
+        r["statehead"] = {"err": repr(exc)[:120]}
     if r.get("error"):
         r["end_reason"] = "exception"
     elif r.get("protective_stop"):
