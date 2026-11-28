@@ -35,7 +35,7 @@ from typing import Any, Callable, Iterator
 
 import numpy as np
 
-from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
+from .fastener_geom import STEP_LIMIT, STEP_SAFE, exp_rot, frame, rot_err, rot_z
 from .fastener_safety import contact_excess, govern, path_safe, snap_speed, violation
 from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
 
@@ -61,6 +61,14 @@ Action = tuple[np.ndarray, float]
 
 class Dropped(Exception):
     """The held part left the hand during a carry (the pads closed on nothing)."""
+
+
+# issue #118: the motion-speed bundles as TeacherConfig overrides (tools/eval_teacher_submission.py --cfg, A/B tools).
+# SPEED_CFG: the subset that did not move Q on the camera path (step clamp, flange cap, tray-goal waits / drop / look).
+# SPEED_CFG_FULL adds the cuts that help on truth but whose camera Q effect is unresolved (rises, post-release hold
+# before a next goal, faster probes). notes/MOTION_SPEED.md has the numbers.
+SPEED_CFG = "step_frac=0.99,flange_vmax=0.56,tray_release_wait=2,tray_drop=0.02,look_tray_steps=3"
+SPEED_CFG_FULL = SPEED_CFG + ",v_free=0.5,post_release_hold=2,probe_v=0.03,probe_settle=4"
 
 
 @dataclass
@@ -161,6 +169,23 @@ class TeacherConfig:
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
+    # motion speed (issue #118, all defaults = the behaviour before; the speed bundle is SPEED_CFG below). A completed
+    # rep scores 70 + Q (5 + 10 log2(1200 / steps)), so every step cut on a successful rep is worth points.
+    step_frac: float = 0.92     # fraction of the 0.05 rad/step clamp every step may use (the engine clips at 0.05
+    #                             exactly, the policy wrapper at 0.04995; 0.92 left 8 % of every rotation-bound step)
+    v_free: float = 0.0         # > 0: speed of the free-space rises (lift after a grasp / release, the carry's rise to
+    #                             transit height) instead of v_near, except with a thin washer / small nut in the hand;
+    #                             the flange governor still caps every step
+    grasp_settle: float = 0.002     # grasp descent of a bolt: wait until the live joints are this close (rad) before
+    #                                 closing (washers / nuts keep 0.002: closing early fails thin-washer grasps)
+    look_steps_cam: int = 12    # camera sources: hover look before a grasp (steps)
+    post_release_hold: int = 6  # still steps after a placement, before the lift and the verify look
+    tray_release_wait: int = 6  # still steps after opening over the tray, before backing off
+    centre_overlap: bool = False    # centring squeezes: open / turn / close overlapped (issue #68 flag, PR #98)
+    centre_close_lead: int = 3      # ... start closing this many steps before the turn ends
+    look_tray_steps: int = 0    # > 0, camera sources: hover look before grasping a part bound for the tray (PR #98)
+    tray_drop: float = 0.0      # > 0: let a part go this far (m) above its tray rest pose, without settling first
+    probe_settle: int = 10      # bore / pocket probe: at most this many still steps before each slide (live wrist at rest)
     # real-arm safety box (contestants/SAFETY.md, fastener_safety.py): every step is governed before it is sent
     safety: bool = True         # off: the behaviour before the safety box (protective stops on the new engine)
     flange_vmax: float = 0.50   # m/s predicted flange speed cap (the engine stops at 0.6; servo tracks within ~3 %)
@@ -203,6 +228,8 @@ class Teacher:
         self.cfg = cfg or TeacherConfig()
         self.rng = rng or np.random.default_rng(0)
         self.arm = robot.arm
+        self.step_safe = self.cfg.step_frac * STEP_LIMIT if self.cfg.step_frac != 0.92 else STEP_SAFE
+        self.arm.step_safe = self.step_safe     # every episode sets it (the arm object may outlive a teacher)
         self.q = robot.q_cmd()
         self._kit0: dict[str, str] = {}
         self._fix_corr = np.zeros(2)          # fixture offset learned by touch (camera sources)
@@ -266,7 +293,7 @@ class Teacher:
                 self._soft_left = cfg.soft_steps     # held back by a contact: slow down until well clear of it
             vmax = cfg.flange_vmax if self._soft_left <= 0 else min(cfg.flange_vmax, cfg.soft_vmax)
             self._soft_left -= 1
-            dq = govern(self.q, dq, vmax, cfg.box_margin, cfg.joint_margin_deg, STEP_SAFE,
+            dq = govern(self.q, dq, vmax, cfg.box_margin, cfg.joint_margin_deg, self.step_safe,
                         q_live=q_live, dq_prev=prev, snap_tol=cfg.snap_tol, snap_v=cfg.snap_v)
             self._dq_sent = np.vstack([self._dq_sent[1:], np.asarray(dq, float)])
         if grip <= 0.0 and self._soft_close is not None:
@@ -639,7 +666,7 @@ class Teacher:
         g = self.grip if grip is None else grip
         for _ in range(max_steps):
             dq = q_goal - self.q
-            k = float(np.max(np.abs(dq) / (frac * STEP_SAFE)))
+            k = float(np.max(np.abs(dq) / (frac * self.step_safe)))
             if k < 1e-3:
                 return
             if k > 1.0:
@@ -709,7 +736,9 @@ class Teacher:
             yield from self.go_high(g_open, hover_pose()[0], hover_pose()[1])
         yield from self.move(hover_pose, cfg.v_fast, grip=g_open, tol_p=0.004, tol_r=0.03)
         self.src.hint(Hint.HOVER, name, self.step)
-        look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
+        look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, cfg.look_steps_cam)
+        if cfg.look_tray_steps > 0 and not self.inhand_reliable and getattr(self, "_goal_seat_kind", None) == TRAY:
+            look = cfg.look_tray_steps      # tray goal: the in-hand frame does not matter, only the grasp itself
         if look:            # a camera source re-looks (twice) from here: track its estimate while hovering
             yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
         self._set_phase(f"descend:{name}")
@@ -717,7 +746,10 @@ class Teacher:
             frozen = tgt()
             tgt = lambda: frozen  # noqa: E731
             self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
-        yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
+        # grasp_settle (bolts only: a thin washer / small nut needs the pads at their exact height before closing)
+        bolt = name in self.s.parts and self.s.parts[name].kit.shape == "bolt"
+        yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01,
+                             settle=cfg.grasp_settle if bolt else 0.002, max_steps=120)
         self._set_phase(f"close:{name}")
         k = self.s.parts[name].kit
         self._soft_gap = (max(0.0, width - cfg.soft_close_depth)
@@ -749,13 +781,33 @@ class Teacher:
         sgn = best[1]
         self._centre_sgn = sgn
         g_turn = self.r.grip_for_gap(self.s.parts[name].kit.width + self.cfg.centre_open)
+        width = self.s.parts[name].kit.width
         for i in range(n):
-            yield from self.gripper(g_turn, max_steps=20)
             R = R @ rot_z(sgn * math.radians(step_deg))
-            yield from self.move((p, R), self.cfg.v_near, w=self.cfg.w_fast, grip=g_turn, tol_p=0.001, tol_r=0.01,
-                                 max_steps=60)
-            yield from self.gripper(0.0, max_steps=30)
-            yield from self.hold(2, 0.0)
+            if self.cfg.centre_overlap:
+                # issue #68 / #118: turn as soon as the pads clear the part while they open, and start closing
+                # centre_close_lead steps before the turn ends (open -> wait -> turn -> close -> wait overlapped)
+                for _k in range(20):
+                    yield from self._emit(np.zeros(6), g_turn)
+                    if self.r.gap() > width + 0.004:
+                        break
+                lead = self.cfg.centre_close_lead * float(np.min(self.step_safe))
+                g = g_turn
+                for _k in range(60):
+                    dq, ep, er = self.arm.step_toward(self.q, p, R, self.cfg.v_near, self.cfg.w_fast)
+                    if ep < 0.001 and er < 0.01:
+                        break
+                    if er < lead:
+                        g = 0.0
+                    yield from self._emit(dq, g)
+                yield from self.gripper(0.0, max_steps=30)
+                yield from self.hold(1, 0.0)
+            else:
+                yield from self.gripper(g_turn, max_steps=20)
+                yield from self.move((p, R), self.cfg.v_near, w=self.cfg.w_fast, grip=g_turn, tol_p=0.001,
+                                     tol_r=0.01, max_steps=60)
+                yield from self.gripper(0.0, max_steps=30)
+                yield from self.hold(2, 0.0)
             if not self.grasped(name):
                 return
         self._centred = True
@@ -778,7 +830,14 @@ class Teacher:
     def lift(self, dz: float = 0.10, v: float | None = None, back: np.ndarray | None = None) -> Iterator[Action]:
         p, R = self.site_cmd()
         tgt = p + np.array([0, 0, dz]) + (back if back is not None else 0.0)
-        yield from self.move((tgt, R), v or self.cfg.v_near, grip=self.grip, tol_p=0.005, tol_r=0.05)
+        yield from self.move((tgt, R), v or self._v_free(), grip=self.grip, tol_p=0.005, tol_r=0.05)
+
+    def _v_free(self) -> float:
+        """Speed of a free-space rise: v_free (> 0) unless a thin washer / small nut is in the hand (soft-closed light
+        parts slip at the faster start; their carries already run at carry_frac_small), else v_near."""
+        if self.cfg.v_free > 0 and not (self.held is not None and self.held in self.s.parts and self._small(self.held)):
+            return self.cfg.v_free
+        return self.cfg.v_near
 
     def grasped(self, name: str) -> bool:
         """Holding from proprio only, in gripper-reading units so it holds on the engine and on the real 2F-140: the
@@ -1176,7 +1235,7 @@ class Teacher:
         above = ps + np.array([0, 0, approach_up])
         p, R = self.site_cmd()
         if p[2] < self.transit_z - 0.02:
-            yield from self.move((np.array([p[0], p[1], self.transit_z]), R), cfg.v_near, grip=0.0, tol_p=0.01,
+            yield from self.move((np.array([p[0], p[1], self.transit_z]), R), self._v_free(), grip=0.0, tol_p=0.01,
                                  tol_r=0.3)
         mid = np.array([above[0], above[1], max(self.transit_z, above[2])])
         seed = self.plan_q if getattr(self, "plan_q", None) is not None else self.q
@@ -1250,9 +1309,11 @@ class Teacher:
                 yield from self.move(lambda: (self.site_for_part(centre, Rp)[0] + np.array([0, 0, 0.06]), Rs),
                                      self.cfg.v_near, grip=0.0, tol_p=0.003, tol_r=0.02)
         self._set_phase(f"lower:{name}")
-        yield from self.move(lambda: self.site_for_part(centre, Rp), self.cfg.v_near, grip=0.0, tol_p=0.002,
-                             tol_r=0.02, settle=0.01, max_steps=80)
-        yield from self.release(g.width, back=-0.08 * Rs[:, 2])
+        drop = np.array([0.0, 0.0, self.cfg.tray_drop])
+        yield from self.move(lambda: (self.site_for_part(centre, Rp)[0] + drop, self.site_for_part(centre, Rp)[1]),
+                             self.cfg.v_near, grip=0.0, tol_p=0.002, tol_r=0.02,
+                             settle=None if self.cfg.tray_drop > 0 else 0.01, max_steps=80)
+        yield from self.release(g.width, back=-0.08 * Rs[:, 2], n_wait=self.cfg.tray_release_wait)
 
     def place_hole(self, name: str, seat, on: str = "") -> Iterator[Action]:
         g = self.s.parts[name].kit
@@ -1649,7 +1710,7 @@ class Teacher:
         cfg = self.cfg
         dt = 0.05
         self._probe_hit = None
-        yield from self._settle()
+        yield from self._settle(max_steps=cfg.probe_settle)
         live_s = self.r.site_live()[0].copy()
         cmd_s = self.site_cmd()[0].copy()
         start = float((cmd_s - cmd0) @ n)
@@ -1687,7 +1748,7 @@ class Teacher:
         p0, R0 = self.site_cmd()
         cmd0 = p0 + np.array([0.0, 0.0, cfg.probe_lift])
         yield from self.move((cmd0, R0), cfg.v_fine, grip=0.0, tol_p=0.0004, tol_r=0.01, max_steps=6)
-        yield from self._settle()
+        yield from self._settle(max_steps=cfg.probe_settle)
         live0 = self.r.site_live()[0].copy()
         cmd0 = self.site_cmd()[0].copy()
         mids = []
@@ -1935,6 +1996,7 @@ class Teacher:
                 yield from self.push_over_bolt(name)
                 continue
             # -------- grasp
+            self._goal_seat_kind = seat.kind if seat is not None else None
             if g.shape == "bolt":
                 if st == "lying":
                     # by the head (let go nearer the seat) unless the bolt is long: a long bolt held at its head
@@ -2043,7 +2105,11 @@ class Teacher:
                 yield from self.gripper(self.preshape(g.width), max_steps=10)
                 yield from self.relook(name, force=True)
                 continue
-            yield from self.hold(6)
+            # the engine scores the success hold's quality as its minimum over the hold: after the LAST placement the
+            # hand stays still for the full 6 steps (a short hold + lift brushes a just-released washer: camera A/B
+            # washer_hole Q -0.10); post_release_hold only shortens the wait before the next goal
+            others = [g for g in getattr(self, "_goal_list", []) if g is not goal and not self._goal_done(g)]
+            yield from self.hold(self.cfg.post_release_hold if others else 6)
             yield from self.lift(0.05)
             if not self.inhand_reliable and seat is not None and self.cfg.verify_steps:
                 yield from self.verify_look(name, seat)
@@ -2093,6 +2159,7 @@ class Teacher:
         # the size each goal asked for: the label its part was picked by, before any touch override
         self.want_kit = {g.part: self.s.parts[g.part].kit_id for g in self.s.goals if g.part in self.s.parts}
         goals = self.order_goals()
+        self._goal_list = list(goals)
         self._goals_at_start = bool(goals)     # the judge-time wrapper restarts a controller that began with none
         self._round = 0
         while True:

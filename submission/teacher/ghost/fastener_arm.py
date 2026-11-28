@@ -19,6 +19,7 @@ from .fastener_geom import CONTROL_DT, JOINT_HI, JOINT_LO, STEP_SAFE, exp_rot, r
 class ArmBase:
     lo = JOINT_LO
     hi = JOINT_HI
+    step_safe = STEP_SAFE      # per-joint step bound of step_toward (the teacher sets it per episode: step_frac)
 
     def fk(self, q: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         raise NotImplementedError
@@ -52,7 +53,7 @@ class ArmBase:
             dq, _ = self._dls(q1, p_w, R_w)
             q1 = q1 + dq
         dq = q1 - q
-        k = float(np.max(np.abs(dq) / STEP_SAFE))
+        k = float(np.max(np.abs(dq) / self.step_safe))
         if k > 1.0:
             dq = dq / k
         q_new = np.clip(q + dq, self.lo + 1e-3, self.hi - 1e-3)
