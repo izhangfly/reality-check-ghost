@@ -122,11 +122,14 @@ def test_check_manifest(tmp_path):
 
 def test_build_plan_eval_every_4():
     plan = G.build_plan(["a", "b"], 8, 100, 4, ["s1", "s2"], 2)
-    pub = plan["slices"]["public"]
-    assert len(pub) == 16 and sum(x["profile"] == "eval" for x in pub) == 4
-    assert [x["profile"] for x in pub[:4]] == ["public", "public", "public", "eval"]
-    assert len(plan["slices"]["standins"]) == 4
-    assert "standins" not in G.build_plan(["a"], 4, 0, 0, [], 2)["slices"]
+    assert list(plan["slices"]) == ["public/a", "public/b", "standins/s1", "standins/s2"]
+    for t in ("a", "b"):
+        pub = plan["slices"][f"public/{t}"]
+        assert [x["seed"] for x in pub] == list(range(100, 108)) and {x["task"] for x in pub} == {t}
+        assert [x["profile"] for x in pub] == ["public", "public", "public", "eval"] * 2
+    assert [x["seed"] for x in plan["slices"]["standins/s1"]] == [100, 101]
+    assert not any(k.startswith("standins") for k in G.build_plan(["a"], 4, 0, 0, [], 2)["slices"])
+    assert not any(k.startswith("standins") for k in G.build_plan(["a"], 4, 0, 0, ["s"], 0)["slices"])
 
 
 def test_standins_and_eval_profile_shipped():
@@ -137,31 +140,95 @@ def test_standins_and_eval_profile_shipped():
     assert prof["camera_jitter"]["pos_m"] <= 0.05 and prof["clutter"]["max"] <= 4  # the engine's own bounds
 
 
+def _row(t, seed, prof, ok=True, score=90.0, **kw):
+    return {"task": t, "seed": seed, "profile": prof, "success": ok, "score": score, "steps": 100,
+            "act": {"total_s": 1.0}, **kw}
+
+
+PRO = "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+
+
 def test_evaluate_slices():
     plan = G.build_plan(["a"], 4, 0, 4, ["s"], 2)
-
-    def row(t, seed, prof, ok=True, score=90.0, **kw):
-        return {"task": t, "seed": seed, "profile": prof, "success": ok, "score": score, "steps": 100,
-                "act": {"total_s": 1.0}, **kw}
     rep = {"slices": {
-        "public": {"rows": [row("a", 0, "public"), row("a", 1, "public"), row("a", 2, "public"),
-                            row("a", 3, "eval", ok=False, score=10.0, steps=1200)], "errors": [], "selfcheck": {"rc": 0}},
-        "standins": {"rows": [row("s", 0, "public"), row("s", 1, "public", ok=False, score=0.0,
-                                                         end_reason="protective_stop",
-                                                         protective_stop={"limit": "joint:J3"})],
-                     "errors": [], "selfcheck": {"rc": 0}}}}
+        "public/a": {"rows": [_row("a", 0, "public"), _row("a", 1, "public"), _row("a", 2, "public"),
+                              _row("a", 3, "eval", ok=False, score=10.0, steps=1200)], "errors": [],
+                     "selfcheck": {"rc": 0}, "gpu": PRO},
+        "standins/s": {"rows": [_row("s", 0, "public"), _row("s", 1, "public", ok=False, score=0.0,
+                                                             end_reason="protective_stop",
+                                                             protective_stop={"limit": "joint:J3"})],
+                       "errors": [], "selfcheck": {"rc": 0}, "gpu": PRO}}}
     ev = G.evaluate_slices(rep, plan, min_success=0.5, act_budget_s=60, eval_drop_warn=20)
     assert ev["summary"]["public"]["task_mean"] == 90.0 and ev["summary"]["eval-like"]["n"] == 1
     assert any("eval-like" in w for w in ev["warnings"])
-    assert not ev["ok"] and any("[standins]" in r and "joint:J3" in r for r in ev["reasons"])
+    assert not ev["ok"] and any("[standins/s]" in r and "joint:J3" in r for r in ev["reasons"])
+    assert not ev["non_judged_gpu"] and all(r["gpu"] == PRO for r in ev["rows"])
     ev = G.evaluate_slices({"slices": {}}, plan, min_success=0.5, act_budget_s=60)
     assert not ev["ok"]
 
 
-def test_build_plan_shards_whole_tasks():
-    plan = G.build_plan(["a"], 4, 0, 4, [f"s{i}" for i in range(8)], 2, standin_shards=3)
-    names = [k for k in plan["slices"] if k.startswith("standins")]
-    assert names == ["standins1", "standins2", "standins3"]
-    seen = [x["task"] for k in names for x in plan["slices"][k]]
-    assert len(seen) == 16 and len(set(seen)) == 8
-    assert all(len({x["task"] for x in plan["slices"][k]}) <= 3 for k in names)
+def test_non_judged_gpu_is_flagged_per_row():
+    plan = G.build_plan(["a", "b"], 2, 0, 0, [], 0)
+    rep = {"slices": {"public/a": {"rows": [_row("a", 0, "public"), _row("a", 1, "public")], "errors": [],
+                                   "selfcheck": {"rc": 0}, "gpu": PRO},
+                      "public/b": {"rows": [_row("b", 0, "public"), _row("b", 1, "public")], "errors": [],
+                                   "selfcheck": {"rc": 0}, "gpu": "NVIDIA L40S"}}}
+    ev = G.evaluate_slices(rep, plan, min_success=0.5, act_budget_s=60)
+    assert ev["ok"]  # the rows themselves pass; the verdict is forced in main()
+    assert ev["non_judged_gpu"] == {"public/b": "NVIDIA L40S"}
+    assert [r["gpu"] for r in ev["rows"]] == [PRO, PRO, "NVIDIA L40S", "NVIDIA L40S"]
+
+
+def test_gpu_defaults_are_judged_only():
+    ap_src = (ROOT / "tools" / "champion_gate.py").read_text()
+    assert 'ap.add_argument("--fallback-gpu", default="",' in ap_src
+    modal_src = (ROOT / "tools" / "champion_gate_modal.py").read_text()
+    assert 'os.environ.get("CG_GPU", "RTX-PRO-6000")' in modal_src and "single_use_containers=True" in modal_src
+
+
+def test_slice_group_and_timing():
+    assert G.slice_group("public/x") == "public" and G.slice_group("public") == "public"
+    assert G.slice_group("standins/x") == "standins" and G.slice_group("standins2") == "standins"
+    t = G.replica_timing({"wall_s": 130, "slices": {"public/a": {"container_s": 100, "done_s": 116},
+                                                    "public/b": {"container_s": 40, "done_s": 60}}})
+    assert t["critical_slice"] == "public/a" and t["critical_path_s"] == 116 and t["container_s_total"] == 140
+
+
+def test_merged_score_uses_runner_aggregate(monkeypatch):
+    import types
+    from dataclasses import dataclass
+
+    @dataclass
+    class EpisodeResult:  # the fields scoring.aggregate reads
+        ordinal: int
+        task_id: str
+        seed: int
+        score: float | None = None
+
+    calls = {}
+
+    def aggregate(results, labels, hidden_labels=None):
+        calls.setdefault("n", []).append((len(results), list(labels)))
+        means = {l: sum(r.score for r in results if r.task_id == l) / max(1, sum(r.task_id == l for r in results))
+                 for l in labels}
+        return types.SimpleNamespace(score=lambda: {"total": sum(means.values()) / len(means), "breakdown": means},
+                                     failure_code=None, failure_message="")
+
+    ep = types.ModuleType("rc_runner.episode")
+    ep.EpisodeResult = EpisodeResult
+    sc = types.ModuleType("rc_runner.scoring")
+    sc.aggregate = aggregate
+    sc.task_labels = lambda tasks, alias_hidden=False: {t["task_id"]: t["task_id"] for t in tasks}
+    sc.hidden_labels_for = lambda tasks, labels: set()
+    monkeypatch.setitem(sys.modules, "rc_runner", types.ModuleType("rc_runner"))
+    monkeypatch.setitem(sys.modules, "rc_runner.episode", ep)
+    monkeypatch.setitem(sys.modules, "rc_runner.scoring", sc)
+    monkeypatch.setattr(G, "_with_pack_path", lambda pack: None)
+    plan = G.build_plan(["a", "b"], 2, 0, 0, ["s"], 1)
+    e = lambda t, seed, score: {"ordinal": 1, "task_id": t, "seed": seed, "score": score, "act_ms": [1.0]}
+    rep = {"slices": {"public/a": {"episodes": [e("a", 0, 10.0), e("a", 1, 30.0)], "tasks_meta": [{"task_id": "a"}]},
+                      "public/b": {"episodes": [e("b", 0, 100.0), e("b", 1, 100.0)], "tasks_meta": [{"task_id": "b"}]},
+                      "standins/s": {"episodes": [e("s", 0, 4.0)], "tasks_meta": [{"task_id": "s"}]}}}
+    out = G.merged_score(rep, plan, Path("."))
+    assert out["public"]["total"] == 60.0 and out["public"]["n"] == 4
+    assert out["standins"]["total"] == 4.0 and out["all"]["n"] == 5

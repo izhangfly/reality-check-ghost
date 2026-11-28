@@ -13,19 +13,24 @@ Stages (each FAILs closed: a network error, a missing file or an exception is a 
               (practice/checks_run.run_checks: rc_checks repo + snapshot + dtypes, the backend's calls). Every
               repo finding, warnings included (an unguarded import fails at load), is a NO-GO.
   4. sanitise no credentials, private keys, non-loopback IP literals, event words, local paths, e-mails.
-  5. replica  tools/champion_gate_modal.py on Modal GPU: the pack's engine + runner inside the pinned judged policy
-              image, containers in parallel:
-                public    every public task x --reps-per-task (8); every 4th rep on the EVAL-LIKE profile
-                          (configs/champion_gate/standins/profiles/eval.json, mounted with rc_engine --task-packs
-                          under the name 'eval', as the organisers mount theirs: the judged plan plays 1 of 4 reps
-                          of every task on 'eval')
-                standins  8 hidden-like stand-in tasks (configs/champion_gate/standins) x --standin-reps (2),
-                          split over --standin-shards (3) more containers
+  5. replica  tools/champion_gate_modal.py on Modal RTX PRO 6000 (the judging GPU): the pack's engine + runner
+              inside the pinned judged policy image. ONE SLICE PER TASK, all spawned at once, each in its own
+              single-use container with a fresh engine + policy (the judged runner restarts the policy before each
+              task, contestants/SUBMIT.md "Load time counts six times"); the merged rows are scored with the pack's
+              rc_runner.scoring.aggregate:
+                public/<task>    every public task x --reps-per-task (8) in run order; every 4th rep on the
+                                 EVAL-LIKE profile (configs/champion_gate/standins/profiles/eval.json, mounted with
+                                 rc_engine --task-packs under the name 'eval', as the organisers mount theirs: the
+                                 judged plan plays 1 of 4 reps of every task on 'eval')
+                standins/<task>  8 hidden-like stand-in tasks (configs/champion_gate/standins) x --standin-reps (2)
+              Reps of one task are never split: a rep's result depends on the earlier reps of the same task in the
+              same policy process, so per-rep containers would not reproduce the judged rows.
               NO-GO on any error, protective stop or /act budget-out in any slice, selfcheck failure, or public
               success < --min-success. Scores are reported per slice (public / eval-like / standins); an eval-like
-              mean far below public is a WARN.
+              mean far below public is a WARN. A slice that ran on any GPU other than the RTX PRO 6000 (only possible
+              with --fallback-gpu) makes the verdict 'NON-JUDGED GPU: rows not comparable', never GO.
 Prints a per-rep table, writes the JSON (default runs/champion_gate/<git sha8>-<hf sha8>.json) and exits
-0 = GO, 1 = NO-GO, 2 = usage error.
+0 = GO, 1 = NO-GO (or NON-JUDGED GPU), 2 = usage error.
 """
 from __future__ import annotations
 
@@ -49,7 +54,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PACK_URL = "https://w3joe.github.io/reality-check/reality-check-contestant-pack.zip"
 SHA40 = re.compile(r"^[0-9a-f]{40}$")
 CODE_DIRS = ("engine", "runner", "checks", "runtime", "practice", "starter")
-GATE_VERSION = 1
+GATE_VERSION = 2  # 2: one container per task, RTX PRO 6000 only, merged runner aggregate
+JUDGED_GPU = "RTX PRO 6000"  # substring of torch.cuda.get_device_name() on the judging GPU
+NON_JUDGED_VERDICT = "NON-JUDGED GPU: rows not comparable"
 
 # ------------------------------------------------------------------------------------------------ sanitisation
 # Words that must never appear in a public submission (repo or model card). Case-insensitive substrings.
@@ -412,27 +419,40 @@ def standin_tasks(d: Path) -> list[str]:
 
 
 def build_plan(public_tasks: list[str], reps: int, seed_start: int, eval_every: int, standins: list[str],
-               standin_reps: int, standin_shards: int = 1) -> dict:
-    """Slice 'public': every public task x reps, rep i on profile 'eval' when (i+1) % eval_every == 0 (the judged
-    plan plays 1 of 4 reps per task on 'eval'). Slice 'standins': hidden-like stand-ins x standin_reps, public."""
-    slices: dict[str, list] = {"public": [
-        {"task": t, "seed": seed_start + i, "profile": "eval" if eval_every and (i + 1) % eval_every == 0 else "public"}
-        for t in public_tasks for i in range(reps)]}
-    if standins and standin_reps:
-        items = [{"task": t, "seed": seed_start + i, "profile": "public"} for t in standins for i in range(standin_reps)]
-        shards = max(1, min(standin_shards, len(standins)))
-        per = -(-len(standins) // shards)  # tasks per container, whole tasks only
-        for k in range(shards):
-            mine = set(standins[k * per:(k + 1) * per])
-            if mine:
-                slices[f"standins{k + 1}" if shards > 1 else "standins"] = [x for x in items if x["task"] in mine]
+               standin_reps: int, standin_shards: int | None = None) -> dict:
+    """One slice per TASK (one container each, fresh engine + policy, like the judged per-task policy restart).
+    'public/<task>': reps of that public task in run order, rep i on profile 'eval' when (i+1) % eval_every == 0
+    (the judged plan plays 1 of 4 reps per task on 'eval'). 'standins/<task>': standin_reps reps, profile public.
+    standin_shards is ignored (kept so older callers still work): a task is the unit of parallelism, and its reps
+    stay together in one process because each rep depends on the earlier reps of that task."""
+    del standin_shards
+    slices: dict[str, list] = {}
+    for t in dict.fromkeys(public_tasks):
+        slices[f"public/{t}"] = [{"task": t, "seed": seed_start + i,
+                                  "profile": "eval" if eval_every and (i + 1) % eval_every == 0 else "public"}
+                                 for i in range(reps)]
+    if standin_reps:
+        for t in dict.fromkeys(standins):
+            slices[f"standins/{t}"] = [{"task": t, "seed": seed_start + i, "profile": "public"}
+                                       for i in range(standin_reps)]
     return {"slices": slices}
+
+
+def slice_group(name: str) -> str:
+    """'public' | 'standins' for a slice name ('public/<task>', 'standins/<task>'; old 'public', 'standinsN')."""
+    return "public" if name.split("/", 1)[0] == "public" else "standins"
+
+
+def _is_judged_gpu(name: str | None) -> bool:
+    return bool(name) and JUDGED_GPU in str(name)
 
 
 def run_replica(pack: Path, tree: Path, weights: Path, image: str, work: Path, a: argparse.Namespace,
                 plan: dict, task_packs: Path | None) -> dict:
     env = {**os.environ, "CG_PACK": str(pack), "CG_REPO": str(tree), "CG_WEIGHTS": str(weights), "CG_IMAGE": image,
-           "CG_GPU": ",".join(dict.fromkeys([a.gpu, *[g for g in a.fallback_gpu.split(",") if g]]))}
+           "CG_GPU": ",".join(dict.fromkeys([a.gpu, *[g.strip() for g in a.fallback_gpu.split(",") if g.strip()]]))}
+    if getattr(a, "app_name", None):
+        env["CG_APP_NAME"] = a.app_name
     if task_packs is not None:
         env["CG_TASK_PACKS"] = str(task_packs)
     out_json = work / "replica.json"
@@ -440,11 +460,18 @@ def run_replica(pack: Path, tree: Path, weights: Path, image: str, work: Path, a
     plan_json = work / "plan.json"
     plan_json.write_text(json.dumps(plan, indent=1))
     cmd = [a.modal_bin, "run", str(ROOT / "tools" / "champion_gate_modal.py"), "--plan", str(plan_json),
-           "--act-budget-s", str(a.act_budget_s), "--out", str(out_json)]
+           "--act-budget-s", str(a.act_budget_s), "--out", str(out_json),
+           "--collect-timeout-s", str(getattr(a, "collect_timeout_s", 5400.0))]
     say(" ".join(cmd))
     t0 = time.time()
     rc = None
+    # App-create rate-limit waits are logged apart from the run itself, so a slow gate can be told apart from a
+    # throttled workspace (rate_limit.wait_s is idle time, run_s is the modal run that produced the rows).
+    rl: dict[str, Any] = {"waits": [], "wait_s": 0.0, "attempts": 0, "client_retry_lines": 0}
+    run_s = 0.0
     for attempt in range(a.modal_retries + 1):
+        rl["attempts"] = attempt + 1
+        t_run = time.time()
         with open(log, "w") as lf:
             p = subprocess.Popen(cmd, cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             for line in p.stdout:  # type: ignore[union-attr]
@@ -453,19 +480,78 @@ def run_replica(pack: Path, tree: Path, weights: Path, image: str, work: Path, a
                 if line.startswith("[gate]") or "Error" in line:
                     print(line.rstrip()[:300], file=sys.stderr, flush=True)
             rc = p.wait()
-        if out_json.exists() or "rate limit" not in log.read_text(errors="replace").lower():
+        run_s = time.time() - t_run
+        text = log.read_text(errors="replace").lower()
+        # the Modal client also prints 'rate limit' during internal retries that then succeed: counted, not retried
+        rl["client_retry_lines"] += text.count("rate limit")
+        if out_json.exists() or "rate limit" not in text:
             break
         wait = 60 * (attempt + 1)
-        say(f"Modal rate limit (attempt {attempt + 1}); retrying in {wait} s")
+        rl["waits"].append({"attempt": attempt + 1, "wait_s": wait, "rc": rc, "failed_run_s": round(run_s, 1)})
+        rl["wait_s"] += wait
+        say(f"Modal app-create rate limit (attempt {attempt + 1}, run {run_s:.0f} s); waiting {wait} s "
+            f"(rate-limit wait so far {rl['wait_s']:.0f} s)")
         time.sleep(wait)
     if not out_json.exists():
         err = {"rows": [], "errors": [f"modal run rc={rc}, no replica JSON; log tail: "
                                       f"{log.read_text(errors='replace')[-1500:]}"]}
-        return {"slices": {k: err for k in plan["slices"]}, "wall_s": time.time() - t0}
+        return {"slices": {k: err for k in plan["slices"]}, "wall_s": round(time.time() - t0, 1),
+                "run_s": round(run_s, 1), "rate_limit": rl}
     res = json.loads(out_json.read_text())
     res["wall_s"] = round(time.time() - t0, 1)
+    res["run_s"] = round(run_s, 1)
+    res["rate_limit"] = rl
     res["modal_log"] = str(log)
     return res
+
+
+def merged_score(rep: dict, plan: dict, pack: Path) -> dict:
+    """The pack's own rc_runner.scoring.aggregate over the rows of ALL slices merged (per group and overall), as the
+    judged runner scores one run: EpisodeResult objects are rebuilt from each container's 'episodes'."""
+    import dataclasses
+    _with_pack_path(pack)
+    from rc_runner.episode import EpisodeResult
+    from rc_runner.scoring import aggregate, hidden_labels_for, task_labels
+    names = {f.name for f in dataclasses.fields(EpisodeResult)}
+    eps: dict[str, list] = {}
+    metas: dict[str, dict] = {}
+    for name in plan["slices"]:
+        s = (rep.get("slices") or {}).get(name) or {}
+        for m in s.get("tasks_meta") or []:
+            metas.setdefault(m["task_id"], m)
+        eps.setdefault(slice_group(name), []).extend(
+            EpisodeResult(**{k: v for k, v in e.items() if k in names}) for e in s.get("episodes") or [])
+    out: dict[str, Any] = {}
+    groups = {g: [x["task"] for n, items in plan["slices"].items() if slice_group(n) == g for x in items]
+              for g in ("public", "standins")}
+    groups["all"] = groups["public"] + groups["standins"]
+    for g, order in groups.items():
+        order = list(dict.fromkeys(order))
+        if not order:
+            continue
+        tasks = [metas.get(t, {"task_id": t}) for t in order]
+        labels = task_labels(tasks, alias_hidden=False)
+        results = eps.get("public", []) + eps.get("standins", []) if g == "all" else eps.get(g, [])
+        try:
+            agg = aggregate(results, [labels[t] for t in order], hidden_labels=hidden_labels_for(tasks, labels))
+            out[g] = {**agg.score(), "n": len(results),
+                      "failure": agg.failure_message if agg.failure_code else None}
+        except Exception as e:  # noqa: BLE001 - informational
+            out[g] = {"error": f"{type(e).__name__}: {e}"[:300]}
+    return out
+
+
+def replica_timing(rep: dict) -> dict:
+    """Critical path (slowest slice, spawn to result) vs summed container time (what the GPUs are billed for)."""
+    sl = rep.get("slices") or {}
+    cont = {k: v.get("container_s") for k, v in sl.items() if v.get("container_s") is not None}
+    done = {k: v.get("done_s") for k, v in sl.items() if v.get("done_s") is not None}
+    util = {k: (v.get("memory") or {}).get("gpu_util_mean_pct") for k, v in sl.items()}
+    crit = max(done, key=done.get) if done else None
+    return {"wall_s": rep.get("wall_s"), "run_s": rep.get("run_s"), "rate_limit": rep.get("rate_limit"),
+            "collect_s": rep.get("collect_s"), "critical_slice": crit, "critical_path_s": done.get(crit) if crit else None,
+            "container_s": cont, "container_s_total": round(sum(cont.values()), 1), "done_s": done,
+            "gpu_util_mean_pct": util}
 
 
 def end_class(r: dict) -> str:
@@ -553,19 +639,24 @@ def evaluate_slices(rep: dict, plan: dict, *, min_success: float, act_budget_s: 
     an eval-like task mean more than eval_drop_warn points below public is a WARN."""
     st = _stage(True)
     st["slices"], rows_all = {}, []
+    st["gpus"], st["non_judged_gpu"] = {}, {}
     for name, items in plan["slices"].items():
         r = (rep.get("slices") or {}).get(name) or {"rows": [], "errors": [f"slice {name} missing"]}
         ev = evaluate_replica(r, reps_expected=len(items), min_success=0.0, act_budget_s=act_budget_s)
         st["reasons"] += [f"[{name}] {x}" for x in ev["reasons"]]
         st["warnings"] += [f"[{name}] {x}" for x in ev["warnings"]]
+        gpu = r.get("gpu")
         for row in r.get("rows") or []:
-            row["slice"] = ("eval-like" if row.get("profile") == "eval" else "public") if name == "public" \
-                else "standins"
+            row["slice"] = ("eval-like" if row.get("profile") == "eval" else "public") \
+                if slice_group(name) == "public" else "standins"
+            row["slice_name"] = name
+            row["gpu"] = gpu  # the GPU that actually produced this row
         rows_all += r.get("rows") or []
-        gpu = str(ev["summary"].get("gpu") or "")
-        if gpu and "RTX PRO 6000" not in gpu:
-            st["warnings"].append(f"[{name}] ran on {gpu}, not the judging RTX PRO 6000 (Modal fallback): /act timing "
-                                  "and policy_timeout results may differ from a judged run")
+        st["gpus"][name] = gpu
+        if r.get("rows") and not _is_judged_gpu(gpu):
+            st["non_judged_gpu"][name] = gpu
+            st["warnings"].append(f"[{name}] ran on {gpu}, not the judging RTX PRO 6000: these rows are NOT comparable "
+                                  "with judged ones (8/16 public rows differed L40S vs RTX PRO 6000 on one artifact)")
         st["slices"][name] = {k: ev["summary"].get(k) for k in ("runner_score", "act_overall", "startup", "memory",
                                                                 "gpu", "mujoco_gl", "selfcheck_rc", "end_classes")}
         st["slices"][name]["policy_log_tail"] = (r.get("policy_log_tail") or "")[-6000:]
@@ -615,8 +706,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--standins", type=Path, default=STANDINS, help="task-pack dir: hidden-like stand-in tasks + "
                     "profiles/eval.json (the eval-like profile), mounted with rc_engine --task-packs")
     ap.add_argument("--standin-reps", type=int, default=2, help="reps per stand-in task; 0 = no stand-in slice")
-    ap.add_argument("--standin-shards", type=int, default=3, help="parallel containers for the stand-in slice "
-                    "(a failing stand-in rep runs the full 1,200 steps, about a minute)")
+    ap.add_argument("--standin-shards", type=int, default=None, help="ignored (gate v2 runs one container per task)")
     ap.add_argument("--eval-drop-warn", type=float, default=20.0, help="WARN when the eval-like task mean is this "
                     "many points below public")
     ap.add_argument("--allow-check-warn", action="append", default=[], help="rc_checks repo finding code tolerated "
@@ -626,8 +716,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--min-success", type=float, default=0.5)
     ap.add_argument("--expect-digest", default=None, help="judged image manifest digest shown on the dashboard")
     ap.add_argument("--gpu", default="RTX-PRO-6000", help="Modal GPU (the judging GPU is an RTX PRO 6000)")
-    ap.add_argument("--fallback-gpu", default="L40S,H100,A100-80GB,A10,L4",
-                    help="comma list tried after --gpu when Modal has no capacity (the physics is the same on any GPU)")
+    ap.add_argument("--fallback-gpu", default="",
+                    help="comma list tried after --gpu when Modal has no capacity. Default none: rows from another GPU "
+                         "differ from judged ones (8/16 rows differed L40S vs RTX PRO 6000; b&n 1.43x slower), so a "
+                         "run that used one gets the verdict 'NON-JUDGED GPU: rows not comparable', never GO")
+    ap.add_argument("--app-name", default=os.environ.get("CG_APP_NAME", ""),
+                    help="Modal app name (default ghost-champion-gate); use your own so app cleanups never hit others")
+    ap.add_argument("--collect-timeout-s", type=float, default=5400.0, help="a slice not finished this long after "
+                    "the spawn (e.g. still queued for an RTX PRO 6000) is cancelled and fails the gate")
     ap.add_argument("--modal-bin", default=default_modal_bin())
     ap.add_argument("--modal-retries", type=int, default=4, help="retries when Modal rate-limits app creation")
     ap.add_argument("--allow", action="append", default=[], help="substring: sanitiser skips lines containing it")
@@ -677,6 +773,8 @@ def main(argv: list[str] | None = None) -> int:
                     ev = evaluate_slices(rep, plan, min_success=a.min_success, act_budget_s=a.act_budget_s,
                                          eval_drop_warn=a.eval_drop_warn)
                     ev["image"] = st_release(rec)
+                    ev["merged_score"] = merged_score(rep, plan, pack)
+                    ev["timing"] = replica_timing(rep)
                     rec["stages"]["replica"] = ev
     except Exception as e:  # noqa: BLE001 - the gate itself crashing is a NO-GO
         rec["stages"]["gate"] = _stage(False)
@@ -691,6 +789,12 @@ def main(argv: list[str] | None = None) -> int:
     reasons = [f"{s}: {r}" for s, v in rec["stages"].items() for r in v.get("reasons", [])]
     reasons += [f"{s}: stage did not run" for s in missing]
     rec["verdict"] = "GO" if not reasons else "NO-GO"
+    rep_gpus = (rec["stages"].get("replica") or {}).get("gpus") or {}
+    rec["gpus"] = rep_gpus
+    non_judged = (rec["stages"].get("replica") or {}).get("non_judged_gpu") or {}
+    if non_judged:  # never GO, never a plain NO-GO either: the rows themselves are not judged-comparable
+        rec["verdict"] = NON_JUDGED_VERDICT
+        reasons.append(f"replica: slices ran on a non-judged GPU {non_judged}; rerun on RTX-PRO-6000 only")
     rec["reasons"] = reasons
     rec["warnings"] = [f"{s}: {w}" for s, v in rec["stages"].items() for w in v.get("warnings", [])]
     out = a.out or ROOT / "runs" / "champion_gate" / f"{repo_pin[1][:8]}-{hf_pin[1][:8]}.json"
@@ -705,6 +809,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  [{name}] classes {s.get('end_classes')}  /act {s.get('act_overall')}  startup {s.get('startup')}"
                   f"  gpu {s.get('gpu')}")
             print(f"  [{name}] memory {s.get('memory')}")
+        if rep_st.get("merged_score"):
+            print(f"  merged runner aggregate {rep_st['merged_score']}")
+        if rep_st.get("timing"):
+            t = rep_st["timing"]
+            print(f"  timing: wall {t.get('wall_s')} s (rate-limit waits {(t.get('rate_limit') or {}).get('wait_s')} s), "
+                  f"critical path {t.get('critical_path_s')} s ({t.get('critical_slice')}), "
+                  f"container-seconds {t.get('container_s_total')}")
     for r in reasons:
         print(f"  NO-GO: {r}")
     for w in rec["warnings"]:

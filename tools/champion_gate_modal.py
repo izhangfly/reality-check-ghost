@@ -18,16 +18,21 @@ Env contract (read at import time, on the local side; champion_gate.py sets ever
     CG_REPO      exported submission tree (git archive of the pinned commit)
     CG_WEIGHTS   downloaded HF snapshot (top-level .cache removed)
     CG_IMAGE     ghcr.io/lucasucal/rc-policy@sha256:...
-    CG_GPU       "RTX-PRO-6000,L40S" (comma list = Modal GPU fallback order)
+    CG_GPU       "RTX-PRO-6000" (the judging GPU, the default). A comma list adds Modal fallbacks, but rows from
+                 another GPU differ from judged ones (8/16 public rows differed L40S vs RTX PRO 6000 on the same
+                 artifact and seeds), so champion_gate.py turns any such run into a NON-JUDGED verdict
+    CG_APP_NAME  optional Modal app name (default ghost-champion-gate); give each agent its own
     CG_TASK_PACKS  optional task-pack dir for `rc_engine --task-packs` (stand-in tasks + profiles/eval.json, the
                  way the organisers mount the hidden packs and their private eval profile)
 
     modal run tools/champion_gate_modal.py --plan PLAN.json --act-budget-s 60 --out FILE.json
-PLAN.json = {"slices": {"<name>": [{"task": id, "seed": n, "profile": "public"|"eval"}, ...], ...}}: one container
-per slice, all in parallel.
+PLAN.json = {"slices": {"<name>": [{"task": id, "seed": n, "profile": "public"|"eval"}, ...], ...}}: every slice is
+spawned at once, each in its OWN single-use container (fresh engine + policy, the way the judged runner restarts the
+policy before each task; no warm container reuse between slices). champion_gate.build_plan makes one slice per task.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import re
@@ -46,13 +51,14 @@ _REPO = os.environ.get("CG_REPO", "")
 _WEIGHTS = os.environ.get("CG_WEIGHTS", "")
 _IMAGE = os.environ.get("CG_IMAGE", "ghcr.io/lucasucal/rc-policy:missing-CG_IMAGE")
 _TASK_PACKS = os.environ.get("CG_TASK_PACKS", "")
-_GPU = [g.strip() for g in os.environ.get("CG_GPU", "RTX-PRO-6000,L40S").split(",") if g.strip()]
+_GPU = [g.strip() for g in os.environ.get("CG_GPU", "RTX-PRO-6000").split(",") if g.strip()]
+_APP = os.environ.get("CG_APP_NAME", "") or "ghost-champion-gate"
 
 R_PACK, R_ART, R_TP = "/opt/rc-pack", "/opt/cg", "/opt/cg-task-packs"
 ENGINE_PORT, POLICY_PORT = 8090, 8080
 _IGN = ["**/__pycache__", "**/.venv", ".venv"]
 
-app = modal.App("ghost-champion-gate")
+app = modal.App(_APP)
 
 img = (
     modal.Image.from_registry(_IMAGE, setup_dockerfile_commands=["USER root", "ENTRYPOINT []"])
@@ -125,13 +131,26 @@ def _tree_rss(root_pid: int) -> int:
     return total
 
 
-def _gpu_used() -> int | None:
+def _gpu_query() -> tuple[int | None, float | None]:
+    """(GPU memory used in bytes, GPU utilisation %) from nvidia-smi; (None, None) without a GPU."""
     try:
-        r = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+        r = subprocess.run(["nvidia-smi", "--query-gpu=memory.used,utilization.gpu", "--format=csv,noheader,nounits"],
                            capture_output=True, text=True, timeout=10)
-        return sum(int(x) for x in r.stdout.split() if x.strip().isdigit()) * 1024 * 1024 if r.returncode == 0 else None
-    except (OSError, subprocess.SubprocessError):
-        return None
+        if r.returncode != 0:
+            return None, None
+        mem, util = 0, []
+        for line in r.stdout.strip().splitlines():
+            a, b = (x.strip() for x in line.split(",")[:2])
+            mem += int(a) if a.isdigit() else 0
+            if b.isdigit():
+                util.append(float(b))
+        return mem * 1024 * 1024, (sum(util) / len(util) if util else None)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None, None
+
+
+def _gpu_used() -> int | None:
+    return _gpu_query()[0]
 
 
 class MemSampler(threading.Thread):
@@ -141,14 +160,17 @@ class MemSampler(threading.Thread):
         self.peak_rss = 0
         self.peak_gpu = 0
         self.samples = 0
+        self.util: list[float] = []
         self._halt = threading.Event()
 
     def run(self) -> None:
         while not self._halt.is_set():
             self.peak_rss = max(self.peak_rss, _tree_rss(self.pid))
-            g = _gpu_used()
+            g, u = _gpu_query()
             if g is not None:
                 self.peak_gpu = max(self.peak_gpu, g)
+            if u is not None:
+                self.util.append(u)
             self.samples += 1
             self._halt.wait(0.5)
 
@@ -161,6 +183,8 @@ class MemSampler(threading.Thread):
                 "gpu_baseline_gib": round(self.base / gib, 2) if self.base is not None else None,
                 "gpu_over_baseline_gib": round(over / gib, 2) if over is not None else None,
                 "combined_upper_gib": round((self.peak_rss + max(0, over or self.peak_gpu)) / gib, 2),
+                "gpu_util_mean_pct": round(sum(self.util) / len(self.util), 1) if self.util else None,
+                "gpu_util_max_pct": max(self.util) if self.util else None,
                 "note": "policy RSS + GPU memory over the pre-start baseline; the GPU figure includes the engine's "
                         "renderer, so it is an upper bound on the policy's"}
 
@@ -174,12 +198,16 @@ def _pct(xs: list[float], q: float) -> float | None:
 
 
 # ------------------------------------------------------------------------------------------------ replica
-@app.function(image=img, gpu=_GPU, cpu=8.0, memory=65536, timeout=3600)
+# single_use_containers: one slice per container, never a warm container left over from another slice (its /scratch,
+# HOME and GPU state would leak into the next slice's policy start).
+@app.function(image=img, gpu=_GPU, cpu=8.0, memory=65536, timeout=3600, single_use_containers=True)
 def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_timeout: float = 10.0,
             task_packs: bool = False) -> dict:
     """plan = [{"task": id, "seed": n, "profile": "public"|"eval"}, ...], run in order on one engine + policy."""
+    t_fn = time.monotonic()
     sys.path[:0] = [f"{R_PACK}/runner", f"{R_PACK}/checks/rc_checks"]
-    out: dict = {"started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rows": [], "errors": []}
+    out: dict = {"started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rows": [], "errors": [],
+                 "episodes": [], "gpu_requested": list(_GPU)}
     try:
         import torch
         out["gpu"] = torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
@@ -210,6 +238,7 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
     _readonly(sub)
     _readonly(wts)
     scratch = Path("/scratch")
+    shutil.rmtree(scratch, ignore_errors=True)
     scratch.mkdir(exist_ok=True)
     for d in ("home", "hf/hub", "xdg", "triton", "inductor", "jax", "cuda", "numba", "mpl", "tmp", "pycache"):
         (scratch / d).mkdir(parents=True, exist_ok=True)
@@ -272,6 +301,8 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
         out["engine_tasks"] = sorted(t["task_id"] for t in eng_tasks)
         by_id = {t["task_id"]: t for t in eng_tasks}
         task_list = [by_id[k] for k in dict.fromkeys(x["task"] for x in plan)]
+        # what the local merge needs to rebuild the runner's labels (scoring.task_labels / hidden_labels_for)
+        out["tasks_meta"] = [{k: t.get(k) for k in ("task_id", "visibility", "wire_id") if k in t} for t in task_list]
         try:
             out["startup"] = P.startup_and_warmup(engine, policy, task_id=task_list[0]["task_id"], acts=warmup_acts,
                                                   ready_timeout=1200.0, alive=lambda: policy_p.poll() is None,
@@ -301,6 +332,10 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
                                     "message": str(exc)[:300]})
                 continue
             results.append(r)
+            ep = dataclasses.asdict(r)
+            for big in ("substep_hashes", "act_ms"):  # not used by scoring.aggregate; keeps the JSON small
+                ep.pop(big, None)
+            out["episodes"].append(ep)  # the local merge rebuilds EpisodeResult and runs scoring.aggregate on all slices
             all_ms += [float(x) for x in r.act_ms if isinstance(x, (int, float))]
             row = {"task": r.task_id, "seed": r.seed, "profile": prof, "success": r.success, "score": r.score,
                    "doneness": r.doneness, "speed": r.speed, "quality": r.quality,
@@ -339,24 +374,55 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
     out["policy_log_tail"] = Path("/tmp/policy.log").read_text(errors="replace")[-60_000:]
     out["engine_log_tail"] = Path("/tmp/engine.log").read_text(errors="replace")[-6000:]
     out["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    out["container_s"] = round(time.monotonic() - t_fn, 1)
     return out
 
 
 @app.local_entrypoint()
-def main(plan: str = "", act_budget_s: float = 60.0, warmup_acts: int = 3, out: str = ""):
+def main(plan: str = "", act_budget_s: float = 60.0, warmup_acts: int = 3, out: str = "",
+         collect_timeout_s: float = 5400.0):
     if not (_PACK and _REPO and _WEIGHTS and _IMAGE.startswith("ghcr.io/")):
         raise SystemExit("set CG_PACK, CG_REPO, CG_WEIGHTS, CG_IMAGE (tools/champion_gate.py does)")
     slices = json.loads(Path(plan).read_text())["slices"]
+    t0 = time.monotonic()
     calls = {}
-    for name, items in slices.items():
+    for name, items in slices.items():  # all at once: one single-use container per slice
         calls[name] = replica.spawn(plan=items, act_budget_s=act_budget_s, warmup_acts=warmup_acts,
                                     task_packs=bool(_TASK_PACKS))
-    res: dict = {"slices": {}}
-    for name, c in calls.items():
-        try:
-            res["slices"][name] = c.get()
-        except Exception as e:  # noqa: BLE001 - a crashed container is a NO-GO, never a missing key
-            res["slices"][name] = {"rows": [], "errors": [f"slice {name} container failed: {type(e).__name__}: {e}"]}
+    print(f"[gate] spawned {len(calls)} slices in {time.monotonic() - t0:.1f} s on {_GPU} (app {_APP})", flush=True)
+    res: dict = {"slices": {}, "app": _APP, "gpu_requested": list(_GPU)}
+    pending = dict(calls)
+    deadline = t0 + collect_timeout_s
+    while pending:  # collect in completion order so done_s is each slice's own finish time
+        if time.monotonic() > deadline:  # a slice still queued (no GPU) or stuck: fail it, never hang the gate
+            for name, c in pending.items():
+                try:
+                    c.cancel()
+                except Exception:  # noqa: BLE001
+                    pass
+                res["slices"][name] = {"rows": [], "errors": [f"slice {name} not finished after {collect_timeout_s:g} s "
+                                                              "(no RTX PRO 6000 free in this workspace?): cancelled"],
+                                       "done_s": round(time.monotonic() - t0, 1)}
+                print(f"[gate] slice {name} cancelled after {collect_timeout_s:g} s", flush=True)
+            break
+        for name, c in list(pending.items()):
+            try:
+                r = c.get(timeout=0)
+            except modal.exception.FunctionTimeoutError as e:  # the container hit its own timeout: a failed slice
+                r = {"rows": [], "errors": [f"slice {name} container timed out: {e}"]}
+            except (TimeoutError, modal.exception.TimeoutError):  # not finished yet (get(timeout=0) raises the builtin)
+                continue
+            except Exception as e:  # noqa: BLE001 - a crashed container is a NO-GO, never a missing key
+                r = {"rows": [], "errors": [f"slice {name} container failed: {type(e).__name__}: {e}"]}
+            r["done_s"] = round(time.monotonic() - t0, 1)
+            res["slices"][name] = r
+            del pending[name]
+            print(f"[gate] slice {name} done at {r['done_s']} s: {len(r.get('rows') or [])} rows, "
+                  f"container {r.get('container_s')} s, gpu {r.get('gpu')}", flush=True)
+        if pending:
+            time.sleep(2.0)
+    res["slices"] = {k: res["slices"][k] for k in slices}  # plan order
+    res["collect_s"] = round(time.monotonic() - t0, 1)
     text = json.dumps(res, indent=1, default=str)
     if out:
         Path(out).write_text(text + "\n")
