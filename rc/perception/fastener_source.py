@@ -179,22 +179,30 @@ class Estimator:
                             str(raw.get("material") or ""))
 
     def _match(self, parts: list, old: dict) -> dict:
-        """Give new estimates the names of the nearest old part of the same kit (stable names across looks)."""
-        out, used = {}, set()
+        """Give new estimates the names of old parts of the same kit (stable names across looks).
+
+        Pass 1: nearest old part within match_radius. Pass 2: a tracked part that wasn't re-seen near its old spot
+        takes an unclaimed detection of the same kit anywhere (a missed grasp knocks parts 10+ cm), so no ghost is
+        left behind for the teacher to grasp at (Tejas's trace, tray seed 100). Only leftovers become new names."""
+        out, used, claimed = {}, set(), set()
+        pairs = sorted(((float(np.linalg.norm(q.pos[:2] - p.pos[:2])), i, name) for i, p in enumerate(parts)
+                        for name, q in old.items() if q.kit_id == p.kit_id and name != self.held), key=lambda x: x[0])
+        for d, i, name in pairs:                                   # pass 1: near matches, globally nearest first
+            if d < self.match_radius and i not in claimed and name not in used:
+                out[name] = replace(parts[i], name=name)
+                claimed.add(i)
+                used.add(name)
+        for d, i, name in pairs:                                   # pass 2: moved parts, any distance
+            if i not in claimed and name not in used:
+                out[name] = replace(parts[i], name=name)
+                claimed.add(i)
+                used.add(name)
+                self.log.append({"kind": "rematched_moved", "part": name, "moved_m": round(d, 3)})
         n_new = max([int(k[1:]) for k in old if k[1:].isdigit()] + [-1]) + 1
-        for p in parts:
-            best, bd = None, self.match_radius
-            for name, q in old.items():
-                if name in used or q.kit_id != p.kit_id:
-                    continue
-                d = float(np.linalg.norm(q.pos[:2] - p.pos[:2]))
-                if d < bd:
-                    best, bd = name, d
-            if best is None:
-                best = f"p{n_new}"
+        for i, p in enumerate(parts):
+            if i not in claimed:
+                out[f"p{n_new}"] = replace(p, name=f"p{n_new}")
                 n_new += 1
-            used.add(best)
-            out[best] = replace(p, name=best)
         return out
 
     def _full(self, obs: dict, step: int, first: bool) -> None:
