@@ -1,0 +1,35 @@
+{
+ "task_id": "cov3_washer_m16_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Stand-in: the M16 washer into the tray.",
+ "instructions": [
+  "Put the M16 washer in the tray.",
+  "Move the washer to the tray."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m16",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.15
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "tray"
+  }
+ ],
+ "notes": "Stand-in hidden task (not organiser content): a small part package part the public tasks never move (tools/teacher_touch_cal.py calibrates touch sizing on these). Real-cell engine layout as tools/port_pack_v3.py."
+}

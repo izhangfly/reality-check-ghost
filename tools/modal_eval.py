@@ -29,7 +29,7 @@ ENGINE = Path(os.environ.get("RC_ENGINE", str(STORE / "org" / "reality-check-pra
 WEIGHTS = Path(os.environ.get("RC_WEIGHTS_DIR", str(STORE / "weights" / "det_real_v2" / "det_real_v2")))
 GPU = os.environ.get("RC_MODAL_GPU", "") or None
 
-IGNORE = [".git", "**/__pycache__", "**/*.pyc", ".venv", "results", "**/.DS_Store", "**/*.mp4"]
+IGNORE = [".git", ".board", ".secrets", "**/__pycache__", "**/*.pyc", ".venv", "results", "**/.DS_Store", "**/*.mp4"]
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
@@ -90,11 +90,16 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
         rows.append(r)
         g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else x['distance']}" for x in r.get("goals", []))
         print(f"[teacher-sub] {r['task']:26s} s{r['seed']:<3d} {'OK ' if r['success'] else 'no '} {r['points']:6.1f} pts "
-              f"{r.get('steps', 0):4d} st err {r.get('policy_errors', 0)} | {g} {r.get('error', '')}", flush=True)
+              f"{r.get('steps', 0):4d} st err {r.get('policy_errors', 0)} | {g} {r.get('error', '')}"
+              f"{' STOP ' + str(r['protective_stop']) if r.get('protective_stop') else ''}", flush=True)
     for r in rows:
         r.setdefault("quality", None)
         r.setdefault("instruction", "")
     summ = summarise(rows)
+    for t, v in summ.items():       # protective stops per task (a4979fc safety box), and the limit types
+        stops = [r["protective_stop"]["limit"] for r in rows if r["task"] == t and r.get("protective_stop")]
+        v["protective_stops"] = len(stops)
+        v["stop_limits"] = {k: stops.count(k) for k in sorted(set(stops))}
     print(json.dumps(summ, indent=1))
     print(f"TOTAL {sum(v['success'] for v in summ.values())}/{len(rows)} of {len(jobs)} in {time.time() - t0:.0f}s")
     path = Path(out or STORE / "runs" / "fastener" / f"modal_{state}_{int(time.time())}.json")
