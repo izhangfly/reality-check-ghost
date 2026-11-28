@@ -62,6 +62,45 @@ def parse_arms(text: str) -> list[tuple[str, dict]]:
     return out
 
 
+def _install_truth_log() -> None:
+    """Eval only: after every full perception look, match each estimated part to the nearest true part of the same
+    shape (within 6 cm) and log (step, true class, est class, true kit, est kit, xy err mm, axis err deg)."""
+    import ghost.perception as GP
+    if getattr(GP.Estimator, "_sh_full", None) is not None:
+        return
+    GP.Estimator._sh_full = GP.Estimator._full
+
+    def _full(self, obs, step, first):
+        GP.Estimator._sh_full(self, obs, step, first)
+        try:
+            import math
+            import numpy as np
+            from rc.oracle.fastener_state import TruthSource
+            cell = _READY.get("cell")
+            tr = TruthSource(cell).observe(step).parts
+            held = self.held
+            for name, p in self.state.parts.items():
+                if name == held:
+                    continue
+                best, bd = None, 0.06
+                for tn, t in tr.items():
+                    if t.shape != p.shape:
+                        continue
+                    d = float(np.linalg.norm(np.asarray(t.pos[:2]) - np.asarray(p.pos[:2])))
+                    if d < bd:
+                        best, bd = t, d
+                if best is None:
+                    _READY["plog"].append([step, p.shape, "-", p.cls(), "-", p.kit_id, None, None])
+                    continue
+                a, b = best.axis, p.axis
+                ang = math.degrees(math.acos(min(1.0, abs(float(np.dot(a, b)) / (np.linalg.norm(a) * np.linalg.norm(b))))))
+                _READY["plog"].append([step, p.shape, best.cls(), p.cls(), best.kit_id, p.kit_id, round(1000 * bd, 1),
+                                       round(ang, 1)])
+        except Exception as exc:  # noqa: BLE001
+            _READY["plog"].append(["err", repr(exc)[:120]])
+    GP.Estimator._full = _full
+
+
 def _episode(task: str, seed: int, profile: str, pack: str) -> dict:
     os.chdir("/repo")
     for p in ("/repo", "/repo/tools", "/repo/submission/teacher"):
@@ -76,6 +115,12 @@ def _episode(task: str, seed: int, profile: str, pack: str) -> dict:
         _READY["pack"] = pack
     m._W["profile"] = None
     m._W["cell"]._get(task).profile = profile
+    _READY["cell"] = m._W["cell"]
+    _READY["plog"] = []
+    try:
+        _install_truth_log()
+    except Exception as exc:  # noqa: BLE001
+        _READY["plog"].append(["install_err", repr(exc)[:120]])
     t0 = time.time()
     dmod = sys.modules.get("vlm_local.classical.detector")
     if dmod is not None:
@@ -86,6 +131,7 @@ def _episode(task: str, seed: int, profile: str, pack: str) -> dict:
         r = {"task": task, "seed": seed, "error": repr(exc), "points": 0.0, "success": False, "steps": 0}
     dmod = sys.modules.get("vlm_local.classical.detector")
     r["sh_stats"] = {k: round(v, 1) for k, v in getattr(dmod, "SH_STATS", {}).items()}
+    r["plog"] = _READY.get("plog", [])[:400]
     r["profile"] = profile
     r["wall_s"] = round(time.time() - t0, 1)
     return r
