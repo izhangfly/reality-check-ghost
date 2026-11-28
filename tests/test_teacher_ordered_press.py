@@ -56,3 +56,49 @@ def test_press_head_signature_keeps_the_old_call():
     sig = inspect.signature(Teacher.press_head)
     assert list(sig.parameters)[:4] == ["self", "name", "xy", "head_top"]
     assert all(sig.parameters[k].default is not inspect.Parameter.empty for k in ("v", "depth", "slow_from"))
+
+
+def test_plan_missing_and_replan():
+    from dataclasses import dataclass, field, replace
+
+    from rc.perception.fastener_source import Estimator
+
+    @dataclass
+    class G:
+        part: str
+        seat: str = ""
+        on: str = ""
+
+    @dataclass
+    class St:
+        parts: dict
+        seats: dict
+        goals: list
+        ordered: bool = True
+        extra: dict = field(default_factory=dict)
+
+    class Fake:
+        held = None
+        log: list = []
+
+        def __init__(self, plans):
+            self.plans = list(plans)
+            self.state = St({"p0": 1, "p1": 2}, {}, [G("p0")], True, {"plan_missing": 1})
+            self._plan_missing, self._plan_instr = 1, "Put the nut in the tray, then the bolt in its hole."
+
+        def _plan(self, obs, parts, seats):
+            goals, missing = self.plans.pop(0)
+            self._plan_missing = missing
+            return goals, True
+
+    f = Fake([([G("p1"), G("p0")], 0)])                 # the nut is found now; the bolt's goal object is kept
+    old = f.state.goals[0]
+    Estimator._replan_missing(f, 40)
+    assert [g.part for g in f.state.goals] == ["p1", "p0"] and f.state.goals[1] is old
+    assert f.state.extra["plan_missing"] == 0 and f._plan_missing == 0
+    f = Fake([([G("p0")], 1)])                          # nothing new: the plan stays and the count is restored
+    Estimator._replan_missing(f, 40)
+    assert [g.part for g in f.state.goals] == ["p0"] and f._plan_missing == 1
+    f = Fake([([G("p1"), G("p2")], 0)])                 # a plan that drops the current goal's part is refused
+    Estimator._replan_missing(f, 40)
+    assert [g.part for g in f.state.goals] == ["p0"] and f._plan_missing == 1
