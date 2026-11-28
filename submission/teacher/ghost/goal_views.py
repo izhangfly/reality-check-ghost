@@ -195,6 +195,7 @@ def cross_check(goals: list, ordered: bool, parts: dict, seats: dict, gv: dict, 
     gp, gs = gv["parts"], gv["seats"]
     out = [replace(g) for g in goals]
     used = {g.part for g in out} | {g.on for g in out if g.on}
+    touched: set[str] = set()                                   # parts whose goal the goal views changed
 
     # 1. a goal on a part the goal views show unmoved -> the one moved part of that shape no goal uses
     if "swap" in RULES:
@@ -216,6 +217,7 @@ def cross_check(goals: list, ordered: bool, parts: dict, seats: dict, gv: dict, 
                 used.discard(g.part)
                 used.add(cands[0])
                 g.part = cands[0]
+                touched.add(cands[0])
     # 2. a goal on a hex/bore seat the goal views show empty -> the one filled seat of that kind no goal uses
     if "seat" in RULES:
         targeted = {g.seat for g in out if g.seat}
@@ -231,9 +233,14 @@ def cross_check(goals: list, ordered: bool, parts: dict, seats: dict, gv: dict, 
                 targeted.discard(g.seat)
                 targeted.add(cands[0])
                 g.seat = cands[0]
-    # 3. a nut/bolt filling a hex/bore seat in the goal has that seat's size
+                touched.add(g.part)
+    # 3. a nut/bolt swapped in by (1) or moved to another seat by (2) takes that seat's size. Only then: on its own a
+    #    seat's size is no proof (tasks put an M24 bolt in the M30 hole on purpose; two nuts in two filled pockets can
+    #    be the other way round), and offline it was right 3 times, wrong 3 times (tr019 M24 bolt -> M30 hole: 89 -> 0)
     if "kit" in RULES:
         for g in out:
+            if g.part not in touched:
+                continue
             want = SEAT_KIT.get(g.seat)
             p = parts.get(g.part)
             if want is None or p is None or p.shape != SEAT_SHAPE[_seat_type(g.seat)] or p.kit_id == want:
