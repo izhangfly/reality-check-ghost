@@ -33,6 +33,7 @@ def main() -> None:
     ap.add_argument("--seeds", default="0-9")
     ap.add_argument("--tasks", default="bolt_to_tray,bolt_and_nut_to_fixture")
     ap.add_argument("--hover", type=float, default=0.22)
+    ap.add_argument("--pack", default="", help="register a stand-in task folder (configs/fastener_tasks); --tasks all = every pack task")
     ap.add_argument("--random-yaw", action="store_true", help="hover with a random gripper yaw (bias rotates with the camera?)")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
@@ -45,10 +46,16 @@ def main() -> None:
     from rc.sim.tabletop_env import TabletopCell
     from vlm_local.classical.kinematics import HOME_Q, BoundedDampedIK, down_mat  # type: ignore
 
+    tasks = a.tasks.split(",")
+    if a.pack:
+        from fastener_pack import register_pack
+        ids = register_pack(a.pack)
+        if a.tasks == "all":
+            tasks = ids
     cell = TabletopCell()
     ik = BoundedDampedIK()
     rows, goal_ok, goal_n = [], 0, 0
-    for task in a.tasks.split(","):
+    for task in tasks:
         for seed in parse_seeds(a.seeds):
             obs = cell.reset(task, seed)
             e = cell.env

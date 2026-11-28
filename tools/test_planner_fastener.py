@@ -74,6 +74,8 @@ def main() -> None:
                     dest = "on:" + names[int(dest.split(":")[1])]
                 elif dest.startswith("over:"):
                     dest = dest.split(":", 1)[1]
+                elif dest.startswith("through:"):
+                    dest = dest.split(":")[1]
                 got.append((names[g.part], dest))
             ok = sorted(got) == sorted(truth) and (not ordered or got == truth)
             stats[task][0] += ok

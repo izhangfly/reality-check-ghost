@@ -140,7 +140,11 @@ def _poses(env, rng: random.Random, n_close: int, n_rand: int) -> list[np.ndarra
 def scene(job: tuple[str, int, str, int, int]) -> dict:
     import mujoco
     from PIL import Image
-    task, seed, out, n_close, n_rand = job
+    task, seed, out, n_close, n_rand, pack = job
+    if pack and not _W.get("pack"):
+        from fastener_pack import register_pack
+        register_pack(pack)
+        _W["pack"] = True
     env = _W["env"]
     rng = random.Random(seed * 7 + len(task))
     n_img = 0
@@ -163,7 +167,8 @@ def scene(job: tuple[str, int, str, int, int]) -> dict:
                 img = images[cam]
                 h, w = img.shape[:2]
                 rows = _label_rows(env, masks, cam, w, h, 40)
-                stem = f"{'tray' if task == 'bolt_to_tray' else 'fixt'}_{seed}_{ci}_{cam}"
+                tag = {"bolt_to_tray": "tray", "bolt_and_nut_to_fixture": "fixt"}.get(task, task.replace("cov_", ""))
+                stem = f"{tag}_{seed}_{ci}_{cam}"
                 split = "val" if seed % 10 == 0 else "train"
                 Image.fromarray(img).save(f"{out}/images/{split}/{stem}.jpg", quality=90, subsampling=0)
                 Path(f"{out}/labels/{split}/{stem}.txt").write_text("\n".join(rows) + ("\n" if rows else ""))
@@ -181,6 +186,7 @@ def main() -> None:
     ap.add_argument("--close", type=int, default=4, help="wrist close-up arm poses per scene")
     ap.add_argument("--rand", type=int, default=2, help="random arm poses per scene")
     ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--pack", default="", help="also render the tasks of this stand-in folder (configs/fastener_tasks)")
     ap.add_argument("--classes", default=os.path.expandvars("$RC_STORE/weights/w3joe_perception/perception/classes.json"))
     a = ap.parse_args()
     out = Path(a.out)
@@ -192,10 +198,20 @@ def main() -> None:
         f"path: {out}\ntrain: images/train\nval: images/val\nkpt_shape: [6, 3]\nflip_idx: [0, 1, 2, 3, 4, 5]\n"
         + "names:\n" + "".join(f"  {i}: {n}\n" for i, n in enumerate(spec["names"])))
     (out / "classes.json").write_text(json.dumps(spec, indent=2))
-    jobs = [(t, a.seed0 + i, str(out), a.close, a.rand) for i in range(a.scenes) for t in TASKS]
+    tasks = list(TASKS)
+    if a.pack:
+        from fastener_pack import pack_ids
+        tasks += pack_ids(a.pack)
+    jobs = [(t, a.seed0 + i, str(out), a.close, a.rand, a.pack) for t in tasks for i in range(a.scenes)]
     t0, n, errs = time.time(), 0, []
     with get_context("spawn").Pool(min(a.workers, MAX_WORKERS), initializer=_init, initargs=(a.classes,)) as pool:
-        for i, r in enumerate(pool.imap_unordered(scene, jobs)):
+        for i, r in enumerate(pool.imap(scene, jobs, chunksize=4)):
+            if (i + 1) % 20 == 0:
+                from eval_fastener import memory_ok
+                waited = 0
+                while not memory_ok(20) and waited < 600:          # let the Mac breathe instead of swapping
+                    time.sleep(10)
+                    waited += 10
             n += r["images"]
             if "error" in r:
                 errs.append(r)

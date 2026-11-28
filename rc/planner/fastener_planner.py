@@ -43,7 +43,8 @@ ORDER_WORDS = (" then ", "first", " before ", " after ", "followed by", "next,",
 @dataclass
 class Goal:
     part: int                 # index into the parts list
-    dest: str                 # seat id ("tray", "bore_m24", "hex_m30", ...), "on:<part index>" or "over:<seat id>"
+    dest: str                 # seat id ("tray", "bore_m24", ...), "on:<part index>", "over:<seat id>" or
+                              # "through:<seat id>:<washer index>" (a bolt into a hole through the washer on it)
     mention: str = ""         # the phrase that produced it, for logs
 
 
@@ -288,12 +289,15 @@ def plan(instruction: str, parts: list[dict], seats: dict) -> Plan:
             continue
         out.goals.append(Goal(i, dest, m.text))
     over = {g.part: g.dest.split(":", 1)[1] for g in out.goals if g.dest.startswith("over:")}
-    for m, i in chosen:
-        if m.kind == "bolt" and not any(g.part == i for g in out.goals) and re.search(r"through (it|the washer)", low):
-            seat = next(iter(over.values()), None)
-            if seat:
-                out.goals.append(Goal(i, seat, m.text))
-                out.notes = [n for n in out.notes if "'" + m.text + "'" not in n]
+    if re.search(r"through (it|the washer)", low) and over:
+        washer, seat = next(iter(over.items()))
+        for m, i in chosen:
+            if m.kind != "bolt":
+                continue
+            # the bolt goes into the washer's hole and rests on the washer: dest "through:<seat>:<washer index>"
+            out.goals = [g for g in out.goals if g.part != i]
+            out.goals.append(Goal(i, f"through:{seat}:{washer}", m.text))
+            out.notes = [n for n in out.notes if "'" + m.text + "'" not in n]
     if " after " in low and len(out.goals) == 2 and " then " not in low:
         out.goals.reverse()
     return out

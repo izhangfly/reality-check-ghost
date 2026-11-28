@@ -66,13 +66,33 @@ class TabletopCell:
         self.last: Any = None
 
     # ------------------------------------------------------------------ lifecycle
+    max_envs = 2   # engine envs kept per cell. Each holds a model and renderers (~0.2-0.4 GB); an unbounded cache
+                   # over 21 stand-in tasks x 3 workers filled 16 GB and rebooted Ian's Mac (28 Nov, 08:16).
+
     def _get(self, task_id: str):
-        if task_id not in self._envs:
-            env = self._EngineEnv(task_id)
-            env.render = self.render
-            env.configure_episode("three_view", self.episode_length)
-            self._envs[task_id] = env
-        return self._envs[task_id]
+        if task_id in self._envs:
+            self._envs[task_id] = self._envs.pop(task_id)          # most recently used goes last
+            return self._envs[task_id]
+        while len(self._envs) >= self.max_envs:
+            old_id, old = next(iter(self._envs.items()))
+            del self._envs[old_id]
+            if self._seg is not None and self._seg[0] is getattr(old, "model", None):
+                try:
+                    self._seg[1].close()
+                except Exception:  # noqa: BLE001
+                    pass
+                self._seg = None
+            if old is self.env:
+                self.env = None
+            try:
+                old.close()
+            except Exception:  # noqa: BLE001
+                pass
+        env = self._EngineEnv(task_id)
+        env.render = self.render
+        env.configure_episode("three_view", self.episode_length)
+        self._envs[task_id] = env
+        return env
 
     def reset(self, task_id: str, seed: int, dr: DRConfig | None = None, nudge: bool | None = None) -> SimObs:
         self.env = self._get(task_id)

@@ -54,7 +54,19 @@ def limit_threads() -> None:
             pass
 
 
-MAX_WORKERS = 3   # hard cap for this Mac (16 GB, 10 cores); each worker holds an engine, renderers and a detector
+MAX_WORKERS = 3
+
+
+def memory_ok(min_free_pct: int = 20) -> bool:
+    """False when macOS reports less than min_free_pct% memory free (memory_pressure); True elsewhere or on error.
+    Long jobs call it between items and pause instead of pushing the Mac into swap (it rebooted twice on 28 Nov)."""
+    import subprocess
+    try:
+        out = subprocess.run(["memory_pressure"], capture_output=True, text=True, timeout=10).stdout
+        pct = int(out.strip().splitlines()[-1].split(":")[-1].strip().rstrip("%"))
+        return pct >= min_free_pct
+    except Exception:  # noqa: BLE001
+        return True   # hard cap for this Mac (16 GB, 10 cores); each worker holds an engine, renderers and a detector
 
 _W: dict = {}
 

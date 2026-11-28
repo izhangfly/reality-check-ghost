@@ -142,6 +142,35 @@ class Estimator:
             self.state = replace(self.state, step=step)
         return self.state
 
+    def _measure_kit(self, cur, cls, pts) -> str | None:
+        """Kit size from keypoint spacing in the wrist view (centre-to-flat = AF/2 for nuts, centre-to-rim = OD/2
+        for washers, head-to-tip = full length for lying bolts). Returns a different kit only when the measurement
+        clearly favours it (closer by a margin), else None."""
+        FS = self.FS
+        dims: dict[str, float] = {}
+        if cur.shape in ("nut", "washer") and cls in (FS.FLAT, "") and pts[0] is not None:
+            rs = [float(np.linalg.norm(pts[k][:2] - pts[0][:2])) for k in (1, 2) if pts[k] is not None]
+            if not rs:
+                return None
+            meas = 2.0 * float(np.mean(rs))
+            for kid, k in FS.KIT.items():
+                if k.shape == cur.shape:
+                    dims[kid] = k.across_flats if k.shape == "nut" else k.outer_diameter
+        elif cur.shape == "bolt" and cls == FS.LYING and pts[1] is not None and pts[2] is not None:
+            meas = float(np.linalg.norm(pts[1] - pts[2]))
+            for kid, k in FS.KIT.items():
+                if k.shape == "bolt":
+                    dims[kid] = k.length + k.head_height
+        else:
+            return None
+        best = min(dims, key=lambda k: abs(dims[k] - meas))
+        if best == cur.kit_id or cur.kit_id not in dims:
+            return None
+        e_cur, e_best = abs(dims[cur.kit_id] - meas), abs(dims[best] - meas)
+        if e_cur > 1.6 * e_best + 0.003:
+            return best
+        return None
+
     @staticmethod
     def _hex_yaw(img: np.ndarray, d, cam, z_top: float) -> float | None:
         """Flat-normal yaw (mod 60 deg) of a nut seen from above, from its outline: image gradients around the rim
@@ -375,6 +404,9 @@ class Estimator:
                 goals.append(FS.GoalState(names[g.part], "", names[int(g.dest.split(":")[1])]))
             elif g.dest.startswith("over:"):
                 goals.append(FS.GoalState(names[g.part], g.dest.split(":", 1)[1]))
+            elif g.dest.startswith("through:"):
+                _, seat, w = g.dest.split(":")
+                goals.append(FS.GoalState(names[g.part], seat, names[int(w)]))
             else:
                 goals.append(FS.GoalState(names[g.part], g.dest))
         self.log.append({"step": 0, "kind": "plan", "goals": [(g.part, g.seat, g.on) for g in goals], "notes": p.notes})
@@ -510,8 +542,18 @@ class Estimator:
             if np.linalg.norm(right) > 1e-6 and np.linalg.norm(up) > 1e-6:
                 pos = pos + bias[0] * right / np.linalg.norm(right) + bias[1] * up / np.linalg.norm(up)
         parts = dict(self.state.parts)
-        parts[name] = replace(cur, pos=pos, R=R, stamp=step, confidence=max(cur.confidence, float(d.conf)))
-        self.state = replace(self.state, parts=parts)
+        new_kit = self._measure_kit(cur, cls, pts) or cur.kit_id
+        parts[name] = replace(cur, pos=pos, R=R, kit_id=new_kit, stamp=step, confidence=max(cur.confidence, float(d.conf)))
+        goals = self.state.goals
+        if new_kit != cur.kit_id:
+            # a "matching" seat follows the measured size: bolt -> bore_mNN, nut -> hex_mNN
+            size = new_kit.split("_m")[1].split("x")[0]
+            prefix = {"bolt": "bore_m", "nut": "hex_m"}.get(cur.shape)
+            goals = [replace(g, seat=f"{prefix}{size}") if (g.part == name and prefix and g.seat.startswith(prefix)
+                                                            and f"{prefix}{size}" in self.state.seats) else g for g in goals]
+            self.log.append({"step": step, "kind": "resized", "part": name, "from": cur.kit_id, "to": new_kit,
+                             "goals": [(g.part, g.seat) for g in goals]})
+        self.state = replace(self.state, parts=parts, goals=goals)
         self.log.append({"step": step, "kind": "relook", "part": name, "moved_m": round(float(np.linalg.norm(pos[:2] - cur.pos[:2])), 4)})
         return True
 
