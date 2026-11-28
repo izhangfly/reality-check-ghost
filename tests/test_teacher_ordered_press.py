@@ -1,0 +1,58 @@
+"""hc-ordered-press: ordered_look_first (audit #8b) and press_chamfer (audit #6), both flags default off. No engine."""
+import types
+
+import numpy as np
+
+from rc.oracle.fastener_teacher import Teacher, TeacherConfig
+
+
+def test_defaults_off():
+    c = TeacherConfig()
+    assert c.ordered_look_first is False
+    assert c.press_chamfer is False and c.press_seat is False
+    assert c.press_chamfer_v == 0.015 and c.press_chamfer_depth == 0.0015 and c.press_chamfer_max_step == 850
+
+
+def _teacher(parts, pos0, *, goals=2, reliable=False, placed=(), alias=None, **cfg):
+    t = Teacher.__new__(Teacher)
+    t.cfg = TeacherConfig(**cfg)
+    t.src = types.SimpleNamespace(inhand_reliable=reliable)
+    t.s = types.SimpleNamespace(ordered=True, goals=[object()] * goals,
+                                parts={n: types.SimpleNamespace(pos=np.array(p, float)) for n, p in parts.items()})
+    t._pos0 = {n: np.array(p, float) for n, p in pos0.items()}
+    t.alias = dict(alias or {})
+    t.placed = {n: None for n in placed}
+    return t
+
+
+GOAL = types.SimpleNamespace(part="p0")
+
+
+def test_look_first_unmoved_or_unseen():
+    t = _teacher({"p0": (0.30, 0.10, 0.0)}, {"p0": (0.31, 0.10, 0.0)}, ordered_look_first=True)
+    assert t._look_first(GOAL)                                   # 1 cm from step 0: never moved
+    t = _teacher({"p0": (0.50, 0.10, 0.0)}, {"p0": (0.31, 0.10, 0.0)}, ordered_look_first=True)
+    assert not t._look_first(GOAL)                               # it moved (knocked away): the soft order applies
+    t = _teacher({}, {"p0": (0.31, 0.10, 0.0)}, ordered_look_first=True)
+    assert t._look_first(GOAL)                                   # no estimate at all: unseen
+    t = _teacher({"p0": (0.30, 0.10, 0.0)}, {"p0": (0.31, 0.10, 0.0)}, ordered_look_first=True, placed=("p0",))
+    assert not t._look_first(GOAL)
+
+
+def test_look_first_scope_and_bound():
+    kw = dict(parts={"p0": (0.30, 0.10, 0.0)}, pos0={"p0": (0.30, 0.10, 0.0)})
+    assert not _teacher(**kw)._look_first(GOAL)                                  # flag off
+    assert not _teacher(**kw, ordered_look_first=True, goals=3)._look_first(GOAL)    # 2-goal tasks only
+    assert not _teacher(**kw, ordered_look_first=True, reliable=True)._look_first(GOAL)   # camera sources only
+    t = _teacher(**kw, ordered_look_first=True, ordered_look_max=2)
+    t._look_first_n = {"p0": 1}
+    assert t._look_first(GOAL)
+    t._look_first_n = {"p0": 2}
+    assert not t._look_first(GOAL)                                               # bounded: then the soft order
+
+
+def test_press_head_signature_keeps_the_old_call():
+    import inspect
+    sig = inspect.signature(Teacher.press_head)
+    assert list(sig.parameters)[:4] == ["self", "name", "xy", "head_top"]
+    assert all(sig.parameters[k].default is not inspect.Parameter.empty for k in ("v", "depth", "slow_from"))
