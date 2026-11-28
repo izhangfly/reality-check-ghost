@@ -43,9 +43,29 @@ def _official_step(cell, action):
     return StepResult(cell._obs, bool(r.success), bool(r.done), info)
 
 
-def _init(state: str, pack: str, render: bool, limits: str = "official", phase_errors: bool = False) -> None:
+def _apply_cfg(text: str) -> None:
+    """Eval-only: override TeacherConfig fields in the package's teacher ("k=v,k=v"), for A/B runs."""
+    if not text:
+        return
+    import dataclasses
+    import ghost.fastener_teacher as ft
+    kinds = {f.name: type(f.default) for f in dataclasses.fields(ft.TeacherConfig)}
+    over = {k: kinds[k](v) if kinds[k] is not bool else v.lower() in ("1", "true", "yes")
+            for k, v in (kv.split("=", 1) for kv in text.split(",") if kv)}
+    orig = ft.TeacherConfig.__init__
+
+    def init(self, *a, **k):
+        orig(self, *a, **k)
+        for name, val in over.items():
+            setattr(self, name, val)
+    ft.TeacherConfig.__init__ = init
+
+
+def _init(state: str, pack: str, render: bool, limits: str = "official", phase_errors: bool = False,
+          cfg: str = "") -> None:
     from eval_fastener import limit_threads
     limit_threads()
+    _apply_cfg(cfg)
     from rc.sim.tabletop_env import TabletopCell
     if pack:
         from tools.fastener_pack import register_pack
@@ -206,6 +226,7 @@ def main() -> None:
                     help="official: engine per-joint limits + speed scaling (judge); adapter: TabletopCell's 0.05 rad clip")
     ap.add_argument("--phase-errors", action="store_true",
                     help="record the target part's pose error vs truth at every teacher phase (perception diagnosis)")
+    ap.add_argument("--cfg", default="", help="eval only: TeacherConfig overrides, e.g. v_fine=0.09,carry_frac=0.7")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     tasks = a.tasks.split(",")
@@ -217,7 +238,7 @@ def main() -> None:
     t0 = time.time()
     rows = []
     with get_context("spawn").Pool(max(1, min(a.workers, MAX_WORKERS)), initializer=_init,
-                                   initargs=(a.state, a.pack, render, a.limits, a.phase_errors)) as pool:
+                                   initargs=(a.state, a.pack, render, a.limits, a.phase_errors, a.cfg)) as pool:
         for r in pool.imap_unordered(run_one, jobs):
             rows.append(r)
             g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else x['distance']}" for x in r.get("goals", []))

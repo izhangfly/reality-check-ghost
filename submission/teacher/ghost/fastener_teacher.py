@@ -48,23 +48,27 @@ Action = tuple[np.ndarray, float]
 class TeacherConfig:
     v_fast: float = 0.55        # m/s free-space site speed
     w_fast: float = 2.5         # rad/s free-space rotation
-    v_near: float = 0.20        # approach speed within a few cm
+    v_near: float = 0.30        # approach speed within a few cm
     v_fine: float = 0.06        # final descent / insertion
-    carry_frac: float = 0.55    # joint-space carry speed, fraction of the per-step limits
-    carry_frac_bolt: float = 0.45   # same with a bolt in the hand (heavy brass bolts slip)
-    release_wait: int = 6       # steps holding still after opening, before backing off
+    carry_frac: float = 1.0     # joint-space carry speed, fraction of the per-step limits
+    carry_frac_bolt: float = 1.0    # same with a bolt in the hand (heavy brass bolts slip)
+    release_wait: int = 2       # steps holding still after opening, before backing off
     transit_z: float = 0.30     # site height above the table for carrying parts over the scene
-    hover: float = 0.07         # pre-grasp height above the grasp pose
+    hover: float = 0.05         # pre-grasp height above the grasp pose
     pad_table_clear: float = 0.003   # pad tips this far above the table when grasping
     preshape_margin: float = 0.022   # pre-grasp pad gap: part width + this
     release_margin: float = 0.012    # release gap: part width + this
     max_attempts: int = 6
     head_grasp: bool = True     # lying bolt to a hole: grasp the hex head (release closer to the seat)
+    head_grasp_max_len: float = 0.08 # ... only for bolts up to this length (m)
     look_steps: int = 0
     comply_gain: float = 0.5    # insertion descents follow sideways deflection of the wrist (0 = off)
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait
     tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
                                     # grasp), or "side" (side grasp, turned head-up in the air)
+    push_nut_depth: float = 0.004   # on-edge nut: pad tips this far below its top edge while pushing
+    push_nut_fwd: float = 0.02      # push this far past the nut's centre plane (+ half its thickness)
+    stand_grasp_frac: float = 0.45  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -312,10 +316,40 @@ class Teacher:
             yield from self._emit(dq, g)
 
     def joint_path_clear(self, q0: np.ndarray, q1: np.ndarray, n: int = 10) -> bool:
-        """No robot-vs-scene contact at n poses along the straight joint line q0 -> q1 (end points excluded)."""
+        """No robot-vs-scene contact, and the held part clear of the table and the fixture, at n poses along the
+        straight joint line q0 -> q1 (end points excluded)."""
         for t in np.linspace(0.0, 1.0, n + 2)[1:-1]:
-            if self.r.collisions(q0 + t * (q1 - q0), self.held):
+            q = q0 + t * (q1 - q0)
+            if not self._held_clear(q) or self.r.collisions(q, self.held):
                 return False
+        return True
+
+    def _held_clear(self, q: np.ndarray, margin: float = 0.01) -> bool:
+        """The held part (from the grasp frame) at arm pose q: above the table, and above the fixture's block (or
+        its tray walls) wherever it is over the fixture footprint."""
+        if self.held is None or self.T_sp is None or self.held not in self.s.parts:
+            return True
+        k = self.s.parts[self.held].kit
+        ps, Rs = self.arm.fk(q)
+        pp, Rp = self.part_from_site(ps, Rs)
+        if k.shape == "bolt":
+            pts = [pp + x * Rp[:, 0] for x in (k.tip_x, 0.5 * k.tip_x, 0.0, k.head_x)]
+            rad = 0.5 * k.across_flats
+        else:
+            pts, rad = [pp], 0.5 * k.width
+        fx = self.s.fixture
+        c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+        trays = [st.top_z for st in self.s.seats.values() if st.kind == TRAY]
+        wall = max(trays) if trays else fx.block_top_z
+        for pt in pts:
+            if pt[2] - rad < self.s.table_z + margin:
+                return False
+            dx, dy = pt[0] - fx.x, pt[1] - fx.y
+            lx, ly = c * dx + sn * dy, -sn * dx + c * dy
+            if abs(lx) < fx.half_footprint[0] + rad and abs(ly) < fx.half_footprint[1] + rad:
+                top = fx.block_top_z if fx.block_x[0] - rad < lx < fx.block_x[1] + rad else wall
+                if pt[2] - rad < top + margin:
+                    return False
         return True
 
     # ================================================================ skills: grasping
@@ -461,6 +495,8 @@ class Teacher:
             s = g.under_head_x - 0.45 * g.length
             if near_tip:            # to stand it on its head later: hand high above the head
                 s = g.tip_x + 0.016
+                if self.cfg.stand_grasp_frac > 0:    # nearer the centre of mass: a light bolt pivots less
+                    s = max(s, g.tip_x + self.cfg.stand_grasp_frac * (g.under_head_x - g.tip_x))
             if on_head:
                 s = g.head_x + 0.5 * g.head_height - float(self.r.pad_half[0]) - 0.001
             c = p + s * R[:, 0]
@@ -606,7 +642,8 @@ class Teacher:
         # where it should land: tipping about its far bottom edge moves the centre (t + af) / 2 along d
         self.pushed[name] = (np.array(p, float), np.array(p[:2] + 0.5 * (g.thickness + g.across_flats) * d[:2]))
         top = float(p[2]) + 0.5 * g.across_flats
-        yield from self._push(name, p, d, top - 0.010, 0.5 * g.thickness + 0.03, 0.5 * g.thickness + 0.02)
+        yield from self._push(name, p, d, top - self.cfg.push_nut_depth, 0.5 * g.thickness + 0.03,
+                              0.5 * g.thickness + self.cfg.push_nut_fwd)
 
     def push_over_bolt(self, name: str) -> Iterator[Action]:
         """A bolt standing on its head: push the top of the shank so it falls over (then grasp it lying)."""
@@ -664,9 +701,9 @@ class Teacher:
         if ok and not self.joint_path_clear(self.q, q_mid):
             # the straight joint line sweeps the hand through the scene (a big turn near the fixture): turn higher up
             p, R = self.site_cmd()
-            for extra in (0.08, 0.16):
+            for extra in (0.08, 0.16, 0.24):
                 q_hi, ok_hi = self.arm.solve(self.q, np.array([p[0], p[1], self.transit_z + extra]), R, iters=150)
-                if ok_hi and self.joint_path_clear(q_hi, q_mid, n=8):
+                if ok_hi and (self.joint_path_clear(q_hi, q_mid, n=8) or extra >= 0.24):
                     self.trace.events.append(f"{self.step}: carry path blocked, turning {extra:.2f} m higher")
                     yield from self.move_joint(q_hi, frac=self.cfg.carry_frac, grip=0.0)
                     break
@@ -1145,10 +1182,13 @@ class Teacher:
             # -------- grasp
             if g.shape == "bolt":
                 if st == "lying":
-                    if self.cfg.head_grasp and seat is not None and seat.kind == HOLE:
+                    # by the head (let go nearer the seat) unless the bolt is long: a long bolt held at its head
+                    # pivots in the pads when it is turned upright
+                    on_head = (self.cfg.head_grasp and seat is not None and seat.kind == HOLE
+                               and g.length <= self.cfg.head_grasp_max_len + 1e-6)
+                    if on_head:
                         self.grasp_kind = "head"
-                    yield from self.pick_lying_bolt(name, near_tip=(goal.pose == "standing"),
-                                                    on_head=(self.cfg.head_grasp and seat is not None and seat.kind == HOLE))
+                    yield from self.pick_lying_bolt(name, near_tip=(goal.pose == "standing"), on_head=on_head)
                 elif st == "standing" and seat is not None and seat.kind == TRAY:
                     self.grasp_kind = "coaxial"
                     yield from self.pick_standing_bolt_coaxial(name)
