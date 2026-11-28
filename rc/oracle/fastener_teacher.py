@@ -36,6 +36,7 @@ from typing import Any, Callable, Iterator
 import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
+from .fastener_safety import contact_excess, govern, path_safe, violation
 from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
@@ -93,6 +94,15 @@ class TeacherConfig:
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
+    # a4979fc safety box (contestants/SAFETY.md, fastener_safety.py): every step is governed before it is sent
+    safety: bool = True         # off: the pre-a4979fc behaviour (protective stops on the new engine)
+    flange_vmax: float = 0.50   # m/s predicted flange speed cap (the engine stops at 0.6; servo tracks within ~3 %)
+    box_margin: float = 0.01    # m, joint origins kept this far inside the safety-box planes
+    joint_margin_deg: float = 2.0   # J1 / J3 kept this far inside their ranges
+    snap_tol: float = 0.05      # rad a joint may trail the command beyond the servo lag (contact) before the
+                                # command backs off toward the live pose (0 = off); a release would snap the flange
+    soft_steps: int = 10        # ... and the next steps run at soft_vmax
+    soft_vmax: float = 0.15
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -127,6 +137,8 @@ class Teacher:
         self.T_sp: tuple[np.ndarray, np.ndarray] | None = None   # part pose in the site frame (p, R)
         self._noise_left = 0
         self._noise_vec = np.zeros(6)
+        self._soft_left = 0
+        self._dq_sent = np.zeros((4, 6))      # the last steps sent (servo lag for the governor's contact check)
         self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
         self.pushed: dict[str, tuple[np.ndarray, np.ndarray]] = {}   # part -> (pose before the push, predicted xy)
         self.force_flat: set[str] = set()     # nuts read on edge after pushes that should have laid them flat
@@ -158,6 +170,16 @@ class Teacher:
             if self._noise_left > 0:
                 dq = dq + self._noise_vec
                 self._noise_left -= 1
+        if cfg.safety:
+            q_live, prev = self.r.joint_pos(), np.max(np.abs(self._dq_sent), axis=0)
+            excess = contact_excess(self.q, q_live, prev) if cfg.snap_tol > 0 else 0.0
+            if excess > (cfg.snap_tol if self._soft_left <= 0 else 0.5 * cfg.snap_tol):
+                self._soft_left = cfg.soft_steps     # held back by a contact: slow down until well clear of it
+            vmax = cfg.flange_vmax if self._soft_left <= 0 else min(cfg.flange_vmax, cfg.soft_vmax)
+            self._soft_left -= 1
+            dq = govern(self.q, dq, vmax, cfg.box_margin, cfg.joint_margin_deg, STEP_SAFE,
+                        q_live=q_live, dq_prev=prev, snap_tol=cfg.snap_tol)
+            self._dq_sent = np.vstack([self._dq_sent[1:], np.asarray(dq, float)])
         self.grip = float(grip)
         yield np.asarray(dq, float), float(grip)
         self.q = self.r.q_cmd()      # the commanded target after the (clamped, scaled) step
@@ -331,6 +353,11 @@ class Teacher:
         cands.sort(key=lambda t: t[0])
         if not check_ik:
             self.plan_q = None
+            if self.cfg.safety:     # unchecked for collisions, but never a pose outside the safety box
+                for _zc, Rp, Rs in cands[:24]:
+                    q, ok = self.arm.solve(self.q, self.site_for_part(p_part, Rp)[0], Rs, iters=100)
+                    if ok and self._box_ok(q):
+                        return Rp, Rs
             return cands[0][1], cands[0][2]
         best, best_cost = None, 1e9
         w = np.array([1.0, 1.0, 1.0, 0.4, 0.4, 0.2])
@@ -348,15 +375,15 @@ class Teacher:
                     cost = 3.0 * zc + 0.15 * float(np.sum(w * np.abs(q - q_cur))) + 2.0 * max(0.0, abs(q[2]) - 2.4)
                     if cost >= best_cost:
                         continue
-                    if self.r.collisions(q, self.held):
+                    if not self._box_ok(q) or self.r.collisions(q, self.held):
                         continue
                     q_up, ok_up = self.arm.solve(q, ps + np.array([0, 0, 0.05]), Rs, iters=80)
-                    if ok_up and self.r.collisions(q_up, self.held):
+                    if ok_up and (not self._box_ok(q_up) or self.r.collisions(q_up, self.held)):
                         continue
                     dn = check_down(ps, Rs) if callable(check_down) else check_down
                     if dn > 0:      # the pose it is let go at (wrist and camera clear of the block)
                         q_dn, ok_dn = self.arm.solve(q, ps - np.array([0, 0, dn]), Rs, iters=80)
-                        if not ok_dn or self.r.collisions(q_dn, self.held):
+                        if not ok_dn or not self._box_ok(q_dn) or self.r.collisions(q_dn, self.held):
                             continue
                     best, best_cost = (Rp, Rs, q), cost
             if best is not None:
@@ -365,6 +392,10 @@ class Teacher:
             return None
         self.plan_q = best[2]
         return best[0], best[1]
+
+    def _box_ok(self, q: np.ndarray) -> bool:
+        """Arm pose q inside the safety box and the J1 / J3 ranges with the governor's margins (a4979fc)."""
+        return not self.cfg.safety or violation(q, self.cfg.box_margin, math.radians(self.cfg.joint_margin_deg)) is None
 
     def move_joint(self, q_goal: np.ndarray, frac: float = 0.6, grip: float | None = None,
                    max_steps: int = 200) -> Iterator[Action]:
@@ -386,7 +417,7 @@ class Teacher:
             q = q0 + t * (q1 - q0)
             if not self._held_clear(q) or self.r.collisions(q, self.held):
                 return False
-        return True
+        return not self.cfg.safety or path_safe(q0, q1, n, self.cfg.box_margin, self.cfg.joint_margin_deg)
 
     def _held_clear(self, q: np.ndarray, margin: float = 0.01) -> bool:
         """The held part (from the grasp frame) at arm pose q: above the table, and above the fixture's block (or
@@ -841,7 +872,17 @@ class Teacher:
             self.placed[self.held] = (self.step, pp, Rp)
         self.src.hint(Hint.RELEASED, self.held or "", self.step)
         self.held, self.T_sp = None, None
+        if self.cfg.safety and not self._pose_path_safe(p + back, R):
+            # the back-off would take a joint origin out of the safety box (a side-grasped bolt released into a
+            # hole near the left edge: wrist 2 at y = 0.45): back off straight up instead
+            back = np.array([0.0, 0.0, float(np.linalg.norm(back))])
         yield from self.move((p + back, R), self.cfg.v_near, grip=g, tol_p=0.005, tol_r=0.05)
+
+    def _pose_path_safe(self, p: np.ndarray, R: np.ndarray) -> bool:
+        """The IK solution for site pose (p, R) from the commanded target, and the joint line to it, stay inside the
+        safety box and the J1 / J3 ranges (an unsolved pose counts as safe: the per-step governor still holds)."""
+        q1, ok = self.arm.solve(self.q, p, R)
+        return not ok or path_safe(self.q, q1, 10, self.cfg.box_margin, self.cfg.joint_margin_deg)
 
     def carry_to(self, p_part: np.ndarray, Rp: np.ndarray, Rs: np.ndarray, approach_up: float) -> Iterator[Action]:
         """Lift, move in joint space to above the part's target (on the planned IK branch), come down to
@@ -863,6 +904,9 @@ class Teacher:
             p, R = self.site_cmd()
             for extra in (0.08, 0.16, 0.24):
                 q_hi, ok_hi = self.arm.solve(self.q, np.array([p[0], p[1], self.transit_z + extra]), R, iters=150)
+                if ok_hi and not (self._box_ok(q_hi) and (not self.cfg.safety or path_safe(
+                        self.q, q_hi, 10, self.cfg.box_margin, self.cfg.joint_margin_deg))):
+                    continue        # that detour leaves the safety box: try higher, or carry straight
                 if ok_hi and (self.joint_path_clear(q_hi, q_mid, n=8) or extra >= 0.24):
                     self.trace.events.append(f"{self.step}: carry path blocked, turning {extra:.2f} m higher")
                     yield from self.move_joint(q_hi, frac=self.cfg.carry_frac, grip=0.0)
