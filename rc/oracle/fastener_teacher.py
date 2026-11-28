@@ -264,6 +264,13 @@ class TeacherConfig:
     # SOFT order: goals still go in the stated order, but a goal that comes back unmet (stuck: misses, lay-downs, touch
     # skip, budget) no longer blocks the later goals; the next round returns to it. Strong cues keep the hard order.
     soft_then: bool = True       # sub8-build: on
+    # loss audit #8b (flag, default off), camera sources, 2-goal ORDERED task: under a soft order the later goal used to
+    # go first whenever the first goal came back unmet, also when its part was never seen or had not moved from its
+    # step-0 spot (6 of 14 order violations). Now: full re-detection, verdicts cleared, and the first goal again before
+    # the later one, at most ordered_look_max times per goal (then the soft order applies as before).
+    ordered_look_first: bool = False
+    ordered_look_max: int = 2
+    ordered_look_unmoved: float = 0.02   # the part counts as unmoved within this of its step-0 xy (m)
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     # grasp-miss loops (hc-loop; camera sources; all off = the previous behaviour)
     miss_refutes_push_pred: bool = True   # sub7b-build: on. a grasp that missed while aimed at a pushed nut's predicted landing spot
@@ -328,6 +335,15 @@ class TeacherConfig:
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
     press_seat: bool = False    # after a bolt is let go in its bore: closed pads press its head press_depth down
     press_depth: float = 0.0015
+    # (flag, default off) loss audit #6, camera sources: the same press, only where it can seat the bolt: the head
+    # sinks into the bore's chamfer (small heads: the seat's mouth is wider than the head's corners) or rests on a
+    # washer. A large head resting on the flat face is never pressed. Slow (press_chamfer_v) over the last few mm,
+    # and not after press_chamfer_max_step (a press costs ~40 steps).
+    press_chamfer: bool = False
+    press_chamfer_v: float = 0.015          # m/s over the press stroke
+    press_chamfer_depth: float = 0.0015     # past the expected head top (m)
+    press_chamfer_min_sink: float = 0.0005  # the head sinks at least this far into the chamfer (m)
+    press_chamfer_max_step: int = 850       # no press later in the episode than this step
     verify_seat: bool = True    # sub7-build: on. an insertion that never dropped in is not 'placed' on the hand's estimate alone: the
                                 # cameras must see it in the seat, else the goal is re-opened
     # watchdog (issue #46): the engine ends a repetition HOLD_STEPS (6) steps after every goal is met, so a teacher
@@ -1890,13 +1906,30 @@ class Teacher:
         yield from self.release(rel_w, back=-0.06 * Rs[:, 2], n_wait=self.cfg.release_wait + 2)
         if self.cfg.press_seat and not self.inhand_reliable and tip_z < top - 0.02:
             yield from self.press_head(name, np.asarray(self._corrected(tgt)[:2], float), rest_uh + g.head_height)
+        elif self.cfg.press_chamfer and not self.inhand_reliable and tip_z < top - 0.02:
+            now = self.cfg.step_budget - self._ep_left()
+            if not (on or sink >= self.cfg.press_chamfer_min_sink):
+                self.trace.events.append(f"{self.step}: {name} head rests on the flat face (sink {1000 * sink:.1f} mm): "
+                                         f"no press")
+            elif now > self.cfg.press_chamfer_max_step:
+                self.trace.events.append(f"{self.step}: {name} no press (step {now} past {self.cfg.press_chamfer_max_step})")
+            else:
+                self.trace.events.append(f"{self.step}: {name} press {1000 * self.cfg.press_chamfer_depth:.1f} mm at "
+                                         f"{self.cfg.press_chamfer_v} m/s (sink {1000 * sink:.1f} mm{', on a washer' if on else ''})")
+                yield from self.press_head(name, np.asarray(self._corrected(tgt)[:2], float),
+                                           rest_uh + g.head_height, v=self.cfg.press_chamfer_v,
+                                           depth=self.cfg.press_chamfer_depth, slow_from=0.004)
 
-    def press_head(self, name: str, xy: np.ndarray, head_top: float) -> Iterator[Action]:
+    def press_head(self, name: str, xy: np.ndarray, head_top: float, v: float | None = None,
+                   depth: float | None = None, slow_from: float = 0.03) -> Iterator[Action]:
         """press_seat: a bolt let go in its bore can rest a little high on the chamfer. Close the pads, come straight
-        down over the head and drive `press_depth` past its expected top at the fine speed: the descent stops on
-        contact (proprio lag, descend_watch), so the push stays gentle (the governor's contact check backs a
-        held-back command off). Then lift clear."""
+        down over the head and drive `depth` past its expected top at speed `v`: the descent stops on contact
+        (proprio lag, descend_watch), so the push stays gentle (the governor's contact check backs a held-back
+        command off). Then lift clear. `slow_from`: the height over the head's expected top where the slow stroke
+        starts (the approach to it is at v_near)."""
         self._set_phase(f"press:{name}")
+        v = self.cfg.v_fine * 0.5 if v is None else v
+        depth = self.cfg.press_depth if depth is None else depth
         yield from self.gripper(0.0, max_steps=20)
         reach = self.r.reach_for_gap(max(0.0, self.r.gap())) + float(self.r.pad_half[1])
         _p, Rn = self.site_cmd()
@@ -1904,8 +1937,11 @@ class Teacher:
         above = np.array([xy[0], xy[1], head_top + reach + 0.03])
         yield from self.go_high(0.0, above, Rs)
         yield from self.move((above, Rs), self.cfg.v_near, grip=0.0, tol_p=0.002, tol_r=0.03, max_steps=80)
-        tgt = (np.array([xy[0], xy[1], head_top + reach - self.cfg.press_depth]), Rs)
-        yield from self.descend_watch(lambda: tgt, self.cfg.v_fine * 0.5, max_steps=60, comply_gain=0.0)
+        if slow_from < 0.03:
+            pre = (np.array([xy[0], xy[1], head_top + reach + slow_from]), Rs)
+            yield from self.move(pre, self.cfg.v_fine, grip=0.0, tol_p=0.001, tol_r=0.03, max_steps=60)
+        tgt = (np.array([xy[0], xy[1], head_top + reach - depth]), Rs)
+        yield from self.descend_watch(lambda: tgt, v, max_steps=60, comply_gain=0.0)
         yield from self.hold(3, 0.0)
         yield from self.lift(0.05)
 
@@ -3048,6 +3084,46 @@ class Teacher:
             return False                         # the last goal: nothing to skip ahead to
         return True
 
+    def _look_first(self, goal) -> bool:
+        """ordered_look_first: a soft order, a 2-goal task, this goal is unmet and its part is unseen (no estimate) or
+        still where step 0 put it (never moved), and fewer than ordered_look_max holds so far for this goal."""
+        cfg = self.cfg
+        if not (cfg.ordered_look_first and cfg.ordered_look_max > 0 and self.s.ordered and not self.inhand_reliable
+                and len(self.s.goals) == 2):
+            return False
+        n = getattr(self, "_look_first_n", {})
+        if n.get(goal.part, 0) >= cfg.ordered_look_max:
+            return False
+        name = self.alias.get(goal.part, goal.part)
+        ps = self.s.parts.get(name)
+        if ps is None:
+            return True
+        p0 = getattr(self, "_pos0", {}).get(name)
+        if p0 is None or name in self.placed:
+            return False
+        return float(np.linalg.norm(np.asarray(ps.pos[:2], float) - p0[:2])) < cfg.ordered_look_unmoved
+
+    def _look_first_step(self, goal) -> Iterator[Action]:
+        """ordered_look_first: clear what made the goal return at once (touch verdicts, suspect spot, missed spots,
+        lay-down give-up) and look at the whole scene again, so the next round tries this goal first."""
+        n = getattr(self, "_look_first_n", None)
+        if n is None:
+            n = self._look_first_n = {}
+        n[goal.part] = n.get(goal.part, 0) + 1
+        name = self.alias.get(goal.part, goal.part)
+        self.trace.events.append(f"{self.step}: ordered: {goal.part} unseen or unmoved, not the later goal: look "
+                                 f"{n[goal.part]}/{self.cfg.ordered_look_max}")
+        self._ordered_unblock(goal)
+        gave_up = getattr(self, "_gave_up", {})
+        for d in (self.suspect, self.miss_spots, self.pushes, gave_up):
+            d.pop(name, None)
+            d.pop(goal.part, None)
+        if self.step - getattr(self, "_last_redetect", -10**6) >= 40:
+            yield from self._request_redetect(f"ordered: {goal.part} unseen or unmoved")
+            self._last_redetect = self.step
+        else:
+            yield from self.hold(10)
+
     def _ladder_step(self, unmet: list) -> Iterator[Action]:
         """One rung of the escalation ladder, when a round made no progress or the rounds ran out with goals unmet:
         a full re-detection, every 'not now' mark on the unmet parts cleared (suspect spot, lay-down give-up, missed
@@ -3092,6 +3168,7 @@ class Teacher:
             self.src = _PlausibleParts(self.src, self.trace)
             self.s = self._observe(self.step)
         goals = self.order_goals()
+        self._pos0 = {n: np.array(p.pos, float) for n, p in self.s.parts.items()}   # step-0 estimates (ordered_look_first)
         self._goals_at_start = bool(goals)     # the judge-time wrapper restarts a controller that began with none
         self._round = 0
         budget = self.cfg.wd_goal_budget if (self.cfg.watchdog and self.cfg.wd_budget_main and len(goals) > 1) else 0
@@ -3117,6 +3194,11 @@ class Teacher:
                                                  f"{self._ep_left()} steps left, the later goals for partial credit")
                         continue
                     if not self._hard_order():
+                        if self._look_first(goal):
+                            # never the later goal while this one's part is unseen or has not moved: look again
+                            yield from self._look_first_step(goal)
+                            retry = True
+                            break
                         self.trace.events.append(f"{self.step}: soft order: {goal.part} not done, next goal")
                         continue
                     stuck = self._stuck_rounds(goal, step0) if self.cfg.ordered_skip_stuck > 0 else 0
