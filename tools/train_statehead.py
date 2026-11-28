@@ -206,8 +206,7 @@ def _weights(rows):
     return [1.0 / math.sqrt(c[k]) for k in key]
 
 
-@app.function(image=image, gpu=GPU, cpu=32.0, memory=98304, timeout=4 * 3600, volumes={"/vol": VOL},
-              ephemeral_disk=200 * 1024)
+@app.function(image=image, gpu=GPU, cpu=32.0, memory=98304, timeout=4 * 3600, volumes={"/vol": VOL})
 def train_remote(data: str, out: str, epochs: int = 8, batch: int = 512, lr: float = 2e-3,
                  samples_per_epoch: int = 0) -> dict:
     import numpy as np
@@ -313,8 +312,7 @@ def train(data: str = "sh_v1", out: str = "sh_v1a", epochs: int = 8, batch: int 
 
 # ------------------------------------------------------------------------------------------- offline gate
 
-@app.function(image=image, gpu=GPU, cpu=32.0, memory=65536, timeout=2 * 3600, volumes={"/vol": VOL},
-              ephemeral_disk=100 * 1024)
+@app.function(image=image, gpu=GPU, cpu=32.0, memory=65536, timeout=2 * 3600, volumes={"/vol": VOL})
 def gate_remote(data: str, model_name: str) -> dict:
     import numpy as np
     import torch
