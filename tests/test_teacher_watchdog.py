@@ -80,3 +80,31 @@ def test_force_override_is_instance_local():
     assert t.seat_ok(SimpleNamespace(part="a")) is False
     t._wd_force = None
     assert t._wd_force is None and "seat_ok" not in t.__dict__
+
+
+def test_plausible_parts_keeps_last_estimate_above_table():
+    from dataclasses import dataclass, field
+    from types import SimpleNamespace
+
+    from rc.oracle.fastener_teacher import Trace, _PlausibleParts
+
+    @dataclass
+    class St:
+        parts: dict = field(default_factory=dict)
+        table_z: float = 0.0
+
+    class Src:
+        def __init__(self):
+            self.z = 0.01
+
+        def observe(self, step):
+            return St(parts={"w": SimpleNamespace(pos=np.array([0.5, 0.0, self.z]), stamp=step)})
+
+        def hint(self, *a):
+            pass
+    src, tr = Src(), Trace()
+    w = _PlausibleParts(src, tr)
+    w.observe(1)
+    src.z = -0.06                                  # the phantom: 6 cm under the table
+    p = w.observe(2).parts["w"]
+    assert p.pos[2] == 0.01 and p.stamp == 1 and any("under the table" in e for e in tr.events)

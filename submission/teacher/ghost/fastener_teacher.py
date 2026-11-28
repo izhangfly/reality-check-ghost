@@ -130,6 +130,7 @@ class TeacherConfig:
     wd_goal_budget: int = 450   # steps on one goal before moving on to the next (at an attempt boundary, hand empty)
     wd_budget_main: bool = False    # the same budget in the first rounds (before any park)
     wd_search: float = 0.03     # m: re-look viewpoint offset for a part whose grasps missed (0 = off)
+    wd_sanity: bool = True      # camera sources: drop part estimates below the table (keep the last plausible one)
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -1747,6 +1748,9 @@ class Teacher:
         return sorted(goals, key=key)
 
     def actions(self) -> Iterator[Action]:
+        if self.cfg.watchdog and self.cfg.wd_sanity and not self.inhand_reliable:
+            self.src = _PlausibleParts(self.src, self.trace)
+            self.s = self._observe(self.step)
         goals = self.order_goals()
         self._goals_at_start = bool(goals)     # the judge-time wrapper restarts a controller that began with none
         self._round = 0
@@ -1953,6 +1957,43 @@ class Teacher:
                     self._wd_force = None
                     yield from self.hold(5)
             yield from self._park()
+
+
+class _PlausibleParts:
+    """StateSource wrapper (watchdog, camera sources): a part estimate below the table is impossible (seen on every
+    washer-over-bore rep: the verify look re-reads the seated washer ~0.3 m away and ~6 cm under the table, and the
+    teacher then chases that phantom for the rest of the episode). Such an estimate is replaced by the part's last
+    plausible one, stamp included, so the teacher treats it as stale (own-placement logic, watchdog re-look)."""
+
+    def __init__(self, src, trace: Trace, below: float = 0.015):
+        self.src, self.trace, self.below = src, trace, below
+        self.last: dict = {}
+        self.flagged: set[str] = set()
+
+    def __getattr__(self, k):
+        return getattr(self.src, k)
+
+    def hint(self, event: str, part: str, step: int) -> None:
+        self.src.hint(event, part, step)
+
+    def observe(self, step: int):
+        s = self.src.observe(step)
+        if s is None or not getattr(s, "parts", None):
+            return s
+        parts = None
+        for n, p in s.parts.items():
+            if float(p.pos[2]) >= s.table_z - self.below:
+                self.last[n] = p
+                continue
+            if n not in self.flagged:
+                self.flagged.add(n)
+                self.trace.events.append(f"{step}: wd {n} estimate {1000 * (float(p.pos[2]) - s.table_z):.0f} mm "
+                                         f"under the table: kept the last plausible one")
+            if n in self.last:
+                if parts is None:
+                    parts = dict(s.parts)
+                parts[n] = self.last[n]
+        return _dc_replace(s, parts=parts) if parts is not None else s
 
 
 # ==================================================================== robot interface
