@@ -686,14 +686,23 @@ def _fit_fixture_pose(
     return best_pose, conf
 
 
+CALIB_WIDE_BELOW = float(os.environ.get("RC_CALIB_WIDE_BELOW", "3.0"))
+
+
+def calib_wide() -> bool:
+    return os.environ.get("RC_CALIB_WIDE", "0") != "0"
+
+
 def _calibrate_side_camera(
     img: np.ndarray,
     cam_name: str,
     maps: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
     robot_mask: np.ndarray | None,
     fixture_xyyaw: np.ndarray | None,
+    _wide: bool = False,
 ) -> tuple[Camera, dict[str, Any]]:
     nom_pos, nom_mat = side_camera_pose(cam_name)
+    wide_ok = not _wide
     H, W = img.shape[:2]
     f = 0.5 * H / math.tan(math.radians(SIDE_CAMERA_FOVY) * 0.5)
     cx, cy = 0.5 * W, 0.5 * H
@@ -754,10 +763,18 @@ def _calibrate_side_camera(
             pt_sc = np.where(ok, np.clip(s_in - s_out, -0.6, 2.0) + 0.025 * np.clip(ge, 0.0, 60.0), 0.0)
             total += 1.7 * (pt_sc.sum(axis=-1) / np.maximum(ok.sum(axis=-1), 1))
 
-        prior = 0.5 * (np.sum((dpos_b / 0.020) ** 2, axis=-1) + np.sum((drot_b / math.radians(2.2)) ** 2, axis=-1))
+        prior = 0.5 * (np.sum((dpos_b / sig_p) ** 2, axis=-1) + np.sum((drot_b / math.radians(sig_r)) ** 2, axis=-1))
         return total - 0.03 * prior
 
-    ang = np.radians(np.linspace(-1.8, 1.8, 5))
+    # RC_CALIB_WIDE=1 (eval-profile robustness, issue #76; default off): the judged eval profile may jitter the tripods
+    # beyond the public +-1.5 cm / +-1.5 deg (the engine allows +-5 cm). Default: a +-1.8 deg coarse grid, +-4.5 deg /
+    # +-40 mm bounds and 4 steps per scale, so a camera more than ~4 deg off cannot be reached. Wide (second pass, only
+    # when the default fit scores below CALIB_WIDE_BELOW): +-3.6 deg coarse grid, +-7 deg / +-60 mm bounds, 8 steps at
+    # the coarsest scale, a weaker prior. Run always, the wide search makes public tripods worse (prior too weak).
+    wide = _wide
+    sig_p, sig_r = (0.035, 3.8) if wide else (0.020, 2.2)
+    lim_r, lim_p = (math.radians(7.0), 0.060) if wide else (math.radians(4.5), 0.040)
+    ang = np.radians(np.linspace(-3.6, 3.6, 7)) if wide else np.radians(np.linspace(-1.8, 1.8, 5))
     rx, ry, rz = np.meshgrid(ang, ang, ang, indexing="ij")
     drot_grid = np.stack([rx.ravel(), ry.ravel(), rz.ravel()], axis=-1)
     dpos_grid = np.zeros_like(drot_grid)
@@ -777,17 +794,17 @@ def _calibrate_side_camera(
             (math.radians(0.11), 0.0025),
             (math.radians(0.045), 0.001),
         ):
-            for _ in range(4):
+            for _ in range(8 if wide and p_step >= 0.010 else 4):
                 dps, drs = [], []
                 for ax in range(3):
                     for sgn in (-1.0, 1.0):
                         r2 = dr.copy()
                         r2[ax] += sgn * r_step
-                        if abs(r2[ax]) <= math.radians(4.5):
+                        if abs(r2[ax]) <= lim_r:
                             dps.append(dp); drs.append(r2)
                         p2 = dp.copy()
                         p2[ax] += sgn * p_step
-                        if abs(p2[ax]) <= 0.040:
+                        if abs(p2[ax]) <= lim_p:
                             dps.append(p2); drs.append(dr)
                 dps_a, drs_a = np.array(dps), np.array(drs)
                 c_scs = eval_cam_batch(dps_a, drs_a, grad_fine, 2.5)
@@ -805,6 +822,14 @@ def _calibrate_side_camera(
         "drot_deg": np.degrees(best_dr).tolist(),
         "score": float(best_sc),
     }
+    if wide_ok and calib_wide() and best_sc < CALIB_WIDE_BELOW:
+        # the default search found no good fit (public tripods score >= 3.5; below 3.0 the camera is usually more
+        # than ~3 deg / 3 cm off): search again with the wide grid and keep it only if it fits the edges better
+        cam_w, info_w = _calibrate_side_camera(img, cam_name, maps, robot_mask, fixture_xyyaw, _wide=True)
+        if info_w["score"] > best_sc:
+            info_w["wide_from_score"] = float(best_sc)
+            return cam_w, info_w
+        info["wide_rejected_score"] = float(info_w["score"])
     return cam, info
 
 
