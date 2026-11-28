@@ -44,6 +44,7 @@ def test_capsules_in_world_frame(scene, monkeypatch):
     d = _mjdata(cell)
     wrist3 = d.xpos[mujoco.mj_name2id(d.model, mujoco.mjtObj.mjOBJ_BODY, "wrist_3_link")]
     base = d.xpos[mujoco.mj_name2id(d.model, mujoco.mjtObj.mjOBJ_BODY, "base_link")]
+    monkeypatch.setenv("RC_CAPSULE_WORLD", "1")
     caps = V._ur12e_capsules(env["proprio"])
     assert np.allclose(caps[0][0], base, atol=1e-3)
     assert min(np.linalg.norm(c[0] - wrist3) for c in caps) < 0.005
