@@ -141,6 +141,18 @@ class TeacherConfig:
     lean_face_reach: float = 0.045  # ... centre at most this far out from the face
     plan_soft_s: float = 0.6    # orient_part search: keep the best pose found once past this (s, per call)
     plan_hard_s: float = 2.0    # ... and stop searching past this, found or not
+    # Camera sources, a lying bolt grasped by the shank (M30x100) for a hole: with the hand square to the bolt, the
+    # release-depth pose (pads 4 mm over the block top, hand horizontal) puts the gripper into the table / block for
+    # every heading, so the insert search finds nothing, the bolt is laid down and re-grasped the same way. On: before
+    # the grasp, check that an insert pose exists for the planned hand frame; if not, pitch the top-down hand about
+    # the closing axis (head toward the palm: the wrist then sits higher at the release) by the first of
+    # feas_pitch_deg that keeps an insert pose, also feas_pitch_margin_deg less (in-hand pivot error); after an
+    # insert search that still finds nothing, the next grasp of that bolt is pitched. One orient search
+    # (<= feas_hard_s) per /act call.
+    insert_feasible_grasp: bool = False
+    feas_pitch_deg: tuple = (8.0, 12.0)
+    feas_pitch_margin_deg: float = 4.0
+    feas_hard_s: float = 1.5
     # End-game release (regression hunt sub2 -> sub4): a part still in the hand when the episode's step budget runs
     # out scores 0 (not at rest), while the same part let go on the rim of its seat earns its doneness point. When the
     # next insertion retry could not finish before the budget, let go where it is instead.
@@ -548,14 +560,15 @@ class Teacher:
     def orient_part(self, axis_body: np.ndarray, axis_world_options: list[np.ndarray],
                     site_z_pref: list[np.ndarray] | Callable[[np.ndarray], float], p_part: np.ndarray,
                     check_ik: bool = True, n_roll: int = 24,
-                    check_down: float | Callable[[np.ndarray, np.ndarray], float] = 0.0
+                    check_down: float | Callable[[np.ndarray, np.ndarray], float] = 0.0,
+                    rp_now: np.ndarray | None = None, q_seed: np.ndarray | None = None
                     ) -> tuple[np.ndarray, np.ndarray] | None:
         """Choose a part rotation whose body axis `axis_body` points along one of `axis_world_options`, the free
         roll about that axis chosen for (a) the site z preference (a list of preferred directions, or a cost
         function of the site z), (b) a reachable, collision-free arm pose near the current one (cheap joint
         motion, elbow away from its limit). Returns (R_part, R_site); the arm pose is kept in `self.plan_q`."""
         _tp, tR = self.T_sp
-        Rp_now = self.pose(self.held)[1]
+        Rp_now = self.pose(self.held)[1] if rp_now is None else rp_now   # rp_now / q_seed: a hypothetical grasp
         if callable(site_z_pref):
             zcost = site_z_pref
         else:
@@ -588,7 +601,7 @@ class Teacher:
             return cands[0][1], cands[0][2]
         best, best_cost = None, 1e9
         w = np.array([1.0, 1.0, 1.0, 0.4, 0.4, 0.2])
-        q_cur = self.q
+        q_cur = self.q if q_seed is None else q_seed
         seeds = [q_cur, q_cur + np.array([0, 0, 0, 0, 0, math.pi]), q_cur + np.array([0, 0, 0, 0, 0, -math.pi])]
         # wall-clock bound: this runs inside one /act call (up to 4 s seen on a laptop). Past plan_soft_s keep the
         # best found so far; past plan_hard_s stop searching whatever was found.
@@ -912,9 +925,18 @@ class Teacher:
         reach = self.r.reach_for_gap(width) + float(self.r.pad_half[1])
         return np.array([contact[0], contact[1], tip_z + reach])
 
-    def pick_lying_bolt(self, name: str, near_tip: bool = False, on_head: bool = False) -> Iterator[Action]:
+    def pick_lying_bolt(self, name: str, near_tip: bool = False, on_head: bool = False,
+                        pitch: float = 0.0) -> Iterator[Action]:
         """on_head: pads on the hex head (pad top edge level with the head's end), so a bolt going into a hole is
-        let go only ~1.5 cm above its seat."""
+        let go only ~1.5 cm above its seat. pitch (rad, insert_feasible_grasp): the top-down hand turned about the
+        closing axis so the held bolt's head leans toward the palm by this much (see _feasible_pitch)."""
+        ps, Rs, _p, _R = self._lying_grasp_pose(name, near_tip, on_head, pitch)
+        width = self.s.parts[name].kit.across_flats if on_head else self.s.parts[name].kit.diameter
+        track = lambda: self._lying_grasp_pose(name, near_tip, on_head, pitch)[:2]  # noqa: E731
+        yield from self._grasp_at(name, ps, Rs, width=width, approach=DOWN, track=track)
+
+    def _lying_grasp_pose(self, name: str, near_tip: bool = False, on_head: bool = False, pitch: float = 0.0):
+        """Site pose (ps, Rs) of pick_lying_bolt's grasp at the current estimate, and the part pose (p, R) aimed at."""
         g = self.s.parts[name].kit
         cfg = self.cfg
         width = g.across_flats if on_head else g.diameter
@@ -952,9 +974,20 @@ class Teacher:
             c = p + s * R[:, 0]
             Rs = self._topdown_R(np.array([-a[1], a[0], 0.0]), p=c)
             tip_z = max(self.s.table_z + cfg.pad_table_clear, float(c[2]) - 0.5 * width - 0.004)
-            return self._site_for_pad_tip(c, Rs, width, tip_z), Rs
+            ps = self._site_for_pad_tip(c, Rs, width, tip_z)
+            if pitch:
+                # turn the hand about the closing axis (site y) through the grasped point on the shank, the head end
+                # toward the palm (-site z); then lift it until the lowest pad corner clears the table again
+                sg = 1.0 if float((Rs.T @ R[:, 0])[0]) >= 0 else -1.0
+                c2, s2 = math.cos(sg * pitch), math.sin(sg * pitch)
+                Rs2 = Rs @ np.array([[c2, 0.0, -s2], [0.0, 1.0, 0.0], [s2, 0.0, c2]])
+                ps = c + Rs2 @ (Rs.T @ (ps - c))
+                Rs = Rs2
+                ps = ps + np.array([0.0, 0.0, max(0.0, self.s.table_z + cfg.pad_table_clear
+                                                  - self.pad_low_z_free(ps, Rs, width))])
+            return ps, Rs, p, R
 
-        yield from self._grasp_at(name, *pose(), width=width, approach=DOWN, track=pose)
+        return pose()
 
     def pick_flat_nut(self, name: str, tip_above_bottom: float) -> Iterator[Action]:
         g = self.s.parts[name].kit
@@ -1255,6 +1288,89 @@ class Teacher:
                              tol_r=0.02, settle=0.01, max_steps=80)
         yield from self.release(g.width, back=-0.08 * Rs[:, 2])
 
+    def _hole_insert_args(self, name: str, seat, on: str = "", wid: float | None = None):
+        """place_hole's insert-pose search inputs (pre-insert part centre, the release-depth check) for `name`
+        held now (or hypothetically, see _insert_feasible)."""
+        g = self.s.parts[name].kit
+        top = seat.top_z
+        sink = float(np.clip(seat.radius + seat.chamfer - g.across_flats / math.sqrt(3.0), 0.0, seat.chamfer))
+        rest_uh = top - sink
+        if on and on in self.s.parts:
+            w = self.s.parts[on]
+            top = float(w.pos[2]) + 0.5 * w.kit.thickness
+            if self.cfg.through_top_from_seat and not self.inhand_reliable:
+                top = max(top, seat.top_z + w.kit.thickness)
+            rest_uh = top
+        c_xy = np.array(seat.xy)
+        pre = np.array([c_xy[0], c_xy[1], top + (-g.tip_x + g.under_head_x) + 0.030 - g.under_head_x])
+        full = float(pre[2] - (rest_uh - g.under_head_x))
+        wid = g.diameter if wid is None else wid
+        down = lambda ps_, Rs_: min(full, self.pad_low_z_free(ps_, Rs_, wid) - top - 0.004)  # noqa: E731
+        return pre, down
+
+    def _insert_feasible(self, name: str, seat, on: str, T_sp, hard_s: float | None = None,
+                         rp_now: np.ndarray | None = None, q_seed: np.ndarray | None = None) -> bool:
+        """insert_feasible_grasp: does a collision-free, in-box insert pose (with the release-depth check) exist for
+        `name` held with hand frame T_sp? Runs place_hole's orient search under a shorter time cap; state restored."""
+        saved = (self.held, self.T_sp, getattr(self, "plan_q", None), self.cfg.plan_hard_s, self.cfg.plan_soft_s)
+        wid = self.s.parts[name].kit.diameter
+        gap_patched = False
+        try:
+            try:        # the collision model's fingers as closed on the shank (the gripper may be open right now)
+                self.r.gap = lambda: wid  # noqa: E731
+                gap_patched = True
+            except AttributeError:
+                pass
+            self.held, self.T_sp = name, T_sp
+            self.cfg.plan_hard_s = self.cfg.feas_hard_s if hard_s is None else hard_s
+            self.cfg.plan_soft_s = min(self.cfg.plan_soft_s, self.cfg.plan_hard_s)
+            pre, down = self._hole_insert_args(name, seat, on)
+            horiz = lambda zs: abs(float(zs[2]))  # noqa: E731
+            return self.orient_part(np.array([1.0, 0, 0]), [UP], horiz, pre, n_roll=36, check_down=down,
+                                    rp_now=rp_now, q_seed=q_seed) is not None
+        finally:
+            self.held, self.T_sp, self.plan_q, self.cfg.plan_hard_s, self.cfg.plan_soft_s = saved
+            if gap_patched:
+                del self.r.gap
+
+    def _grasp_insert_ok(self, name: str, seat, on: str, pitch: float) -> bool:
+        """insert_feasible_grasp: would the shank grasp of lying bolt `name` at this pitch keep an insert pose?
+        Hand frame as measure_hold fixes it on the camera path after the close (a level axis: the post-close look
+        has no rest tilt; measured 13/13 on M30 lay-downs), arm seeded from the lifted grasp pose."""
+        g = self.s.parts[name].kit
+        ps, Rs, pp, Rp = self._lying_grasp_pose(name, False, False, pitch)
+        h = np.array([Rp[0, 0], Rp[1, 0], 0.0])
+        Rp = frame(x=h / max(float(np.linalg.norm(h)), 1e-9), z=UP)
+        tp = Rs.T @ (pp - ps)
+        mid = getattr(self.r, "pad_mid_y", None)
+        tp[1] = float(mid(g.diameter)) if mid is not None else 0.0
+        a = (Rs.T @ Rp)[:, 0].copy()
+        a[1] = 0.0
+        tR = frame(x=a / np.linalg.norm(a), y=np.array([0.0, 1.0, 0.0]))
+        q_up, ok = self.arm.solve(self.q, ps + np.array([0.0, 0.0, 0.06]), Rs, iters=150)
+        return self._insert_feasible(name, seat, on, (tp, tR), rp_now=Rs @ tR, q_seed=q_up if ok else None)
+
+    def _feasible_pitch(self, name: str, seat, on: str) -> Iterator[Action]:
+        """insert_feasible_grasp: the grasp pitch (rad) for a shank grasp of lying bolt `name` going into `seat`: 0
+        when the square grasp keeps an insert pose, else the first of feas_pitch_deg that keeps one at that pitch
+        and feas_pitch_margin_deg less; 0 if none does. One orient search per /act call (a hold step between)."""
+        t0 = time.perf_counter()
+        forced = name in getattr(self, "_pitch_forced", set())
+        if not forced and self._grasp_insert_ok(name, seat, on, 0.0):
+            return 0.0       # the square grasp keeps an insert pose: no extra step (behaviour as with the flag off)
+        for b in self.cfg.feas_pitch_deg:
+            yield from self.hold(1)
+            if not self._grasp_insert_ok(name, seat, on, math.radians(b)):
+                continue
+            yield from self.hold(1)
+            if self._grasp_insert_ok(name, seat, on, math.radians(b - self.cfg.feas_pitch_margin_deg)):
+                self.trace.events.append(f"{self.step}: {name} no insert pose for a square grasp: hand pitched "
+                                         f"{b:.0f} deg")
+                return math.radians(b)
+        self.trace.events.append(f"{self.step}: {name} no grasp pitch keeps an insert pose "
+                                 f"({time.perf_counter() - t0:.1f} s)")
+        return 0.0
+
     def place_hole(self, name: str, seat, on: str = "") -> Iterator[Action]:
         g = self.s.parts[name].kit
         self.measure_hold(name)
@@ -1302,6 +1418,10 @@ class Teacher:
         if ch is None and self.grasp_kind != "head":
             # side-held (it was leaning): no hand pose reaches the release depth clear of the table. Lay it down
             # lying, clear of the fixture; the next attempt grasps it by the head.
+            if self.cfg.insert_feasible_grasp and not self.inhand_reliable and \
+                    getattr(self, "_picked_state", "") == "lying":
+                # the square shank grasp has no insert pose: the next grasp of it is pitched (_feasible_pitch)
+                self._pitch_forced = getattr(self, "_pitch_forced", set()) | {name}
             yield from self.lay_down(name)
             return
         if ch is None:
@@ -1945,7 +2065,12 @@ class Teacher:
                                and not (self.cfg.head_miss_fallback and name in self.head_missed))
                     if on_head:
                         self.grasp_kind = "head"
-                    yield from self.pick_lying_bolt(name, near_tip=(goal.pose == "standing"), on_head=on_head)
+                    pitch = 0.0
+                    if self.cfg.insert_feasible_grasp and not on_head and goal.pose != "standing" and \
+                            seat is not None and seat.kind == HOLE and not self.inhand_reliable:
+                        pitch = yield from self._feasible_pitch(name, seat, goal.on or "")
+                    yield from self.pick_lying_bolt(name, near_tip=(goal.pose == "standing"), on_head=on_head,
+                                                    pitch=pitch)
                 elif st == "standing" and seat is not None and seat.kind == TRAY:
                     self.grasp_kind = "coaxial"
                     yield from self.pick_standing_bolt_coaxial(name)
