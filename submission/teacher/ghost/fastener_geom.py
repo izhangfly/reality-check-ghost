@@ -1,23 +1,46 @@
 # Vendored from rc/oracle/fastener_geom.py by tools/build_teacher_submission.py --sync. Do not edit here.
 """Pure-NumPy constants and rotation helpers shared by the teacher's runtime modules (judge-safe).
 
-Re-check on a new engine: TABLE_Z (v3-cell engine: the table is at z = -0.187 in the base frame) and the
-per-step joint limits (RULES "action boundary").
+Frame constants depend on the cell (the engine the policy runs in), chosen like perception's cell profile:
+$RC_CELL ("real" | "pack" | a JSON path), else $RC_WEIGHTS_DIR/perception/cell.json, else "real".
+  * "real": the real-arm cell engine (contestant pack 8eda78f, 28 Nov; what the judges run). Observations are in the
+    robot base frame with the table top at z = -0.187; every joint steps at most 0.05 rad per 50 ms step.
+  * "pack": the earlier contestant-pack engine (742e99b): table at z = 0, 0.10472 / 0.15708 rad per step.
 """
 from __future__ import annotations
 
+import json
 import math
+import os
+from pathlib import Path
 
 import numpy as np
 
-TABLE_Z = 0.0                    # table top in the observation frame (pack engine 742e99b)
+
+def cell_name() -> str:
+    sel = os.environ.get("RC_CELL", "").strip()
+    if sel in ("real", "pack"):
+        return sel
+    path = Path(sel) if sel else Path(os.environ.get("RC_WEIGHTS_DIR") or "/weights") / "perception" / "cell.json"
+    try:
+        cfg = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return "real"
+    return "pack" if "pack" in (cfg.get("name"), cfg.get("extends")) else "real"
+
+
+CELL = cell_name()
+_PACK = CELL == "pack"
+TABLE_Z = 0.0 if _PACK else -0.187   # table top in the observation frame
 ARM_DOF = 6
-STEP_LIMIT = np.array([0.10472, 0.10472, 0.15708, 0.15708, 0.15708, 0.15708])  # rad per 20 Hz step
+STEP_LIMIT = (np.array([0.10472, 0.10472, 0.15708, 0.15708, 0.15708, 0.15708]) if _PACK
+              else np.full(6, 0.05))   # rad per 20 Hz step (RULES "action boundary")
 STEP_SAFE = 0.92 * STEP_LIMIT    # stay clear of the clamp (float32 margin)
 CONTROL_DT = 0.05
 JOINT_LO = np.array([-6.28319, -6.28319, -2.792526803190927, -6.28319, -6.28319, -6.28319])
 JOINT_HI = -JOINT_LO
-HOME_Q = np.array([-0.2055, -1.1091, 1.6007, -1.9708, -1.5708, 1.5708])
+HOME_Q = (np.array([-0.2055, -1.1091, 1.6007, -1.9708, -1.5708, 1.5708]) if _PACK
+          else np.array([-2.932028, -1.278959, -2.076159, -1.365526, 1.570474, 0.615173307]))   # engine START_POSE
 
 
 def rot_z(a: float) -> np.ndarray:

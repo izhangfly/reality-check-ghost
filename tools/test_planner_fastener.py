@@ -29,7 +29,7 @@ def truth_parts(env) -> tuple[list[dict], list[str]]:
         if pos[2] < -0.1:
             continue
         parts.append({"kit": tp.part.part_id, "shape": tp.part.shape, "pos": tuple(float(x) for x in pos),
-                      "material": e.materials.get(name), "confidence": 1.0})
+                      "material": getattr(e, "materials", {}).get(name), "confidence": 1.0})
         names.append(name)
     return parts, names
 
