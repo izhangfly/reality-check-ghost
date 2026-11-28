@@ -356,6 +356,10 @@ class TeacherConfig:
     wob_low_dz_thick: float = 0.008
     wob_skip_inhand_look: bool = False  # washer onto a standing bolt, camera: no wrist look at the bolt with the washer
                                         # held over it (the washer hides the tip; that look can move the aim by cm)
+    wob_max_bolt_len: float = 0.055     # wob_skip_inhand_look / wob_press act only on standing bolts this short or shorter
+                                        # (M16x50: the held washer hides its tip and the look moved the aim 17 mm; on the
+                                        # tall M24x70 / M30x100 the look helps and a press can topple the bolt: hl1
+                                        # M33-on-M30 reps stalled; 0 = no gate)
     wob_settle_steps: int = 12      # ... with the in-hand look skipped (this flag or wob_tip_look): hold still this many
                                     # steps over the tip instead (the held washer stops swinging), then settle the joints
     press_seat: bool = False    # after a bolt is let go in its bore: closed pads press its head press_depth down
@@ -442,6 +446,7 @@ class Teacher:
         self._touch_edge: dict[str, int] = {}  # touch_onedge pushes per part
         self._edge_abort: dict[str, int] = {}  # onedge_abort: aborted flat grasps per part
         self._base_look: dict[str, np.ndarray] = {}   # wob_tip_look: standing-bolt axis xy from the empty-hand look
+        self._pressed: set[str] = set()               # wob_press: washers already pressed once
         self._grasp_abort: str | None = None   # part whose grasp _grasp_at aborted at the hover (onedge_abort)
         self._held_onedge: str | None = None   # onedge_tray_keep: the held nut is on edge between the pads
         self._oe_grasps: dict[str, int] = {}   # onedge_grasp: on-edge grasps per part
@@ -2096,8 +2101,14 @@ class Teacher:
                 return seen.copy()
             return xy
         yield from self._place_flat(name, c, pre_z=pre_z, release_up=0.05, base=base, track_xy=axis_xy)
-        if self.cfg.wob_press and not self.inhand_reliable:
+        if self.cfg.wob_press and not self.inhand_reliable and self._wob_short(base) and name not in self._pressed:
+            self._pressed.add(name)          # once per washer: a second press on a moved bolt can knock it over
             yield from self.press_washer_down(name, base, axis_xy())
+
+    def _wob_short(self, base: str) -> bool:
+        """`wob_max_bolt_len`: the standing bolt is short enough for wob_skip_inhand_look / wob_press."""
+        lim = self.cfg.wob_max_bolt_len
+        return base in self.s.parts and (lim <= 0 or self.s.parts[base].kit.length <= lim + 1e-6)
 
     def look_at_base(self, base: str) -> Iterator[Action]:
         """`wob_tip_look`: before picking the washer, a close wrist look at the standing bolt with an empty hand; the
@@ -2163,8 +2174,9 @@ class Teacher:
                              tol_r=0.01, settle=0.01, max_steps=60)
         self._xy_corr = np.zeros(3)
         xy = (lambda: track_xy()) if track_xy is not None else (lambda: c[:2])
-        skip_look = base and not self.inhand_reliable and (self.cfg.wob_skip_inhand_look or (
-            self.cfg.wob_tip_look and base in self._base_look))
+        skip_look = base and not self.inhand_reliable and (
+            (self.cfg.wob_skip_inhand_look and self._wob_short(base))
+            or (self.cfg.wob_tip_look and base in self._base_look))
         if skip_look and self.cfg.wob_settle_steps:
             # the held washer stops swinging before the descent (the in-hand look's hold, without its look)
             yield from self.hold(self.cfg.wob_settle_steps, 0.0)
