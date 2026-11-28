@@ -1,0 +1,55 @@
+{
+  "task_id": "probe_washer_on_bolt",
+  "instructions": [
+    "Slip the washer over the standing bolt.",
+    "Place the washer around the standing bolt.",
+    "Put the washer onto the standing bolt."
+  ],
+  "description": "Probe: washer_m33 onto standing bolt_m30x100 (bolt stays where it stands).",
+  "parts": [
+    {
+      "id": "bolt",
+      "part": "bolt_m30x100",
+      "spawn": {
+        "xy": [
+          0.7,
+          -0.15
+        ],
+        "jitter": [
+          0.045,
+          0.028
+        ],
+        "yaw_deg": 0,
+        "yaw_jitter_deg": 30,
+        "pose": {
+          "standing": 1
+        }
+      }
+    },
+    {
+      "id": "washer",
+      "part": "washer_m33",
+      "spawn": {
+        "xy": [
+          0.9,
+          -0.05
+        ],
+        "jitter": [
+          0.03,
+          0.04
+        ],
+        "yaw_deg": 0,
+        "yaw_jitter_deg": 30
+      }
+    }
+  ],
+  "goals": [
+    {
+      "part": "washer",
+      "on": "bolt"
+    }
+  ],
+  "kind": "tabletop",
+  "visibility": "public",
+  "ordered": false
+}

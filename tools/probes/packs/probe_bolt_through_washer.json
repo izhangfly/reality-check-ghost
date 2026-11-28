@@ -1,0 +1,66 @@
+{
+  "task_id": "probe_bolt_through_washer",
+  "instructions": [
+    "Lay the washer flat over the hole that matches the bolt, then insert the bolt through the washer into the hole.",
+    "Place the washer over the matching hole and put the bolt through it into the hole.",
+    "Set the washer over the hole that matches the bolt and insert the bolt through the washer."
+  ],
+  "clutter": [
+    {
+      "part": "nut_m12"
+    }
+  ],
+  "description": "Probe: washer_m33 over bore_m24 mouth, bolt_m24x70 seated through it.",
+  "parts": [
+    {
+      "id": "bolt",
+      "part": "bolt_m24x70",
+      "spawn": {
+        "xy": [
+          0.7,
+          -0.15
+        ],
+        "jitter": [
+          0.045,
+          0.028
+        ],
+        "yaw_deg": 0,
+        "yaw_jitter_deg": 30,
+        "pose": {
+          "lying": 7,
+          "leaning": 3
+        }
+      }
+    },
+    {
+      "id": "washer",
+      "part": "washer_m33",
+      "spawn": {
+        "xy": [
+          0.9,
+          -0.05
+        ],
+        "jitter": [
+          0.03,
+          0.04
+        ],
+        "yaw_deg": 0,
+        "yaw_jitter_deg": 30
+      }
+    }
+  ],
+  "goals": [
+    {
+      "part": "washer",
+      "seat": "bore_m24"
+    },
+    {
+      "part": "bolt",
+      "seat": "bore_m24",
+      "on": "washer"
+    }
+  ],
+  "kind": "tabletop",
+  "visibility": "public",
+  "ordered": false
+}
