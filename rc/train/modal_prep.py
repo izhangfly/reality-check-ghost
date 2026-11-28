@@ -144,3 +144,28 @@ def import_shards(src: str = "teacher/fastener_corpus_v1_a4979fc/episodes",
             print(f"[import-shards] error: {res!r}", flush=True)
         else:
             print(json.dumps({k: res.get(k) for k in ("volume_path", "episodes", "frames", "skipped", "import_s")}), flush=True)
+
+
+@app.function(volumes={"/store": store}, timeout=4 * 3600, cpu=16, memory=65536)
+def merge_remote(shards: str, out: str) -> dict:
+    """LeRobot aggregate_datasets over every shard folder under `shards` -> one dataset at `out` (both on the volume)."""
+    from lerobot.datasets.aggregate import aggregate_datasets
+    src = Path(shards if shards.startswith("/store/") else f"/store/{shards}")
+    dst = Path(out if out.startswith("/store/") else f"/store/{out}")
+    if dst.exists():
+        raise FileExistsError(f"{dst} exists")
+    roots = sorted(p for p in src.iterdir() if (p / "meta" / "info.json").is_file())
+    tmp = Path("/tmp/merged") / dst.name
+    t0 = time.time()
+    aggregate_datasets(repo_ids=[f"local/{p.name}" for p in roots], aggr_repo_id=f"local/{dst.name}", roots=roots,
+                       aggr_root=tmp)
+    info = json.loads((tmp / "meta" / "info.json").read_text())
+    shutil.copytree(tmp, dst)
+    store.commit()
+    return {"out": str(dst), "shards": len(roots), "episodes": info.get("total_episodes"),
+            "frames": info.get("total_frames"), "merge_s": round(time.time() - t0)}
+
+
+@app.local_entrypoint()
+def merge(shards: str = "lerobot/fastener_corpus_v1_a4979fc_shards", out: str = "lerobot/fastener_corpus_v1_a4979fc"):
+    print(json.dumps(merge_remote.remote(shards, out), indent=2))
