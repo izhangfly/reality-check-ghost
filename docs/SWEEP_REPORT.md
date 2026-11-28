@@ -134,3 +134,19 @@ Branch `random-sweep-sub9` @acb3f84; 641 episodes, 4.3 min, about $3.5 on Tejas'
 
 On-edge goal nut 76/128 (59%; sub8 70%, different scenes: no visible gain from the state head here). Top modes (pts/ep): grasp-miss loop 6.5
 (37), missed at step 0 but seen later 4.0, never seen 3.3, mis-sized 3.2 (up from 1.6: e.g. s6_01_tray_bolt_m24x70 s61001, M24 read as M16), false done 1.4, washer position precision 1.4, order violated 0.6.
+
+## Batch 5 (28 Nov, ~23:50), build-sub9.5 cacb762 (sub9 + #135 onedge_reacquire + #137 servo guard) + det_alex_v1 + statehead weights
+
+Branch `random-sweep-sub95` @6a69c21; 633 episodes, 6.6 min, about $1.2-3 on Tejas's Modal: 513 fresh scenes (`b5_*`) + re-run of the 120 batch-4 failures.
+0 crashes, 0 protective stops, 2 /act calls > 3 s.
+
+| slice | eps | ok | mean pts |
+|---|---|---|---|
+| fresh: stand-ins, wide | 216 | 179 (83%) | 78.3 |
+| fresh: G2 stress | 135 | 97 (72%) | 66.3 |
+| fresh: eval-like | 162 | 132 (81%) | 76.6 |
+| **fresh total** | 513 | 408 (80%) | **74.6** (sub9 batch 4: 70.8; different scenes) |
+| batch-4 failures re-run | 120 | 6 (5%) | 7.0 (was 3.1) |
+
+On-edge goal nut 107/149 (72%). Top modes (pts/ep): never seen 4.4 (edge stress), missed at step 0 but seen later 3.9, grasp-miss loop 3.9 (batch 4: 6.5),
+mis-sized 1.6, mis-located 1.3, washer position precision 1.2, stale track 0.7, planner wrong size 0.6.
