@@ -282,6 +282,28 @@ def reported_expected(batch: dict[str, Any]) -> tuple[int, int, int, int]:
     return len(relevant), successes, len(relevant) - successes, errors
 
 
+def retire_failed_archives(batch: dict[str, Any], episodes_root: Path) -> list[Path]:
+    """Move archives superseded by failed recording attempts out of the importable episodes tree."""
+    results = parse_teacher_log(Path(batch["log"]))
+    retired: list[Path] = []
+    superseded_root = episodes_root.parent / "superseded" / batch["id"]
+    for task in batch["tasks"]:
+        for seed in batch["seeds"]:
+            result = results.get((task, seed))
+            if result is None or result["success"]:
+                continue
+            source = episodes_root / task / f"{seed}.tar"
+            if not source.exists():
+                continue
+            target = superseded_root / task / f"{seed}.tar"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.exists():
+                target.unlink()
+            source.rename(target)
+            retired.append(source)
+    return retired
+
+
 def batch_lookup(plan: dict[str, Any]) -> dict[tuple[str, int], dict[str, Any]]:
     return {(task, seed): batch for batch in plan["batches"] for task in batch["tasks"] for seed in batch["seeds"]}
 
@@ -472,10 +494,12 @@ def generate(args: argparse.Namespace) -> int:
         else:
             start = time.time()
             code = stream_command(batch["command"], Path(batch["log"]), env)
-            after, _ = existing_expected(batch, episodes_root)
             reported_after, log_success_after, log_fail_after, log_errors_after = reported_expected(batch)
+            retired = retire_failed_archives(batch, episodes_root)
+            after, _ = existing_expected(batch, episodes_root)
             entry.update(status="reported_complete" if reported_after == expected and log_errors_after == 0 else "partial",
                          returncode=code, archives_after=after, reported_after=reported_after,
+                         retired_archives=len(retired),
                          reported_successes_after=log_success_after, reported_failures_after=log_fail_after,
                          reported_errors_after=log_errors_after,
                          missing_archives_after=expected - after,

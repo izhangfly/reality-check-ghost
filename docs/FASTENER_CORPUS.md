@@ -102,6 +102,7 @@ $RC_STORE/teacher/fastener_corpus_v1/
   corpus_audit.json          # actual per-task/variant archive balance, steps and bytes
   logs/*.log                 # teacher_fastener stdout for each batch
   episodes/<task>/<seed>.tar # successful episodes only
+  superseded/<batch>/<task>/<seed>.tar # prior successful archives replaced by failed force/rerun attempts
 ```
 
 Every tar's `metadata.json` already records task, seed, success, score, instruction, noise settings, goal schema,

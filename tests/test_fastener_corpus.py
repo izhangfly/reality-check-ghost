@@ -111,6 +111,25 @@ def test_generate_returns_nonzero_for_failed_teacher_batch(tmp_path, monkeypatch
     assert summary["batches"][0]["returncode"] == 2
 
 
+def test_failed_report_retires_stale_archive(tmp_path):
+    plan = corpus.build_plan(CONFIG, tmp_path)
+    batch = plan["batches"][0]
+    task = batch["tasks"][0]
+    seed = batch["seeds"][0]
+    archive = tmp_path / "episodes" / task / f"{seed}.tar"
+    archive.parent.mkdir(parents=True)
+    archive.write_bytes(b"stale successful recording")
+    log = Path(batch["log"])
+    log.parent.mkdir(parents=True)
+    log.write_text(f"[1/96] {task} seed {seed}: FAIL 0.0 pts 20 steps {{'bolt': 'tilted'}} \n")
+
+    retired = corpus.retire_failed_archives(batch, tmp_path / "episodes")
+
+    assert retired == [archive]
+    assert not archive.exists()
+    assert (tmp_path / "superseded" / batch["id"] / task / f"{seed}.tar").read_bytes() == b"stale successful recording"
+
+
 def test_audit_reports_actual_balance_and_storage(tmp_path):
     plan = corpus.build_plan(CONFIG, tmp_path)
     archive = tmp_path / "episodes" / "bolt_to_tray" / "10000.tar"
