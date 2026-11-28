@@ -2888,14 +2888,17 @@ class Teacher:
         if not e or e.get("part") != goal.part or int(e.get("step", -1)) < self.placed[goal.part][0]:
             return None
         p = float(e["p"][0])
+        seen = self.__dict__.setdefault("_sc_logged", set())
+        if (goal.seat, int(e["step"])) not in seen:    # one trace line per verdict
+            seen.add((goal.seat, int(e["step"])))
+            what = ("says seated" if p > self.cfg.seatcheck_accept else
+                    "says not seated" if p < self.cfg.seatcheck_retry else "unsure")
+            self.trace.events.append(f"{self.step}: {goal.part} seatcheck {what} (p {p:.2f}, look at {e['step']})")
         if p > self.cfg.seatcheck_accept:
             return True
         if p < self.cfg.seatcheck_retry:
             if goal.part in getattr(self, "_misread", ()):
                 return None     # verify_seat: a grasp where a look put it off its seat found nothing (physical evidence)
-            if e.get("logged") != self.step:
-                self.trace.events.append(f"{self.step}: {goal.part} seatcheck says not seated (p {p:.2f})")
-                e["logged"] = self.step
             return False
         return None
 
