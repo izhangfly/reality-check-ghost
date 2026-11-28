@@ -392,7 +392,7 @@ def train_remote(name: str, init: str, out: str, epochs: int, batch: int, imgsz:
 @app.local_entrypoint()
 def train(name: str = "hard_v1", init: str = "det_real_v3", out: str = "det_alex_v1", epochs: int = 12,
           batch: int = 64, imgsz: int = 640, lr0: float = 0.0005, modes: str = "", degraded: str = "all",
-          variants: str = ""):
+          oversample: int = 0, variants: str = ""):
     """One fine-tune, or a parallel sweep: --variants FILE.json = [{"out": .., "epochs": .., "imgsz": .., ...}]."""
     if variants:
         vs = json.loads(Path(variants).read_text())
@@ -406,7 +406,8 @@ def train(name: str = "hard_v1", init: str = "det_real_v3", out: str = "det_alex
         for r in train_remote.starmap(args, order_outputs=False, return_exceptions=True):
             print(json.dumps(r if not isinstance(r, Exception) else repr(r), indent=1, default=str), flush=True)
         return
-    print(json.dumps(train_remote.remote(name, init, out, epochs, batch, imgsz, lr0, modes, degraded), indent=1))
+    print(json.dumps(train_remote.remote(name, init, out, epochs, batch, imgsz, lr0, modes, degraded, oversample),
+                     indent=1))
 
 
 # ------------------------------------------------------------------------------------------- evaluation
