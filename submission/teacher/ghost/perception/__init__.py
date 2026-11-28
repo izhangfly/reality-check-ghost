@@ -67,7 +67,13 @@ SEAT_SPEC = {
 }
 BLOCK_TOP_Z, BLOCK_X, HALF_FOOTPRINT = 0.115, (-0.026, 0.125), (0.125, 0.115)
 # (camera-right, camera-up) correction in metres added to wrist re-look positions, per shape (see _wrist_relook)
-WRIST_BIAS_M = {"nut": (0.0039, 0.0024), "washer": (0.0038, 0.0)}
+# Recalibrated 28 Nov 15:50 for the 157.5 deg tool mount (engine 60b22ac, det_real_v3, 26 stand-ins x seeds 0-3):
+# the old values (nut 3.9/2.4, washer 3.8/0 mm) were fitted to the unrotated wrist view and added 5-6 mm.
+WRIST_BIAS_M = {"nut": (-0.0018, -0.0003), "washer": (-0.0009, -0.0042)}
+# A wrist re-look moves a part only when it disagrees with the current estimate by more than this: since the step-0
+# estimate (both tripods + the home wrist view, det_real_v3) is 1.4-6 mm and a single re-look is noisier (sd 3-8 mm),
+# the re-look is a change detector (pushed parts, missed grasps), not a refinement. Orientation updates still apply.
+RELOOK_MOVE_GATE_M = float(os.environ.get("RC_RELOOK_GATE_M", "0.0"))   # 0 (default) = every re-look moves the part
 # Leaning bolts (engine tabletop.lean_pose): on the head against the block's -y face, tip rim on the face, tilted
 # tip_over_angle + U(3, 8) deg from vertical. With the fixture known, only the position along the face is free.
 TIP_OVER_DEG = {"bolt_m16x50": 26.66, "bolt_m24x70": 28.21, "bolt_m30x100": 25.99}
@@ -84,7 +90,15 @@ def lean_face(nominal_yaw: float) -> tuple[np.ndarray, float, tuple[float, float
     depth = (BLOCK_X[1], BLOCK_Y[1], -BLOCK_X[0], -BLOCK_Y[0])[k]
     span = BLOCK_Y if k % 2 == 0 else BLOCK_X
     return out, depth, span
-LYING_BOLT_ALONG_BIAS = 0.045
+LYING_BOLT_ALONG_BIAS = -0.077   # was 0.045 on the unrotated wrist view; residual there now -0.122 of the full length
+# Per kit (fraction of the full length), from the same 26-stand-in run: the re-look's along-axis residual differs a
+# lot by size (M16 -0.040, M24 -0.117, M30 -0.156 of the full length), so the pooled value mis-corrects both ends.
+LYING_BOLT_ALONG_BIAS_KIT = {"bolt_m16x50": 0.005, "bolt_m24x70": -0.072, "bolt_m30x100": -0.111}
+# Step-0 (tripod) along-axis bias of lying bolts, est - truth toward the head, metres (calib_60b22ac_norims.json,
+# det_real_v3, seeds 0-19; Alex's audit): the estimate sits toward the tip, worst on the M30 (rim fails, lay-down loop).
+STEP0_LYING_ALONG_M = {"bolt_m16x50": -0.0016, "bolt_m24x70": -0.0045, "bolt_m30x100": -0.0055}
+BOLT_ALONG_FIX = os.environ.get("RC_BOLT_ALONG_FIX", "1") != "0"
+LYING_ALONG_MOVE_M = 0.025
 # Size re-measurement in the wrist look. Lying-bolt length (M30 measured 118.0 vs 118.7 mm) and, since 28 Nov
 # afternoon, flat-nut across-flats from the outline with the calibration below. Uncalibrated (reading compared with
 # the raw AF) it moved correctly-sized M30 nuts to hex_m24. Keypoint spacing echoes the detector's belief: unused.
@@ -365,6 +379,10 @@ class Estimator:
         pose = str(raw.get("pose", ""))
         cls = {"lying": FS.LYING if shape == "bolt" else FS.FLAT, "standing": FS.STANDING, "leaning": FS.TILTED,
                "on_edge": FS.ON_EDGE}.get(pose, "")
+        if BOLT_ALONG_FIX and shape == "bolt" and cls == FS.LYING and kit in STEP0_LYING_ALONG_M:
+            a = np.array([R[0, 0], R[1, 0], 0.0])
+            if np.linalg.norm(a) > 0.5:
+                pos = pos - STEP0_LYING_ALONG_M[kit] * a / np.linalg.norm(a)     # undo the toward-the-tip bias
         return FS.PartState(name, kit, pos, R, cls, float(raw.get("confidence", 0.5)), step,
                             str(raw.get("material") or ""))
 
@@ -632,11 +650,24 @@ class Estimator:
                 # by similar amounts, so the midpoint cancels it (tip-anchored was +8.3 mm toward the head)
                 origin = 0.5 * (H + T) + 0.25 * kit.head_height * a
                 # residual measured bias: ~4.5% of the full length toward the head (pooled seeds 20-59)
-                origin = origin - LYING_BOLT_ALONG_BIAS * (kit.length + kit.head_height) * a
+                frac = LYING_BOLT_ALONG_BIAS_KIT.get(cur.kit_id, LYING_BOLT_ALONG_BIAS) if BOLT_ALONG_FIX else LYING_BOLT_ALONG_BIAS
+                origin = origin - frac * (kit.length + kit.head_height) * a
                 pos = np.array([origin[0], origin[1], cur.pos[2]])
+
             elif pts[0] is not None:
                 k0 = -0.75 * kit.head_height                            # shank_axis_centre in body x
                 pos = np.array([pts[0][0] - k0 * R[0, 0], pts[0][1] - k0 * R[1, 0], cur.pos[2]])
+            # The along-axis coordinate of one close look is unreliable on the rotated wrist (M30 residual -17 to -20
+            # mm, sd ~14 mm: at hover height the 119 mm bolt overflows the image, so an end keypoint is missing and the
+            # shank anchor is used): keep the current (multi-view) along coordinate unless the look says the bolt moved
+            # more than LYING_ALONG_MOVE_M along its axis. Across-axis position and the axis still update.
+            if BOLT_ALONG_FIX:
+                ax = np.array([R[0, 0], R[1, 0]])
+                if np.linalg.norm(ax) > 0.5:
+                    ax = ax / np.linalg.norm(ax)
+                    along = float((pos[:2] - cur.pos[:2]) @ ax)
+                    if abs(along) < LYING_ALONG_MOVE_M:
+                        pos = np.array([pos[0] - along * ax[0], pos[1] - along * ax[1], pos[2]])
         elif cur.shape == "bolt" and cls == FS.TILTED and self._snap_lean(cur, self.state.fixture) is not cur:
             # leaning on the block: the wrist only has to say where along the face; tilt and height are the model's
             hits = [q for q in (pts[0], pts[1], pts[2]) if q is not None]
@@ -687,6 +718,8 @@ class Estimator:
                 pos = pos + bias[0] * right / np.linalg.norm(right) + bias[1] * up / np.linalg.norm(up)
         parts = dict(self.state.parts)
         new_kit = self._measure_kit(cur, cls, pts, d, (w, h)) or cur.kit_id
+        if float(np.linalg.norm(pos[:2] - cur.pos[:2])) < RELOOK_MOVE_GATE_M:
+            pos = cur.pos.copy()          # agrees with the current estimate: keep the (better) multi-view position
         parts[name] = replace(cur, pos=pos, R=R, kit_id=new_kit, stamp=step, confidence=max(cur.confidence, float(d.conf)))
         goals = self.state.goals
         if new_kit != cur.kit_id:
