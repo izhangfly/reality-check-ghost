@@ -47,6 +47,7 @@ class TeacherPolicy(Policy):
         self.ctrl = None
         self.errors = 0
         self.act_times: list[float] = []
+        self._goals, self._ordered, self.plan_notes = None, False, []
 
     def load(self) -> None:
         from ghost import perception
@@ -64,6 +65,15 @@ class TeacherPolicy(Policy):
             self._make_controller = None
         print(f"[teacher] loaded (controller={'teacher' if self._make_controller else 'hold'}, "
               f"perception={'stub' if getattr(perception, 'STUB', False) else 'real'})", flush=True)
+
+    def _plan(self, obs: dict[str, Any]) -> None:
+        """Perception gave parts but no goals: ground the instruction on them (vendored planner). Re-planned until
+        it yields goals; then the goals ride along in every later state (the source keeps them)."""
+        from ghost.goals import plan_goals
+        goals, ordered, notes = plan_goals(str(obs.get("instruction") or ""), self.state)
+        self.plan_notes = notes
+        if goals:                       # keep the first non-empty plan for the whole episode
+            self._goals, self._ordered = goals, ordered
 
     # ------------------------------------------------------------ act
     @staticmethod
@@ -97,11 +107,16 @@ class TeacherPolicy(Policy):
             self.view.reset(proprio)
             self.state = None
             self.ctrl = None
+            self._goals, self._ordered, self.plan_notes = None, False, []
         else:
             self.view.update(proprio)
         dq, grip = np.zeros(6), self.view.grip_cmd if self.ctrl is not None else 1.0
         try:
             self.state = self._perception.estimate(obs, self.state)
+            if self.state is not None and not getattr(self.state, "goals", None):
+                if self._goals is None:
+                    self._plan(obs)
+                self.state.goals, self.state.ordered = list(self._goals or []), self._ordered
             if self.ctrl is None and self._make_controller is not None and self.state is not None:
                 self.ctrl = self._make_controller(self.view, self.state)
             if self.ctrl is not None:

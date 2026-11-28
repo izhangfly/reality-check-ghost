@@ -3,6 +3,7 @@ the same request envelope and action boundary as the judge, with a chosen state 
 
     --state truth       eval only: FastenerState from simulator truth (measures the judge-time plumbing:
                         NumPy arm, proprio-only robot I/O, approximate collisions; should match the sim teacher)
+    --state truth-planner  truth parts and seats, goals from the package's planner on the instruction
     --state perception  the package's own `ghost.perception.estimate` (the real submission path)
 
     python tools/eval_teacher_submission.py --state truth --seeds 0-7 --workers 3
@@ -62,10 +63,10 @@ class _TruthPerception:
     """Eval-only perception: FastenerState straight from the simulator (rc/oracle TruthSource)."""
     STUB = False
 
-    def __init__(self, cell) -> None:
-        from rc.oracle.fastener_state import TruthSource
+    def __init__(self, cell, plan: bool = False) -> None:
         self.cell = cell
         self.src = None
+        self.plan = plan
 
     def start(self) -> None:
         from rc.oracle.fastener_state import TruthSource
@@ -73,7 +74,10 @@ class _TruthPerception:
 
     def estimate(self, obs, prev_state=None):
         step = int(obs.get("step", 0)) if isinstance(obs, dict) else 0
-        return self.src.observe(step)
+        s = self.src.observe(step)
+        if self.plan:          # goals from the package's planner, not the engine
+            s.goals = []
+        return s
 
 
 def run_one(job: tuple) -> dict:
@@ -87,8 +91,8 @@ def run_one(job: tuple) -> dict:
         pol = TeacherPolicy()
         pol.load()
         obs = cell.reset(task, seed, nudge=nudge)
-        if _W["state"] == "truth":
-            tp = _TruthPerception(cell)
+        if _W["state"] in ("truth", "truth-planner"):
+            tp = _TruthPerception(cell, plan=_W["state"] == "truth-planner")
             tp.start()
             pol._perception = tp
         eid = f"{task}-{seed}-{'n' if nudge else 'p'}"
@@ -114,7 +118,8 @@ def run_one(job: tuple) -> dict:
         return {"task": task, "seed": seed, "nudge": nudge, "success": bool(res.success) if res else False,
                 "points": round(float(info.get("score", 0.0)), 3), "quality": info.get("quality"),
                 "steps": step, "act_ms_mean": round(1000 * act_s / max(step, 1), 2), "goals": goals,
-                "policy_errors": pol.errors, "wall_s": round(time.time() - t0, 1),
+                "policy_errors": pol.errors, "wall_s": round(time.time() - t0, 1), "plan_notes": pol.plan_notes,
+                "planned": [(g.part, g.seat, g.on) for g in (pol._goals or [])],
                 "events": (ctrl.teacher.trace.events[-6:] if ctrl is not None else [])}
     except Exception as exc:  # noqa: BLE001
         return {"task": task, "seed": seed, "nudge": nudge, "error": f"{type(exc).__name__}: {exc}",
@@ -124,7 +129,7 @@ def run_one(job: tuple) -> dict:
 def main() -> None:
     from eval_fastener import parse_seeds, summarise
     ap = argparse.ArgumentParser()
-    ap.add_argument("--state", default="truth", choices=["truth", "perception"])
+    ap.add_argument("--state", default="truth", choices=["truth", "truth-planner", "perception"])
     ap.add_argument("--tasks", default="bolt_to_tray,bolt_and_nut_to_fixture")
     ap.add_argument("--pack", default="", help="folder of extra task JSONs (configs/fastener_tasks)")
     ap.add_argument("--seeds", default="0-7")
