@@ -116,7 +116,9 @@ class TeacherConfig:
     soft_hold_check: bool = True     # engine gripper, soft-closed small part: held = the reading stops above the soft
                                      # target (sim: held +0.38..+0.57 mm, empty +0.00 exactly); the full-close band
                                      # passes an empty soft close as held, so misses and carry drops went unseen
-    soft_hold_min: float = 0.00015   # reading above the soft target that counts as a part between the pads (m)
+    soft_hold_min: float = 0.00005   # reading above the soft target that counts as a part between the pads (m). Empty
+                                     # reads +0.00 exactly; a SMALLER part than the label (M12 washer under an M16
+                                     # target) reads only +0.10 mm, which 0.15 mm called a miss (camera loops, #77)
     touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
                                      # size match) instead of skipping the goal. Off: a decoy in a seat zeroes the
                                      # whole rep, a skipped goal loses only that goal
