@@ -88,6 +88,19 @@ def test_build_pi05_weights_refuses_incomplete_tokenizer(tmp_path):
         build(ckpt, tok, tmp_path / "weights", "bfloat16", 16, "absolute", lic)
 
 
+def test_build_pi05_weights_refuses_overlapping_output(tmp_path):
+    ckpt = tmp_path / "checkpoint"
+    tok = tmp_path / "paligemma"
+    write_fake_checkpoint(ckpt)
+    write_fake_tokenizer(tok)
+    lic = write_license(tmp_path)
+
+    with pytest.raises(RuntimeError, match="must not contain"):
+        build(ckpt, tok, ckpt / "weights", "bfloat16", 16, "absolute", lic)
+    with pytest.raises(RuntimeError, match="must not contain"):
+        build(ckpt, tok, tmp_path, "bfloat16", 16, "absolute", lic)
+
+
 def test_build_pi05_weights_refuses_incomplete_checkpoint(tmp_path):
     ckpt = tmp_path / "checkpoint"
     tok = tmp_path / "paligemma"

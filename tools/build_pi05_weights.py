@@ -142,6 +142,14 @@ def copy_tokenizer(source: Path, out: Path) -> list[str]:
     return copied
 
 
+def check_input_output_disjoint(out: Path, inputs: list[Path]) -> None:
+    out_resolved = out.resolve()
+    for source in inputs:
+        src = source.resolve()
+        if out_resolved == src or out_resolved in src.parents or src in out_resolved.parents:
+            raise RuntimeError(f"--out {out} must not contain or be contained in packaging input {source}")
+
+
 def check_rejected_entries(root: Path) -> None:
     bad = [str(p.relative_to(root)) for p in root.rglob("*") if p.is_file() and p.suffix.lower() in REJECTED_SUFFIXES]
     links = [str(p.relative_to(root)) for p in root.rglob("*") if p.is_symlink()]
@@ -205,6 +213,7 @@ def write_root_config(out: Path, dtype: str, chunk_len: int, action_mode: str) -
 
 def build(checkpoint: Path, tokenizer: Path, out: Path, dtype: str, chunk_len: int,
           action_mode: str, gemma_license: Path | None = None, horizon: int = 0) -> dict:
+    check_input_output_disjoint(out, [checkpoint, tokenizer])
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
