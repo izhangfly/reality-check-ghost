@@ -127,6 +127,13 @@ def main() -> None:
                 Rc = np.asarray(e.data.cam_xmat[ci]).reshape(3, 3)
                 de = Rc.T @ np.array([p3.pos[0] - tp[0], p3.pos[1] - tp[1], 0.0])
                 rr["cam_dx_mm"], rr["cam_dy_mm"] = round(1000 * float(de[0]), 1), round(1000 * float(de[1]), 1)
+                if truth[g.part][1] == "bolt":
+                    ax = truth[g.part][3][:, 0][:2]
+                    if np.linalg.norm(ax) > 0.3:
+                        ax = ax / np.linalg.norm(ax)
+                        de2 = np.array([p3.pos[0] - tp[0], p3.pos[1] - tp[1]])
+                        rr["along_mm"] = round(1000 * float(de2 @ ax), 1)            # + toward the head
+                        rr["across_mm"] = round(1000 * float(de2 @ np.array([-ax[1], ax[0]])), 1)
                 if truth[g.part][1] == "nut":
                     TR = truth[g.part][3]
                     rr["yaw60_err_follow_deg"] = round(math.degrees(yaw60(p3.yaw - math.atan2(TR[1, 0], TR[0, 0]))), 1)
