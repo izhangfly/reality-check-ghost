@@ -42,6 +42,8 @@ class _Episode:
     last_full_step: int = -10 ** 9
     grounding: Grounding | None = None
     full_info: dict | None = None
+    goal_camera: str | None = None
+    goal_image: np.ndarray | None = None
     goal_cache: dict = field(default_factory=dict)
     props: dict = field(default_factory=dict)
     g_prev: float | None = None
@@ -126,7 +128,7 @@ class GhostPerception:
         return fire
 
     # ------------------------------------------------------------------ main entry
-    def ground(self, images: dict[str, np.ndarray], instruction: str, goal: np.ndarray | None,
+    def ground(self, images: dict[str, np.ndarray], instruction: str, goal: np.ndarray | dict[str, np.ndarray] | None,
                proprio: Proprio | None, step: int, privileged: Privileged | None = None) -> Grounding:
         t0 = time.perf_counter()
         step = int(step)
@@ -139,6 +141,16 @@ class GhostPerception:
             self._n_auto += 1
             self.reset(ep.episode_id + f"#{self._n_auto}" if ep is not None else f"auto-{self._n_auto}")
             ep = self._ep
+        # Legacy single photos use the overhead camera. The v3 cell supplies named fixed side views.
+        goal_views = goal if isinstance(goal, dict) else {"overhead": goal}
+        camera = next((c for c in cams if goal_views.get(c) is not None), None)
+        image = goal_views.get(camera)
+        if (ep.goal_camera != camera or
+                (ep.goal_image is not image and not np.array_equal(ep.goal_image, image))):
+            ep.goal_image, ep.goal_camera = image, camera
+            ep.goal_cache.clear()
+            ep.memo.clear()
+            ep.grounding = None
         key = (step, fp)
         if key in ep.memo:
             self.last_info = {"step": step, "reason": "memo", "latency_s": time.perf_counter() - t0}
@@ -167,7 +179,7 @@ class GhostPerception:
             reason = "cams_changed"
 
         if reason is not None:
-            g = self._full(ep, imgs, goal, privileged, step, reason)
+            g = self._full(ep, imgs, image, privileged, step, reason)
         else:
             g = self._propagate(ep, imgs, step)
         ep.last_step = step
@@ -195,7 +207,7 @@ class GhostPerception:
                 hint[c], _ = pr.step_to(img, step, ep.grasped)
         res = full_ground(self.backend, imgs, ep.parsed, goal, self.cfg, privileged, ep.goal_cache,
                           prev=prev if tracking else None, prev_info=ep.full_info if tracking else None,
-                          robot_hint=hint or None)
+                          robot_hint=hint or None, goal_camera=ep.goal_camera)
         g = res.grounding
         if reason == "gripper_close":
             any_robot = any(r.any() for r in g.robot.values())
