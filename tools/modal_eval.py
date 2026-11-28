@@ -8,7 +8,8 @@ contestant-pack engine and a weights folder are copied into the image at launch,
     modal run tools/modal_eval.py --state perception --seeds 100-199 --gpu L4     # EGL rendering on a GPU
 
 Options: --state truth|truth-planner|perception, --tasks (comma list or "all" with --pack), --pack, --seeds,
---cfg (TeacherConfig overrides), --gpu "" (CPU, OSMesa rendering) or L4/A10G/T4 (EGL), --max-parallel, --out.
+--cfg (TeacherConfig overrides), --gpu "" (CPU, OSMesa rendering) or L4/A10G/T4 (EGL), --out. RC_MODAL_MAX caps parallel containers (default 32): the workspace limit is 250 containers shared by every
+running app, so check `modal app list` before a launch.
 Engine: RC_PACK=a4979fc (default; safety box, the judged pack) or f864e36, or an explicit RC_ENGINE folder
 (default $RC_STORE/org/reality-check-practice-$RC_PACK/engine). Rows carry `protective_stop` (a4979fc). Weights: RC_WEIGHTS_DIR (default
 $RC_STORE/weights/det_real_v2/det_real_v2). Spend shows at https://modal.com/settings/usage (Tejas's workspace
@@ -52,7 +53,7 @@ app = modal.App("rc-teacher-eval", image=image)
 _READY: dict = {}
 
 
-@app.function(cpu=2.0, memory=6144, timeout=1800, gpu=GPU, max_containers=int(os.environ.get("RC_MODAL_MAX", "64")))
+@app.function(cpu=2.0, memory=6144, timeout=1800, gpu=GPU, max_containers=int(os.environ.get("RC_MODAL_MAX", "32")))
 def episode(job: tuple, state: str, pack: str, cfg: str) -> dict:
     """One episode through the judged-like package path (tools/eval_teacher_submission.run_one)."""
     os.chdir("/repo")
