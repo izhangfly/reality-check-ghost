@@ -118,3 +118,19 @@ On-edge goal nut: 83/119 (70%). Top modes on fresh scenes (pts/ep): grasp-miss l
 the 31 flat-washer cases the step-0 position error is <= 8 mm, so it is the pickup, not perception: thin washer not lifted, then
 'estimate suspect at the same spot' x35), goal part never seen 5.8 (far-edge stress axes), missed at step 0 1.7, mis-sized 1.6,
 mis-located > 6 cm 1.5, washer position precision 1.5, on-edge nut read flat 1.3, order violated 0.9, decoy placed 0.8.
+
+## Batch 4 (28 Nov, ~23:00), build-sub9 bdd9413 (sub8 + #145 state head + #146 onedge_abort) + det_alex_v1 + statehead weights
+
+Branch `random-sweep-sub9` @acb3f84; 641 episodes, 4.3 min, about $3.5 on Tejas's Modal: 513 fresh scenes (`b4_*`) + re-run of the 128 batch-3 failures.
+0 crashes, **0 protective stops, 0 /act calls > 3 s**.
+
+| slice | eps | ok | mean pts |
+|---|---|---|---|
+| fresh: stand-ins, wide | 216 | 172 (80%) | 74.3 |
+| fresh: G2 stress | 135 | 95 (70%) | 63.8 |
+| fresh: eval-like | 162 | 126 (78%) | 71.9 |
+| **fresh total** | 513 | 393 (77%) | **70.8** (sub8 batch 3: 69.4; different scenes) |
+| batch-3 failures re-run on sub9 | 128 | 39 (30%) | 29.3 (was 3.3) |
+
+On-edge goal nut 76/128 (59%; sub8 70%, different scenes: no visible gain from the state head here). Top modes (pts/ep): grasp-miss loop 6.5
+(37), missed at step 0 but seen later 4.0, never seen 3.3, mis-sized 3.2 (up from 1.6: e.g. s6_01_tray_bolt_m24x70 s61001, M24 read as M16), false done 1.4, washer position precision 1.4, order violated 0.6.
