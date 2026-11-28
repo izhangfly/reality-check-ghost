@@ -133,7 +133,9 @@ def import_shards(src: str = "teacher/fastener_corpus_v1_a4979fc/episodes",
                   out: str = "lerobot/fastener_corpus_v1_a4979fc_shards", workers: int = 16, action_source: str = "auto"):
     """One import container per task folder -> <out>/<task> (LeRobot v3 each); merge with tools/pi05's shard merger."""
     import subprocess as sp
-    listing = sp.run(["modal", "volume", "ls", "ghost-store", src], capture_output=True, text=True).stdout.split()
+    import shutil
+    cli = shutil.which("modal") or str(Path(sys.executable).parent / "modal")
+    listing = sp.run([cli, "volume", "ls", "ghost-store", src], capture_output=True, text=True).stdout.split()
     tasks = sorted({Path(p).name for p in listing if p.strip()})
     print(f"[import-shards] {len(tasks)} tasks: {tasks}")
     args = [(src, f"{out}/{t}", 0, workers, 144, 256, action_source, t) for t in tasks]
