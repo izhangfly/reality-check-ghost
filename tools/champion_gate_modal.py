@@ -286,8 +286,10 @@ def _dmesg() -> dict:
     try:
         r = subprocess.run(["dmesg", "-T"], capture_output=True, text=True, timeout=10)
         lines = (r.stdout or "").splitlines()
-        return {"rc": r.returncode, "oom_lines": [x for x in lines if re.search(r"oom|killed process|out of memory|"
-                                                                              r"segfault|general protection", x, re.I)][-40:],
+        # gVisor's dmesg is a fixed set of joke boot lines ("Politicking the oom killer..."): match real kernel text only
+        return {"rc": r.returncode, "oom_lines": [x for x in lines if re.search(r"killed process|out of memory|oom-kill|"
+                                                                              r"oom_reaper|segfault at|general protection",
+                                                                              x, re.I)][-40:],
                 "tail": lines[-15:], "stderr": (r.stderr or "")[-300:]}
     except (OSError, subprocess.SubprocessError) as e:
         return {"error": f"{type(e).__name__}: {e}"[:300]}
@@ -319,8 +321,10 @@ def _pyspy(pid: int) -> str | None:
     if not exe:
         return None
     try:
+        # as the server's own uid (root -> uid 10001 is refused under gVisor: /proc/<pid>/exe permission denied)
+        as_user = {"user": 10001, "group": 10001, "extra_groups": []} if os.getuid() == 0 else {}
         r = subprocess.run([exe, "dump", "--pid", str(pid), "--nonblocking"], capture_output=True, text=True,
-                           timeout=30)
+                           timeout=30, **as_user)
         return (r.stdout + r.stderr)[-12000:]
     except (OSError, subprocess.SubprocessError) as e:
         return f"py-spy failed: {type(e).__name__}: {e}"[:300]
