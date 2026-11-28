@@ -163,7 +163,7 @@ def scene(job: tuple[str, int, str, int, int]) -> dict:
                 img = images[cam]
                 h, w = img.shape[:2]
                 rows = _label_rows(env, masks, cam, w, h, 40)
-                stem = f"{task[:4]}_{seed}_{ci}_{cam}"
+                stem = f"{'tray' if task == 'bolt_to_tray' else 'fixt'}_{seed}_{ci}_{cam}"
                 split = "val" if seed % 10 == 0 else "train"
                 Image.fromarray(img).save(f"{out}/images/{split}/{stem}.jpg", quality=90, subsampling=0)
                 Path(f"{out}/labels/{split}/{stem}.txt").write_text("\n".join(rows) + ("\n" if rows else ""))
