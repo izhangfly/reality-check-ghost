@@ -156,6 +156,7 @@ class Teacher:
         self.suspect: dict[str, np.ndarray] = {}            # part -> xy where its estimate is not trusted
         self._occupied: dict[str, tuple[str, int]] = {}     # seat -> (part, step) the teacher filled it (seat_phantoms)
         self._looked: dict[str, int] = {}                   # part -> release step of its last confirm look (track_reset)
+        self._missed_after: dict[str, int] = {}             # part -> release step a later grasp at it missed after
 
     # ================================================================ low level
     @property
@@ -1454,9 +1455,12 @@ class Teacher:
 
     def _fresh_off_seat(self, cur, seat, step: int) -> bool:
         """track_reset: a confident estimate newer than the release puts the part off its seat, but no further than a
-        dropped part lands (hl1 camera: 3-17 cm): it fell, so it is not taken for a phantom / re-assigned track."""
+        dropped part lands (hl1 camera: 3-17 cm): it fell, so it is not taken for a phantom / re-assigned track.
+        Believed once only: if a grasp at it then misses, it was a misread of the seated part (public bolt_and_nut:
+        the M16 seated in its bore re-read as a lying bolt next to it, then grasped at 4-6 times)."""
         return (self.cfg.track_reset and cur.stamp > step + 2 and cur.confidence >= 0.5
-                and float(np.linalg.norm(cur.pos[:2] - seat.xy)) < 0.25)
+                and float(np.linalg.norm(cur.pos[:2] - seat.xy)) < 0.25
+                and self._missed_after.get(cur.name) != step)
 
     def _confirm_look(self, goal, seat) -> Iterator[Action]:
         """track_reset: a part let go at its seat whose estimate no look has refreshed since gets one more forced look
@@ -1569,6 +1573,8 @@ class Teacher:
                 yield from self.pick_washer(name)
             if not self.grasped(name):
                 self.trace.events.append(f"{self.step}: {name} grasp missed")
+                if name in self.placed:
+                    self._missed_after[name] = self.placed[name][0]
                 if self.grasp_kind == "head":
                     self.head_missed.add(name)
                 aimed = getattr(self, "_grasp_est", None)
