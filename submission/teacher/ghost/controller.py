@@ -22,6 +22,8 @@ import os
 # Teacher 8fbfb07+ tracks the held part itself (pose() = palm x grasp frame for camera sources) and checks placement
 # from fresh looks: on seeds 100-111 tracker on/off give identical results (4/12, 34.42 pts). Off: one owner.
 TRACKER = os.environ.get("RC_TEACHER_TRACKER", "0") == "1"
+# DescentFreeze A/B, bolt_and_nut seeds 100-111: 4/12 both (seed 106 fixed, 111 lost); kept for the mechanism above.
+FREEZE = os.environ.get("RC_TEACHER_FREEZE", "1") != "0"
 
 
 class _LatestState:
@@ -94,6 +96,34 @@ class HeldPartTracker:
         return replace(state, parts=parts) if parts is not None else state
 
 
+class DescentFreeze:
+    """Commit to the target's pose from the start of the final descent until the grasp is done (`descend:<p>` and
+    `close:<p>`). Perception may re-look during the descent, but with the fingers in view those looks are wrong:
+    seed 101, flat M30 nut, the estimate went from 3 mm (start of descent) to 26 mm and z -18 mm (at close) while
+    the nut had not moved, and the in-hand frame built from it put the nut ~2 cm off the pocket."""
+
+    PHASES = ("descend", "close", "lift")
+
+    def __init__(self) -> None:
+        self.name: str | None = None
+        self.pose = None
+
+    def update(self, teacher, state):
+        if state is None or not getattr(state, "parts", None):
+            return state
+        phase = getattr(teacher, "phase", "") or ""
+        kind, _, name = phase.partition(":")
+        if kind in self.PHASES and name in state.parts:
+            if self.name != name:
+                p = state.parts[name]
+                self.name, self.pose = name, (p.pos.copy(), p.R.copy())
+            parts = dict(state.parts)
+            parts[name] = replace(parts[name], pos=self.pose[0].copy(), R=self.pose[1].copy())
+            return replace(state, parts=parts)
+        self.name, self.pose = None, None
+        return state
+
+
 class TeacherController:
     def __init__(self, view, state, cfg: TeacherConfig | None = None, seed: int = 0, hint_fn=None) -> None:
         self.src = _LatestState(state, hint_fn)
@@ -103,12 +133,14 @@ class TeacherController:
         self.done = False
         self._grip = 1.0
         self.tracker = HeldPartTracker()
+        self.freeze = DescentFreeze()
         self.view = view
         self.n = 0
 
     def step(self, state, view):
         if state is not None:
-            self.src.state = self.tracker.update(self.teacher, state, view, self.n) if TRACKER else state
+            st = self.tracker.update(self.teacher, state, view, self.n) if TRACKER else state
+            self.src.state = self.freeze.update(self.teacher, st) if FREEZE else st
         self.n += 1
         if self.done:
             return np.zeros(6), self._grip

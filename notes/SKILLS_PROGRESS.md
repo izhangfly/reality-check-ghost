@@ -111,3 +111,14 @@ Over seeds 100-123 (n=24 per task): **bolt_to_tray 23/24, bolt_and_nut 10/24**.
 ## 04:08 synced teacher 8fbfb07 + perception f3b7a2f (package 908158e)
 Real path seeds 100-111: **bolt_to_tray 12/12 (109.8 pts, Q 1.0), bolt_and_nut 4/12 (34.4 pts, Q 0.75 on success)**;
 small bolt 8/12, nut 6/12. HeldPartTracker on/off identical (teacher owns held parts now): default off.
+
+## 04:50 phase errors (`--phase-errors`) and DescentFreeze
+Real path, seeds 100-111, median/p90 of the target part's error vs truth when the teacher enters each phase:
+- M16 lying: approach 22.9/50 mm -> descend 4.2/7.0 -> close 4.4/14.6 (along axis 0.8/10.9).
+- M30 nut flat: approach 18.7/48.6 -> descend **2.9/4.9** -> close **20.1/26.0**; yaw mod 60 ~15 deg median throughout.
+  Seed 101 trace: nut did not move; the estimate jumped 3 -> 26 mm (z -18 mm) between descend and close (re-look
+  with fingers in view). `ghost/controller.DescentFreeze` commits to the pose from descend through lift: seed 101
+  fixed, aggregate 4/12 -> 4/12 (106 fixed, 111 lost).
+- Most remaining nut failures: teacher logs "placed (own estimate; perception stale)" with the nut 5-10 mm off
+  (on the pocket rim): the placement check trusts its own estimate.
+- M30 standing bolt close error 10.7 mm (along 11). Washer 1.8 mm.
