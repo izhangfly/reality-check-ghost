@@ -76,9 +76,10 @@ def invocation_options(spec: dict, available_secrets: set[str] | None = None) ->
     secrets = []
     if "rc-portal" in available_secrets:
         secrets.append(modal.Secret.from_name("rc-portal"))
+    init_from_hf = bool(spec.get("init_from")) and not str(spec["init_from"]).startswith("/store/")
     if spec.get("push_to"):
         secrets.append(modal.Secret.from_name("rc-hf", required_keys=["HF_TOKEN"]))
-    elif spec.get("dataset_hf") and "rc-hf" in available_secrets:
+    elif (spec.get("dataset_hf") or init_from_hf) and "rc-hf" in available_secrets:
         secrets.append(modal.Secret.from_name("rc-hf"))
     if secrets:
         options["secrets"] = secrets
