@@ -192,6 +192,7 @@ def run_one(job: tuple) -> dict:
                 "policy_errors": pol.errors, "wall_s": round(time.time() - t0, 1), "plan_notes": pol.plan_notes,
                 "planned": [(g.part, g.seat, g.on) for g in (pol._goals or [])],
                 "instruction": getattr(getattr(cell.env, "episode", None), "instruction", ""),
+                "protective_stop": getattr(cell.env, "protective_stop", None),   # engines with safety limits
                 "truth_goals": [(g.goal.part, cell.env._parts[g.goal.part].part.part_id, g.goal.seat, g.goal.on)
                                 for g in ev.goals],
                 "events": (ctrl.teacher.trace.events[-6:] if ctrl is not None else []), "phase_errors": phase_err}
@@ -256,13 +257,17 @@ def main() -> None:
             g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else x['distance']}" for x in r.get("goals", []))
             print(f"[teacher-sub] {r['task']:26s} s{r['seed']:<3d} {'OK ' if r['success'] else 'no '} {r['points']:6.1f} pts "
                   f"{r.get('steps', 0):4d} st {r.get('act_ms_mean', 0)} ms/act err {r.get('policy_errors', 0)} | {g} "
-                  f"{r.get('error', '')}", flush=True)
+                  f"{r.get('error', '')}{' STOP ' + str(r['protective_stop']) if r.get('protective_stop') else ''}",
+                  flush=True)
     for r in rows:
         r.setdefault("quality", None)
         r.setdefault("instruction", "")
     summ = summarise(rows)
     print(json.dumps(summ, indent=1))
-    print(f"TOTAL {sum(v['success'] for v in summ.values())}/{len(rows)} in {time.time() - t0:.0f}s")
+    stops = [r for r in rows if r.get("protective_stop")]
+    print(f"TOTAL {sum(v['success'] for v in summ.values())}/{len(rows)} in {time.time() - t0:.0f}s; "
+          f"protective stops {len(stops)}: " + ", ".join(f"{r['task']} s{r['seed']} {r['protective_stop'].get('limit')}"
+                                                         for r in stops))
     if a.phase_errors:
         summ["_phase_errors"] = phase_error_table(rows)
         for k, v in summ["_phase_errors"].items():

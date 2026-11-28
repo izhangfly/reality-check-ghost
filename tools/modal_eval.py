@@ -8,7 +8,7 @@ contestant-pack engine and a weights folder are copied into the image at launch,
     modal run tools/modal_eval.py --state perception --seeds 100-199 --gpu L4     # EGL rendering on a GPU
 
 Options: --state truth|truth-planner|perception, --tasks (comma list or "all" with --pack), --pack, --seeds,
---cfg (TeacherConfig overrides), --gpu "" (CPU, OSMesa rendering) or L4/A10G/T4 (EGL), --max-parallel, --out.
+--cfg (TeacherConfig overrides), --profile public|wide (wide: the pack's profiles/eval.json, tools/gen_standins.py), --gpu "" (CPU, OSMesa rendering) or L4/A10G/T4 (EGL), --max-parallel, --out.
 Local paths: RC_ENGINE (default $RC_STORE/org/reality-check-practice-f864e36/engine) and RC_WEIGHTS_DIR (default
 $RC_STORE/weights/det_real_v2/det_real_v2). Spend shows at https://modal.com/settings/usage (Tejas's workspace
 tng4480 has a $100 agent limit: check before big sweeps).
@@ -51,16 +51,16 @@ _READY: dict = {}
 
 
 @app.function(cpu=2.0, memory=6144, timeout=1800, gpu=GPU, max_containers=int(os.environ.get("RC_MODAL_MAX", "64")))
-def episode(job: tuple, state: str, pack: str, cfg: str) -> dict:
+def episode(job: tuple, state: str, pack: str, cfg: str, profile: str = "public") -> dict:
     """One episode through the judged-like package path (tools/eval_teacher_submission.run_one)."""
     os.chdir("/repo")
     for p in ("/repo", "/repo/tools", "/repo/submission/teacher"):
         if p not in sys.path:
             sys.path.insert(0, p)
     import eval_teacher_submission as m
-    key = (state, pack, cfg)
+    key = (state, pack, cfg, profile)
     if _READY.get("key") != key:            # once per container (warm containers reuse the cell)
-        m._init(state, pack, state == "perception", "official", False, cfg)
+        m._init(state, pack, state == "perception", "official", False, cfg, profile)
         _READY["key"] = key
     r = m.run_one(job)
     r["host"] = os.uname().nodename
@@ -69,7 +69,7 @@ def episode(job: tuple, state: str, pack: str, cfg: str) -> dict:
 
 @app.local_entrypoint()
 def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_fixture", pack: str = "",
-         seeds: str = "100-111", cfg: str = "", nudge: bool = False, out: str = ""):
+         seeds: str = "100-111", cfg: str = "", nudge: bool = False, out: str = "", profile: str = "public"):
     sys.path.insert(0, str(ROOT / "tools"))
     from eval_fastener import parse_seeds, summarise
     task_list = tasks.split(",")
@@ -82,7 +82,7 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
           f"engine={ENGINE.name}/.., weights={WEIGHTS.name}", flush=True)
     t0 = time.time()
     rows = []
-    for r in episode.map(jobs, kwargs={"state": state, "pack": pack, "cfg": cfg}, order_outputs=False,
+    for r in episode.map(jobs, kwargs={"state": state, "pack": pack, "cfg": cfg, "profile": profile}, order_outputs=False,
                          return_exceptions=True):
         if isinstance(r, Exception):
             print(f"[modal-eval] container error: {r!r}", flush=True)
@@ -90,16 +90,20 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
         rows.append(r)
         g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else x['distance']}" for x in r.get("goals", []))
         print(f"[teacher-sub] {r['task']:26s} s{r['seed']:<3d} {'OK ' if r['success'] else 'no '} {r['points']:6.1f} pts "
-              f"{r.get('steps', 0):4d} st err {r.get('policy_errors', 0)} | {g} {r.get('error', '')}", flush=True)
+              f"{r.get('steps', 0):4d} st err {r.get('policy_errors', 0)} | {g} {r.get('error', '')}"
+              f"{' STOP ' + str(r['protective_stop']) if r.get('protective_stop') else ''}", flush=True)
     for r in rows:
         r.setdefault("quality", None)
         r.setdefault("instruction", "")
     summ = summarise(rows)
     print(json.dumps(summ, indent=1))
-    print(f"TOTAL {sum(v['success'] for v in summ.values())}/{len(rows)} of {len(jobs)} in {time.time() - t0:.0f}s")
+    stops = [r for r in rows if r.get("protective_stop")]
+    print(f"TOTAL {sum(v['success'] for v in summ.values())}/{len(rows)} of {len(jobs)} in {time.time() - t0:.0f}s; "
+          f"protective stops {len(stops)}: " + ", ".join(f"{r['task']} s{r['seed']} {r['protective_stop'].get('limit')}"
+                                                         for r in stops))
     path = Path(out or STORE / "runs" / "fastener" / f"modal_{state}_{int(time.time())}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"summary": summ, "episodes": rows,
-                                "args": {"state": state, "tasks": tasks, "pack": pack, "seeds": seeds, "cfg": cfg,
+                                "args": {"state": state, "tasks": tasks, "pack": pack, "seeds": seeds, "cfg": cfg, "profile": profile,
                                          "gpu": GPU or "cpu"}}, indent=1, default=str))
     print("wrote", path)
