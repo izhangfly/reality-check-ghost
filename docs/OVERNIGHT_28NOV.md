@@ -110,6 +110,27 @@ position error puts the fingers past the end of the bolt (seen in `trace_fastene
 - No server IPs or secrets in files; no AI co-author trailers in commits (see `AGENTS.md`).
 - Heavy files (datasets, weights, renders) go under `RC_STORE`, never in git.
 
+## 8a. NEW ENGINE (28 Nov, 09:59): status of the port (Ian's Claude, 11:20)
+
+The contestant pack was republished as the real-cell engine (`lucasucal/reality-check-contestants` 8eda78f, from
+the organiser monorepo d2d6c871). On Ian's Mac it is `$RC_STORE/org/reality-check-contestants` (the default
+`RC_ENGINE`); the old pack is kept as `reality-check-contestants-742e99b`. What changed: grey PLA parts, no material
+words, ±0.05 rad per step on every joint, base-frame proprio, three goal views, decoys in the public tasks, a cyan
+fixture at (0.594, 0.009, −90°) on dark wood, four rooms.
+
+| Piece | State | Where |
+|---|---|---|
+| Sim adapter + request builder | **ported** (goal views, schema 3, no nudge) | `rc/sim/tabletop_env.py`, `rc/common/types.py` |
+| Image size in local tests | **fixed**: was stretched to 640×480 since 26 Nov; now native 640×360 like the judged runner | `ENVELOPE_IMAGE_SIZE` |
+| Stand-in pack | **ported**: 26 tasks, new layout, no materials | `configs/fastener_tasks_v3/` (`tools/port_pack_v3.py`) |
+| Fixture colours + yaw search | **fixed** (cyan on wood; yaw around −90°): yaw error 86° → 2.7° | `classical/vision.py`, `cell.py` |
+| Fixture position | **open**: silhouette fits 14–37 mm. Next: detector seat keypoints from the exact wrist view | `tools/diag_fixture_fit.py`, `tools/diag_fixture_kpts.py` |
+| Detector | training `det_real_v1` on 13,973 new-engine images (public 600 scenes + stand-ins 420) | `$RC_STORE/det/real_v1_*`, `$RC_STORE/weights/det_real_v1` |
+| Bolt lean face | **fixed**: the face toward world −y at the nominal yaw (local +x in the real cell) | `rc/perception/fastener_source.py` |
+| Teacher | **needs porting (Tejas)**: 3/7 package tests fail on the new engine (arm model, collisions, truth run) | `rc/oracle/` |
+
+Step-0 part positions on the new engine with native images: 3–10 mm median (vs 50–75 mm stretched).
+
 ## 8. Perception handover note for Sam (kept current by Ian's Claude; 03:00)
 
 **What feeds the submission:** `rc/perception/fastener_source.py` (cameras → `FastenerState` for Tejas's teacher),
