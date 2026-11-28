@@ -246,6 +246,9 @@ class TeacherConfig:
     suspect_unseen_rescan: bool = False   # two misses at one spot and the wrist re-look there sees nothing new (the
                                           # estimate's stamp did not move: the miss knocked the part out of view):
                                           # one full re-detection from the start pose (#103's rescan) before 'suspect'
+    fast_home: bool = False               # the return to the start pose (rescan, the only HOME visit): wrist 3 takes the
+                                          # NEAREST equivalent full turn (+-2 pi) of its start angle instead of
+                                          # unwinding, and the joint line cruises at the step limit (0.6 -> 1.0)
     ordered_skip_stuck: int = 0           # ordered task: after this many rounds in a row that left a goal's part
                                           # 'suspect' at the same spot (the identical plan failing again), do the
                                           # later goals too instead of parking (0 = off: never skip ahead)
@@ -886,6 +889,17 @@ class Teacher:
             if k > 1.0:
                 dq = dq / k
             yield from self._emit(dq, g)
+
+    def _home_equiv(self, q_home: np.ndarray) -> np.ndarray:
+        """q_home with wrist 3 replaced by its nearest equivalent (+- k * 2 pi) to the commanded wrist 3 angle that
+        stays inside the joint range (the engine's +-2 pi, with the arm base's own margin). The tool pose, so the
+        views from it, are the same."""
+        q = np.asarray(q_home, float).copy()
+        lo, hi = float(self.arm.lo[5]) + 1e-3, float(self.arm.hi[5]) - 1e-3
+        cands = [q[5] + 2.0 * math.pi * k for k in (-2, -1, 0, 1, 2)]
+        cands = [c for c in cands if lo <= c <= hi] or [q[5]]
+        q[5] = min(cands, key=lambda c: abs(c - float(self.q[5])))
+        return q
 
     def joint_path_clear(self, q0: np.ndarray, q1: np.ndarray, n: int = 10) -> bool:
         """No robot-vs-scene contact, and the held part clear of the table and the fixture, at n poses along the
@@ -2399,7 +2413,14 @@ class Teacher:
         yield from self.move((np.array([p[0], p[1], max(float(p[2]), self.transit_z)]), R), self.cfg.v_near,
                              tol_p=0.01, tol_r=0.1, max_steps=80)
         if self._box_ok(self._q0):
-            yield from self.move_joint(self._q0, 0.6)
+            if self.cfg.fast_home:
+                q_home = self._home_equiv(self._q0)
+                step0 = self.step
+                yield from self.move_joint(q_home, 1.0)
+                self.trace.events.append(f"{step0}: fast home: wrist 3 turn {float(q_home[5] - self._q0[5]):+.2f} rad "
+                                         f"({self.step - step0} steps)")
+            else:
+                yield from self.move_joint(self._q0, 0.6)
         self.src.hint(Hint.VERIFY, name, self.step)
         yield from self.hold(max(self.cfg.verify_steps, 8))
 
