@@ -110,14 +110,37 @@ position error puts the fingers past the end of the bolt (seen in `trace_fastene
 - No server IPs or secrets in files; no AI co-author trailers in commits (see `AGENTS.md`).
 - Heavy files (datasets, weights, renders) go under `RC_STORE`, never in git.
 
-## 8. Perception handover note for Sam (kept current by Ian's Claude)
+## 8. Perception handover note for Sam (kept current by Ian's Claude; 03:00)
 
-- **Hybrid (bccf452):** `vision.estimate_scene` runs the classical pipeline first (self-calibrated side cameras,
-  fixture pose ~1.4 mm), then the YOLO-pose detector with those cameras and that fixture (`detector.CAMERA_OVERRIDE`,
-  `FIXTURE_OVERRIDE`). `RC_HYBRID=0` restores detector geometry.
-- **Calibration vs truth** (`tools/calib_fastener_vision.py`, 60 scenes): sizes are now right (M30 nut 95–100%, washer
-  found 15/15). Still open: M16 bolt position ~25 mm with an along-axis bias of +15 mm (sd 24 mm), and nut-on-edge pose
-  only 22% right.
-- **Detector fine-tuning:** `tools/gen_det_data.py` renders labelled YOLO-pose data from `TabletopCell` in the
-  organiser schema (keypoints verified visually). `tools/train_det.py` fine-tunes the organiser's `yolo11s-pose`
-  and writes `perception/detector.pt` for `RC_WEIGHTS_DIR`.
+**What feeds the submission:** `rc/perception/fastener_source.py` (cameras → `FastenerState` for Tejas's teacher),
+vendored by `tools/build_teacher_submission.py` into `submission/teacher/ghost/perception/`. It relies on the
+hybrid vision in `submission/fastener_v3/vlm_local/classical/`: classical self-calibrated tripods and fixture, plus
+the organiser's YOLO-pose detector for part identity, size and keypoints. The cell is config-driven (`cell.py`).
+
+**When it looks:** step 0 (tripods + wrist); on the teacher's `hover` hint (wrist only), then again 8 steps into
+the descent; a full tripod refresh every 60 steps (never while holding), after `released`, and whenever a re-look
+finds nothing. Wrist re-looks cast the detector's 2D keypoints as rays onto the plane each keypoint must lie in for
+the part's pose class: lying-bolt axis height, standing-bolt head (table) and tip (top), leaning-bolt heights from
+its tilt, nut and washer mid-plane. Flat nuts and washers get a measured camera-frame bias correction.
+
+**Accuracy vs truth** (`tools/test_fastener_source.py --seeds 0-19 --random-yaw`, 60 goal parts): step 0 26.7 mm →
+**3.6 mm median** after the wrist looks (p90 10.5). Flat nut 2.95 mm and yaw ~15°, washer 1.7 mm, lying bolt 5.5 mm,
+standing bolt 4.7 mm, leaning bolt 8.7 mm. Goals 39/40 (the miss: an M30 nut read as M20 at step 0).
+**Timing** (Mac CPU): full look 0.44 s, wrist look 0.09 s, cached steps ~0 ms; about 10 s of the 90 s budget.
+
+**Open:** lying-bolt along-axis error (the M16 needs ±6 mm); nut yaw (the teacher wants ±20°, we're ~15° median);
+step-0 size errors on nuts (cross-check with the goal picture); our own fine-tuned detector (`$RC_STORE/weights/
+det_fast_v1`) is no better than the organiser's on this engine (3D test), so the organiser's weights stay for now.
+
+**Kick-off runbook if the engine changes** (grey parts, real cell):
+1. Point `RC_ENGINE` at the new pack's `engine/`, then check `rc/sim/tabletop_env.py` resets and renders
+   (`python -c "from rc.sim.tabletop_env import TabletopCell; TabletopCell().reset('bolt_to_tray', 0)"`).
+2. Cell profile: `RC_CELL=real` (built in, from the organiser's `v3-cell` port), or write `perception/cell.json`
+   from the new `assets/cell/cell.json`. `cell.check_home_pose()` warns if the step-0 pose doesn't fit.
+3. Measure first: `tools/calib_fastener_vision.py` and `tools/test_fastener_source.py` with the organiser detector.
+4. If parts are missed or mis-sized (grey parts): `tools/gen_det_data.py --out $RC_STORE/det/kickoff --scenes 300
+   --workers 3` (2–3 min), then `tools/train_det.py --data $RC_STORE/det/kickoff --epochs 6 --batch 8 --workers 2
+   --out $RC_STORE/weights/det_kickoff` (about 50 min on the Mac's GPU, alone; minutes on an NVIDIA box). Re-run step 3
+   with `RC_WEIGHTS_DIR=$RC_STORE/weights/det_kickoff` and keep whichever is better.
+5. Re-measure the camera-frame bias (`--random-yaw` output, `cam_dx/dy`) and update `WRIST_BIAS_M`.
+6. Schema v3 sends `goal` as a dict of three images; the vision code already accepts both forms.
