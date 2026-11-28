@@ -1,0 +1,18 @@
+{
+  "note": "Seed ranges used by tools/gen_det_states.py (det_states_v1 and the frozen bench det_bench_v1). Never reuse them for other data, and never train on det_bench_v1.",
+  "det_states_v1": {
+    "volume": "alex-det (Modal workspace jellyfishbound):/team-det/data/det_states_v1",
+    "place_scenes": "960000-962099",
+    "roll_episodes": "966000-966219",
+    "reserved": "960000-969999",
+    "val_split": "seed % 10 == 0"
+  },
+  "det_bench_v1": {
+    "volume": "alex-det (Modal workspace jellyfishbound):/team-det/data/det_bench_v1",
+    "place_scenes": "990000-990399",
+    "roll_episodes": "990400-990499",
+    "frames": "one random frame per scene / episode (500)",
+    "frozen": true,
+    "never_train": true
+  }
+}
