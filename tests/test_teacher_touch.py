@@ -113,3 +113,23 @@ def test_soft_hold_check_tells_a_held_small_part_from_an_empty_soft_close():
         assert not t.grasped("p"), kit
         t.cfg.soft_hold_check = False
         assert t.grasped("p"), kit          # the old band: an empty soft close passes as held
+
+
+# hc-touch (touch_v2): sim readings under the soft close, true state: a bigger part than the one aimed at reads the
+# soft target too, but squeezed further past first contact (target +0.80..+1.44 mm vs +0.24..+0.58 for the right part)
+SOFT_BIGGER = (("washer_m16", "washer_m20", 0.02333), ("washer_m20", "washer_m33", 0.02982))
+
+
+def test_touch_v2_soft_close_catches_the_next_bigger_washer():
+    for want, big, gap in SOFT_BIGGER:
+        t = _soft(want, gap)
+        assert t.touch_mismatch("p", want) is None, want           # v1: indistinguishable, a decoy passes
+        t.cfg.touch_v2 = True
+        assert t.touch_mismatch("p", want) == big, want
+
+
+def test_touch_v2_keeps_the_right_part_under_the_soft_close():
+    for kit, gap in SOFT_READ.items():
+        t = _soft(kit, gap)
+        t.cfg.touch_v2 = True
+        assert t.touch_mismatch("p", kit) is None, kit
