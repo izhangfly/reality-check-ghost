@@ -2262,11 +2262,87 @@ def _wrist_fixture_hint(obs: dict[str, Any]) -> dict[str, Any] | None:
                     seats2, meta2 = _seats_from_fixture_pose(fx2, fy2, fyaw2)
                     r = dict(r, fixture_position=[float(fx2), float(fy2), 0.0], fixture_yaw=float(fyaw2), seats=seats2,
                              seat_meta=meta2, rim_residual_max=float(np.max(res)), fixture_confidence=0.95)
+        elif os.environ.get("RC_FIXTURE_RIMFIT", "0") != "0":
+            r = _rim_refit(r, img, cams["wrist"], det)
         _HINT_CACHE.clear()
         _HINT_CACHE[ep] = r
         return r
     except Exception:  # noqa: BLE001  the silhouette fit remains the fallback
         return None
+
+
+def _rim_refit(r: dict[str, Any], img: np.ndarray, cam: Camera, det: Any, iters: int = 2,
+               span: float = 0.014) -> dict[str, Any]:
+    """Eval-profile robustness (issue #76; RC_FIXTURE_RIMFIT=1, default off). The seat keypoints shrink a turned
+    fixture's yaw toward the yaw range of the detector's training scenes (fixture turned 25-35 deg: yaw read 5 deg
+    short, worst seat 12.6 mm median). Re-fit the pose to the seat-mouth rims in the wrist image (its camera is
+    exact): each seat whose rim projects inside the image is located on its rim edges (+-14 mm around the current
+    estimate), the fixture is fitted rigidly to those (one outlier dropped), twice. Kept only with >= 3 rim seats,
+    max residual < 6 mm and the pose within 3 cm / 10 deg of the keypoint fit; else the keypoint fit stands.
+    RC_FIXTURE_RIMFIT=yaw takes only the yaw from the rims (position: the keypoint seats' centroid kept in place).
+    RC_FIXTURE_RIMFIT_BIAS=1 also subtracts the cell's per-seat rim bias (calibrated for the old wrist view)."""
+    from . import detector as _det
+
+    G = _grad_mag(img)
+    use_bias = os.environ.get("RC_FIXTURE_RIMFIT_BIAS", "0") != "0"
+    x0, y0, yaw0 = float(r["fixture_position"][0]), float(r["fixture_position"][1]), float(r["fixture_yaw"])
+    fx, fy, fyaw = x0, y0, yaw0
+    res = None
+    n_used = 0
+    for _ in range(iters):
+        s0, meta = _seats_from_fixture_pose(fx, fy, fyaw)
+        local, world = [], []
+        for sid in det.fixture_kpt_seats.values():
+            m = meta.get(sid) or {}
+            if sid not in det.fixture_seat_spec:
+                continue
+            if m.get("kind") == "hole_vertical":
+                r0 = 0.5 * float(m["diameter"])
+                radii = [r0, r0 + 0.004, r0 + 0.008]
+            elif m.get("kind") == "hex_pocket":
+                af = float(m["across_flats"])
+                radii = [0.5 * af, 0.5245 * af, 0.97 * af / math.sqrt(3)]
+            else:
+                continue
+            top = float(det.fixture_seat_spec[sid][1])
+            c0 = np.asarray(s0[sid][:2], float)
+            ring = np.array([[c0[0] + (max(radii) + 0.004) * math.cos(a), c0[1] + (max(radii) + 0.004) * math.sin(a), top]
+                             for a in np.linspace(0, 2 * math.pi, 12, endpoint=False)])
+            u, v, d = cam.project(ring)
+            if np.any(d <= 0.05) or u.min() < 2 or v.min() < 2 or u.max() > cam.width - 3 or v.max() > cam.height - 3:
+                continue                      # rim (+4 mm) not fully inside the wrist image
+            c = _refine_seat_rim(G, cam, c0, top, radii, span=span)
+            if use_bias:
+                c = c - np.asarray(_cell.SEAT_RIM_BIAS.get(sid, (0.0, 0.0)), float)
+            local.append(det.fixture_seat_spec[sid][0])
+            world.append(c)
+        if len(world) < 3:
+            return dict(r, rimfit={"accepted": False, "n": len(world), "res_max": None})
+        L, W = np.asarray(local, float), np.asarray(world, float)
+        f2 = _det._fit_rigid_2d(L, W, np.ones(len(W)))
+        if float(np.max(f2[3])) > 0.004 and len(W) >= 5:
+            keep = np.ones(len(W), bool)
+            keep[int(np.argmax(f2[3]))] = False
+            f2 = _det._fit_rigid_2d(L[keep], W[keep], np.ones(int(keep.sum())))
+        fx, fy, fyaw, res = float(f2[0]), float(f2[1]), float(f2[2]), f2[3]
+        n_used = len(res)
+    dyaw = abs((fyaw - yaw0 + math.pi) % (2 * math.pi) - math.pi)
+    if res is None or n_used < 3 or float(np.max(res)) >= 0.006 or math.hypot(fx - x0, fy - y0) >= 0.03 \
+            or dyaw >= math.radians(10.0):
+        return dict(r, rimfit={"accepted": False, "n": n_used, "res_max": None if res is None else float(np.max(res))})
+    if os.environ.get("RC_FIXTURE_RIMFIT", "0") == "yaw":
+        # yaw from the rims, position from the keypoints: the rims carry a per-seat offset in the rotated wrist view
+        # (~4 mm, the stale SEAT_RIM_BIAS), the keypoints a yaw shrink; keep the keypoint seats' centroid in place
+        cl = np.mean(np.asarray([det.fixture_seat_spec[sid][0] for sid in det.fixture_kpt_seats.values()
+                                 if sid in det.fixture_seat_spec], float), axis=0)
+        c0, s0_ = math.cos(yaw0), math.sin(yaw0)
+        c1, s1 = math.cos(fyaw), math.sin(fyaw)
+        wc = np.array([x0 + c0 * cl[0] - s0_ * cl[1], y0 + s0_ * cl[0] + c0 * cl[1]])
+        fx, fy = float(wc[0] - (c1 * cl[0] - s1 * cl[1])), float(wc[1] - (s1 * cl[0] + c1 * cl[1]))
+    seats2, meta2 = _seats_from_fixture_pose(fx, fy, fyaw)
+    return dict(r, fixture_position=[fx, fy, 0.0], fixture_yaw=fyaw, seats=seats2, seat_meta=meta2,
+                rimfit={"accepted": True, "n": n_used, "res_max": float(np.max(res)),
+                        "dyaw_deg": math.degrees(fyaw - yaw0)})
 
 
 def _estimate_scene_classical(obs: dict[str, Any], fixture_hint: dict[str, Any] | None = None) -> dict[str, Any]:
