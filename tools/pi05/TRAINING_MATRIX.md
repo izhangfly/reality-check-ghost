@@ -20,8 +20,8 @@ deltas: `joint_delta = pred - tracked_q_cmd`.
 ## Job (ONE model, swarm of H100s — data-parallel, not a sweep)
 
 `tools/pi05/modal_pi05_swarm.py` — torchrun + accelerate data-parallel
-(lerobot 0.7.0 native). 4×H100, per-rank batch 32 → effective 128, 20k steps
-in ~1 h instead of ~4 h on one GPU. Data = merged corpus + cleaned real demos
+(lerobot 0.7.0 native). 8×H100, per-rank batch 32 → effective 256, 20k steps
+in well under an hour. Data = merged corpus + cleaned real demos
 (`--dataset.exclude_episodes` drops dirty ones; audit output in the release
 notes). Config: chunk 50, lr 1e-5, warmup 500, save every 2500.
 
