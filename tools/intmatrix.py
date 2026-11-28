@@ -354,9 +354,8 @@ def notes(names: list[str], base: str, extra: str = "") -> Path:
 # ------------------------------------------------------------------ v2 yardstick (CONTEXT UPDATE 17:25)
 
 def _rows2(name: str) -> dict:
-    p = IM / "runs2" / f"{name}.jsonl"
     out = {}
-    if p.exists():
+    for p in sorted((IM / "runs2").glob(f"{name}.jsonl*")):
         for line in p.read_text().splitlines():
             r = json.loads(line)
             out[(r["task"], int(r["seed"]))] = r
@@ -396,7 +395,7 @@ def _paired_total(da: dict, db: dict, keys_by: dict, n_boot: int = 4000) -> dict
 
 
 def report2(names: list[str], base: str) -> str:
-    suite = json.loads((ROOT / "configs" / "integration_suite_v2.json").read_text())
+    suite = json.loads((ROOT / "configs" / os.environ.get("IM_SUITE", "integration_suite_v2.json")).read_text())
     keys = [(j[0], int(j[1])) for j in suite["jobs"]]
     prof = {(j[0], int(j[1])): j[2] for j in suite["jobs"]}
     keys_by = {"tray": [k for k in keys if k[0] == "bolt_to_tray"],

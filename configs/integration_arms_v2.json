@@ -60,6 +60,34 @@
    "cfg": "laydown_cap=2,through_top_from_seat=true",
    "parent": "X3_45",
    "note": "+ #57 snap-speed governor = sub4 candidate"
+  },
+  {
+   "name": "SUB4B",
+   "base": "e2f3dfe",
+   "merge": [],
+   "weights": "v3",
+   "parent": "X0_S3",
+   "note": "SUB4-BUILD = origin/sub4-build e2f3dfe: main d0d03f6 (#81: #43+#53+#17 onto main with #57/#62/#63) + #36@391d177 + #62 flags ON by default; det_real_v3"
+  },
+  {
+   "name": "S4B_45",
+   "base": "e2f3dfe",
+   "merge": [
+    "origin/32-planner-stress"
+   ],
+   "weights": "v3",
+   "parent": "SUB4B",
+   "note": "SUB4-BUILD + #45 planner"
+  },
+  {
+   "name": "X1_36v2",
+   "base": "5e5b988",
+   "merge": [
+    "391d177"
+   ],
+   "weights": "v2",
+   "parent": "X0_S3",
+   "note": "SUB3 + #36@391d177, det_real_v2 (code only)"
   }
  ]
 }

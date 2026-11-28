@@ -97,7 +97,7 @@ def _worker(arm: str, weights: str, cfg: str, job: list, q) -> None:
     q.put(json.loads(json.dumps(r, default=str)))
 
 
-@app.function(cpu=10.0, memory=30720, timeout=3600, gpu=GPU_SPEC, max_containers=MAXC, retries=1)
+@app.function(cpu=CPU_PER_ARM * max(1, len(ARMS)), memory=6144 * max(1, len(ARMS)), timeout=3600, gpu=GPU_SPEC, max_containers=MAXC, retries=1)
 def multi(arms: list, job: list) -> list:
     """The same job for every arm, concurrently, in this one container."""
     from multiprocessing import get_context
@@ -127,7 +127,7 @@ def multi(arms: list, job: list) -> list:
 
 @app.local_entrypoint()
 def main(limit: int = 0):
-    suite = json.loads((ROOT / "configs" / "integration_suite_v2.json").read_text())
+    suite = json.loads((ROOT / "configs" / os.environ.get("IM_SUITE", "integration_suite_v2.json")).read_text())
     jobs = suite["jobs"][:limit] if limit else suite["jobs"]
     out = IM / "runs2"
     out.mkdir(parents=True, exist_ok=True)
@@ -138,10 +138,18 @@ def main(limit: int = 0):
             if p.exists() else set()
     todo = [j for j in jobs if any((j[0], int(j[1])) not in have[a] for a in ARMS)]
     # long jobs first: public b&n and 2-goal hl1 tasks
-    todo.sort(key=lambda j: (j[0] != "bolt_and_nut_to_fixture", not j[0].startswith("tr")))
+    if os.environ.get("IM_HL1_FIRST"):
+        todo.sort(key=lambda j: j[0].startswith("bolt_"))
+    else:
+        todo.sort(key=lambda j: (j[0] != "bolt_and_nut_to_fixture", not j[0].startswith("tr")))
+    shard = os.environ.get("IM_SHARD", "")
+    if shard:                         # "k/n": this launch takes every n-th job (several accounts in parallel)
+        k, nsh = (int(x) for x in shard.split("/"))
+        todo = todo[k::nsh]
     arms = [(a, _by[a]["weights"], _by[a].get("cfg", "")) for a in ARMS]
+    suffix = f".{shard.replace('/', 'of')}" if shard else ""
     print(f"[im2] {len(jobs)} jobs, {len(todo)} to run x {len(arms)} arms: {ARMS}", flush=True)
-    fh = {a: (out / f"{a}.jsonl").open("a") for a in ARMS}
+    fh = {a: (out / f"{a}.jsonl{suffix}").open("a") for a in ARMS}
     t0, n = time.time(), 0
     for rows in multi.map([arms] * len(todo), todo, order_outputs=False, return_exceptions=True):
         if isinstance(rows, Exception):
