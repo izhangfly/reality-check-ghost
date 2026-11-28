@@ -75,7 +75,9 @@ def _job(args: tuple) -> dict:
         source = lambda cell: TruthSource(cell, goals_from="planner")  # noqa: E731
     elif state and state.startswith("noisy"):
         from rc.oracle.fastener_noisy import factory
-        source = factory(float(state.split(":")[1]) if ":" in state else 1.0)
+        bits = state.split(":")
+        over = dict(kv.split("=", 1) for kv in bits[2].split(",") if kv) if len(bits) > 2 else {}
+        source = factory(float(bits[1]) if len(bits) > 1 else 1.0, **over)
     elif state and state != "truth":
         import importlib
         mod, attr = state.split(":")
