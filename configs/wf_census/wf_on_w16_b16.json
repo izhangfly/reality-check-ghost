@@ -1,0 +1,64 @@
+{
+ "task_id": "wf_on_w16_b16",
+ "kind": "tabletop",
+ "visibility": "public",
+ "instructions": [
+  "Slide the M16 washer over the shank of the M16x50 bolt.",
+  "Put the 16 mm washer onto the M16 bolt, around its shank.",
+  "Thread the M16 washer onto the M16x50 bolt so it rests on the head."
+ ],
+ "description": "Stand-in (wf census, generated): washer_m16 -> on standing bolt_m16x50",
+ "parts": [
+  {
+   "id": "bolt_m16x50",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.791,
+     -0.106
+    ],
+    "jitter": [
+     0.035,
+     0.03
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 90,
+    "pose": {
+     "standing": 1
+    }
+   }
+  },
+  {
+   "id": "washer_m16",
+   "part": "washer_m16",
+   "spawn": {
+    "xy": [
+     0.67,
+     -0.245
+    ],
+    "jitter": [
+     0.035,
+     0.03
+    ],
+    "yaw_deg": -45,
+    "yaw_jitter_deg": 180
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer_m16",
+   "on": "bolt_m16x50"
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m24"
+  }
+ ],
+ "notes": "Our own stand-in (not organiser content), generated from the public parts package and task schema."
+}
