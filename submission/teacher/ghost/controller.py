@@ -64,10 +64,8 @@ class HeldPartTracker:
         parts = None
         if self.name is not None:
             ps, Rs = view.site_pose()
-            p = state.parts.get(self.name)
-            if p is not None and int(getattr(p, "stamp", 0) or 0) > self.T_stamp:
-                # perception re-measured the part in the hand (wrist re-look on the GRASPED hint): re-anchor
-                self.T, self.T_stamp = (Rs.T @ (p.pos - ps), Rs.T @ p.R), int(p.stamp)
+            # No re-anchoring on perception while held: in-hand wrist re-looks measured 3-5 cm off (seed 101,
+            # M16 and M30 nut), while the frozen grasp-time transform stayed within ~4 mm.
             pos, R = ps + Rs @ self.T[0], Rs @ self.T[1]
             released = phase.startswith("release:") and not view.holding()
             self.frozen[self.name] = (pos, R, step)

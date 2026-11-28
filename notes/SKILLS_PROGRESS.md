@@ -75,10 +75,16 @@ Command: `python tools/eval_fastener.py --policy-path $PWD/submission/fastener_v
 | version | bolt_to_tray | bolt_and_nut | small bolt seated | nut seated |
 |---|---|---|---|---|
 | v1 (fa4bd56) | 3/6 (washers 3/3, M30 bolt 0/3) | 0/6, 2.6 pts | 0/6 | 0/6 |
-| v2 + held-part tracker | 3/6 | 0/6, 6.7 pts | **4/6** | 0/6 |
+| v2 + held-part tracker | 3/6 | 0/6, 6.7 pts | 4/6 | 0/6 |
+| v3 tracker without re-anchoring on in-hand re-looks | 3/6, 56.2 pts | **3/6**, 45.5 pts | **6/6** | 3/6 |
 Diagnosis (seed 101 trace): perception keeps a part's table pose while it is in the hand and after it is released
 (the held bolt read z 0.015 while truth was z 0.17), so `measure_hold` computed a transform from the wrong pose
 and the teacher re-grasped the empty table where the nut used to be. `ghost/controller.HeldPartTracker` freezes the
 part-in-palm transform at `lift:<part>`, follows the measured palm while held, keeps the release pose, re-anchors on a
 newer perception stamp. Remaining: M30 bolt and nut grasps miss ("grasp missed" x3-4), so perception pose error at grasp.
 Also: `fastener_state.rotation_from_axis` returns NaN when a nut's axis is along +-x with yaw 0 (fallback degenerate).
+
+Per-phase pose error vs truth (dev/p2 trace, seed 101 and tray 100): hover wrist re-look is excellent (M16 44 -> 1.6 mm,
+nut 28 -> 6 mm, nut yaw60 23 -> 12 deg); in-hand re-looks on the `grasped` hint are 3-5 cm off (now ignored while held).
+M30 bolt (tray): a standing bolt knocked over by a missed coaxial grasp leaves a stale "ghost" part at the old spot;
+the teacher keeps grasping the ghost (perception's tripod refresh does not move the old name; Ian).
