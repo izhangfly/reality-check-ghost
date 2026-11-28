@@ -47,12 +47,11 @@ def limit_threads() -> None:
         os.nice(10)
     except OSError:
         pass
-    try:
-        import torch
-        torch.set_num_threads(1)
-        torch.set_num_interop_threads(1)
-    except Exception:  # noqa: BLE001
-        pass
+    if "torch" in sys.modules:          # never import torch just for this: env vars above cover later imports
+        try:
+            sys.modules["torch"].set_num_threads(1)
+        except Exception:  # noqa: BLE001
+            pass
 
 
 MAX_WORKERS = 3   # hard cap for this Mac (16 GB, 10 cores); each worker holds an engine, renderers and a detector
