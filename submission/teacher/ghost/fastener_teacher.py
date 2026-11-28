@@ -184,7 +184,7 @@ class TeacherConfig:
     # flat-nut grasp 'as is' closes 60 deg off its axis and its soft-close target (AF - 6 mm = 12 mm) is wider than
     # the 10.8 mm thickness: misses at the right spot and carry drops (loss audit, nut grasp-miss loops).
     # At most onedge_grasp_max such grasps per part, then the push path as before.
-    onedge_grasp: bool = False
+    onedge_grasp: bool = True  # sub12n: on (#175);
     onedge_grasp_max_af: float = 0.0305
     onedge_grasp_max: int = 2
     touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
@@ -300,7 +300,7 @@ class TeacherConfig:
                                      # it onto its edge between the pads); 0 = close fully. #166: 0.002 holds the
                                      # ring across its diameter instead of on its edge (fewer carry slips; camera
                                      # A/B on sub10 in the PR); 0.001 squeezes it out, 0.003-0.004 still pinch the edge
-    soft_final_depth: float = 0.0   # (flag, default 0 = off; m, e.g. 0.002) a thin washer caught by the soft close
+    soft_final_depth: float = 0.002  # sub12n: on (#167); (flag, default 0 = off; m, e.g. 0.002) a thin washer caught by the soft close
                                     # and passed by the touch-size check (both at the calibrated soft_close_depth
                                     # readings): re-grip to this far under the OD for the lift and the carry, across
                                     # the diameter instead of on the edge (the 8 mm pinch slips out in the carry)
