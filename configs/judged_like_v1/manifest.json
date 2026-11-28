@@ -1,0 +1,91 @@
+{
+ "suite": "judged_like_v1",
+ "doc": "notes/JUDGED_LIKE_SUITE.md",
+ "sources": [
+  {
+   "set": "hl1",
+   "dir": "configs/fastener_tasks_hl1",
+   "label": "stand-in / training-type (looked at many times)"
+  },
+  {
+   "set": "jl1",
+   "dir": "configs/fastener_tasks_jl1",
+   "label": "jl1 first look in its first select round only"
+  }
+ ],
+ "public": [
+  "bolt_to_tray",
+  "bolt_and_nut_to_fixture"
+ ],
+ "packs": {
+  "w20": {
+   "dir": "build/jlv1_w20",
+   "profile": "profiles/eval_w20.json",
+   "tasks": true
+  },
+  "c35": {
+   "dir": "build/jlv1_c35",
+   "profile": "profiles/eval_c35.json",
+   "tasks": true
+  },
+  "realcell_bright": {
+   "dir": "build/jlv1_realcell_bright",
+   "profile": "profiles/realcell_bright.json",
+   "tasks": false
+  },
+  "realcell_dim": {
+   "dir": "build/jlv1_realcell_dim",
+   "profile": "profiles/realcell_dim.json",
+   "tasks": false
+  }
+ },
+ "reps": {
+  "hidden_like": 4,
+  "public": {
+   "quick": 16,
+   "full": 32,
+   "final": 64
+  }
+ },
+ "quick_per_cell": 16,
+ "final": {
+  "bright_share": 0.6667,
+  "perturb": "exposure:0.8,color:0.6,jpeg:0.3,cam_extrinsic:0.75,wrist_mount:2.0,stale:1.0,img_latency:0.5,gripper_slow:1.0,gripper_offset:1.0,mass:1.0,com:1.0,friction:0.5"
+ },
+ "weighting": {
+  "cells": {
+   "T1": 0.1,
+   "S1": 0.25,
+   "W1": 0.1,
+   "M2": 0.28,
+   "O2": 0.12,
+   "K2": 0.15
+  },
+  "factors": {
+   "decoy": 0.45,
+   "m36": 0.3
+  },
+  "env_mult": 0.5,
+  "envelope": {
+   "x": [
+    0.62,
+    0.92
+   ],
+   "y_max": -0.03
+  },
+  "profile_mass": {
+   "public": 0.75,
+   "eval_w20": 0.15,
+   "eval_c35": 0.1
+  },
+  "ipf_iters": 300,
+  "exclusions": [
+   "n_goals",
+   "material",
+   "nonlying_washer",
+   "on_edge_bolt",
+   "bolt_clutter",
+   "loose_fit"
+  ]
+ }
+}

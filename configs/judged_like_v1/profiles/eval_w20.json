@@ -1,0 +1,45 @@
+{
+ "profile": "eval",
+ "table_tint": 0.09,
+ "fixture_shade": 0.09,
+ "part_shade": 0.06,
+ "sky_rotation": true,
+ "rooms": [
+  "workshop",
+  "office",
+  "industrial_bay",
+  "real_cell"
+ ],
+ "light": {
+  "azimuth_deg": 50,
+  "elevation_deg": [
+   48,
+   80
+  ],
+  "intensity": [
+   0.75,
+   1.25
+  ],
+  "kelvin": [
+   4300,
+   7200
+  ],
+  "ambient": [
+   0.85,
+   1.15
+  ]
+ },
+ "camera_jitter": {
+  "pos_m": 0.025,
+  "rot_deg": 2.5
+ },
+ "fixture_pose": {
+  "xy_m": 0.06,
+  "yaw_deg": 20
+ },
+ "clutter": {
+  "max": 3,
+  "touching": true
+ },
+ "notes": "JLV1 eval cell A (v4-like, 0.6 of eval reps): fixture +-6 cm / +-20 deg, tripod cameras +-2.5 cm / 2.5 deg, wider light, 3 touching clutter parts, all rooms. jl-build adds eval-only phrasings for every task and the per-task clutter_parts. No nudge (no effect on engine 8eda78f+)."
+}

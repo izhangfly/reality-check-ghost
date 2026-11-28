@@ -1,0 +1,87 @@
+{
+ "task_id": "tr142_variants",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (variants, fastseat generator). variant 0: parts bolt=bolt_m16x50. goals bolt bore bore_m16. variant 1: parts nut=nut_m30. goals nut pocket hex_m30.",
+ "variants": [
+  {
+   "parts": [
+    {
+     "id": "bolt",
+     "part": "bolt_m16x50",
+     "spawn": {
+      "xy": [
+       0.914,
+       -0.295
+      ],
+      "jitter": [
+       0.036,
+       0.044
+      ],
+      "yaw_deg": -20.0,
+      "yaw_jitter_deg": 45.0
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m16"
+    }
+   ],
+   "instructions": [
+    "Place the bolt head up in the hole that matches its size.",
+    "Insert the bolt into its matching hole.",
+    "Insert the M16 bolt head up into the M16 hole.",
+    "Put the bolt in the smallest hole.",
+    "Stand the M16 bolt in the M16 hole.",
+    "Insert the bolt head up into its hole.",
+    "Stand the bolt in its matching hole."
+   ]
+  },
+  {
+   "parts": [
+    {
+     "id": "nut",
+     "part": "nut_m30",
+     "spawn": {
+      "xy": [
+       0.881,
+       -0.152
+      ],
+      "jitter": [
+       0.041,
+       0.028
+      ],
+      "yaw_deg": -107.0,
+      "yaw_jitter_deg": 90.0
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m30"
+    }
+   ],
+   "instructions": [
+    "Put the nut in its matching hex pocket.",
+    "Set the M30 nut into the medium-sized hex pocket.",
+    "Place the M30 nut flat in the M30 hex pocket.",
+    "Place the nut flat in the medium-sized hex pocket.",
+    "Set the nut into its matching hex pocket.",
+    "Set the M30 nut into the M30 hex pocket."
+   ]
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "washer_m16"
+  },
+  {
+   "part": "washer_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family variants; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

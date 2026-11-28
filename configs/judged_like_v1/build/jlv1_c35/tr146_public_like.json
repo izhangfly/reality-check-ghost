@@ -1,0 +1,114 @@
+{
+ "task_id": "tr146_public_like",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (public_like, fastseat generator). parts bolt=bolt_m16x50 {'lying': 7, 'leaning': 3}, decoy=bolt_m24x70, nut=nut_m36. goals bolt bore bore_m16; nut pocket hex_m36. decoys decoy not in bore_m16,bore_m24,bore_m30. Ordered.",
+ "instructions": [
+  "Place the smaller of the two bolts head up in the hole that matches its size first, then seat the nut in the hex pocket that matches its size.",
+  {
+   "text": "Insert the bolt nearest the robot into the M16 hole, and only then seat the nut in the M36 hex pocket.",
+   "when": [
+    "nearest:bolt:robot"
+   ]
+  },
+  {
+   "text": "First insert the bolt nearest the tray into the hole that matches its size, then seat the M36 nut in the M36 hex pocket.",
+   "when": [
+    "nearest:bolt:tray"
+   ]
+  },
+  "First stand the bolt in the M16 hole, then place the M36 nut flat in its matching hex pocket.",
+  "Seat the bolt in the M16 hole, and only then put the nut in its hex pocket, and leave the larger bolt where it is.",
+  "Insert the smaller of the two bolts into the M16 hole, and only then place the nut flat in the hex pocket that matches its size; do not use the M24 bolt.",
+  "First seat the M16 bolt in its matching hole, then set the nut into its hex pocket.",
+  "Insert the bolt head up into the smallest hole first, then seat the nut in the M36 hex pocket.",
+  "Insert the M16 bolt into its matching hole, and only then place the nut flat in the largest hex pocket."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.716,
+     -0.141
+    ],
+    "jitter": [
+     0.028,
+     0.014
+    ],
+    "yaw_deg": -20.0,
+    "yaw_jitter_deg": 15.0,
+    "pose": {
+     "lying": 7,
+     "leaning": 3
+    }
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.846,
+     -0.331
+    ],
+    "jitter": [
+     0.02,
+     0.018
+    ],
+    "yaw_deg": -143.0,
+    "yaw_jitter_deg": 45.0
+   }
+  },
+  {
+   "id": "nut",
+   "part": "nut_m36",
+   "spawn": {
+    "xy": [
+     0.551,
+     -0.247
+    ],
+    "jitter": [
+     0.043,
+     0.023
+    ],
+    "yaw_deg": 64.0,
+    "yaw_jitter_deg": 90.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m16"
+  },
+  {
+   "part": "nut",
+   "seat": "hex_m36"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  }
+ ],
+ "ordered": true,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m16"
+  },
+  {
+   "part": "washer_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family public_like; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

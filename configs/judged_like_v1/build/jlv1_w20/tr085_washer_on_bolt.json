@@ -1,0 +1,65 @@
+{
+ "task_id": "tr085_washer_on_bolt",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (washer_on_bolt, fastseat generator). parts washer=washer_m33, bolt=bolt_m30x100 {'standing': 1}. goals washer washer_on_bolt on bolt.",
+ "instructions": [
+  "Drop the washer onto the bolt.",
+  "Drop the M33 washer onto the bolt.",
+  "Slide the washer down onto the bolt.",
+  "Slide the M33 washer over the bolt."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.541,
+     -0.346
+    ],
+    "jitter": [
+     0.022,
+     0.046
+    ],
+    "yaw_deg": -9.0,
+    "yaw_jitter_deg": 90.0
+   }
+  },
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.867,
+     -0.202
+    ],
+    "jitter": [
+     0.041,
+     0.038
+    ],
+    "yaw_deg": 25.0,
+    "yaw_jitter_deg": 45.0,
+    "pose": {
+     "standing": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "on": "bolt"
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m16"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family washer_on_bolt; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

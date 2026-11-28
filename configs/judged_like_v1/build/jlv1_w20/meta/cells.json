@@ -1,0 +1,3771 @@
+{
+ "suite": "judged_like_v1",
+ "pack": "w20",
+ "dropped": {
+  "tr019_bolt_bore": "loose_fit",
+  "tr061_bolt_through": "n_goals",
+  "tr113_part_tray": "n_goals",
+  "tr124_sort_mixed": "n_goals",
+  "tr132_sort_mixed": "n_goals"
+ },
+ "tasks": {
+  "tr000_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr001_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr002_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr003_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr004_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr005_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr006_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr007_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr008_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr009_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr010_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr011_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr012_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr013_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr014_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr015_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr016_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr017_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr018_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr020_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr021_bolt_bore": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr022_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": true,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr023_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr024_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr025_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr026_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr027_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr028_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr029_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr030_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr031_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr032_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr033_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr034_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr035_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr036_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr037_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "O2",
+   "scenes": [
+    {
+     "cell": "O2",
+     "excluded": "",
+     "decoy": false,
+     "m36": true,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket+nut_pocket",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr038_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr039_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr040_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "O2",
+   "scenes": [
+    {
+     "cell": "O2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket+nut_pocket",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr041_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": true,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr042_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr043_nut_pocket": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr044_washer_hole": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_over_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr045_washer_hole": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket+washer_over_hole",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr046_washer_hole": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "washer_over_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr047_washer_hole": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "washer_over_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr048_washer_hole": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "washer_over_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr049_washer_hole": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_over_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr050_washer_hole": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "washer_over_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr051_washer_hole": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "washer_over_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr052_washer_hole": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "washer_over_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr053_washer_hole": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "washer_over_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr054_washer_hole": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket+washer_over_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr055_washer_hole": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "washer_over_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr056_washer_hole": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "washer_over_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr057_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr058_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr059_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr060_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr062_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr063_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr064_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr065_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr066_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr067_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr068_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr069_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr070_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr071_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr072_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr073_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr074_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr075_bolt_through": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr076_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr077_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket+washer_on_bolt",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr078_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr079_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket+washer_on_bolt",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr080_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr081_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr082_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket+washer_on_bolt",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr083_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr084_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr085_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr086_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr087_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr088_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr089_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr090_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr091_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr092_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr094_washer_on_bolt": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr095_bolt_stand_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "tray_standing",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr096_bolt_stand_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_standing",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr097_bolt_stand_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_standing",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr098_bolt_stand_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_standing+tray_washer",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr099_bolt_stand_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_standing",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr100_bolt_stand_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "tray_standing",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr101_bolt_stand_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_standing",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr102_bolt_stand_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_standing",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr103_bolt_stand_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_standing",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr104_bolt_stand_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "tray_standing",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr105_bolt_stand_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "tray_standing",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr106_bolt_stand_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "tray_standing",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr107_bolt_stand_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_standing",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr108_part_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_bolt+tray_nut",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr109_part_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "tray_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr110_part_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "tray_bolt+tray_washer",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr111_part_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_nut+tray_washer",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr112_part_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_nut",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr114_part_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_nut",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr115_part_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr116_part_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "tray_washer",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr118_part_tray": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "T1",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "tray_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr119_sort_mixed": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr120_sort_mixed": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+tray_nut",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr121_sort_mixed": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+tray_nut",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr122_sort_mixed": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "O2",
+   "scenes": [
+    {
+     "cell": "O2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+tray_washer",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr123_sort_mixed": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+tray_nut",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr125_sort_mixed": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+tray_nut",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr126_sort_mixed": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+tray_washer",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr127_sort_mixed": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr128_sort_mixed": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "O2",
+   "scenes": [
+    {
+     "cell": "O2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+tray_washer",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr129_sort_mixed": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+tray_nut",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr130_sort_mixed": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+tray_nut",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr131_sort_mixed": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket+washer_over_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr134_sort_mixed": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket+washer_over_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr135_variants": {
+   "set": "hl1",
+   "variants": 2,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": true,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr136_variants": {
+   "set": "hl1",
+   "variants": 3,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr137_variants": {
+   "set": "hl1",
+   "variants": 3,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr138_variants": {
+   "set": "hl1",
+   "variants": 3,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr139_variants": {
+   "set": "hl1",
+   "variants": 2,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr140_variants": {
+   "set": "hl1",
+   "variants": 2,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr141_variants": {
+   "set": "hl1",
+   "variants": 2,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr142_variants": {
+   "set": "hl1",
+   "variants": 2,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr143_variants": {
+   "set": "hl1",
+   "variants": 2,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr144_variants": {
+   "set": "hl1",
+   "variants": 2,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "tr145_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr146_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "O2",
+   "scenes": [
+    {
+     "cell": "O2",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr148_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr149_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr150_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr151_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr152_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr153_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr154_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr155_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr156_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr157_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "O2",
+   "scenes": [
+    {
+     "cell": "O2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr158_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "tr159_public_like": {
+   "set": "hl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": true,
+     "base_mult": 0.5,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b16n24_db": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b16n24_dn": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b16n36_db": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b16n36_dn": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b24n24_db": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b24n24_dn": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b24n30_db": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b24n30_dn": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b24n36_db": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b24n36_dn": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b30n24_db": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b30n24_dn": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b30n30_db": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b30n30_dn": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b30n36_db": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f1_b30n36_dn": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f2_b24_n30t": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+tray_nut",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f2_b30_n24t": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+tray_nut",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f2_n24_b30t": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket+tray_bolt",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f2_n30_b24t": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket+tray_bolt",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f2_n30_b30s": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket+tray_standing",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f2_n36_b24s": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket+tray_standing",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f3_bolt16_24": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+bolt_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f3_bolt16_30": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+bolt_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f3_bolt24_30": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+bolt_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f3_nut24_30": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f3_nut24_36": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f3_nut30_36": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": false,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f4_n24_b30_d16": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "O2",
+   "scenes": [
+    {
+     "cell": "O2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f4_n30_b16": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "O2",
+   "scenes": [
+    {
+     "cell": "O2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f4_n36_b24": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "O2",
+   "scenes": [
+    {
+     "cell": "O2",
+     "excluded": "",
+     "decoy": false,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f4_n36_b30_d24": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "O2",
+   "scenes": [
+    {
+     "cell": "O2",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": true,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f5_b16b24_n24": {
+   "set": "jl1",
+   "variants": 2,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    },
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f5_b24b30_n36": {
+   "set": "jl1",
+   "variants": 2,
+   "cell": "M2",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    },
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f6_b24_d16_public": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "jl1_f6_b24_d30_flat": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "jl1_f6_b30_d16_flat": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "jl1_f6_b30_d24_public": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "jl1_f6_n24_d30_edge": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "jl1_f6_n24_d30_public": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "jl1_f6_n36_d30_edge": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "jl1_f6_n36_d30_public": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "S1",
+   "scenes": [
+    {
+     "cell": "S1",
+     "excluded": "",
+     "decoy": true,
+     "m36": true,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "nut_pocket",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "jl1_f7_k2_b24w33": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f7_k2_b30w33": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "K2",
+   "scenes": [
+    {
+     "cell": "K2",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_through_washer+washer_over_hole",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "jl1_f7_w1_w33on24": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "jl1_f7_w1_w33on30": {
+   "set": "jl1",
+   "variants": 1,
+   "cell": "W1",
+   "scenes": [
+    {
+     "cell": "W1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "washer_on_bolt",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  },
+  "bolt_and_nut_to_fixture": {
+   "set": "public",
+   "variants": 1,
+   "cell": "P",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "bolt_to_tray": {
+   "set": "public",
+   "variants": 2,
+   "cell": "P",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "tray_bolt",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "tray_washer",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,86 @@
+{
+ "task_id": "tr139_variants",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (variants, fastseat generator). variant 0: parts nut=nut_m24 {'lying': 7, 'on_edge': 3}. goals nut pocket hex_m24. variant 1: parts nut=nut_m30 {'lying': 7, 'on_edge': 3}. goals nut pocket hex_m30.",
+ "variants": [
+  {
+   "parts": [
+    {
+     "id": "nut",
+     "part": "nut_m24",
+     "spawn": {
+      "xy": [
+       0.91,
+       -0.01
+      ],
+      "jitter": [
+       0.028,
+       0.042
+      ],
+      "yaw_deg": 172.0,
+      "yaw_jitter_deg": 30.0,
+      "pose": {
+       "lying": 7,
+       "on_edge": 3
+      }
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m24"
+    }
+   ],
+   "instructions": [
+    "Place the nut flat in its hex pocket.",
+    "Place the nut flat in the hex pocket that matches its size.",
+    "Seat the nut in the hex pocket that matches its size.",
+    "Seat the nut in its matching hex pocket.",
+    "Place the nut flat in the M24 hex pocket."
+   ]
+  },
+  {
+   "parts": [
+    {
+     "id": "nut",
+     "part": "nut_m30",
+     "spawn": {
+      "xy": [
+       0.98,
+       0.189
+      ],
+      "jitter": [
+       0.0039,
+       0.031
+      ],
+      "yaw_deg": 114.0,
+      "yaw_jitter_deg": 15.0,
+      "pose": {
+       "lying": 7,
+       "on_edge": 3
+      }
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m30"
+    }
+   ],
+   "instructions": [
+    "Put the nut in its matching hex pocket.",
+    "Set the nut into the medium-sized hex pocket.",
+    "Put the M30 nut in the medium-sized hex pocket.",
+    "Put the nut in the M30 hex pocket.",
+    "Press the nut flat into its matching hex pocket.",
+    "Seat the nut in the M30 hex pocket.",
+    "Seat the M30 nut in the M30 hex pocket."
+   ]
+  }
+ ],
+ "ordered": false,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family variants; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

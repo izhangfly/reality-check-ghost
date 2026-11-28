@@ -1,0 +1,97 @@
+{
+ "task_id": "jl1_f3_bolt16_30",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like stand-in (not organiser content), family F3: two bolts, each to its own seat (M16, M30).",
+ "instructions": [
+  "Place the bigger bolt head up in its hole, and then insert the smaller of the two bolts into its matching hole.",
+  {
+   "text": "Seat the bolt nearer the tray in the hole of its size; also put the bigger bolt in the hole of its size.",
+   "when": [
+    "nearest:small:tray"
+   ]
+  },
+  "Place the smaller bolt head up in the hole that matches its size and put the longer bolt in its matching hole.",
+  {
+   "text": "Place the bolt nearest the robot head up in its hole, then seat the bigger bolt in its matching hole.",
+   "when": [
+    "nearest:small:robot"
+   ]
+  },
+  "Insert the M30 bolt into the hole of its size, and then drop the M16 bolt into its matching hole.",
+  "Place the shorter bolt head up in its matching hole, then place the bigger bolt head up in the hole that matches its size.",
+  "Drop the shorter bolt into its hole, and then drop the longer bolt into the hole that matches its size.",
+  "Insert the smaller bolt into the hole that matches its size and put the larger bolt in the hole of its size."
+ ],
+ "parts": [
+  {
+   "id": "small",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.15
+    ],
+    "jitter": [
+     0.027,
+     0.0168
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30,
+    "pose": {
+     "lying": 7,
+     "leaning": 3
+    }
+   }
+  },
+  {
+   "id": "large",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.87,
+     -0.07
+    ],
+    "jitter": [
+     0.018,
+     0.024
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30,
+    "pose": {
+     "lying": 2,
+     "leaning": 1,
+     "standing": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "small",
+   "seat": "bore_m16"
+  },
+  {
+   "part": "large",
+   "seat": "bore_m30"
+  }
+ ],
+ "decoys": [],
+ "ordered": false,
+ "spawn_swap": true,
+ "clutter": [
+  {
+   "part": "washer_m16"
+  },
+  {
+   "part": "washer_m20"
+  },
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "notes": "Built by tools/gen_standins_jl.py from public conventions only (anchors, start-pose weights, phrasing rules, decoy rule). Size-matched goals; decoys cover every hole or pocket."
+}

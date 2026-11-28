@@ -1,0 +1,86 @@
+{
+ "task_id": "tr140_variants",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (variants, fastseat generator). variant 0: parts bolt=bolt_m16x50 {'lying': 1, 'standing': 1}. goals bolt bore bore_m16. variant 1: parts nut=nut_m24 {'on_edge': 1}. goals nut pocket hex_m24.",
+ "variants": [
+  {
+   "parts": [
+    {
+     "id": "bolt",
+     "part": "bolt_m16x50",
+     "spawn": {
+      "xy": [
+       0.72,
+       -0.304
+      ],
+      "jitter": [
+       0.017,
+       0.043
+      ],
+      "yaw_deg": -159.0,
+      "yaw_jitter_deg": 180.0,
+      "pose": {
+       "lying": 1,
+       "standing": 1
+      }
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m16"
+    }
+   ],
+   "instructions": [
+    "Put the bolt in its matching hole.",
+    "Insert the bolt head up into its hole.",
+    "Insert the M16 bolt into its hole.",
+    "Insert the M16 bolt head up into the smallest hole.",
+    "Stand the M16 bolt in the M16 hole.",
+    "Seat the M16 bolt in its hole.",
+    "Insert the bolt into its matching hole."
+   ]
+  },
+  {
+   "parts": [
+    {
+     "id": "nut",
+     "part": "nut_m24",
+     "spawn": {
+      "xy": [
+       0.512,
+       -0.232
+      ],
+      "jitter": [
+       0.049,
+       0.045
+      ],
+      "yaw_deg": 105.0,
+      "yaw_jitter_deg": 45.0,
+      "pose": {
+       "on_edge": 1
+      }
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m24"
+    }
+   ],
+   "instructions": [
+    "Seat the nut in its matching hex pocket.",
+    "Place the M24 nut flat in the smallest hex pocket.",
+    "Place the nut flat in the smallest hex pocket.",
+    "Put the nut in the smallest hex pocket.",
+    "Set the nut into its hex pocket.",
+    "Seat the M24 nut in the smallest hex pocket."
+   ]
+  }
+ ],
+ "ordered": false,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family variants; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

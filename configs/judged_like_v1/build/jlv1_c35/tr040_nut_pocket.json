@@ -1,0 +1,90 @@
+{
+ "task_id": "tr040_nut_pocket",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (nut_pocket, fastseat generator). parts nut1=nut_m24, nut2=nut_m30. goals nut1 pocket hex_m24; nut2 pocket hex_m30. Ordered.",
+ "instructions": [
+  "First put the smaller of the two nuts in its matching hex pocket, then set the larger of the two nuts into its hex pocket.",
+  {
+   "text": "Put the nut nearer the robot in the smallest hex pocket first, then set the nut nearest the robot into the M30 hex pocket.",
+   "when": [
+    "nearest:nut1:robot",
+    "nearest:nut2:robot"
+   ]
+  },
+  {
+   "text": "Press the nut nearer the tray flat into its matching hex pocket, and only then place the larger nut flat in the M30 hex pocket.",
+   "when": [
+    "nearest:nut1:tray"
+   ]
+  },
+  {
+   "text": "Set the nut nearest the tray into its hex pocket first, then press the M30 nut flat into the medium-sized hex pocket.",
+   "when": [
+    "nearest:nut1:tray"
+   ]
+  },
+  "Place the smaller nut flat in the M24 hex pocket first, then place the M30 nut flat in the medium-sized hex pocket.",
+  "Seat the nut in the M24 hex pocket, and only then press the nut flat into its hex pocket.",
+  "First seat the M24 nut in the M24 hex pocket, then place the M30 nut flat in the hex pocket that matches its size.",
+  "Place the M24 nut flat in the M24 hex pocket first, then press the nut flat into its matching hex pocket.",
+  "Set the nut into the M24 hex pocket first, then set the nut into its matching hex pocket."
+ ],
+ "parts": [
+  {
+   "id": "nut1",
+   "part": "nut_m24",
+   "spawn": {
+    "xy": [
+     0.498,
+     -0.3
+    ],
+    "jitter": [
+     0.046,
+     0.043
+    ],
+    "yaw_deg": -11.0,
+    "yaw_jitter_deg": 15.0
+   }
+  },
+  {
+   "id": "nut2",
+   "part": "nut_m30",
+   "spawn": {
+    "xy": [
+     0.885,
+     -0.229
+    ],
+    "jitter": [
+     0.018,
+     0.017
+    ],
+    "yaw_deg": 61.0,
+    "yaw_jitter_deg": 180.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "nut1",
+   "seat": "hex_m24"
+  },
+  {
+   "part": "nut2",
+   "seat": "hex_m30"
+  }
+ ],
+ "ordered": true,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m16"
+  },
+  {
+   "part": "washer_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family nut_pocket; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

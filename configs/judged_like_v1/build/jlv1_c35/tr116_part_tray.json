@@ -1,0 +1,51 @@
+{
+ "task_id": "tr116_part_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (part_tray, fastseat generator). parts washer=washer_m33. goals washer tray tray.",
+ "instructions": [
+  "Transfer the washer into the tray.",
+  "Pick up the washer and put it in the tray.",
+  "Drop the washer into the tray.",
+  "Drop the M33 washer into the tray.",
+  "Move the washer to the tray.",
+  "Pick up the M33 washer and put it in the tray."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.856,
+     -0.273
+    ],
+    "jitter": [
+     0.025,
+     0.04
+    ],
+    "yaw_deg": -4.0,
+    "yaw_jitter_deg": 45.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "tray"
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family part_tray; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

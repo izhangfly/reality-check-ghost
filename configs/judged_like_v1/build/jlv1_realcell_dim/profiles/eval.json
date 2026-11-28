@@ -1,0 +1,42 @@
+{
+ "profile": "eval",
+ "table_tint": 0.06,
+ "fixture_shade": 0.06,
+ "part_shade": 0.04,
+ "sky_rotation": true,
+ "rooms": [
+  "real_cell"
+ ],
+ "fixture_pose": {
+  "xy_m": 0.0,
+  "yaw_deg": 0.0
+ },
+ "camera_jitter": {
+  "pos_m": 0.03,
+  "rot_deg": 3.0
+ },
+ "clutter": {
+  "max": 1,
+  "touching": false
+ },
+ "light": {
+  "azimuth_deg": 35,
+  "elevation_deg": [
+   55,
+   78
+  ],
+  "intensity": [
+   0.55,
+   0.8
+  ],
+  "kelvin": [
+   3200,
+   4300
+  ],
+  "ambient": [
+   0.7,
+   0.9
+  ]
+ },
+ "notes": "JLV1 final-day slice (1/3 of reps): as realcell_bright with dim, warm afternoon light (I 0.55-0.8, K 3200-4300, ambient 0.7-0.9)."
+}

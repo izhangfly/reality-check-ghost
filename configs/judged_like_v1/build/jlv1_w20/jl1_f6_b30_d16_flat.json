@@ -1,0 +1,98 @@
+{
+ "task_id": "jl1_f6_b30_d16_flat",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like stand-in (not organiser content), family F6: the M30 bolt to its hole, an M16 decoy bolt.",
+ "instructions": [
+  "Insert the bigger bolt into the hole of its size.",
+  "Seat the bigger bolt in its matching hole.",
+  "Drop the larger bolt into its hole.",
+  "Seat the M30 bolt in the hole that matches its size.",
+  {
+   "text": "Put the bolt nearest the robot in the hole that matches its size.",
+   "when": [
+    "nearest:bolt:robot"
+   ]
+  },
+  {
+   "text": "Seat the bolt nearest the robot in the hole of its size.",
+   "when": [
+    "nearest:bolt:robot"
+   ]
+  },
+  "Drop the longer bolt into its hole.",
+  "Put the larger bolt in the hole of its size."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.15
+    ],
+    "jitter": [
+     0.036,
+     0.0224
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30,
+    "pose": {
+     "lying": 1,
+     "leaning": 1,
+     "standing": 1
+    }
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.87,
+     -0.07
+    ],
+    "jitter": [
+     0.024,
+     0.032
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m30"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  }
+ ],
+ "ordered": false,
+ "spawn_swap": false,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m33"
+  },
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m16"
+  }
+ ],
+ "notes": "Built by tools/gen_standins_jl.py from public conventions only (anchors, start-pose weights, phrasing rules, decoy rule). Size-matched goals; decoys cover every hole or pocket."
+}
