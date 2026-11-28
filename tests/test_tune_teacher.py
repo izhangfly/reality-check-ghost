@@ -25,7 +25,7 @@ def test_sets_disjoint_and_reserved_seeds():
 
 def test_space_roundtrip_and_defaults():
     d = tt.teacher_defaults()
-    sp = tt.Space(list(tt.SPACE), d)
+    sp = tt.Space([n for n in tt.SPACE if n in d], d)     # main has no safety-governor fields (flange_vmax)
     assert sp.decode(sp.encode({})) == {}            # the default config decodes to no overrides
     cfg = sp.decode(np.full(sp.n, 0.5))
     assert all(isinstance(cfg[k], int) for k in cfg if tt.SPACE[k][2] == "i")

@@ -92,7 +92,7 @@ SPACE: dict[str, tuple[float, float, str]] = {
     "release_margin": (0.006, 0.025, "f"),
     "align_tol_hole": (0.0002, 0.0015, "f"),
     "align_tol_pocket": (0.0002, 0.0015, "f"),
-    "align_steps_pocket": (6, 30, "i"),
+    "align_steps_pocket": (6, 40, "i"),
     "flat_align_steps": (4, 16, "i"),
     "verify_steps": (2, 10, "i"),
     "centre_nut": (0, 3, "i"),
@@ -100,12 +100,24 @@ SPACE: dict[str, tuple[float, float, str]] = {
     "pocket_comply": (0.0, 1.0, "f"),
     "max_attempts": (3, 10, "i"),
     "rim_tries_cam": (2, 9, "i"),
+    "flange_vmax": (0.48, 0.55, "f"),     # safety governor (PR #42): predicted flange speed cap, engine stops at 0.6
+    "look_steps": (0, 8, "i"),
+    "relook_h": (0.10, 0.20, "f"),
 }
 SPEED_PARAMS = ("v_fast", "w_fast", "carry_frac", "carry_frac_bolt", "v_near")
 # Default: the align / insert / release robustness params (camera-path losses are bore, hole and washer placements)
-DEFAULT_SPACE = ["align_tol_hole", "align_tol_pocket", "align_steps_pocket", "comply_gain", "pocket_comply",
+ROBUST_SPACE = ["align_tol_hole", "align_tol_pocket", "align_steps_pocket", "comply_gain", "pocket_comply",
                  "flat_align_steps", "verify_steps", "max_attempts", "rim_tries_cam", "hover", "release_margin",
                  "preshape_margin", "centre_nut", "v_fine"]
+# G4 (speed bonus under the 0.6 m/s cap, on the safety governor): transit / carry / approach + the governor's cap
+SPEED_SPACE = ["v_fast", "w_fast", "v_near", "carry_frac", "carry_frac_bolt", "transit_z", "hover", "release_wait",
+               "verify_steps", "look_steps", "flange_vmax"]
+# finish quality (audit 28 Nov: centre_nut 2->3, align_steps_pocket 20->35, ... worth +0.8 to +2.3 total)
+FINISH_SPACE = ["centre_nut", "align_steps_pocket", "align_tol_pocket", "align_tol_hole", "flat_align_steps",
+                "pocket_comply", "release_margin", "release_wait"]
+PRESETS = {"robust": ROBUST_SPACE, "speed": SPEED_SPACE, "finish": FINISH_SPACE,
+           "all": SPEED_SPACE + [n for n in ROBUST_SPACE if n not in SPEED_SPACE]}
+DEFAULT_SPACE = ROBUST_SPACE
 
 
 def teacher_defaults() -> dict:
@@ -223,8 +235,9 @@ def _h(*parts: Any) -> str:
 
 
 def pack_ids(pack: str) -> list[str]:
+    """Task ids of one or more repo-relative pack folders (comma list, e.g. v3 + v4)."""
     ids = []
-    for path in sorted((ROOT / pack).glob("*.json")):
+    for path in sorted(f for d in pack.split(",") if d for f in (ROOT / d).glob("*.json")):
         doc = json.loads(path.read_text())
         ids += [doc["task_id"]] if "task_id" in doc else [t["task_id"] for t in doc["tasks"]]
     return ids
@@ -289,7 +302,8 @@ def worker_init(pack: str) -> None:
     from rc.sim.tabletop_env import TabletopCell
     if pack:
         from tools.fastener_pack import register_pack
-        register_pack(str(ROOT / pack))
+        for d in (x for x in pack.split(",") if x):
+            register_pack(str(ROOT / d))
     import ghost.fastener_teacher as ft
     import ghost.perception as gp
     if not hasattr(ft, "_tune_orig_init"):
@@ -342,12 +356,28 @@ class _NoisyFixturePerception(_NoisyPerception):
         self.dx = dx
 
 
+class _CamPerception(_NoisyPerception):
+    """Camera-like noise after the fixture fix (Ian's #36): NoisyTruthSource (parts ~10 mm before a wrist re-look,
+    ~2.5 mm after) plus a fixture/seat offset of U(1.5, 3) mm in a random base-frame direction, every episode."""
+    LO, HI = 0.0015, 0.003
+
+    def start(self) -> None:
+        super().start()
+        rng = np.random.default_rng(int(getattr(self.cell, "seed", 0)) * 37 + 11)
+        ang, mag = rng.uniform(0, 2 * math.pi), rng.uniform(self.LO, self.HI) * self.scale
+        d = np.array([math.cos(ang), math.sin(ang)]) * mag
+        src = self.src
+        src.fixture = dataclasses.replace(src.fixture, x=src.fixture.x + d[0], y=src.fixture.y + d[1])
+        src.seats = {k: dataclasses.replace(v, xy=np.asarray(v.xy, float) + d) for k, v in src.seats.items()}
+        self.dx = float(mag)
+
+
 def make_perception(cell, state: str):
     if state == "truth":
         from eval_teacher_submission import _TruthPerception
         return _TruthPerception(cell)
     kind, _, scale = state.partition(":")
-    cls = {"noisy": _NoisyPerception, "noisyfx": _NoisyFixturePerception}[kind]
+    cls = {"noisy": _NoisyPerception, "noisyfx": _NoisyFixturePerception, "cam": _CamPerception}[kind]
     return cls(cell, float(scale) if scale else 1.0)
 
 
@@ -368,6 +398,7 @@ def run_job(job: dict) -> dict:
         pol = TeacherPolicy()
         pol.load()
         obs = cell.reset(job["task"], int(job["seed"]), nudge=bool(job.get("nudge", True)))
+        cell.peak_flange = 0.0          # eval tools on the safety branch track the end-of-step flange speed
         st = job["state"]
         tp = make_perception(cell, st)
         tp.start()
@@ -388,6 +419,8 @@ def run_job(job: dict) -> dict:
         stop = getattr(cell.env, "protective_stop", None)
         if stop:
             out["protective_stop"] = dict(stop)
+        if getattr(cell, "peak_flange", 0.0):
+            out["peak_flange"] = round(float(cell.peak_flange), 3)
         out.update(points=round(float(info.get("score", 0.0)), 4), success=bool(res.success) if res else False,
                    steps=step, quality=info.get("quality"), policy_errors=pol.errors,
                    goals_met=[bool(g.met) for g in ev.goals])
@@ -558,6 +591,16 @@ def paired_bootstrap(a: Sequence[dict], b: Sequence[dict], n_boot: int = 10000, 
 
 
 # ---------------------------------------------------------------------------------------------- driver
+def n_stops(rows: Sequence[dict]) -> int:
+    return sum(1 for r in rows if r.get("protective_stop"))
+
+
+def fitness(rows: Sequence[dict], stop_penalty: float) -> float:
+    """Leaderboard-weighted points minus `stop_penalty` per protective stop (a stop is a near-certain judged 0 and
+    a real-arm protective stop: treated as a hard constraint)."""
+    return weighted_mean(rows) - stop_penalty * n_stops(rows)
+
+
 def cfg_key(cfg: dict) -> str:
     return _h(json.dumps(cfg, sort_keys=True))[:12] if cfg else "default"
 
@@ -578,7 +621,8 @@ class Run:
             print(f"[tune] resuming {out} at gen {self.st['cma']['gen'] if self.st.get('cma') else 0}", flush=True)
         else:
             defaults = teacher_defaults()
-            names = [n for n in args.space.split(",") if n] if args.space else list(DEFAULT_SPACE)
+            names = (list(PRESETS[args.space]) if args.space in PRESETS
+                     else [n for n in args.space.split(",") if n] if args.space else list(DEFAULT_SPACE))
             sets = build_sets(args.pack, args.salt, args.held_tasks, args.tune_seeds, args.select_seeds,
                               args.confirm_seeds, args.public_confirm_seeds, args.states.split(","), args.tune_tasks)
             self.st = {"args": {k: v for k, v in vars(args).items() if k != "func"}, "names": names,
@@ -586,6 +630,7 @@ class Run:
                        "cost_usd": 0.0, "phase": "tune", "created": time.strftime("%Y-%m-%d %H:%M:%S")}
             self.save()
         self.space = Space(self.st["names"], {**teacher_defaults(), **self.st["defaults"]})
+        self.pen = float(self.st["args"].get("stop_penalty", 0.0))
 
     def save(self) -> None:
         tmp = self.path.with_suffix(".tmp")
@@ -633,7 +678,7 @@ class Run:
             return self.tune_resampled(ev)
         a = self.a
         base = self.evaluate(ev, "tune", [{}])[0]
-        f0 = weighted_mean(base)
+        f0 = fitness(base, self.pen)
         if not self.st["history"]:
             self.st["history"].append({"gen": 0, "cfg": {}, "key": "default", "fit": f0, "sum": summary(base)})
             print(f"[tune] default: tune weighted {f0:.2f} {summary(base)}", flush=True)
@@ -646,7 +691,7 @@ class Run:
             xs = es.ask()
             cfgs = [self.space.decode(x) for x in xs]
             rows = self.evaluate(ev, "tune", cfgs)
-            fits = [weighted_mean(r) for r in rows]
+            fits = [fitness(r, self.pen) for r in rows]
             es.tell(xs, [-f + 100.0 * self.space.box_penalty(x) for f, x in zip(fits, xs)])
             for c, f, r in zip(cfgs, fits, rows):
                 self.st["history"].append({"gen": es.gen, "cfg": c, "key": cfg_key(c), "fit": f, "sum": summary(r)})
@@ -676,7 +721,7 @@ class Run:
             xs = es.ask()
             cfgs = [self.space.decode(x) for x in xs]
             rows = self.evaluate(ev, name, [{}] + cfgs)
-            f0, fits = weighted_mean(rows[0]), [weighted_mean(r) for r in rows[1:]]
+            f0, fits = fitness(rows[0], self.pen), [fitness(r, self.pen) for r in rows[1:]]
             es.tell(xs, [-f + 100.0 * self.space.box_penalty(x) for f, x in zip(fits, xs)])
             self.st["history"].append({"gen": g, "cfg": {}, "key": "default", "fit": f0, "adv": 0.0,
                                        "sum": summary(rows[0])})
@@ -710,7 +755,7 @@ class Run:
             if m and cfg_key(m) not in seen:
                 cands.append(m)
         rows = self.evaluate(ev, "select", [{}] + cands)
-        scores = [weighted_mean(r) for r in rows]
+        scores = [fitness(r, self.pen) for r in rows]
         allrows = rows
         table = [{"key": cfg_key(c), "cfg": c, "select": round(s, 3),
                   "tune": next((h["fit"] for h in self.st["history"] if h["key"] == cfg_key(c)), None),
@@ -732,7 +777,8 @@ class Run:
         base, cand = self.evaluate(ev, "confirm", [{}, chosen])
         pb = paired_bootstrap(base, cand, seed=1)
         res = {"chosen": cfg_key(chosen), "cfg": chosen, "default": summary(base), "candidate": summary(cand),
-               "paired": pb, "pass": bool(pb["ci"][0] > 0)}
+               "paired": pb, "stops": {"default": n_stops(base), "candidate": n_stops(cand)},
+               "pass": bool(pb["ci"][0] > 0 and n_stops(cand) == 0)}
         tname = next((f"tune_g{h['gen']}" if self.st["args"].get("resample") else "tune")
                      for h in self.st["history"] if h["key"] == cfg_key(chosen)) \
             if any(h["key"] == cfg_key(chosen) for h in self.st["history"]) else "tune"
@@ -748,7 +794,8 @@ class Run:
         if res["pass"]:
             self.write_override(chosen, res)
         else:
-            print("[tune] held-out paired CI does not clear 0: no override written", flush=True)
+            print(f"[tune] no override written (needs held-out paired CI > 0 and 0 candidate stops; stops "
+                  f"{res['stops']})", flush=True)
         return res
 
     def write_override(self, cfg: dict, res: dict) -> Path:
@@ -818,6 +865,13 @@ def cmd_run(a: argparse.Namespace) -> None:
     if run.st["args"].get("repo_rev", a.repo_rev) != a.repo_rev:
         raise SystemExit(f"{a.out} was started on teacher {run.st['args']['repo_rev']}, now {a.repo_rev}")
     ev = (ModalEvaluator(a.max_containers) if a.backend == "modal" else LocalEvaluator(a.workers, a.pack))
+    gen_done = (run.st.get("cma") or {}).get("gen", 0)
+    if run.st["phase"] != "tune" and a.gens > gen_done:      # extend a finished run: keep the earlier look on record
+        run.st.setdefault("looks", []).append({"gen": gen_done, "select": run.st.pop("select", None),
+                                               "confirm": run.st.pop("confirm", None)})
+        run.st["phase"] = "tune"
+        run.save()
+        print(f"[tune] extending to {a.gens} gens; confirm looks so far: {len(run.st['looks'])}", flush=True)
     with ev:
         if run.st["phase"] == "tune":
             run.tune(ev)
@@ -854,6 +908,7 @@ def cmd_report(a: argparse.Namespace) -> None:
 
 
 def cmd_sets(a: argparse.Namespace) -> None:
+    set_repo(a.repo)
     s = build_sets(a.pack, a.salt, a.held_tasks, a.tune_seeds, a.select_seeds, a.confirm_seeds,
                    a.public_confirm_seeds, a.states.split(","), a.tune_tasks)
     print(json.dumps({k: s[k] for k in ("held_tasks", "tune_tasks", "seeds")}, indent=1))
@@ -877,7 +932,9 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def common(p):
-        p.add_argument("--pack", default="configs/fastener_tasks_v3", help="stand-in task pack (repo-relative)")
+        p.add_argument("--repo", default="", help="teacher repo/worktree under test (default: this one)")
+        p.add_argument("--pack", default="configs/fastener_tasks_v3",
+                       help="stand-in task pack(s), repo-relative, comma list (e.g. ...v3,configs/fastener_tasks_v4)")
         p.add_argument("--salt", default="tune-v1", help="task split + seed base (change it for a fresh split)")
         p.add_argument("--held-tasks", type=int, default=8, help="stand-ins kept out of tuning (confirm only)")
         p.add_argument("--tune-tasks", type=int, default=0, help="use only the first N tune stand-ins (smoke)")
@@ -886,10 +943,10 @@ def main() -> None:
         p.add_argument("--confirm-seeds", type=int, default=12, help="seeds per held-out stand-in task")
         p.add_argument("--public-confirm-seeds", type=int, default=16, help="seeds per public task in confirm")
         p.add_argument("--states", default="truth,noisyfx:1.0",
-                       help="truth | noisy[:scale] | noisyfx[:scale] (noisy + the camera path's fixture x offset)")
+                       help="truth | noisy[:scale] | noisyfx[:scale] (noisy + a 5-7 mm fixture x offset, pre-#36) | "
+                            "cam[:scale] (noisy + a 1.5-3 mm fixture offset, post-#36)")
     p = sub.add_parser("run")
     common(p)
-    p.add_argument("--repo", default="", help="teacher repo/worktree under test (default: this one)")
     p.add_argument("--out", required=True)
     p.add_argument("--engine", default="a4979fc", help="a4979fc | f864e36 | 8eda78f | path to an engine/ folder")
     p.add_argument("--backend", default="modal", choices=["modal", "local"])
@@ -903,7 +960,10 @@ def main() -> None:
     p.add_argument("--resample", action="store_true",
                    help="fresh tune seeds every generation (+ the default re-run on them); select ranks on the "
                         "advantage over that default")
-    p.add_argument("--space", default="", help="comma list of SPACE names (default: all but SPEED_PARAMS)")
+    p.add_argument("--space", default="", help="preset robust | speed | finish | all, or a comma list of SPACE names "
+                                               "(default: robust)")
+    p.add_argument("--stop-penalty", type=float, default=20.0,
+                   help="fitness minus this x protective stops (hard constraint: any stop is a big penalty)")
     p.add_argument("--max-usd", type=float, default=30.0, help="stop the search at this estimated spend")
     p.set_defaults(func=cmd_run)
     p = sub.add_parser("report")
