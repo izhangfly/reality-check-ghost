@@ -101,6 +101,10 @@ class TeacherConfig:
     stand_grasp_frac: float = 0.45
     relook_push: bool = True    # camera sources: wrist re-look at a part before pushing it over (a far estimate)
     relook_h: float = 0.14      # site height above the part for that look (m)
+    onedge_reacquire: bool = False    # camera sources (#121): after an on-edge nut push, wrist-look at the predicted
+                                      # landing spot (pivot + (t + af) / 2 along the push), then further along the push;
+                                      # not found at either: skip the goal this round (no grasps at the stale spot)
+    onedge_reacq_far: float = 0.03    # second look this far past the predicted landing spot, along the push (m)
     centre_nut: int = 2         # camera sources, nut to a pocket: extra squeezes, wrist turned 60 deg each (each
                                 # halves the in-hand error along the pad width, which one squeeze leaves unknown)
     centre_washer: int = 1      # washer over a hole / onto a bolt: one extra squeeze at 90 deg (exact)
@@ -134,6 +138,34 @@ class TeacherConfig:
     # goal that the wanted kit's other hold (head vs shank) explains within touch_tol, with no other bolt perceived,
     # keeps the part (a lone bolt cannot be a decoy bolt).
     touch_head_keep: bool = False
+    # on-edge nut recovery (sweep b1: on-edge goal nuts ~45% of the points lost; 10/39 succeed). Camera sources only.
+    # onedge_abort: the wrist look at the grasp hover re-classifies a nut that step 0 read FLAT as ON EDGE
+    # (ONEDGE_FIX outline fit), but the flat-nut grasp carried on and closed on it: the pads roll the hex onto its
+    # flats, touch reads the right size, and the nut is carried on edge to its pocket (stalls on the lead-in to the
+    # step limit: v4_16 / v4_17 s31004, v4_32). Abort that grasp at the hover and push the nut over first (at most
+    # onedge_abort_max times per part; a nut already pushed flat by force_flat is grasped as is).
+    onedge_abort: bool = False
+    onedge_abort_max: int = 1
+    # onedge_tray_keep: a touch reject that the wanted nut held ON EDGE explains (touch_onedge_axis) for a TRAY goal:
+    # it is the right nut and any orientation counts in the tray, so carry it (lowered by the on-edge height) instead
+    # of putting it down, pushing it over and grasping it again (~150 steps; the push can send it out of view).
+    onedge_tray_keep: bool = False
+    # touch_v2 (hc-touch, engine sweep on true state, tools/teacher_touch_cal.py-style logs, 2 cases left after #86):
+    #  1. a nut held on edge / tilted reads across its thickness or corners (M30 15.6 mm 'M20', M24 10.7 'M16', M20
+    #     5.9 'M16', M30 44.9 'M36'): the right nut was put back and the goal skipped. Those reads fall BETWEEN the
+    #     kits' own readings (>1 mm off any), a flat decoy reads its own to ~0.2 mm. Such a first read now puts it back, pushes it at on-edge height along the pad axis (tips it if on edge, passes over a flat
+    #     one) and grasps again; only a second disagreeing read rules it out.
+    #  2. under a soft close every part at least as big as the target reads the target, so a bigger decoy passed
+    #     (M20 for the M16 washer: 'decoy washer_m20 in tray'): the right part reads target +0.24..+0.58 mm on true
+    #     state (up to +0.93 on camera re-grasps), the M20 under the M16 target +1.32..+1.44 (pads squeezed further
+    #     past first contact). Over touch_soft_big: the next bigger kit. (M33 under the M20 target, +0.80..+1.00,
+    #     overlaps the right part's camera range: not caught.)
+    #  3. a reject with no other candidate on a one-goal task keeps the part (skipping scores 0 there anyway).
+    touch_v2: bool = False
+    touch_soft_big: float = 0.0011   # soft-close reading above the soft target that means a bigger part (m; camera
+                                     # re-grasps of the right M20 washer read up to +0.93 mm, so not 0.7)
+    touch_exact: float = 0.001       # a first disagreeing read this close to another kit's own reading is that kit
+                                     # (a flat decoy reads its table value to ~0.2 mm): no re-grasp, reject at once
     touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
                                      # size match) instead of skipping the goal. Off: a decoy in a seat zeroes the
                                      # whole rep, a skipped goal loses only that goal
@@ -278,6 +310,10 @@ class Teacher:
         self._stuck: dict[str, tuple[int, np.ndarray]] = {}  # goal part -> (rounds in a row suspect, spot)
         self.force_flat: set[str] = set()     # nuts read on edge after pushes that should have laid them flat
         self._touch_edge: dict[str, int] = {}  # touch_onedge pushes per part
+        self._edge_abort: dict[str, int] = {}  # onedge_abort: aborted flat grasps per part
+        self._grasp_abort: str | None = None   # part whose grasp _grasp_at aborted at the hover (onedge_abort)
+        self._held_onedge: str | None = None   # onedge_tray_keep: the held nut is on edge between the pads
+        self._held_onedge_h: float | None = None   # ... site height above the table when it was grasped
         self._lying_ax: dict[str, np.ndarray] = {}    # bolt -> last horizontal head direction seen lying
         self.head_missed: set[str] = set()      # bolts whose head grasp missed once: shank grasp from then on
         self.want_kit: dict[str, str] = {}
@@ -439,6 +475,12 @@ class Teacher:
             return None                  # too small to tell from an empty close (M12 nut)
         if best != want and r_want > self.cfg.touch_tol and r_best < r_want - 0.002:
             return best
+        soft = getattr(self, "_soft_gap", None)
+        if self.cfg.touch_v2 and self.cfg.touch_soft_model and soft is not None and \
+                getattr(self, "_soft_close", None) is not None and gap - soft > self.cfg.touch_soft_big:
+            bigger = [kid for kid, k in KIT.items() if k.shape == KIT[want].shape and k.width > KIT[want].width + 1e-6]
+            if bigger:               # squeezed well past first contact: a part bigger than the one wanted
+                return min(bigger, key=lambda kid: KIT[kid].width)
         if best == want:
             self.touch_kit[name] = want
         return None
@@ -854,6 +896,11 @@ class Teacher:
         look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
         if look:            # a camera source re-looks (twice) from here: track its estimate while hovering
             yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
+        if self._onedge_abort_now(name):
+            self._grasp_abort = name
+            self._edge_abort[name] = self._edge_abort.get(name, 0) + 1
+            self.trace.events.append(f"{self.step}: {name} hover look reads it on edge: push it over first")
+            return
         self._set_phase(f"descend:{name}")
         if not self.inhand_reliable:     # fingers occlude the part on the way down: commit to the hover estimate
             frozen = tgt()
@@ -874,6 +921,14 @@ class Teacher:
         self._centre_plan = (0, 0.0)
         if n_sq and not self.inhand_reliable and self.grasped(name):
             yield from self.centre_squeeze(name, g_open, n_sq, step_deg)
+
+    def _onedge_abort_now(self, name: str) -> bool:
+        """(onedge_abort) A flat-nut grasp of `name` whose hover look now reads the nut on edge, within the cap."""
+        if not self.cfg.onedge_abort or self.inhand_reliable or name not in self.s.parts:
+            return False
+        ps = self.s.parts[name]
+        return (ps.shape == "nut" and getattr(self, "_picked_state", "") == "flat" and ps.cls() == "on_edge"
+                and name not in self.force_flat and self._edge_abort.get(name, 0) < self.cfg.onedge_abort_max)
 
     def centre_squeeze(self, name: str, g_open: float, n: int, step_deg: float) -> Iterator[Action]:
         """A flat part squeezed between the pads is centred across them (site y) but not along the pad width (site
@@ -1218,14 +1273,16 @@ class Teacher:
                 best, best_cost = d, cost
         return best
 
-    def relook(self, name: str, force: bool = False) -> Iterator[Action]:
-        """Camera sources: bring the wrist camera above the part's estimate and hint HOVER, so the source re-looks
-        at it from close before a skill that has no grasp hover of its own (a push)."""
+    def relook(self, name: str, force: bool = False, at: np.ndarray | None = None) -> Iterator[Action]:
+        """Camera sources: bring the wrist camera above the part's estimate (or above the point `at`) and hint
+        HOVER, so the source re-looks at it from close before a skill that has no grasp hover of its own (a push)."""
         if self.inhand_reliable or not (self.cfg.relook_push or force) or name not in self.s.parts:
             return
         self._set_phase(f"relook:{name}")
         p, _R = self.pose(name)
         k = self.s.parts[name].kit
+        if at is not None:
+            p = np.array([float(at[0]), float(at[1]), float(at[2])])
         _p, Rn = self.site_cmd()
         Rs = self._topdown_R(Rn[:, 1])
         # the pad tips stay well above the part's top (an open hand over a standing bolt would close around it)
@@ -1246,7 +1303,12 @@ class Teacher:
         p, R = self.pose(name)
         ax = R[:, 2].copy()
         ax[2] = 0
-        if float(np.linalg.norm(ax)) < 0.3:      # reported flat (a fallback push): its axis is unknown
+        hint = self.__dict__.get("_edge_hint", {}).pop(name, None)
+        if float(np.linalg.norm(ax)) < 0.3 and hint is not None:
+            # reported flat, but a grasp read it across its thickness: the pads closed along its axis
+            p = np.array([p[0], p[1], self.s.table_z + 0.5 * g.across_flats])
+            d = self._free_dir(name, 0.03, [hint, -hint])
+        elif float(np.linalg.norm(ax)) < 0.3:      # reported flat (a fallback push): its axis is unknown
             p = np.array([p[0], p[1], self.s.table_z + 0.5 * g.across_flats])
             d = self._free_dir(name, 0.03)
         else:
@@ -1258,6 +1320,37 @@ class Teacher:
         top = float(p[2]) + 0.5 * g.across_flats
         yield from self._push(name, p, d, top - self.cfg.push_nut_depth, 0.5 * g.thickness + 0.03,
                               0.5 * g.thickness + self.cfg.push_nut_fwd)
+        if self.cfg.onedge_reacquire and not self.inhand_reliable:
+            yield from self._reacquire_pushed(name, np.array(p, float), d)
+
+    def _reacquire_pushed(self, name: str, p: np.ndarray, d: np.ndarray) -> Iterator[Action]:
+        """After an on-edge nut push (#121): the cameras' track of it still sits where it stood (the tripods often
+        lose a nut that just fell flat, and an unseen part keeps its last pose), so the next grasps go to the stale
+        spot. Look with the wrist where it should have landed (tipping about its far bottom edge moves the centre
+        (t + af) / 2 along the push), then further along the push (it slides), telling the source to match the nut
+        near that spot. Found (the source re-stamped it): carry on. Not found at either: the goal is skipped this
+        round (self._reacq_lost), instead of grasping at the stale spot."""
+        g = self.s.parts[name].kit
+        shift = 0.5 * (g.thickness + g.across_flats)
+        z = self.s.table_z + 0.5 * g.thickness
+        looks = [p[:2] + shift * d[:2], p[:2] + (shift + self.cfg.onedge_reacq_far) * d[:2]]
+        for i, xy in enumerate(looks):
+            if name not in self.s.parts:
+                return
+            s0 = self.step
+            self.src.hint(f"expect:{xy[0]:.4f},{xy[1]:.4f}", name, self.step)
+            yield from self.relook(name, force=True, at=np.array([xy[0], xy[1], z]))
+            ps = self.s.parts.get(name)
+            if ps is not None and int(ps.stamp) > s0:
+                # the measured spot replaces the predicted one in pose(): a push that passed above a nut already
+                # lying flat leaves it at the pre-push spot, where the look now finds it
+                self.pushed[name] = (self.pushed[name][0], np.array(ps.pos[:2], float))
+                off = 1000 * float(np.linalg.norm(ps.pos[:2] - looks[0]))
+                self.trace.events.append(f"{self.step}: {name} found after the push (look {i + 1}, "
+                                         f"{off:.0f} mm from the predicted spot, {ps.cls()})")
+                return
+        self._reacq_lost = name
+        self.trace.events.append(f"{self.step}: {name} not found after the push (2 looks)")
 
     def push_over_bolt(self, name: str) -> Iterator[Action]:
         """A bolt standing on its head: push the top of the shank so it falls over (then grasp it lying)."""
@@ -1309,6 +1402,7 @@ class Teacher:
         self.src.hint(Hint.RELEASED, self.held or "", self.step)
         self.held, self.T_sp = None, None
         self._hold_read = None
+        self._held_onedge = None
         if self.cfg.safety and not self._pose_path_safe(p + back, R):
             # the back-off would take a joint origin out of the safety box (a side-grasped bolt released into a
             # hole near the left edge: wrist 2 at y = 0.45): back off straight up instead
@@ -1386,6 +1480,19 @@ class Teacher:
         else:
             axis_opts, z = [UP, -UP], seat.floor_z + 0.5 * g.thickness + 0.005
             body_axis = np.array([0, 0, 1.0])
+            if g.shape == "nut" and self._held_onedge == name and self._held_onedge_h is not None:
+                # held on edge (onedge_tray_keep): keep the wrist as it is (the hand frame may model it flat or on
+                # edge, the pads hold it on edge either way) and lower the site to its grasp height over the floor
+                ps_now, Rs_now = self.r.site_live()
+                pp_now, Rp_now2 = self.part_from_site(ps_now, Rs_now)
+                c2 = np.array([seat.xy[0], seat.xy[1],
+                               seat.floor_z + self._held_onedge_h + 0.006 + float(pp_now[2] - ps_now[2])])
+                yield from self.carry_to(c2, Rp_now2, Rs_now, approach_up=0.06)
+                self._set_phase(f"lower:{name}")
+                yield from self.move(lambda: self.site_for_part(c2, Rp_now2), self.cfg.v_near, grip=0.0,
+                                     tol_p=0.002, tol_r=0.02, settle=0.01, max_steps=80)
+                yield from self.release(g.width, back=-0.08 * Rs_now[:, 2])
+                return
         centre = np.array([seat.xy[0], seat.xy[1], z])
         ch = self.orient_part(body_axis, axis_opts, zpref, centre, n_roll=36)
         if ch is None and g.shape == "bolt" and getattr(self, "_picked_state", "") == "tilted":
@@ -2141,6 +2248,16 @@ class Teacher:
         self._stuck[goal.part] = (n, spot.copy())
         return n
 
+    def _reacq_skip(self, name: str) -> bool:
+        """#121: the pushed nut was not found at its landing spot: skip this goal for the round (as a suspect
+        estimate: the next round tries again if the estimate is unchanged)."""
+        if getattr(self, "_reacq_lost", None) != name or name not in self.s.parts:
+            return False
+        self._reacq_lost = None
+        self.suspect[name] = np.array(self.pose(name)[0][:2], float)
+        self.trace.events.append(f"{self.step}: {name} lost after the push: next goal")
+        return True
+
     def do_goal(self, goal, want: str = "", depth: int = 0) -> Iterator[Action]:
         from dataclasses import replace as _replace
         if not want:
@@ -2173,6 +2290,7 @@ class Teacher:
                 return
             self._xy_corr = np.zeros(3)
             self._soft_close = None
+            self._held_onedge = None
             self.grasp_kind = ""
             st = self.state_of(name)
             self._picked_state = st
@@ -2189,7 +2307,10 @@ class Teacher:
                     self.force_flat.add(name)      # pose() then aims at a flat nut, not the on-edge reading
             if g.shape == "nut" and st == "on_edge":
                 hist.append(st)
+                self._reacq_lost = None
                 yield from self.push_over_nut(name)
+                if self._reacq_skip(name):
+                    return
                 continue
             tilted_push = 0 if (self.cfg.tilted_to_hole == "push" and seat is not None and seat.kind == HOLE) else 2
             if (g.shape == "bolt" and st == "standing" and seat is not None and seat.kind == HOLE) or \
@@ -2217,7 +2338,14 @@ class Teacher:
                 tip = (seat.top_z - seat.floor_z + 0.003) if seat is not None and seat.kind == POCKET else 0.004
                 if seat is not None and seat.kind == POCKET:
                     self._centre_plan = (self.cfg.centre_nut, 60.0)
+                self._grasp_abort = None
                 yield from self.pick_flat_nut(name, tip)
+                if self._grasp_abort == name:
+                    self._grasp_abort = None
+                    self._centre_plan = (0, 0.0)
+                    hist.append("on_edge")
+                    yield from self.push_over_nut(name)
+                    continue
             else:
                 if seat is None or seat.kind == HOLE:
                     self._centre_plan = (self.cfg.centre_washer, 90.0)
@@ -2277,7 +2405,10 @@ class Teacher:
                     # passes above it if it really is flat
                     yield from self.gripper(self.preshape(g.width), max_steps=16)
                     yield from self.lift(0.08)
+                    self._reacq_lost = None
                     yield from self.push_over_nut(name, fallback=True)
+                    if self._reacq_skip(name):
+                        return
                     continue
                 yield from self.gripper(self.preshape(g.width), max_steps=16)
                 yield from self.lift(0.08)
@@ -2291,6 +2422,14 @@ class Teacher:
             if wrong is not None and self.cfg.touch_onedge and g.shape == "nut" and \
                     self._touch_edge.get(name, 0) < self.cfg.touch_onedge_max:
                 ax = self.touch_onedge_axis(name, want, wrong)
+                if ax is not None and self.cfg.onedge_tray_keep and seat is not None and seat.kind == TRAY and \
+                        not self.inhand_reliable:
+                    self.trace.events.append(f"{self.step}: {name} touch reads {want} on edge "
+                                             f"({self.r.gap() * 1000:.1f} mm), tray goal: keeping it")
+                    self.touch_kit[name] = want
+                    self._held_onedge = name
+                    self._held_onedge_h = float(self.r.site_live()[0][2]) - self.s.table_z
+                    wrong, ax = None, None
                 if ax is not None:
                     self._touch_edge[name] = self._touch_edge.get(name, 0) + 1
                     xy = np.array(self.r.site_live()[0][:2], float)
@@ -2300,11 +2439,44 @@ class Teacher:
                     yield from self.lift(0.08)
                     yield from self.push_edge_nut(name, xy, ax)
                     continue
+            retry = self.__dict__.setdefault("_touch_retry", {})
+            exact = wrong is not None and abs(float(self.r.gap()) - self.touch_expected_now(wrong, "")) < self.cfg.touch_exact
+            if wrong is not None and self.cfg.touch_v2 and g.shape == "nut" and name not in retry and not exact:
+                # a nut's first disagreeing read: it may be the right nut held on edge or tilted (read across its
+                # thickness or corners). Put it back, push it at on-edge height along the pad axis (that tips an
+                # on-edge nut and passes over a flat one), grasp again; only a second disagreeing read rules it out
+                retry[name] = wrong
+                ax = np.asarray(self.r.site_live()[1], float)[:, 1].copy()
+                ax[2] = 0.0
+                if float(np.linalg.norm(ax)) > 0.3:
+                    self.__dict__.setdefault("_edge_hint", {})[name] = ax / np.linalg.norm(ax)
+                self.trace.events.append(f"{self.step}: {name} touch reads {wrong} ({self.r.gap() * 1000:.1f} mm), "
+                                         f"not {want}: may be on edge, push and grasp again")
+                yield from self.gripper(self.preshape(g.width), max_steps=10)
+                yield from self.lift(0.08)
+                yield from self.push_over_nut(name, fallback=True)
+                continue
+            if wrong is not None and self.cfg.touch_v2 and g.shape == "washer" and name not in retry and not exact and \
+                    float(self.r.gap()) < self.touch_expected_now(want, "") - self.cfg.touch_tol:
+                # a washer reading well UNDER the one wanted: the pads can catch the ring across its band (one pad
+                # in the hole; sim, M33 onto a bolt: 6.9 mm 'M12'). Grasp again before ruling it out
+                retry[name] = wrong
+                self.trace.events.append(f"{self.step}: {name} touch reads {wrong} ({self.r.gap() * 1000:.1f} mm), "
+                                         f"not {want}: caught off-centre? grasp again")
+                yield from self.gripper(self.preshape(g.width), max_steps=10)
+                yield from self.lift(0.08)
+                yield from self.relook(name, force=True)
+                continue
             if wrong is not None:
                 # the wrong part (a size misread: an M24 for the M30): never seat it. Put it back down, tell the
                 # source, and go for the part that really is the goal's size
                 sub = self.substitute(goal.part, name, want, wrong)
-                if sub is None and (self.cfg.touch_keep_only or want in getattr(self, "_ordered_keep", ())):
+                if sub is None and self.cfg.touch_v2 and len(self.s.goals) <= 1:
+                    # one goal and no other candidate: skipping scores 0 whatever this part is, so seat it
+                    self.trace.events.append(f"{self.step}: {name} touch reads {wrong} ({self.r.gap() * 1000:.1f} mm), "
+                                             f"not {want}, but no other {want} candidate on a one-goal task: keeping it")
+                    wrong = None
+                elif sub is None and (self.cfg.touch_keep_only or want in getattr(self, "_ordered_keep", ())):
                     # the only candidate left for this kit: the best size match there is, so seat it (risk: if it is
                     # a decoy, a decoy in a seat zeroes the rep; hence off by default)
                     self.trace.events.append(f"{self.step}: {name} touch reads {wrong} ({self.r.gap() * 1000:.1f} mm), "
