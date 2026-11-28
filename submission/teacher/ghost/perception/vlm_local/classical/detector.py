@@ -990,9 +990,12 @@ def _pose_and_axes_from_keypoints(
     return pos, axis, axis, 0.0, "lying"
 
 
+_TALL_OFF = False     # set by the Estimator for an episode carved out of the fix (RC_TALL_BOLT_CARVE)
+
+
 def tall_bolt_fix() -> bool:
     """Issue #73 standing / leaning bolt reconstruction (default off; read per call so A/B arms share a process)."""
-    return os.environ.get("RC_TALL_BOLT_FIX", "0") != "0"
+    return os.environ.get("RC_TALL_BOLT_FIX", "0") != "0" and not _TALL_OFF
 
 
 def _cut_by_border(det: Detection2D, cam: Any, margin: float = 2.0) -> bool:
