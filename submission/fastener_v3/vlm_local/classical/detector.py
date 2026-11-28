@@ -990,6 +990,69 @@ def _pose_and_axes_from_keypoints(
     return pos, axis, axis, 0.0, "lying"
 
 
+# Issue #117 (flag RC_BOLT_STUB_FIX, default off). A standing bolt near the tripods is often cut by the right image's
+# bottom edge: that view keeps only the tip (k2), so a stereo cluster triangulates the tip alone, k0 falls back to the
+# stereo anchor (left k0 paired with the stub's box centre) and the head (k1) is cast from the left view onto the plane
+# z = z(anchor). The axis comes out near-horizontal and the bolt is read LYING 60-170 mm away (hl1 step-0 probe,
+# det_real_v3: 22/154 standing bolts, nearly all goal or washer-partner bolts; those reps mostly score ~0). With the
+# flag, when the filled bolt's end-to-end length is implausible (outside 0.6-1.4 x the kit length), the missing end is
+# re-cast from its view's ray onto the sphere of the kit length around the triangulated end (the solution whose lower
+# end rests nearest the table), and k0 is the midpoint, if that makes the bolt steep (|axis z| >= 0.5). Clusters
+# whose fill is length-consistent, and lying solutions, are untouched.
+BOLT_STUB_FIX = os.environ.get("RC_BOLT_STUB_FIX", "0") == "1"
+
+
+def _bolt_stub_fix(kpts_3d: list, tri: set, cmap: dict, cams: dict, dims: dict) -> bool:
+    """Repair an inconsistent single-view end fill of a multi-view bolt cluster in place (see BOLT_STUB_FIX)."""
+    full = float(dims.get("length", 0.050)) + float(dims.get("head_height", 0.010))
+    k1, k2 = kpts_3d[1], kpts_3d[2]
+    if k1 is not None and k2 is not None:
+        ln = float(np.linalg.norm(np.asarray(k1, float) - np.asarray(k2, float)))
+        if 0.6 * full <= ln <= 1.4 * full:
+            return False
+    ends = [e for e in (1, 2) if e in tri]
+    if len(ends) != 1:
+        return False
+    e = ends[0]
+    o = 3 - e
+    ke = np.asarray(kpts_3d[e], float)
+    best = None
+    for vname in ("wrist", "left", "right"):
+        det = cmap.get(vname)
+        if det is None:
+            continue
+        cam = cams[vname]
+        if not det.usable_kpt(o, cam.width, cam.height, min_conf=0.32):
+            continue
+        org, d = cam.unproject_ray(float(det.kpts_xy[o, 0]), float(det.kpts_xy[o, 1]))
+        org, d = np.asarray(org, float), np.asarray(d, float)
+        w = org - ke
+        bq = float(d @ w)
+        disc = bq * bq - (float(w @ w) - full * full)
+        if disc < 0.0:
+            continue
+        for sgn in (-1.0, 1.0):
+            sp = -bq + sgn * math.sqrt(disc)
+            if sp <= 0.05:
+                continue
+            po = org + sp * d
+            if not (-0.01 <= float(po[2]) <= 0.35):
+                continue
+            score = abs(min(float(po[2]), float(ke[2])) - 0.005)
+            if best is None or score < best[0]:
+                best = (score, po)
+        if best is not None:
+            break
+    if best is None or best[0] > 0.03:
+        return False
+    ax = best[1] - ke
+    if abs(float(ax[2])) < 0.5 * float(np.linalg.norm(ax)):
+        return False          # only the standing / steep case: a lying bolt's old fill is already on its rest planes
+    kpts_3d[o] = best[1]
+    kpts_3d[0] = 0.5 * (ke + best[1])
+    return True
+
+
 def reconstruct_parts(
     part_dets_by_view: dict[str, list[Detection2D]],
     cams: dict[str, Any],
@@ -1130,6 +1193,7 @@ def reconstruct_parts(
                     if epi_k <= 0.060 and all(float(np.dot(pt_k - o, d)) > 0.05 for o, d in zip(origins, dirs)):
                         kpts_3d[ki] = pt_k
 
+            tri_set = {ki for ki in range(3) if kpts_3d[ki] is not None}
             if kpts_3d[0] is None and anchor_3d is not None:
                 kpts_3d[0] = anchor_3d.copy()
 
@@ -1150,6 +1214,8 @@ def reconstruct_parts(
                             zk = z_ref
                         kpts_3d[ki] = cam.intersect_z(float(det.kpts_xy[ki, 0]), float(det.kpts_xy[ki, 1]), zk)
                         break
+            if BOLT_STUB_FIX and kind == "bolt":
+                _bolt_stub_fix(kpts_3d, tri_set, cmap, cams, dims)
         else:
             vname, det = next(iter(cmap.items()))
             cam = cams[vname]
