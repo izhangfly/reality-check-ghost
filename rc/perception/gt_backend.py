@@ -76,11 +76,11 @@ class GTBackend:
         self.cfg = cfg
         self._color = None
 
-    def goal_ok(self, privileged: Privileged | None) -> bool:
+    def goal_ok(self, privileged: Privileged | None, goal_view: str = "goal") -> bool:
         """The goal route needs goal-image masks from the sim; never mix in a weaker segmenter."""
         if privileged is None:
             return False
-        if "goal_overhead" in privileged.masks or "goal" in privileged.masks:
+        if goal_view in privileged.masks or (goal_view == "goal" and "goal_overhead" in privileged.masks):
             return True
         return bool(self.cfg.get("gt_goal_color_fallback", False))
 

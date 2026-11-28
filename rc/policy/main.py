@@ -57,8 +57,8 @@ class EpisodeState:
     slip_count: int = 0
     slip: bool = False
     phase: str = "approach"
-    goal_key: str | None = None
-    goal_img: np.ndarray | None = None
+    goal_payload: str | dict[str, str] | None = None
+    goal_img: np.ndarray | dict[str, np.ndarray] | None = None
     scratch: dict = field(default_factory=dict)     # backend-owned per-episode state
     requests: int = 0
 
@@ -73,19 +73,23 @@ def _episode_key(episode_id: Any) -> str:
 def _digest(obs: dict[str, Any]) -> str:
     """Content hash of a request, so a reused (episode_id, step) with new content is recomputed."""
     h = hashlib.blake2b(digest_size=16)
-    for k in ("task_id", "instruction", "goal", "schema_version"):
+    for k in ("task_id", "instruction", "schema_version"):
         v = obs.get(k)
         h.update(f"{k}={v!s}|".encode("utf-8", "replace") if not isinstance(v, str) else (k + "=" + v + "|").encode("utf-8", "replace"))
     try:
         h.update(json.dumps(obs.get("proprio"), sort_keys=True).encode())
     except (TypeError, ValueError):
         h.update(repr(obs.get("proprio")).encode())
-    imgs = obs.get("images")
-    if isinstance(imgs, dict):
-        for k in sorted(imgs, key=str):
-            v = imgs[k]
-            h.update(f"|{k}:".encode())
-            h.update(v.encode("utf-8", "replace") if isinstance(v, str) else repr(v).encode())
+    for field in ("goal", "images"):
+        payload = obs.get(field)
+        h.update(f"|{field}:".encode())
+        if isinstance(payload, dict):
+            for k in sorted(payload, key=str):
+                v = payload[k]
+                h.update(f"|{k}:".encode())
+                h.update(v.encode("utf-8", "replace") if isinstance(v, str) else repr(v).encode())
+        else:
+            h.update(payload.encode("utf-8", "replace") if isinstance(payload, str) else repr(payload).encode())
     return h.hexdigest()
 
 
@@ -293,18 +297,25 @@ class RCPolicy(_PolicyBase):
                 log(f"act: camera {k!r} undecodable ({type(exc).__name__}); skipped", key=f"img_{k}", every=5.0)
         return out
 
-    def _goal(self, ep: EpisodeState, obs: dict[str, Any]) -> np.ndarray | None:
-        g = obs.get("goal")
-        if not isinstance(g, str) or not g:
-            return None
-        gk = hashlib.blake2b(g.encode("utf-8", "replace"), digest_size=12).hexdigest()
-        if gk != ep.goal_key:
-            try:
-                ep.goal_img = decode_jpeg_b64(g)
-            except Exception as exc:  # noqa: BLE001
-                log(f"act: goal undecodable ({type(exc).__name__})", key="goal", every=5.0)
-                ep.goal_img = None
-            ep.goal_key = gk
+    def _goal(self, ep: EpisodeState, obs: dict[str, Any]) -> np.ndarray | dict[str, np.ndarray] | None:
+        payload = obs.get("goal")
+        if isinstance(payload, dict):
+            # Wrist goal photos are taken from a different arm pose. Only static views can be differenced.
+            payload = {c: payload[c] for c in THIRD_PERSON if isinstance(payload.get(c), str) and payload[c]}
+        elif not isinstance(payload, str):
+            payload = None
+        if payload == ep.goal_payload:
+            return ep.goal_img
+        ep.goal_payload = payload
+        if isinstance(payload, dict):
+            ep.goal_img = self._decode_images({"images": payload})
+        else:
+            ep.goal_img = None
+            if payload:
+                try:
+                    ep.goal_img = decode_jpeg_b64(payload)
+                except Exception as exc:  # noqa: BLE001
+                    log(f"act: goal undecodable ({type(exc).__name__})", key="goal", every=5.0)
         return ep.goal_img
 
     def _text(self, instruction: str, grounding: Grounding | None) -> str:

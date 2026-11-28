@@ -215,7 +215,7 @@ def _instance_name(ins: Instance | None, img, phrase: str) -> str:
 def full_ground(backend: Backend, images: dict[str, np.ndarray], parsed: Parsed, goal: np.ndarray | None,
                 cfg: dict, privileged=None, goal_cache: dict | None = None,
                 prev: Grounding | None = None, prev_info: dict | None = None,
-                robot_hint: dict[str, np.ndarray] | None = None) -> FullResult:
+                robot_hint: dict[str, np.ndarray] | None = None, goal_camera: str | None = "overhead") -> FullResult:
     """One full grounding. goal_cache (mutable dict) keeps goal-image results for the episode.
     prev/prev_info (from an earlier full grounding) switch identity to tracking mode."""
     cams = [c for c in THIRD_PERSON if c in images]
@@ -226,18 +226,21 @@ def full_ground(backend: Backend, images: dict[str, np.ndarray], parsed: Parsed,
     seg_imgs = {c: images[c] for c in cams}
     goal_cache = goal_cache if goal_cache is not None else {}
     goal_ok = getattr(backend, "goal_ok", None)
-    use_goal = (cfg["use_goal_route"] and goal is not None and "overhead" in images and "pool" not in goal_cache
-                and (goal_ok is None or goal_ok(privileged)))
+    goal_view = "goal" if goal_camera == "overhead" else f"goal_{goal_camera}"
+    use_goal = (cfg["use_goal_route"] and goal is not None and goal_camera in cams and "pool" not in goal_cache
+                and (goal_ok is None or goal_ok(privileged, goal_view)))
     if use_goal:
-        seg_imgs["goal"] = resize_img(np.asarray(goal), images["overhead"].shape[:2])
+        seg_imgs[goal_view] = resize_img(np.asarray(goal), images[goal_camera].shape[:2])
     seg = backend.segment(seg_imgs, prompts, privileged)
     if use_goal:
-        g_img = seg_imgs["goal"]
-        g_rob = robot_mask(seg["goal"], g_img.shape[:2], cfg)
-        goal_cache.update(img=g_img, robot=g_rob, pool=pool(seg["goal"], g_img.shape[:2], cfg, g_rob), seg=seg["goal"])
+        g_img = seg_imgs[goal_view]
+        g_rob = robot_mask(seg[goal_view], g_img.shape[:2], cfg)
+        goal_cache.update(img=g_img, robot=g_rob, pool=pool(seg[goal_view], g_img.shape[:2], cfg, g_rob), seg=seg[goal_view])
 
     info: dict = {"cams": cams, "prompts": prompts, "text_target": {}, "text_dest": {}, "goal_target": None,
                   "goal_dest": None, "agree": None, "routes": [], "ambiguous": False}
+    info["goal_camera"] = goal_camera if "pool" in goal_cache else None
+    ov = goal_camera if goal_camera in cams else ("overhead" if "overhead" in cams else None)
     rob, pools = {}, {}
     for c in cams:
         hw = images[c].shape[:2]
@@ -284,7 +287,7 @@ def full_ground(backend: Backend, images: dict[str, np.ndarray], parsed: Parsed,
                 info["text_fallback"][c] = ti is not None
         text_t[c] = ti
         t_rank[c] = -1.0 if ti is None else (2.0 if direct else 1.0) + ti.score
-        if c == "overhead":
+        if c == ov:
             info["ambiguous"] = amb
         di = None
         if d_phrase and not no_dest:
@@ -298,9 +301,8 @@ def full_ground(backend: Backend, images: dict[str, np.ndarray], parsed: Parsed,
         info["text_target"][c] = ti.mask if ti is not None else None
         info["text_dest"][c] = di.mask if di is not None else None
 
-    # ---------------- goal route (overhead only), gated by the parsed target colour
+    # ---------------- goal route (matching fixed camera), gated by the parsed target colour
     gr = GoalRoute()
-    ov = "overhead" if "overhead" in cams else None
     if cfg["use_goal_route"] and "pool" in goal_cache and ov:
         gr = goal_route(images[ov], goal_cache["img"], pools[ov], goal_cache["pool"], rob[ov], goal_cache["robot"],
                         cfg)
