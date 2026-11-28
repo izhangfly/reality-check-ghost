@@ -2,7 +2,8 @@
  "weights": {
   "v2": "/home/deploy/team/weights-kestrel-eb4a01b",
   "v3": "/home/deploy/team/weights-det-real-v3/det_real_v3",
-  "alex1": "/home/deploy/team/weights-det-alex/det_alex_v1"
+  "alex1": "/home/deploy/team/weights-det-alex/det_alex_v1",
+  "k2b16": "/home/deploy/team/weights-kestrel-2b16b2e"
  },
  "arms": [
   {

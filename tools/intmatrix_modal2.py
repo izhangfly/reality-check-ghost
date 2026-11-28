@@ -81,6 +81,25 @@ def _worker(arm: str, weights: str, cfg: str, job: list, q, env: dict | None = N
     pkg = pkg or arm
     base = {"task": task, "seed": seed, "profile": profile, "arm": arm, "pkg": pkg, "weights": weights, "cfg": cfg,
             "host": os.uname().nodename}
+    # capture the policy's own log lines that match IM_LOG_GREP (e.g. did the state head load?) into the row
+    import io
+    import re as _re
+    _pat = _re.compile(os.environ.get("IM_LOG_GREP", r"statehead|state head|state_head|onedge_abort"), _re.I)
+    _cap: list = []
+
+    class _Tee(io.TextIOBase):
+        def __init__(self, inner):
+            self.inner = inner
+
+        def write(self, s):
+            for line in s.splitlines():
+                if _pat.search(line) and len(_cap) < 12:
+                    _cap.append(line[:300])
+            return self.inner.write(s)
+
+        def flush(self):
+            return self.inner.flush()
+    sys.stdout, sys.stderr = _Tee(sys.stdout), _Tee(sys.stderr)
     try:
         os.environ.update(env or {})        # per-arm policy env flags (e.g. RC_ONEDGE_FIX=1)
         os.environ["RC_WEIGHTS_DIR"] = f"/weights/{weights}"
@@ -108,6 +127,12 @@ def _worker(arm: str, weights: str, cfg: str, job: list, q, env: dict | None = N
         r = {"points": 0.0, "success": False, "steps": 0, "error": f"harness {exc!r}",
              "trace": traceback.format_exc()[-1200:]}
     r.update(base)
+    r["log_grep"] = _cap
+    try:                                     # module-level state-head status, if the package exposes one
+        import ghost.perception as _gp
+        r["statehead_mod"] = {k: repr(getattr(_gp, k))[:120] for k in dir(_gp) if "state" in k.lower() and "head" in k.lower()}
+    except Exception as exc:  # noqa: BLE001
+        r["statehead_mod"] = {"err": repr(exc)[:120]}
     if r.get("error"):
         r["end_reason"] = "exception"
     elif r.get("protective_stop"):
