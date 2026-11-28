@@ -1,0 +1,359 @@
+[
+ {
+  "task": "bolt_to_tray",
+  "seed": 101,
+  "success": false,
+  "score": 0.0,
+  "steps": 42,
+  "error": "KeyError: 'p0'",
+  "start_state": {
+   "washer": "flat"
+  },
+  "events": [
+   "0: p0 attempt 1 state flat"
+  ],
+  "plan": {
+   "step": 0,
+   "kind": "plan",
+   "goals": [
+    [
+     "p0",
+     "tray",
+     ""
+    ]
+   ],
+   "notes": []
+  },
+  "relooks": [
+   {
+    "step": 17,
+    "kind": "relook",
+    "part": "p0",
+    "moved_m": 0.0203
+   }
+  ]
+ },
+ {
+  "task": "bolt_to_tray",
+  "seed": 102,
+  "success": false,
+  "score": 0.0,
+  "steps": 370,
+  "error": "KeyError: 'p0'",
+  "start_state": {
+   "bolt": "tilted"
+  },
+  "events": [
+   "0: p0 attempt 1 state standing",
+   "139: p0 grasp missed",
+   "151: p0 attempt 2 state tilted",
+   "298: p0 grasp missed",
+   "316: p0 attempt 3 state lying"
+  ],
+  "plan": {
+   "step": 0,
+   "kind": "plan",
+   "goals": [
+    [
+     "p0",
+     "tray",
+     ""
+    ]
+   ],
+   "notes": []
+  },
+  "relooks": [
+   {
+    "step": 14,
+    "kind": "relook",
+    "part": "p0",
+    "moved_m": 0.0561
+   },
+   {
+    "step": 173,
+    "kind": "relook_skipped_tilted",
+    "part": "p0"
+   },
+   {
+    "step": 340,
+    "kind": "relook",
+    "part": "p0",
+    "moved_m": 0.0223
+   }
+  ]
+ },
+ {
+  "task": "bolt_to_tray",
+  "seed": 100,
+  "success": false,
+  "score": 0.15139051389337935,
+  "steps": 1200,
+  "error": null,
+  "start_state": {
+   "bolt": "standing"
+  },
+  "events": [
+   "109: p0 attempt 2 state standing",
+   "130: p0 grasp missed",
+   "146: p0 attempt 3 state standing",
+   "166: p0 grasp missed",
+   "182: p0 attempt 4 state standing",
+   "203: p0 grasp missed"
+  ],
+  "plan": {
+   "step": 0,
+   "kind": "plan",
+   "goals": [
+    [
+     "p0",
+     "tray",
+     ""
+    ]
+   ],
+   "notes": []
+  },
+  "relooks": [
+   {
+    "step": 15,
+    "kind": "relook",
+    "part": "p0",
+    "moved_m": 0.0282
+   },
+   {
+    "step": 112,
+    "kind": "relook",
+    "part": "p0",
+    "moved_m": 0.0396
+   },
+   {
+    "step": 149,
+    "kind": "relook",
+    "part": "p0",
+    "moved_m": 0.0183
+   },
+   {
+    "step": 185,
+    "kind": "relook",
+    "part": "p0",
+    "moved_m": 0.0098
+   }
+  ]
+ },
+ {
+  "task": "bolt_and_nut_to_fixture",
+  "seed": 100,
+  "success": false,
+  "score": 0.22980662251363715,
+  "steps": 150,
+  "error": "KeyError: 'p1'",
+  "start_state": {
+   "small_bolt": "tilted",
+   "nut": "flat"
+  },
+  "events": [
+   "0: p1 attempt 1 state standing"
+  ],
+  "plan": {
+   "step": 0,
+   "kind": "plan",
+   "goals": [
+    [
+     "p1",
+     "bore_m16",
+     ""
+    ],
+    [
+     "p0",
+     "hex_m30",
+     ""
+    ]
+   ],
+   "notes": []
+  },
+  "relooks": [
+   {
+    "step": 18,
+    "kind": "relook",
+    "part": "p1",
+    "moved_m": 0.0257
+   }
+  ]
+ },
+ {
+  "task": "bolt_and_nut_to_fixture",
+  "seed": 101,
+  "success": false,
+  "score": 0.0,
+  "steps": 48,
+  "error": "KeyError: 'p1'",
+  "start_state": {
+   "small_bolt": "lying",
+   "nut": "flat"
+  },
+  "events": [
+   "0: p1 attempt 1 state lying"
+  ],
+  "plan": {
+   "step": 0,
+   "kind": "plan",
+   "goals": [
+    [
+     "p1",
+     "bore_m16",
+     ""
+    ],
+    [
+     "p0",
+     "hex_m30",
+     ""
+    ]
+   ],
+   "notes": []
+  },
+  "relooks": [
+   {
+    "step": 21,
+    "kind": "relook",
+    "part": "p1",
+    "moved_m": 0.0434
+   }
+  ]
+ },
+ {
+  "task": "bolt_and_nut_to_fixture",
+  "seed": 102,
+  "success": false,
+  "score": 0.14962590050581107,
+  "steps": 151,
+  "error": "KeyError: 'p2'",
+  "start_state": {
+   "small_bolt": "tilted",
+   "nut": "flat"
+  },
+  "events": [
+   "0: p2 attempt 1 state standing"
+  ],
+  "plan": {
+   "step": 0,
+   "kind": "plan",
+   "goals": [
+    [
+     "p2",
+     "bore_m16",
+     ""
+    ],
+    [
+     "p0",
+     "hex_m30",
+     ""
+    ]
+   ],
+   "notes": []
+  },
+  "relooks": [
+   {
+    "step": 19,
+    "kind": "relook",
+    "part": "p2",
+    "moved_m": 0.0334
+   }
+  ]
+ },
+ {
+  "task": "bolt_and_nut_to_fixture",
+  "seed": 103,
+  "success": false,
+  "score": 0.0,
+  "steps": 48,
+  "error": "KeyError: 'p1'",
+  "start_state": {
+   "small_bolt": "lying",
+   "nut": "on_edge"
+  },
+  "events": [
+   "0: p1 attempt 1 state lying"
+  ],
+  "plan": {
+   "step": 0,
+   "kind": "plan",
+   "goals": [
+    [
+     "p1",
+     "bore_m16",
+     ""
+    ],
+    [
+     "p0",
+     "hex_m30",
+     ""
+    ]
+   ],
+   "notes": []
+  },
+  "relooks": [
+   {
+    "step": 22,
+    "kind": "relook",
+    "part": "p1",
+    "moved_m": 0.0139
+   }
+  ]
+ },
+ {
+  "task": "bolt_to_tray",
+  "seed": 103,
+  "success": false,
+  "score": 0.0,
+  "steps": 1200,
+  "error": null,
+  "start_state": {
+   "washer": "flat"
+  },
+  "events": [
+   "57: p0 attempt 2 state flat",
+   "83: p0 grasp missed",
+   "101: p0 attempt 3 state flat",
+   "127: p0 grasp missed",
+   "145: p0 attempt 4 state flat",
+   "176: p0 grasp missed"
+  ],
+  "plan": {
+   "step": 0,
+   "kind": "plan",
+   "goals": [
+    [
+     "p0",
+     "tray",
+     ""
+    ]
+   ],
+   "notes": []
+  },
+  "relooks": [
+   {
+    "step": 18,
+    "kind": "relook",
+    "part": "p0",
+    "moved_m": 0.0387
+   },
+   {
+    "step": 59,
+    "kind": "relook",
+    "part": "p0",
+    "moved_m": 0.0086
+   },
+   {
+    "step": 103,
+    "kind": "relook",
+    "part": "p0",
+    "moved_m": 0.0594
+   },
+   {
+    "step": 149,
+    "kind": "relook",
+    "part": "p0",
+    "moved_m": 0.0755
+   }
+  ]
+ }
+]

@@ -1,0 +1,3545 @@
+{
+ "summary": {
+  "bolt_m16x50/leaning": {
+   "n": 9,
+   "size_ok": 1.0,
+   "pose_ok": 0.3333,
+   "xy_med": 0.0264,
+   "along_mean": 0.0119,
+   "along_sd": 0.0204,
+   "across_med": 0.0218,
+   "z_mean": -0.0073,
+   "wrong_sizes": []
+  },
+  "bolt_m16x50/lying": {
+   "n": 21,
+   "size_ok": 1.0,
+   "pose_ok": 1.0,
+   "xy_med": 0.0248,
+   "along_mean": 0.0146,
+   "along_sd": 0.0237,
+   "across_med": 0.0181,
+   "z_mean": -0.0035,
+   "wrong_sizes": []
+  },
+  "bolt_m24x70/lying": {
+   "n": 30,
+   "size_ok": 1.0,
+   "pose_ok": 1.0,
+   "xy_med": 0.0296,
+   "along_mean": 0.0252,
+   "along_sd": 0.0223,
+   "across_med": 0.0165,
+   "z_mean": -0.002,
+   "wrong_sizes": []
+  },
+  "bolt_m30x100/leaning": {
+   "n": 3,
+   "size_ok": 1.0,
+   "pose_ok": 0.0,
+   "xy_med": 0.0177,
+   "along_mean": 0.0087,
+   "along_sd": 0.0138,
+   "across_med": 0.0131,
+   "z_mean": -0.0128,
+   "wrong_sizes": []
+  },
+  "bolt_m30x100/lying": {
+   "n": 8,
+   "size_ok": 1.0,
+   "pose_ok": 1.0,
+   "xy_med": 0.0302,
+   "along_mean": -0.0006,
+   "along_sd": 0.0219,
+   "across_med": 0.0155,
+   "z_mean": -0.0011,
+   "wrong_sizes": []
+  },
+  "bolt_m30x100/standing": {
+   "n": 4,
+   "size_ok": 1.0,
+   "pose_ok": 1.0,
+   "xy_med": 0.0469,
+   "along_mean": NaN,
+   "along_sd": NaN,
+   "across_med": 0.0469,
+   "z_mean": -0.0006,
+   "wrong_sizes": []
+  },
+  "nut_m12/lying": {
+   "n": 7,
+   "size_ok": 1.0,
+   "pose_ok": 0.7143,
+   "xy_med": 0.0395,
+   "along_mean": NaN,
+   "along_sd": NaN,
+   "across_med": 0.0395,
+   "z_mean": -0.0081,
+   "wrong_sizes": []
+  },
+  "nut_m16/lying": {
+   "n": 8,
+   "size_ok": 1.0,
+   "pose_ok": 0.75,
+   "xy_med": 0.0505,
+   "along_mean": NaN,
+   "along_sd": NaN,
+   "across_med": 0.0505,
+   "z_mean": 0.0001,
+   "wrong_sizes": []
+  },
+  "nut_m20/lying": {
+   "n": 4,
+   "size_ok": 1.0,
+   "pose_ok": 0.75,
+   "xy_med": 0.0126,
+   "along_mean": NaN,
+   "along_sd": NaN,
+   "across_med": 0.0126,
+   "z_mean": 0.0029,
+   "wrong_sizes": []
+  },
+  "nut_m24/lying": {
+   "n": 7,
+   "size_ok": 1.0,
+   "pose_ok": 0.7143,
+   "xy_med": 0.0289,
+   "along_mean": NaN,
+   "along_sd": NaN,
+   "across_med": 0.0289,
+   "z_mean": 0.0016,
+   "wrong_sizes": []
+  },
+  "nut_m30/lying": {
+   "n": 21,
+   "size_ok": 0.9524,
+   "pose_ok": 0.9524,
+   "xy_med": 0.0306,
+   "along_mean": NaN,
+   "along_sd": NaN,
+   "across_med": 0.0306,
+   "z_mean": -0.0109,
+   "wrong_sizes": [
+    "nut_m20"
+   ]
+  },
+  "nut_m30/on_edge": {
+   "n": 9,
+   "size_ok": 1.0,
+   "pose_ok": 0.2222,
+   "xy_med": 0.0369,
+   "along_mean": -0.0334,
+   "along_sd": 0.0188,
+   "across_med": 0.0092,
+   "z_mean": -0.0091,
+   "wrong_sizes": []
+  },
+  "washer_m12/lying": {
+   "n": 7,
+   "size_ok": 1.0,
+   "pose_ok": 1.0,
+   "xy_med": 0.0169,
+   "along_mean": NaN,
+   "along_sd": NaN,
+   "across_med": 0.0169,
+   "z_mean": 0.0023,
+   "wrong_sizes": []
+  },
+  "washer_m16/lying": {
+   "n": 8,
+   "size_ok": 0.5,
+   "pose_ok": 1.0,
+   "xy_med": 0.0383,
+   "along_mean": NaN,
+   "along_sd": NaN,
+   "across_med": 0.0383,
+   "z_mean": 0.0004,
+   "wrong_sizes": [
+    "washer_m12"
+   ]
+  },
+  "washer_m20/lying": {
+   "n": 7,
+   "size_ok": 0.7143,
+   "pose_ok": 1.0,
+   "xy_med": 0.0306,
+   "along_mean": NaN,
+   "along_sd": NaN,
+   "across_med": 0.0306,
+   "z_mean": 0.0,
+   "wrong_sizes": [
+    "washer_m12",
+    "washer_m16"
+   ]
+  },
+  "washer_m33/lying": {
+   "n": 15,
+   "size_ok": 1.0,
+   "pose_ok": 1.0,
+   "xy_med": 0.0209,
+   "along_mean": NaN,
+   "along_sd": NaN,
+   "across_med": 0.0209,
+   "z_mean": -0.0012,
+   "wrong_sizes": []
+  }
+ },
+ "results": [
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 0,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "leaning",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "standing",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0177,
+     "err_z": -0.0014,
+     "along": -0.0104,
+     "across": 0.0143
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 0,
+     "match": null,
+     "est_kind": "bolt_m30x100",
+     "est_pose": "lying",
+     "role": "decoy"
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0014,
+   "fixture_yaw_err_deg": -0.35,
+   "task": "bolt_to_tray",
+   "seed": 0
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 3,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0263,
+     "err_z": 0.0077,
+     "along": null,
+     "across": 0.0263
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0007,
+   "fixture_yaw_err_deg": -0.3,
+   "task": "bolt_to_tray",
+   "seed": 3
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 4,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0391,
+     "err_z": -0.0046,
+     "along": -0.0389,
+     "across": 0.004
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 4,
+     "match": "nut_m16",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m16",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.072,
+     "err_z": -0.0015,
+     "along": null,
+     "across": 0.072
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0006,
+   "fixture_yaw_err_deg": -0.04,
+   "task": "bolt_to_tray",
+   "seed": 4
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 2,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.033,
+     "err_z": 0.0085,
+     "along": -0.0069,
+     "across": 0.0322
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 2,
+     "match": "nut_m24",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m24",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0318,
+     "err_z": -0.0007,
+     "along": null,
+     "across": 0.0318
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 2,
+     "match": null,
+     "est_kind": "nut_m20",
+     "est_pose": "on_edge",
+     "role": "clutter"
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.001,
+   "fixture_yaw_err_deg": -0.31,
+   "task": "bolt_to_tray",
+   "seed": 2
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 1,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.02,
+     "err_z": 0.0024,
+     "along": null,
+     "across": 0.02
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 1,
+     "match": "nut_m24",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m24",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0644,
+     "err_z": -0.0009,
+     "along": null,
+     "across": 0.0644
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 1,
+     "match": "nut_m16",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m16",
+     "est_pose": "on_edge",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0798,
+     "err_z": 0.0118,
+     "along": null,
+     "across": 0.0798
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0009,
+   "fixture_yaw_err_deg": -0.4,
+   "task": "bolt_to_tray",
+   "seed": 1
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 5,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0068,
+     "err_z": -0.0054,
+     "along": null,
+     "across": 0.0068
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 5,
+     "match": "nut_m12",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0395,
+     "err_z": -0.0234,
+     "along": null,
+     "across": 0.0395
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 5,
+     "match": "nut_m24",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m24",
+     "est_pose": "on_edge",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0193,
+     "err_z": 0.0073,
+     "along": null,
+     "across": 0.0193
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0012,
+   "fixture_yaw_err_deg": 0.06,
+   "task": "bolt_to_tray",
+   "seed": 5
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 6,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "standing",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "standing",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0329,
+     "err_z": 0.0058,
+     "along": null,
+     "across": 0.0329
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0013,
+   "fixture_yaw_err_deg": -0.55,
+   "task": "bolt_to_tray",
+   "seed": 6
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 8,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "standing",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "standing",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0512,
+     "err_z": -0.0058,
+     "along": null,
+     "across": 0.0512
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 8,
+     "match": null,
+     "est_kind": "nut_m24",
+     "est_pose": "on_edge",
+     "role": "clutter"
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 8,
+     "match": null,
+     "est_kind": "nut_m20",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [
+    "nut_m24"
+   ],
+   "fixture_err_m": 0.0014,
+   "fixture_yaw_err_deg": -0.04,
+   "task": "bolt_to_tray",
+   "seed": 8
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 7,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.02,
+     "err_z": 0.0112,
+     "along": null,
+     "across": 0.02
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 7,
+     "match": "nut_m20",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m20",
+     "est_pose": "on_edge",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0069,
+     "err_z": 0.0153,
+     "along": null,
+     "across": 0.0069
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0016,
+   "fixture_yaw_err_deg": -0.03,
+   "task": "bolt_to_tray",
+   "seed": 7
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 11,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.042,
+     "err_z": 0.002,
+     "along": null,
+     "across": 0.042
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 11,
+     "match": "nut_m24",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m24",
+     "est_pose": "on_edge",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0289,
+     "err_z": 0.0001,
+     "along": null,
+     "across": 0.0289
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 11,
+     "match": null,
+     "est_kind": "nut_m20",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0012,
+   "fixture_yaw_err_deg": -0.12,
+   "task": "bolt_to_tray",
+   "seed": 11
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 10,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "leaning",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "standing",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0255,
+     "err_z": -0.0189,
+     "along": 0.0219,
+     "across": 0.0131
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 10,
+     "match": "nut_m12",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m12",
+     "est_pose": "on_edge",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0399,
+     "err_z": 0.0001,
+     "along": null,
+     "across": 0.0399
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.002,
+   "fixture_yaw_err_deg": 0.02,
+   "task": "bolt_to_tray",
+   "seed": 10
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 9,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0235,
+     "err_z": -0.0107,
+     "along": null,
+     "across": 0.0235
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 9,
+     "match": "nut_m12",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.033,
+     "err_z": -0.0279,
+     "along": null,
+     "across": 0.033
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 9,
+     "match": "nut_m16",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m16",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0703,
+     "err_z": 0.0042,
+     "along": null,
+     "across": 0.0703
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0009,
+   "fixture_yaw_err_deg": -0.22,
+   "task": "bolt_to_tray",
+   "seed": 9
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 12,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0275,
+     "err_z": 0.0045,
+     "along": -0.0154,
+     "across": 0.0228
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 12,
+     "match": "nut_m12",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.01,
+     "err_z": 0.002,
+     "along": null,
+     "across": 0.01
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 12,
+     "match": "nut_m24",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m24",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0082,
+     "err_z": 0.001,
+     "along": null,
+     "across": 0.0082
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0023,
+   "fixture_yaw_err_deg": -0.13,
+   "task": "bolt_to_tray",
+   "seed": 12
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 15,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0247,
+     "err_z": 0.0045,
+     "along": null,
+     "across": 0.0247
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0013,
+   "fixture_yaw_err_deg": -0.31,
+   "task": "bolt_to_tray",
+   "seed": 15
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 13,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.019,
+     "err_z": -0.0167,
+     "along": null,
+     "across": 0.019
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0016,
+   "fixture_yaw_err_deg": -0.21,
+   "task": "bolt_to_tray",
+   "seed": 13
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 14,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0343,
+     "err_z": -0.0126,
+     "along": 0.0302,
+     "across": 0.0164
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 14,
+     "match": null,
+     "est_kind": "nut_m12",
+     "est_pose": "on_edge",
+     "role": "clutter"
+    }
+   ],
+   "missed": [
+    "nut_m12"
+   ],
+   "fixture_err_m": 0.0005,
+   "fixture_yaw_err_deg": -0.35,
+   "task": "bolt_to_tray",
+   "seed": 14
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 17,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0208,
+     "err_z": -0.0151,
+     "along": null,
+     "across": 0.0208
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 17,
+     "match": "nut_m16",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m16",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0627,
+     "err_z": -0.0197,
+     "along": null,
+     "across": 0.0627
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 17,
+     "match": null,
+     "est_kind": "nut_m16",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0015,
+   "fixture_yaw_err_deg": -0.39,
+   "task": "bolt_to_tray",
+   "seed": 17
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 16,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0169,
+     "err_z": -0.0089,
+     "along": 0.0071,
+     "across": 0.0154
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 16,
+     "match": "nut_m20",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m20",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0015,
+     "err_z": 0.0001,
+     "along": null,
+     "across": 0.0015
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 16,
+     "match": null,
+     "est_kind": "nut_m20",
+     "est_pose": "lying",
+     "role": "clutter"
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 16,
+     "match": "nut_m12",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0454,
+     "err_z": 0.0001,
+     "along": null,
+     "across": 0.0454
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0014,
+   "fixture_yaw_err_deg": -0.29,
+   "task": "bolt_to_tray",
+   "seed": 16
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 19,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0199,
+     "err_z": 0.0021,
+     "along": null,
+     "across": 0.0199
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.001,
+   "fixture_yaw_err_deg": -0.38,
+   "task": "bolt_to_tray",
+   "seed": 19
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 20,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "standing",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "standing",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.05,
+     "err_z": -0.0014,
+     "along": null,
+     "across": 0.05
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 20,
+     "match": null,
+     "est_kind": "nut_m16",
+     "est_pose": "lying",
+     "role": "clutter"
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 20,
+     "match": "nut_m24",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m24",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0223,
+     "err_z": 0.0001,
+     "along": null,
+     "across": 0.0223
+    }
+   ],
+   "missed": [
+    "nut_m16"
+   ],
+   "fixture_err_m": 0.0013,
+   "fixture_yaw_err_deg": -0.14,
+   "task": "bolt_to_tray",
+   "seed": 20
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 18,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "standing",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "standing",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0438,
+     "err_z": -0.0012,
+     "along": null,
+     "across": 0.0438
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 18,
+     "match": null,
+     "est_kind": "nut_m24",
+     "est_pose": "on_edge",
+     "role": "clutter"
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 18,
+     "match": null,
+     "est_kind": "bolt_m30x100",
+     "est_pose": "lying",
+     "role": "decoy"
+    }
+   ],
+   "missed": [
+    "nut_m24"
+   ],
+   "fixture_err_m": 0.001,
+   "fixture_yaw_err_deg": -0.29,
+   "task": "bolt_to_tray",
+   "seed": 18
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 21,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0254,
+     "err_z": 0.0022,
+     "along": null,
+     "across": 0.0254
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 21,
+     "match": "nut_m12",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m12",
+     "est_pose": "on_edge",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0492,
+     "err_z": 0.0001,
+     "along": null,
+     "across": 0.0492
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 21,
+     "match": "nut_m20",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m20",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.045,
+     "err_z": 0.0001,
+     "along": null,
+     "across": 0.045
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 21,
+     "match": null,
+     "est_kind": "nut_m16",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0024,
+   "fixture_yaw_err_deg": 0.11,
+   "task": "bolt_to_tray",
+   "seed": 21
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 23,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0165,
+     "err_z": -0.0029,
+     "along": null,
+     "across": 0.0165
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0004,
+   "fixture_yaw_err_deg": -0.12,
+   "task": "bolt_to_tray",
+   "seed": 23
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 22,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "leaning",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "standing",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0145,
+     "err_z": -0.0181,
+     "along": 0.0145,
+     "across": 0.001
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 22,
+     "match": "nut_m20",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m20",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0183,
+     "err_z": -0.004,
+     "along": null,
+     "across": 0.0183
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 22,
+     "match": "nut_m16",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m16",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0132,
+     "err_z": 0.0001,
+     "along": null,
+     "across": 0.0132
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0012,
+   "fixture_yaw_err_deg": -0.29,
+   "task": "bolt_to_tray",
+   "seed": 22
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 24,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0331,
+     "err_z": 0.0052,
+     "along": 0.0315,
+     "across": 0.0103
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 24,
+     "match": "nut_m12",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0178,
+     "err_z": -0.0076,
+     "along": null,
+     "across": 0.0178
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0011,
+   "fixture_yaw_err_deg": -0.47,
+   "task": "bolt_to_tray",
+   "seed": 24
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 25,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0277,
+     "err_z": -0.0087,
+     "along": null,
+     "across": 0.0277
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 25,
+     "match": null,
+     "est_kind": "nut_m16",
+     "est_pose": "lying",
+     "role": "clutter"
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 25,
+     "match": "nut_m16",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m16",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0383,
+     "err_z": 0.0001,
+     "along": null,
+     "across": 0.0383
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0011,
+   "fixture_yaw_err_deg": 0.09,
+   "task": "bolt_to_tray",
+   "seed": 25
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 28,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0166,
+     "err_z": 0.0098,
+     "along": -0.006,
+     "across": 0.0155
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0004,
+   "fixture_yaw_err_deg": -0.31,
+   "task": "bolt_to_tray",
+   "seed": 28
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 26,
+     "match": "bolt_m30x100",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m30x100",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0148,
+     "err_z": -0.0104,
+     "along": -0.0064,
+     "across": 0.0133
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 26,
+     "match": "nut_m16",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m16",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0299,
+     "err_z": -0.0042,
+     "along": null,
+     "across": 0.0299
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 26,
+     "match": null,
+     "est_kind": "nut_m16",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0015,
+   "fixture_yaw_err_deg": -0.3,
+   "task": "bolt_to_tray",
+   "seed": 26
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 27,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0209,
+     "err_z": 0.0037,
+     "along": null,
+     "across": 0.0209
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0015,
+   "fixture_yaw_err_deg": -0.17,
+   "task": "bolt_to_tray",
+   "seed": 27
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_to_tray",
+     "seed": 29,
+     "match": "washer_m33",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m33",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0616,
+     "err_z": 0.0056,
+     "along": null,
+     "across": 0.0616
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 29,
+     "match": "nut_m16",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m16",
+     "est_pose": "on_edge",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0117,
+     "err_z": 0.0097,
+     "along": null,
+     "across": 0.0117
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 29,
+     "match": "nut_m24",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m24",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0322,
+     "err_z": 0.0043,
+     "along": null,
+     "across": 0.0322
+    },
+    {
+     "task": "bolt_to_tray",
+     "seed": 29,
+     "match": null,
+     "est_kind": "nut_m20",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0019,
+   "fixture_yaw_err_deg": -0.76,
+   "task": "bolt_to_tray",
+   "seed": 29
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 4,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0241,
+     "err_z": -0.011,
+     "along": 0.0074,
+     "across": 0.023
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 4,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0373,
+     "err_z": -0.0177,
+     "along": null,
+     "across": 0.0373
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 4,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.057,
+     "err_z": 0.0087,
+     "along": 0.0569,
+     "across": 0.004
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 4,
+     "match": "washer_m16",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m16",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.017,
+     "err_z": 0.0,
+     "along": null,
+     "across": 0.017
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0023,
+   "fixture_yaw_err_deg": -0.04,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 4
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 0,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.032,
+     "err_z": 0.0059,
+     "along": 0.0256,
+     "across": 0.0193
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 0,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0233,
+     "err_z": -0.0045,
+     "along": null,
+     "across": 0.0233
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 0,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0633,
+     "err_z": 0.006,
+     "along": 0.0626,
+     "across": 0.0096
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0018,
+   "fixture_yaw_err_deg": -0.19,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 0
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 3,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.024,
+     "err_z": 0.0056,
+     "along": null,
+     "across": 0.024
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 3,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "leaning",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "standing",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0203,
+     "err_z": -0.0012,
+     "along": 0.0067,
+     "across": 0.0192
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 3,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0294,
+     "err_z": 0.008,
+     "along": 0.0281,
+     "across": 0.0085
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0008,
+   "fixture_yaw_err_deg": -0.3,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 3
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 2,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0239,
+     "err_z": -0.0053,
+     "along": -0.0157,
+     "across": 0.0181
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 2,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "on_edge",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0631,
+     "err_z": -0.0127,
+     "along": -0.0617,
+     "across": 0.0131
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 2,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0196,
+     "err_z": -0.0074,
+     "along": -0.002,
+     "across": 0.0195
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 2,
+     "match": "washer_m20",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m16",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0311,
+     "err_z": -0.002,
+     "along": null,
+     "across": 0.0311
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 2,
+     "match": null,
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "decoy"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 2,
+     "match": null,
+     "est_kind": "nut_m30",
+     "est_pose": "on_edge",
+     "role": "decoy"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 2,
+     "match": null,
+     "est_kind": "nut_m20",
+     "est_pose": "lying",
+     "role": "decoy"
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0015,
+   "fixture_yaw_err_deg": 0.05,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 2
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 1,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "on_edge",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.035,
+     "err_z": -0.0204,
+     "along": -0.032,
+     "across": 0.0143
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 1,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "leaning",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "standing",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0171,
+     "err_z": -0.0217,
+     "along": 0.017,
+     "across": 0.0019
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 1,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0153,
+     "err_z": -0.0022,
+     "along": 0.0139,
+     "across": 0.0064
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 1,
+     "match": "washer_m16",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0572,
+     "err_z": 0.0063,
+     "along": null,
+     "across": 0.0572
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 1,
+     "match": null,
+     "est_kind": "washer_m16",
+     "est_pose": "lying",
+     "role": "clutter"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 1,
+     "match": "washer_m12",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0442,
+     "err_z": 0.0,
+     "along": null,
+     "across": 0.0442
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.001,
+   "fixture_yaw_err_deg": -0.28,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 1
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 5,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0636,
+     "err_z": -0.0286,
+     "along": null,
+     "across": 0.0636
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 5,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0111,
+     "err_z": -0.0097,
+     "along": -0.0105,
+     "across": 0.0036
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 5,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0185,
+     "err_z": -0.0146,
+     "along": 0.011,
+     "across": 0.0149
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 5,
+     "match": "washer_m20",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0356,
+     "err_z": -0.0002,
+     "along": null,
+     "across": 0.0356
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 5,
+     "match": null,
+     "est_kind": "washer_m16",
+     "est_pose": "lying",
+     "role": "clutter"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 5,
+     "match": null,
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "decoy"
+    }
+   ],
+   "missed": [
+    "washer_m12"
+   ],
+   "fixture_err_m": 0.0014,
+   "fixture_yaw_err_deg": 0.06,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 5
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 6,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "leaning",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "standing",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0299,
+     "err_z": 0.0033,
+     "along": 0.0122,
+     "across": 0.0273
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 6,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "on_edge",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0486,
+     "err_z": -0.0077,
+     "along": -0.0477,
+     "across": 0.0092
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 6,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0256,
+     "err_z": -0.0042,
+     "along": 0.0157,
+     "across": 0.0202
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0018,
+   "fixture_yaw_err_deg": -0.23,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 6
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0356,
+     "err_z": -0.0228,
+     "along": null,
+     "across": 0.0356
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0248,
+     "err_z": 0.0017,
+     "along": 0.0181,
+     "across": 0.017
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0254,
+     "err_z": -0.0107,
+     "along": 0.0151,
+     "across": 0.0204
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7,
+     "match": "washer_m16",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0399,
+     "err_z": -0.0002,
+     "along": null,
+     "across": 0.0399
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0022,
+   "fixture_yaw_err_deg": 0.03,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 7
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 8,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0306,
+     "err_z": -0.0147,
+     "along": null,
+     "across": 0.0306
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 8,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "leaning",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "leaning",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0129,
+     "err_z": -0.0249,
+     "along": 0.0128,
+     "across": 0.0009
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 8,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0242,
+     "err_z": 0.0124,
+     "along": 0.0225,
+     "across": 0.009
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 8,
+     "match": "washer_m20",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m20",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0306,
+     "err_z": 0.0,
+     "along": null,
+     "across": 0.0306
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0013,
+   "fixture_yaw_err_deg": -0.36,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 8
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 10,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "on_edge",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0443,
+     "err_z": -0.0181,
+     "along": -0.0414,
+     "across": 0.0158
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 10,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0262,
+     "err_z": -0.0108,
+     "along": -0.0179,
+     "across": 0.019
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 10,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0213,
+     "err_z": -0.0104,
+     "along": -0.0105,
+     "across": 0.0186
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 10,
+     "match": null,
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "decoy"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 10,
+     "match": null,
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [
+    "washer_m12"
+   ],
+   "fixture_err_m": 0.002,
+   "fixture_yaw_err_deg": 0.02,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 10
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 9,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0393,
+     "err_z": -0.0114,
+     "along": null,
+     "across": 0.0393
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 9,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0212,
+     "err_z": -0.0183,
+     "along": 0.0065,
+     "across": 0.0202
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 9,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0083,
+     "err_z": -0.0075,
+     "along": 0.0064,
+     "across": 0.0053
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 9,
+     "match": "washer_m12",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0099,
+     "err_z": 0.0052,
+     "along": null,
+     "across": 0.0099
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 9,
+     "match": null,
+     "est_kind": "washer_m16",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [
+    "washer_m20"
+   ],
+   "fixture_err_m": 0.0021,
+   "fixture_yaw_err_deg": -0.16,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 9
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 11,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0439,
+     "err_z": -0.0209,
+     "along": null,
+     "across": 0.0439
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 11,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0134,
+     "err_z": -0.0176,
+     "along": 0.0134,
+     "across": 0.0002
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 11,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0015,
+     "err_z": -0.0125,
+     "along": 0.0012,
+     "across": 0.0009
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 11,
+     "match": "washer_m20",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m20",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0243,
+     "err_z": 0.0,
+     "along": null,
+     "across": 0.0243
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0015,
+   "fixture_yaw_err_deg": -0.12,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 11
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 13,
+     "match": null,
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 13,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "leaning",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0685,
+     "err_z": -0.0217,
+     "along": 0.0628,
+     "across": 0.0276
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 13,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0347,
+     "err_z": -0.0318,
+     "along": -0.0205,
+     "across": 0.028
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 13,
+     "match": null,
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 13,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m20",
+     "est_pose": "on_edge",
+     "role": "decoy",
+     "is_goal_part": true,
+     "err_xy": 0.0411,
+     "err_z": -0.0037,
+     "along": null,
+     "across": 0.0411
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.002,
+   "fixture_yaw_err_deg": -0.21,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 13
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 12,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0574,
+     "err_z": -0.0077,
+     "along": null,
+     "across": 0.0574
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 12,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0224,
+     "err_z": -0.0032,
+     "along": -0.0142,
+     "across": 0.0173
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 12,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0298,
+     "err_z": -0.0081,
+     "along": -0.004,
+     "across": 0.0295
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 12,
+     "match": "washer_m12",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0169,
+     "err_z": 0.0085,
+     "along": null,
+     "across": 0.0169
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 12,
+     "match": "washer_m20",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m20",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0248,
+     "err_z": 0.0,
+     "along": null,
+     "across": 0.0248
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0025,
+   "fixture_yaw_err_deg": -0.13,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 12
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 15,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0227,
+     "err_z": -0.0041,
+     "along": null,
+     "across": 0.0227
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 15,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "leaning",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "leaning",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.044,
+     "err_z": -0.0004,
+     "along": 0.0098,
+     "across": 0.0429
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 15,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0443,
+     "err_z": 0.0004,
+     "along": 0.0381,
+     "across": 0.0226
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0013,
+   "fixture_yaw_err_deg": -0.31,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 15
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 14,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0168,
+     "err_z": 0.002,
+     "along": 0.0161,
+     "across": 0.0048
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 14,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "on_edge",
+     "est_kind": "nut_m30",
+     "est_pose": "on_edge",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0319,
+     "err_z": -0.0028,
+     "along": -0.0319,
+     "across": 0.0001
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 14,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.027,
+     "err_z": 0.0053,
+     "along": 0.0254,
+     "across": 0.0092
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 14,
+     "match": null,
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [
+    "washer_m12"
+   ],
+   "fixture_err_m": 0.0013,
+   "fixture_yaw_err_deg": -0.47,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 14
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 16,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0429,
+     "err_z": 0.0103,
+     "along": 0.0353,
+     "across": 0.0243
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 16,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0193,
+     "err_z": -0.0082,
+     "along": null,
+     "across": 0.0193
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 16,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0717,
+     "err_z": 0.0109,
+     "along": 0.0557,
+     "across": 0.0451
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 16,
+     "match": "washer_m12",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0047,
+     "err_z": -0.0055,
+     "along": null,
+     "across": 0.0047
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 16,
+     "match": null,
+     "est_kind": "washer_m16",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [
+    "washer_m20"
+   ],
+   "fixture_err_m": 0.0015,
+   "fixture_yaw_err_deg": -0.17,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 16
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 18,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "on_edge",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0369,
+     "err_z": -0.0032,
+     "along": -0.0367,
+     "across": 0.0034
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 18,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": false,
+     "err_xy": 0.0401,
+     "err_z": -0.0008,
+     "along": 0.0217,
+     "across": 0.0337
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 18,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "leaning",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "standing",
+     "role": "decoy",
+     "is_goal_part": true,
+     "err_xy": 0.0264,
+     "err_z": 0.0028,
+     "along": -0.0148,
+     "across": 0.0218
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 18,
+     "match": null,
+     "est_kind": "washer_m16",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [
+    "washer_m20"
+   ],
+   "fixture_err_m": 0.0012,
+   "fixture_yaw_err_deg": -0.29,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 18
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 19,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "on_edge",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0401,
+     "err_z": -0.0125,
+     "along": -0.0368,
+     "across": 0.0159
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 19,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0135,
+     "err_z": -0.0109,
+     "along": 0.0059,
+     "across": 0.0121
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 19,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0156,
+     "err_z": -0.0088,
+     "along": 0.0139,
+     "across": 0.007
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0015,
+   "fixture_yaw_err_deg": -0.38,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 19
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 17,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0448,
+     "err_z": -0.025,
+     "along": null,
+     "across": 0.0448
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 17,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0136,
+     "err_z": -0.0209,
+     "along": -0.0136,
+     "across": 0.0009
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 17,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0199,
+     "err_z": -0.0196,
+     "along": 0.0074,
+     "across": 0.0185
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 17,
+     "match": "washer_m16",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m16",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0098,
+     "err_z": 0.0,
+     "along": null,
+     "across": 0.0098
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 17,
+     "match": null,
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0015,
+   "fixture_yaw_err_deg": -0.39,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 17
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 20,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0111,
+     "err_z": -0.0026,
+     "along": null,
+     "across": 0.0111
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 20,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "leaning",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "standing",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0264,
+     "err_z": 0.0034,
+     "along": 0.0078,
+     "across": 0.0252
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 20,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0603,
+     "err_z": -0.0001,
+     "along": 0.0445,
+     "across": 0.0406
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 20,
+     "match": null,
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 20,
+     "match": "washer_m20",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m20",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0288,
+     "err_z": 0.0,
+     "along": null,
+     "across": 0.0288
+    }
+   ],
+   "missed": [
+    "washer_m16"
+   ],
+   "fixture_err_m": 0.0018,
+   "fixture_yaw_err_deg": -0.14,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 20
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 22,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0395,
+     "err_z": 0.0077,
+     "along": 0.0312,
+     "across": 0.0241
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 22,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0273,
+     "err_z": -0.0005,
+     "along": null,
+     "across": 0.0273
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 22,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0514,
+     "err_z": 0.0073,
+     "along": 0.051,
+     "across": 0.0066
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 22,
+     "match": "washer_m12",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0077,
+     "err_z": 0.0041,
+     "along": null,
+     "across": 0.0077
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 22,
+     "match": null,
+     "est_kind": "washer_m16",
+     "est_pose": "lying",
+     "role": "clutter"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 22,
+     "match": "washer_m16",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0716,
+     "err_z": 0.0074,
+     "along": null,
+     "across": 0.0716
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0015,
+   "fixture_yaw_err_deg": -0.31,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 22
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 21,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0403,
+     "err_z": -0.0123,
+     "along": null,
+     "across": 0.0403
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 21,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.024,
+     "err_z": -0.0058,
+     "along": 0.0163,
+     "across": 0.0176
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 21,
+     "match": "washer_m12",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0239,
+     "err_z": 0.0061,
+     "along": null,
+     "across": 0.0239
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 21,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0203,
+     "err_z": -0.0036,
+     "along": 0.0186,
+     "across": 0.0081
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 21,
+     "match": "washer_m16",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0631,
+     "err_z": -0.0002,
+     "along": null,
+     "across": 0.0631
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0024,
+   "fixture_yaw_err_deg": 0.11,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 21
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 23,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0697,
+     "err_z": 0.0072,
+     "along": 0.0561,
+     "across": 0.0413
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 23,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "on_edge",
+     "est_kind": "nut_m30",
+     "est_pose": "on_edge",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0121,
+     "err_z": -0.0009,
+     "along": 0.0109,
+     "across": 0.0053
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 23,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0617,
+     "err_z": 0.0071,
+     "along": 0.0603,
+     "across": 0.013
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0004,
+   "fixture_yaw_err_deg": -0.12,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 23
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 24,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0297,
+     "err_z": -0.001,
+     "along": null,
+     "across": 0.0297
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 24,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0291,
+     "err_z": 0.0145,
+     "along": 0.0278,
+     "across": 0.0086
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 24,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0419,
+     "err_z": 0.0173,
+     "along": 0.0388,
+     "across": 0.0158
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 24,
+     "match": "washer_m12",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m12",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0186,
+     "err_z": -0.0023,
+     "along": null,
+     "across": 0.0186
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0013,
+   "fixture_yaw_err_deg": -0.41,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 24
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 25,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0256,
+     "err_z": -0.0083,
+     "along": null,
+     "across": 0.0256
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 25,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "leaning",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "leaning",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0222,
+     "err_z": -0.0054,
+     "along": -0.007,
+     "across": 0.0211
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 25,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0411,
+     "err_z": 0.0008,
+     "along": 0.0374,
+     "across": 0.0172
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 25,
+     "match": "washer_m16",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m16",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0368,
+     "err_z": -0.0101,
+     "along": null,
+     "across": 0.0368
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0012,
+   "fixture_yaw_err_deg": 0.09,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 25
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 26,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0524,
+     "err_z": 0.0149,
+     "along": 0.0352,
+     "across": 0.0388
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 26,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0109,
+     "err_z": -0.0016,
+     "along": null,
+     "across": 0.0109
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 26,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0691,
+     "err_z": 0.0059,
+     "along": 0.066,
+     "across": 0.0206
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 26,
+     "match": null,
+     "est_kind": "washer_m16",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [
+    "washer_m16"
+   ],
+   "fixture_err_m": 0.0019,
+   "fixture_yaw_err_deg": -0.3,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 26
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 27,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0325,
+     "err_z": 0.0003,
+     "along": 0.0276,
+     "across": 0.017
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 27,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "on_edge",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0237,
+     "err_z": -0.004,
+     "along": -0.0229,
+     "across": 0.0063
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 27,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0213,
+     "err_z": -0.0049,
+     "along": 0.019,
+     "across": 0.0096
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0017,
+   "fixture_yaw_err_deg": -0.15,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 27
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 28,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0397,
+     "err_z": -0.033,
+     "along": -0.0154,
+     "across": 0.0366
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 28,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0583,
+     "err_z": -0.0407,
+     "along": null,
+     "across": 0.0583
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 28,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0321,
+     "err_z": -0.012,
+     "along": 0.0236,
+     "across": 0.0218
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0013,
+   "fixture_yaw_err_deg": -0.31,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 28
+  },
+  {
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 29,
+     "match": "nut_m30",
+     "shape": "nut",
+     "true_pose": "lying",
+     "est_kind": "nut_m30",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0178,
+     "err_z": 0.0012,
+     "along": null,
+     "across": 0.0178
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 29,
+     "match": "bolt_m16x50",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m16x50",
+     "est_pose": "lying",
+     "role": "target",
+     "is_goal_part": true,
+     "err_xy": 0.0759,
+     "err_z": 0.0089,
+     "along": 0.0707,
+     "across": 0.0276
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 29,
+     "match": "bolt_m24x70",
+     "shape": "bolt",
+     "true_pose": "lying",
+     "est_kind": "bolt_m24x70",
+     "est_pose": "lying",
+     "role": "decoy",
+     "is_goal_part": false,
+     "err_xy": 0.0547,
+     "err_z": 0.0089,
+     "along": 0.0389,
+     "across": 0.0384
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 29,
+     "match": "washer_m20",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m20",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0431,
+     "err_z": 0.0024,
+     "along": null,
+     "across": 0.0431
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 29,
+     "match": "washer_m16",
+     "shape": "washer",
+     "true_pose": "lying",
+     "est_kind": "washer_m16",
+     "est_pose": "lying",
+     "role": "clutter",
+     "is_goal_part": false,
+     "err_xy": 0.0007,
+     "err_z": 0.0,
+     "along": null,
+     "across": 0.0007
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 29,
+     "match": null,
+     "est_kind": "washer_m16",
+     "est_pose": "lying",
+     "role": "clutter"
+    }
+   ],
+   "missed": [],
+   "fixture_err_m": 0.0021,
+   "fixture_yaw_err_deg": -0.64,
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 29
+  }
+ ]
+}

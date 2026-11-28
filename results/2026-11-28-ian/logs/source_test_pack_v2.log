@@ -1,0 +1,84 @@
+cov_bolt_m16_hole s0: goals OK  | bolt:bolt_m16x50 12.3mm->2.2mm cos 1.0
+cov_bolt_m16_hole s1: goals WRONG [('?p0', 'bore_m16', '')] | 
+cov_bolt_m16_hole s2: goals OK  | bolt:bolt_m16x50 46.4mm->3.2mm cos 0.997
+cov_bolt_m16_hole s3: goals OK  | bolt:bolt_m16x50 20.6mm->5.5mm cos 0.991
+cov_bolt_m16_tray s0: goals OK  | bolt:bolt_m16x50 12.3mm->2.2mm cos 1.0
+cov_bolt_m16_tray s1: goals OK  | bolt:bolt_m16x50 58.6mm->15.6mm cos 0.999
+cov_bolt_m16_tray s2: goals OK  | bolt:bolt_m16x50 43.5mm->2.2mm cos 0.993
+cov_bolt_m16_tray s3: goals OK  | bolt:bolt_m16x50 20.6mm->5.5mm cos 0.991
+cov_bolt_m24_hole s0: goals WRONG [('?p2', 'bore_m16', '')] | bolt:bolt_m24x70 28.3mm->17.6mm cos 0.163
+cov_bolt_m24_hole s1: goals WRONG [('other_bolt', 'bore_m24', '')] | 
+cov_bolt_m24_hole s2: goals OK  | bolt:bolt_m24x70 64.5mm->2.2mm cos 0.997
+cov_bolt_m24_hole s3: goals WRONG [('other_bolt', 'bore_m30', '')] | bolt:bolt_m30x100 27.9mm->16.3mm cos 0.467
+cov_bolt_m30_hole s0: goals OK  | bolt:bolt_m30x100 18.3mm->7.7mm cos 0.995
+cov_bolt_m30_hole s1: goals OK  | bolt:bolt_m30x100 79.6mm->20.7mm cos 0.997
+cov_bolt_m30_hole s2: goals WRONG [('?p3', 'bore_m30', '')] | bolt:bolt_m24x70 44.6mm->3.7mm cos 0.995
+cov_bolt_m30_hole s3: goals OK  | bolt:bolt_m30x100 30.7mm->5.6mm cos 0.995
+cov_bolt_nut_washer s0: goals WRONG [('bolt', 'bore_m24', ''), ('nut', 'hex_m24', ''), ('washer', 'tray', '')] | bolt:bolt_m24x70 63.0mm->11.7mm cos 0.992; nut:nut_m24 15.9mm->4.1mm yaw 14.8; washer:washer_m20 50.7mm->10.1mm
+cov_bolt_nut_washer s1: goals WRONG [('bolt', 'bore_m24', ''), ('nut', 'hex_m24', ''), ('washer', 'tray', '')] | nut:nut_m24 34.8mm->6.9mm yaw 5.4; bolt:bolt_m24x70 51.4mm->14.0mm cos 0.993; washer:washer_m33 34.2mm->6.1mm
+/Users/ianzhang/reality-check-hack/rc/oracle/fastener_state.py:245: RuntimeWarning: invalid value encountered in divide
+  x /= np.linalg.norm(x)
+cov_bolt_nut_washer s2: goals WRONG [('bolt', 'bore_m24', ''), ('nut', 'hex_m30', ''), ('washer', 'tray', '')] | washer:washer_m33 46.8mm->9.1mm; bolt:bolt_m24x70 59.6mm->4.2mm cos 0.998; nut:nut_m30 19.1mm->7.3mm yaw nan
+cov_bolt_nut_washer s3: goals OK  | nut:nut_m24 30.4mm->9.0mm yaw 4.0; bolt:bolt_m30x100 62.1mm->5.8mm cos 1.0; washer:washer_m33 44.4mm->9.5mm
+cov_bolt_standing_tray s0: goals OK  | bolt:bolt_m24x70 28.3mm->17.6mm cos 0.163
+cov_bolt_standing_tray s1: goals OK  | bolt:bolt_m30x100 35.0mm->14.7mm cos 1.0
+cov_bolt_standing_tray s2: goals OK  | bolt:bolt_m24x70 43.8mm->2.4mm cos 0.996
+cov_bolt_standing_tray s3: goals OK  | bolt:bolt_m30x100 50.9mm->20.0mm cos 0.456
+cov_bolt_through_washer s0: goals OK  | washer:washer_m33 26.7mm->5.1mm; bolt:bolt_m30x100 9.9mm->1.0mm cos 0.997
+cov_bolt_through_washer s1: goals OK  | washer:washer_m33 46.9mm->10.3mm; bolt:bolt_m30x100 9.9mm->0.8mm cos 0.995
+cov_bolt_through_washer s2: goals OK  | washer:washer_m33 39.1mm->0.1mm; bolt:bolt_m30x100 11.3mm->4.2mm cos 1.0
+cov_bolt_through_washer s3: goals OK  | washer:washer_m33 15.2mm->2.0mm; bolt:bolt_m30x100 33.4mm->5.4mm cos 0.991
+cov_material_bolt s0: goals OK  | bolt:bolt_m16x50 48.1mm->11.3mm cos 0.987
+cov_material_bolt s1: goals WRONG [('?p0', 'bore_m16', '')] | 
+cov_material_bolt s2: goals WRONG [('other_bolt', 'bore_m16', '')] | bolt:bolt_m16x50 46.4mm->3.2mm cos 0.997
+cov_material_bolt s3: goals OK  | bolt:bolt_m16x50 26.3mm->2.1mm cos 1.0
+cov_material_nut s0: goals OK  | nut:nut_m30 31.7mm->4.5mm yaw 27.5
+cov_material_nut s1: goals WRONG [('nut', 'hex_m24', '')] | nut:nut_m24 23.0mm->5.6mm yaw 18.6
+cov_material_nut s2: goals OK  | nut:nut_m30 23.3mm->2.6mm yaw 18.9
+cov_material_nut s3: goals WRONG [('nut', 'hex_m24', '')] | nut:nut_m24 14.8mm->3.9mm yaw 8.1
+cov_nut_m24_pocket s0: goals OK  | nut:nut_m24 25.7mm->6.9mm yaw 12.5
+cov_nut_m24_pocket s1: goals WRONG [('nut', 'hex_m30', '')] | nut:nut_m30 28.4mm->4.9mm yaw 8.6
+cov_nut_m24_pocket s2: goals OK  | nut:nut_m24 26.6mm->3.5mm yaw 18.9
+cov_nut_m24_pocket s3: goals WRONG [('nut', 'hex_m30', '')] | nut:nut_m30 33.9mm->3.9mm yaw 18.1
+cov_nut_m30_pocket s0: goals WRONG [('?p0', 'hex_m24', '')] | nut:nut_m30 25.4mm->5.8mm yaw 12.5
+cov_nut_m30_pocket s1: goals OK  | nut:nut_m30 27.9mm->5.1mm yaw 8.6
+cov_nut_m30_pocket s2: goals OK  | nut:nut_m30 26.3mm->2.4mm yaw 28.9
+cov_nut_m30_pocket s3: goals OK  | nut:nut_m30 32.2mm->3.1mm yaw 18.1
+cov_nut_m36_pocket s0: goals WRONG [('nut', 'hex_m30', '')] | nut:nut_m30 72.7mm->11.8mm yaw 7.5
+cov_nut_m36_pocket s1: goals WRONG [('nut', 'hex_m30', '')] | nut:nut_m30 28.0mm->2.2mm yaw 8.6
+cov_nut_m36_pocket s2: goals WRONG [('nut', 'hex_m30', '')] | nut:nut_m30 24.6mm->0.9mm yaw 18.9
+cov_nut_m36_pocket s3: goals WRONG [('nut', 'hex_m30', '')] | nut:nut_m30 33.6mm->3.9mm yaw 11.9
+cov_nut_tray s0: goals OK  | nut:nut_m30 72.7mm->11.8mm yaw 7.5
+cov_nut_tray s1: goals OK  | nut:nut_m30 28.0mm->2.2mm yaw 8.6
+cov_nut_tray s2: goals OK  | nut:nut_m30 25.0mm->0.7mm yaw 18.9
+cov_nut_tray s3: goals OK  | nut:nut_m30 33.6mm->3.9mm yaw 11.9
+cov_three_nuts s0: goals WRONG [('nut_l', 'hex_m30', ''), ('nut_m', 'hex_m30', ''), ('nut_s', 'hex_m24', '')] | nut_l:nut_m30 22.9mm->0.6mm yaw 27.4; nut_m:nut_m30 79.5mm->18.3mm yaw 15.2; nut_s:nut_m24 52.6mm->12.1mm yaw 2.5
+cov_three_nuts s1: goals WRONG [('?p3', 'hex_m36', ''), ('nut_l', 'hex_m30', ''), ('nut_m', 'hex_m24', ''), ('nut_s', 'hex_m24', '')] | nut_l:nut_m30 39.3mm->5.8mm yaw 27.0; nut_m:nut_m24 46.5mm->8.3mm yaw 25.4; nut_s:nut_m24 33.5mm->12.3mm yaw 21.4
+cov_three_nuts s2: goals WRONG [('nut_l', 'hex_m30', ''), ('nut_m', 'hex_m30', ''), ('nut_s', 'hex_m24', '')] | nut_l:nut_m30 24.2mm->7.9mm yaw 16.5; nut_s:nut_m24 42.0mm->3.7mm yaw 11.1; nut_m:nut_m30 59.1mm->11.0mm yaw 13.7
+cov_three_nuts s3: goals WRONG [('nut_l', 'hex_m30', ''), ('nut_m', 'hex_m30', ''), ('nut_s', 'hex_m24', '')] | nut_l:nut_m30 27.5mm->5.0mm yaw 4.1; nut_m:nut_m30 53.9mm->9.8mm yaw 4.0; nut_s:nut_m24 47.7mm->3.1mm yaw 11.9
+cov_two_bolts_ordered s0: goals OK  | bolt_s:bolt_m16x50 12.1mm->6.7mm cos 1.0; bolt_m:bolt_m24x70 50.5mm->11.0mm cos 0.997
+cov_two_bolts_ordered s1: goals OK  | bolt_s:bolt_m16x50 58.4mm->6.6mm cos 0.999; bolt_m:bolt_m24x70 41.6mm->13.1mm cos 0.996
+cov_two_bolts_ordered s2: goals OK  | bolt_s:bolt_m16x50 43.9mm->6.8mm cos 0.993; bolt_m:bolt_m24x70 57.1mm->1.6mm cos 1.0
+cov_two_bolts_ordered s3: goals OK  | bolt_m:bolt_m24x70 10.6mm->1.6mm cos 0.995; bolt_s:bolt_m16x50 20.6mm->2.7mm cos 0.991
+cov_washer_on_bolt s0: goals OK  | washer:washer_m33 29.9mm->5.7mm
+cov_washer_on_bolt s1: goals OK  | washer:washer_m33 44.0mm->9.9mm
+cov_washer_on_bolt s2: goals OK  | washer:washer_m33 37.7mm->2.3mm
+cov_washer_on_bolt s3: goals OK  | washer:washer_m33 14.9mm->4.8mm
+cov_washer_over_bore_m16 s0: goals OK  | washer:washer_m33 21.7mm->4.6mm
+cov_washer_over_bore_m16 s1: goals OK  | washer:washer_m33 35.9mm->7.2mm
+cov_washer_over_bore_m16 s2: goals OK  | washer:washer_m33 41.5mm->2.3mm
+cov_washer_over_bore_m16 s3: goals OK  | washer:washer_m33 32.9mm->1.5mm
+cov_washer_over_bore_m30 s0: goals OK  | washer:washer_m33 21.7mm->4.6mm
+cov_washer_over_bore_m30 s1: goals OK  | washer:washer_m33 35.9mm->7.2mm
+cov_washer_over_bore_m30 s2: goals OK  | washer:washer_m33 41.5mm->2.3mm
+cov_washer_over_bore_m30 s3: goals OK  | washer:washer_m33 32.7mm->1.8mm
+cov_washer_tray s0: goals OK  | washer:washer_m33 30.2mm->5.8mm
+cov_washer_tray s1: goals OK  | washer:washer_m33 46.8mm->10.3mm
+cov_washer_tray s2: goals OK  | washer:washer_m33 41.9mm->2.4mm
+cov_washer_tray s3: goals OK  | washer:washer_m33 15.5mm->5.1mm
+
+goals right: 53/76
+goal parts err0_mm: median 33.5  p90 58.5  n 97
+goal parts err_relook_mm: median 5.1  p90 12.6  n 97
+goal parts err_follow_mm: median 5.1  p90 12.6  n 97
+bolt axis cos at step 0: median 0.996, sign-flipped 0/37

@@ -1,0 +1,28 @@
+bolt_and_nut_to_fixture s60: goals OK  | nut:nut_m30 29.6mm->5.7mm yaw 6.4; small_bolt:bolt_m16x50 22.0mm->8.2mm cos 0.993
+bolt_and_nut_to_fixture s61: goals OK  | small_bolt:bolt_m16x50 33.3mm->9.3mm cos 1.0; nut:nut_m30 22.4mm->5.7mm yaw 18.5
+bolt_and_nut_to_fixture s62: goals OK  | nut:nut_m30 19.1mm->2.8mm yaw 9.6; small_bolt:bolt_m16x50 32.4mm->0.2mm cos 0.995
+bolt_and_nut_to_fixture s63: goals OK  | nut:nut_m30 14.0mm->2.0mm yaw 5.2; small_bolt:bolt_m16x50 55.6mm->10.5mm cos 0.985
+bolt_and_nut_to_fixture s64: goals OK  | small_bolt:bolt_m16x50 18.0mm->3.1mm cos 0.993; nut:nut_m30 30.0mm->1.8mm yaw 21.0
+bolt_and_nut_to_fixture s65: goals WRONG [('?p1', 'bore_m16', ''), ('?p3', 'hex_m30', '')] | small_bolt:bolt_m16x50 40.7mm->1.3mm cos 0.999; nut:nut_m30 17.4mm->1.6mm yaw 11.3
+bolt_and_nut_to_fixture s66: goals OK  | nut:nut_m30 17.7mm->1.6mm yaw 12.4; small_bolt:bolt_m16x50 22.5mm->1.9mm cos 0.982
+bolt_and_nut_to_fixture s67: goals OK  | nut:nut_m30 29.5mm->5.8mm yaw 14.7; small_bolt:bolt_m16x50 32.9mm->5.1mm cos 0.992
+bolt_and_nut_to_fixture s68: goals OK  | small_bolt:bolt_m16x50 20.9mm->8.2mm cos 0.999; nut:nut_m30 29.8mm->2.7mm yaw 16.7
+bolt_and_nut_to_fixture s69: goals OK  | nut:nut_m30 41.1mm->3.1mm yaw 20.5; small_bolt:bolt_m16x50 20.1mm->0.5mm cos 1.0
+bolt_and_nut_to_fixture s70: goals OK  | small_bolt:bolt_m16x50 30.0mm->3.0mm cos 0.992; nut:nut_m30 22.1mm->5.5mm yaw 27.1
+bolt_and_nut_to_fixture s71: goals OK  | nut:nut_m30 66.4mm->10.0mm yaw 5.5; small_bolt:bolt_m16x50 29.1mm->3.5mm cos 0.996
+bolt_and_nut_to_fixture s72: goals OK  | nut:nut_m30 34.1mm->1.2mm yaw 27.5; small_bolt:bolt_m16x50 12.9mm->0.7mm cos 0.997
+bolt_and_nut_to_fixture s73: goals OK  | nut:nut_m30 26.4mm->1.1mm yaw 9.4; small_bolt:bolt_m16x50 29.9mm->1.5mm cos 0.879
+/Users/ianzhang/reality-check-hack/rc/oracle/fastener_state.py:245: RuntimeWarning: invalid value encountered in divide
+  x /= np.linalg.norm(x)
+bolt_and_nut_to_fixture s74: goals OK  | nut:nut_m30 15.8mm->6.5mm yaw nan; small_bolt:bolt_m16x50 25.9mm->8.5mm cos 0.995
+bolt_and_nut_to_fixture s75: goals OK  | small_bolt:bolt_m16x50 43.0mm->4.5mm cos 0.995; nut:nut_m30 35.8mm->5.6mm yaw 28.0
+bolt_and_nut_to_fixture s76: goals OK  | nut:nut_m30 42.7mm->5.0mm yaw 6.6; small_bolt:bolt_m16x50 30.6mm->9.6mm cos 0.989
+bolt_and_nut_to_fixture s77: goals OK  | nut:nut_m30 42.4mm->15.3mm yaw 7.6; small_bolt:bolt_m16x50 34.9mm->3.5mm cos 0.985
+bolt_and_nut_to_fixture s78: goals OK  | nut:nut_m30 20.7mm->3.9mm yaw 25.1; small_bolt:bolt_m16x50 14.8mm->0.6mm cos 0.889
+bolt_and_nut_to_fixture s79: goals OK  | small_bolt:bolt_m16x50 32.7mm->2.5mm cos 0.998; nut:nut_m30 29.8mm->6.9mm yaw 23.8
+
+goals right: 19/20
+goal parts err0_mm: median 29.7  p90 42.4  n 40
+goal parts err_relook_mm: median 3.5  p90 9.3  n 40
+goal parts err_follow_mm: median 3.5  p90 9.3  n 40
+bolt axis cos at step 0: median 0.994, sign-flipped 0/20

@@ -1,0 +1,152 @@
+{
+ "summary": {
+  "bolt_and_nut_to_fixture": {
+   "n": 2,
+   "success": 0,
+   "mean_points": 0.94,
+   "mean_steps_success": null,
+   "mean_quality_success": null,
+   "errors": 0
+  },
+  "bolt_to_tray": {
+   "n": 2,
+   "success": 0,
+   "mean_points": 0.0,
+   "mean_steps_success": null,
+   "mean_quality_success": null,
+   "errors": 0
+  }
+ },
+ "wall_s": 402,
+ "jobs": 4,
+ "factory": "vlm_local.policy:VLMPolicy",
+ "policy_path": "/Volumes/YES/rc/org/rc-qwen-visionik-policy",
+ "episodes": [
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 0,
+   "nudge": false,
+   "success": false,
+   "points": 1.877,
+   "quality": 0.0,
+   "quality_limit": null,
+   "steps": 1200,
+   "calls": 1200,
+   "act_s": 75.12,
+   "wall_s": 368.3,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": false,
+     "distance": 0.3459,
+     "quality": 0.0,
+     "limit": null,
+     "wrong_seat": null
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": false,
+     "distance": 0.0613,
+     "quality": 0.0,
+     "limit": null,
+     "wrong_seat": null
+    }
+   ],
+   "instruction": "Insert the bolt nearer the tray into the hole that matches its size, then seat the nut in the hex pocket that matches its size.",
+   "decoys_clear": true,
+   "held": 0
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 1,
+   "nudge": false,
+   "success": false,
+   "points": 0.0,
+   "quality": 0.0,
+   "quality_limit": null,
+   "steps": 1200,
+   "calls": 1200,
+   "act_s": 125.55,
+   "wall_s": 400.6,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": false,
+     "distance": 0.156,
+     "quality": 0.0,
+     "limit": null,
+     "wrong_seat": null
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": false,
+     "distance": 0.4845,
+     "quality": 0.0,
+     "limit": null,
+     "wrong_seat": null
+    }
+   ],
+   "instruction": "Insert the bolt nearer the tray into the hole that matches its size, then seat the nut in the hex pocket that matches its size.",
+   "decoys_clear": true,
+   "held": 0
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 0,
+   "nudge": false,
+   "success": false,
+   "points": 0.0,
+   "quality": 0.0,
+   "quality_limit": null,
+   "steps": 1200,
+   "calls": 1200,
+   "act_s": 11.03,
+   "wall_s": 279.1,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": false,
+     "distance": 0.148,
+     "quality": 0.0,
+     "limit": null,
+     "wrong_seat": null
+    }
+   ],
+   "instruction": "Move the gold bolt to the tray.",
+   "decoys_clear": true,
+   "held": 0
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 1,
+   "nudge": false,
+   "success": false,
+   "points": 0.0,
+   "quality": 0.0,
+   "quality_limit": null,
+   "steps": 1200,
+   "calls": 1200,
+   "act_s": 25.02,
+   "wall_s": 365.7,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": false,
+     "distance": 0.1844,
+     "quality": 0.0,
+     "limit": null,
+     "wrong_seat": null
+    }
+   ],
+   "instruction": "Pick up the washer and put it in the tray.",
+   "decoys_clear": true,
+   "held": 0
+  }
+ ]
+}

@@ -1,0 +1,464 @@
+{
+ "summary": {
+  "bolt_and_nut_to_fixture": {
+   "n": 4,
+   "success": 0,
+   "rate": 0.0,
+   "mean_score": 0.09,
+   "mean_steps_success": 0.0,
+   "mean_quality_success": 0.0,
+   "part_placed_by_start_state": {
+    "nut:flat": "0/3",
+    "nut:on_edge": "0/1",
+    "small_bolt:lying": "0/2",
+    "small_bolt:tilted": "0/2"
+   },
+   "nudged": 2,
+   "with_clutter": 4,
+   "failed_seeds": [
+    100,
+    101,
+    102,
+    103
+   ],
+   "errors": [
+    "KeyError: 'p1'",
+    "KeyError: 'p2'"
+   ]
+  },
+  "bolt_to_tray": {
+   "n": 4,
+   "success": 0,
+   "rate": 0.0,
+   "mean_score": 0.03,
+   "mean_steps_success": 0.0,
+   "mean_quality_success": 0.0,
+   "part_placed_by_start_state": {
+    "bolt:standing": "0/1",
+    "bolt:tilted": "0/1",
+    "washer:flat": "0/2"
+   },
+   "nudged": 0,
+   "with_clutter": 4,
+   "failed_seeds": [
+    100,
+    101,
+    102,
+    103
+   ],
+   "errors": [
+    "KeyError: 'p0'"
+   ]
+  }
+ },
+ "rows": [
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 100,
+   "nudge": true,
+   "success": false,
+   "score": 0.23749702216605806,
+   "quality": 0.0,
+   "quality_limit": null,
+   "steps": 198,
+   "goals_met": [
+    false,
+    false
+   ],
+   "goal_parts": [
+    "small_bolt",
+    "nut"
+   ],
+   "start_state": {
+    "small_bolt": "tilted",
+    "nut": "flat"
+   },
+   "materials": {
+    "small_bolt": "nylon",
+    "nut": "brass"
+   },
+   "clutter": [
+    "clutter0",
+    "clutter1"
+   ],
+   "nudged": {
+    "part": "nut",
+    "step": 51,
+    "from": [
+     0.9474157588391589,
+     -0.15717283761526502
+    ],
+    "to": [
+     0.9307708883756756,
+     -0.09996131847532316
+    ],
+    "turn_deg": -37.8477412735771
+   },
+   "violations": [],
+   "attempts": {
+    "p1": 2
+   },
+   "events": [
+    "0: p1 attempt 1 state standing",
+    "42: p1 grasp missed",
+    "57: p1 attempt 2 state standing"
+   ],
+   "error": "KeyError: 'p1'",
+   "wall_s": 18.86,
+   "noise": {
+    "std": 0.0,
+    "prob": 0.0,
+    "burst": 6
+   },
+   "state_source": "rc.perception.fastener_source:CellPerceptionSource"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 101,
+   "nudge": true,
+   "success": false,
+   "score": 0.0,
+   "quality": 0.0,
+   "quality_limit": null,
+   "steps": 48,
+   "goals_met": [
+    false,
+    false
+   ],
+   "goal_parts": [
+    "small_bolt",
+    "nut"
+   ],
+   "start_state": {
+    "small_bolt": "lying",
+    "nut": "flat"
+   },
+   "materials": {
+    "small_bolt": "stainless_steel",
+    "nut": "aluminum"
+   },
+   "clutter": [
+    "clutter1"
+   ],
+   "nudged": null,
+   "violations": [],
+   "attempts": {
+    "p1": 1
+   },
+   "events": [
+    "0: p1 attempt 1 state lying"
+   ],
+   "error": "KeyError: 'p1'",
+   "wall_s": 9.2,
+   "noise": {
+    "std": 0.0,
+    "prob": 0.0,
+    "burst": 6
+   },
+   "state_source": "rc.perception.fastener_source:CellPerceptionSource"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 102,
+   "nudge": true,
+   "success": false,
+   "score": 0.1283717156371252,
+   "quality": 0.0,
+   "quality_limit": null,
+   "steps": 281,
+   "goals_met": [
+    false,
+    false
+   ],
+   "goal_parts": [
+    "small_bolt",
+    "nut"
+   ],
+   "start_state": {
+    "small_bolt": "tilted",
+    "nut": "flat"
+   },
+   "materials": {
+    "small_bolt": "aluminum",
+    "nut": "stainless_steel"
+   },
+   "clutter": [
+    "clutter0",
+    "clutter2"
+   ],
+   "nudged": {
+    "part": "nut",
+    "step": 57,
+    "from": [
+     0.9534814087373179,
+     -0.1848101373197623
+    ],
+    "to": [
+     0.9198102649549588,
+     -0.15748830842309433
+    ],
+    "turn_deg": -24.64552440862406
+   },
+   "violations": [],
+   "attempts": {
+    "p2": 4
+   },
+   "events": [
+    "0: p2 attempt 1 state standing",
+    "39: p2 grasp missed",
+    "54: p2 attempt 2 state standing",
+    "78: p2 grasp missed",
+    "93: p2 attempt 3 state standing",
+    "117: p2 grasp missed",
+    "132: p2 attempt 4 state lying"
+   ],
+   "error": "KeyError: 'p2'",
+   "wall_s": 14.58,
+   "noise": {
+    "std": 0.0,
+    "prob": 0.0,
+    "burst": 6
+   },
+   "state_source": "rc.perception.fastener_source:CellPerceptionSource"
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 103,
+   "nudge": true,
+   "success": false,
+   "score": 0.0,
+   "quality": 0.0,
+   "quality_limit": null,
+   "steps": 49,
+   "goals_met": [
+    false,
+    false
+   ],
+   "goal_parts": [
+    "small_bolt",
+    "nut"
+   ],
+   "start_state": {
+    "small_bolt": "lying",
+    "nut": "on_edge"
+   },
+   "materials": {
+    "small_bolt": "nylon",
+    "nut": "brass"
+   },
+   "clutter": [
+    "clutter1",
+    "clutter2"
+   ],
+   "nudged": null,
+   "violations": [],
+   "attempts": {
+    "p1": 1
+   },
+   "events": [
+    "0: p1 attempt 1 state lying"
+   ],
+   "error": "KeyError: 'p1'",
+   "wall_s": 2.92,
+   "noise": {
+    "std": 0.0,
+    "prob": 0.0,
+    "burst": 6
+   },
+   "state_source": "rc.perception.fastener_source:CellPerceptionSource"
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 100,
+   "nudge": true,
+   "success": false,
+   "score": 0.11296331890119254,
+   "quality": 0.0,
+   "quality_limit": null,
+   "steps": 1200,
+   "goals_met": [
+    false
+   ],
+   "goal_parts": [
+    "bolt"
+   ],
+   "start_state": {
+    "bolt": "standing"
+   },
+   "materials": {
+    "bolt": "nylon"
+   },
+   "clutter": [
+    "clutter0",
+    "clutter2"
+   ],
+   "nudged": null,
+   "violations": [],
+   "attempts": {
+    "p0": 4
+   },
+   "events": [
+    "0: p0 attempt 1 state standing",
+    "140: p0 grasp missed",
+    "157: p0 attempt 2 state tilted",
+    "313: p0 grasp missed",
+    "329: p0 attempt 3 state tilted",
+    "460: p0 grasp missed",
+    "476: p0 attempt 4 state tilted",
+    "607: p0 grasp missed"
+   ],
+   "error": null,
+   "wall_s": 63.62,
+   "noise": {
+    "std": 0.0,
+    "prob": 0.0,
+    "burst": 6
+   },
+   "state_source": "rc.perception.fastener_source:CellPerceptionSource"
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 101,
+   "nudge": true,
+   "success": false,
+   "score": 0.0,
+   "quality": 0.0,
+   "quality_limit": null,
+   "steps": 42,
+   "goals_met": [
+    false
+   ],
+   "goal_parts": [
+    "washer"
+   ],
+   "start_state": {
+    "washer": "flat"
+   },
+   "materials": {
+    "washer": "stainless_steel"
+   },
+   "clutter": [
+    "clutter2"
+   ],
+   "nudged": null,
+   "violations": [],
+   "attempts": {
+    "p0": 1
+   },
+   "events": [
+    "0: p0 attempt 1 state flat"
+   ],
+   "error": "KeyError: 'p0'",
+   "wall_s": 10.38,
+   "noise": {
+    "std": 0.0,
+    "prob": 0.0,
+    "burst": 6
+   },
+   "state_source": "rc.perception.fastener_source:CellPerceptionSource"
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 102,
+   "nudge": true,
+   "success": false,
+   "score": 0.0,
+   "quality": 0.0,
+   "quality_limit": null,
+   "steps": 1200,
+   "goals_met": [
+    false
+   ],
+   "goal_parts": [
+    "bolt"
+   ],
+   "start_state": {
+    "bolt": "tilted"
+   },
+   "materials": {
+    "bolt": "aluminum"
+   },
+   "clutter": [
+    "clutter1",
+    "clutter3"
+   ],
+   "nudged": null,
+   "violations": [],
+   "attempts": {
+    "p0": 4
+   },
+   "events": [
+    "0: p0 attempt 1 state standing",
+    "139: p0 grasp missed",
+    "151: p0 attempt 2 state tilted",
+    "192: p0 grasp missed",
+    "208: p0 attempt 3 state tilted",
+    "232: p0 grasp missed",
+    "248: p0 attempt 4 state standing",
+    "390: p0 grasp missed"
+   ],
+   "error": null,
+   "wall_s": 54.65,
+   "noise": {
+    "std": 0.0,
+    "prob": 0.0,
+    "burst": 6
+   },
+   "state_source": "rc.perception.fastener_source:CellPerceptionSource"
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 103,
+   "nudge": true,
+   "success": false,
+   "score": 0.0,
+   "quality": 0.0,
+   "quality_limit": null,
+   "steps": 45,
+   "goals_met": [
+    false
+   ],
+   "goal_parts": [
+    "washer"
+   ],
+   "start_state": {
+    "washer": "flat"
+   },
+   "materials": {
+    "washer": "nylon"
+   },
+   "clutter": [
+    "clutter2",
+    "clutter3"
+   ],
+   "nudged": null,
+   "violations": [],
+   "attempts": {
+    "p0": 1
+   },
+   "events": [
+    "0: p0 attempt 1 state flat"
+   ],
+   "error": "KeyError: 'p0'",
+   "wall_s": 3.12,
+   "noise": {
+    "std": 0.0,
+    "prob": 0.0,
+    "burst": 6
+   },
+   "state_source": "rc.perception.fastener_source:CellPerceptionSource"
+  }
+ ],
+ "args": {
+  "mode": "eval",
+  "tasks": "bolt_to_tray,bolt_and_nut_to_fixture",
+  "seeds": "100-103",
+  "no_nudge": false,
+  "workers": 2,
+  "out": "/Volumes/YES/rc/runs/fastener/teacher_perception_v0.json",
+  "noise": 0.0,
+  "noise_prob": 0.0,
+  "pack": "",
+  "state": "rc.perception.fastener_source:CellPerceptionSource"
+ }
+}

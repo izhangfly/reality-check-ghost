@@ -1,0 +1,17 @@
+[gen] 50/840 scenes, 681 images, 16s, errors 0
+[gen] 100/840 scenes, 1367 images, 26s, errors 0
+[gen] 150/840 scenes, 2078 images, 36s, errors 0
+[gen] 200/840 scenes, 2785 images, 46s, errors 0
+[gen] 250/840 scenes, 3482 images, 58s, errors 0
+[gen] 300/840 scenes, 4160 images, 67s, errors 0
+[gen] 350/840 scenes, 4849 images, 82s, errors 0
+[gen] 400/840 scenes, 5546 images, 101s, errors 0
+[gen] 450/840 scenes, 6230 images, 112s, errors 0
+[gen] 500/840 scenes, 6930 images, 122s, errors 0
+[gen] 550/840 scenes, 7638 images, 133s, errors 0
+[gen] 600/840 scenes, 8331 images, 143s, errors 0
+[gen] 650/840 scenes, 9021 images, 153s, errors 0
+[gen] 700/840 scenes, 9708 images, 172s, errors 0
+[gen] 750/840 scenes, 10414 images, 183s, errors 0
+[gen] 800/840 scenes, 11131 images, 193s, errors 0
+{"scenes": 840, "images": 11667, "errors": 0, "error_samples": [], "seconds": 201}

@@ -1,0 +1,89 @@
+{
+ "stats": {
+  "bolt_to_tray": [
+   40,
+   40
+  ],
+  "bolt_and_nut_to_fixture": [
+   40,
+   40
+  ],
+  "cov_bolt_m16_hole": [
+   40,
+   40
+  ],
+  "cov_bolt_m16_tray": [
+   40,
+   40
+  ],
+  "cov_bolt_m24_hole": [
+   40,
+   40
+  ],
+  "cov_bolt_m30_hole": [
+   40,
+   40
+  ],
+  "cov_bolt_nut_washer": [
+   40,
+   40
+  ],
+  "cov_bolt_standing_tray": [
+   40,
+   40
+  ],
+  "cov_bolt_through_washer": [
+   40,
+   40
+  ],
+  "cov_material_bolt": [
+   40,
+   40
+  ],
+  "cov_material_nut": [
+   40,
+   40
+  ],
+  "cov_nut_m24_pocket": [
+   40,
+   40
+  ],
+  "cov_nut_m30_pocket": [
+   40,
+   40
+  ],
+  "cov_nut_m36_pocket": [
+   40,
+   40
+  ],
+  "cov_nut_tray": [
+   40,
+   40
+  ],
+  "cov_three_nuts": [
+   40,
+   40
+  ],
+  "cov_two_bolts_ordered": [
+   40,
+   40
+  ],
+  "cov_washer_on_bolt": [
+   40,
+   40
+  ],
+  "cov_washer_over_bore_m16": [
+   40,
+   40
+  ],
+  "cov_washer_over_bore_m30": [
+   40,
+   40
+  ],
+  "cov_washer_tray": [
+   40,
+   40
+  ]
+ },
+ "fails": []
+}

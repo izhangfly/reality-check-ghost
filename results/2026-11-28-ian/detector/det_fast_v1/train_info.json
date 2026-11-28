@@ -1,0 +1,32 @@
+{
+  "data": "/Volumes/YES/rc/det/fast_v1",
+  "init": "/Volumes/YES/rc/weights/w3joe_perception/perception/detector.pt",
+  "epochs": 6,
+  "seconds": 2941,
+  "weights": "/Volumes/YES/rc/weights/det_fast_v1/perception/detector.pt",
+  "last_metrics": {
+    "epoch": "6",
+    "time": "2887.83",
+    "train/box_loss": "0.22097",
+    "train/pose_loss": "0.47707",
+    "train/kobj_loss": "0.02588",
+    "train/cls_loss": "0.20058",
+    "train/dfl_loss": "0.76887",
+    "metrics/precision(B)": "0.92458",
+    "metrics/recall(B)": "0.91501",
+    "metrics/mAP50(B)": "0.96486",
+    "metrics/mAP50-95(B)": "0.91091",
+    "metrics/precision(P)": "0.62742",
+    "metrics/recall(P)": "0.61748",
+    "metrics/mAP50(P)": "0.52305",
+    "metrics/mAP50-95(P)": "0.42464",
+    "val/box_loss": "0.23795",
+    "val/pose_loss": "0.86435",
+    "val/kobj_loss": "0.02868",
+    "val/cls_loss": "0.24854",
+    "val/dfl_loss": "0.74283",
+    "lr/pg0": "3.81587e-05",
+    "lr/pg1": "3.81587e-05",
+    "lr/pg2": "3.81587e-05"
+  }
+}

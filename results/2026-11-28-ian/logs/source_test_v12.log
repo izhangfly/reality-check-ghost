@@ -1,0 +1,48 @@
+bolt_to_tray s40: goals OK  | bolt:bolt_m30x100 13.2mm->5.3mm cos 0.995
+bolt_to_tray s41: goals OK  | washer:washer_m33 5.4mm->1.5mm
+bolt_to_tray s42: goals OK  | bolt:bolt_m30x100 33.8mm->3.8mm cos 1.0
+bolt_to_tray s43: goals OK  | washer:washer_m33 17.5mm->1.0mm
+/Volumes/YES/rc/wt/teacher/rc/oracle/fastener_state.py:243: RuntimeWarning: invalid value encountered in divide
+  x /= np.linalg.norm(x)
+bolt_to_tray s44: goals OK  | bolt:bolt_m30x100 11.9mm->5.9mm cos 1.0
+bolt_to_tray s45: goals OK  | washer:washer_m33 35.0mm->9.2mm
+bolt_to_tray s46: goals OK  | bolt:bolt_m30x100 22.9mm->4.6mm cos 1.0
+bolt_to_tray s47: goals WRONG [] | 
+bolt_to_tray s48: goals OK  | bolt:bolt_m30x100 39.1mm->5.1mm cos 0.996
+bolt_to_tray s49: goals OK  | washer:washer_m33 31.2mm->3.0mm
+bolt_to_tray s50: goals OK  | bolt:bolt_m30x100 34.4mm->3.0mm cos 0.998
+bolt_to_tray s51: goals OK  | washer:washer_m33 25.7mm->6.9mm
+bolt_to_tray s52: goals OK  | bolt:bolt_m30x100 19.7mm->9.3mm cos 0.999
+bolt_to_tray s53: goals OK  | washer:washer_m33 41.1mm->10.1mm
+bolt_to_tray s54: goals OK  | bolt:bolt_m30x100 18.7mm->6.2mm cos 1.0
+bolt_to_tray s55: goals OK  | washer:washer_m33 15.6mm->5.6mm
+bolt_to_tray s56: goals OK  | bolt:bolt_m30x100 20.1mm->4.0mm cos 0.997
+bolt_to_tray s57: goals OK  | washer:washer_m33 16.2mm->3.2mm
+bolt_to_tray s58: goals OK  | bolt:bolt_m30x100 18.7mm->6.8mm cos 0.998
+bolt_to_tray s59: goals OK  | washer:washer_m33 15.7mm->3.9mm
+bolt_and_nut_to_fixture s40: goals OK  | small_bolt:bolt_m16x50 32.3mm->7.2mm cos 0.988; nut:nut_m30 72.5mm->3.0mm yaw 6.1
+bolt_and_nut_to_fixture s41: goals OK  | nut:nut_m30 23.0mm->1.0mm yaw 10.3; small_bolt:bolt_m16x50 40.7mm->6.2mm cos 0.992
+bolt_and_nut_to_fixture s42: goals OK  | nut:nut_m30 28.9mm->6.7mm yaw 22.3; small_bolt:bolt_m16x50 12.7mm->7.8mm cos 0.996
+bolt_and_nut_to_fixture s43: goals OK  | small_bolt:bolt_m16x50 23.2mm->3.0mm cos 0.984; nut:nut_m30 28.9mm->7.0mm yaw 14.8
+bolt_and_nut_to_fixture s44: goals OK  | small_bolt:bolt_m16x50 21.7mm->9.6mm cos 0.999; nut:nut_m30 10.3mm->2.9mm yaw 19.3
+bolt_and_nut_to_fixture s45: goals OK  | nut:nut_m30 33.4mm->8.5mm yaw 5.5; small_bolt:bolt_m16x50 32.3mm->4.3mm cos 0.999
+bolt_and_nut_to_fixture s46: goals OK  | small_bolt:bolt_m16x50 5.2mm->3.7mm cos 0.996; nut:nut_m30 40.8mm->7.4mm yaw 20.7
+bolt_and_nut_to_fixture s47: goals WRONG [('large_bolt', 'bore_m24', ''), ('nut', 'hex_m30', '')] | nut:nut_m30 18.9mm->2.8mm yaw 0.8; small_bolt:bolt_m16x50 9.4mm->3.0mm cos 0.997
+bolt_and_nut_to_fixture s48: goals OK  | nut:nut_m30 26.2mm->1.9mm yaw 13.7; small_bolt:bolt_m16x50 24.0mm->2.7mm cos 0.999
+bolt_and_nut_to_fixture s49: goals WRONG [('?p1', 'hex_m30', ''), ('small_bolt', 'bore_m16', '')] | small_bolt:bolt_m16x50 19.4mm->11.3mm cos 0.996; nut:nut_m30 27.8mm->3.0mm yaw 10.6
+bolt_and_nut_to_fixture s50: goals WRONG [('large_bolt', 'bore_m24', ''), ('nut', 'hex_m30', '')] | nut:nut_m30 20.2mm->1.2mm yaw 5.9
+bolt_and_nut_to_fixture s51: goals WRONG [('?p1', 'hex_m30', ''), ('small_bolt', 'bore_m16', '')] | small_bolt:bolt_m16x50 25.7mm->3.3mm cos 0.983; nut:nut_m30 29.8mm->5.9mm yaw 14.7
+bolt_and_nut_to_fixture s52: goals OK  | small_bolt:bolt_m16x50 26.1mm->1.2mm cos 0.988; nut:nut_m30 25.9mm->4.6mm yaw 25.4
+bolt_and_nut_to_fixture s53: goals OK  | nut:nut_m30 53.0mm->4.3mm yaw 20.1; small_bolt:bolt_m16x50 10.1mm->1.1mm cos 0.99
+bolt_and_nut_to_fixture s54: goals WRONG [('small_bolt', 'bore_m16', '')] | small_bolt:bolt_m16x50 45.4mm->1.6mm cos 0.961
+bolt_and_nut_to_fixture s55: goals WRONG [('small_bolt', 'bore_m16', '')] | small_bolt:bolt_m16x50 25.7mm->1.6mm cos 0.987
+bolt_and_nut_to_fixture s56: goals OK  | small_bolt:bolt_m16x50 5.2mm->3.7mm cos 0.947; nut:nut_m30 45.1mm->7.9mm yaw 4.7
+bolt_and_nut_to_fixture s57: goals OK  | small_bolt:bolt_m16x50 30.8mm->9.8mm cos 0.999; nut:nut_m30 78.3mm->16.0mm yaw 22.5
+bolt_and_nut_to_fixture s58: goals OK  | nut:nut_m30 25.4mm->3.8mm yaw 21.6; small_bolt:bolt_m16x50 22.1mm->8.0mm cos 0.994
+bolt_and_nut_to_fixture s59: goals OK  | nut:nut_m30 23.5mm->4.1mm yaw 13.8; small_bolt:bolt_m16x50 15.0mm->20.5mm cos 0.984
+
+goals right: 33/40
+goal parts err0_mm: median 24.7  p90 41.0  n 56
+goal parts err_relook_mm: median 4.3  p90 9.4  n 56
+goal parts err_follow_mm: median 3.5  p90 7.7  n 56
+bolt axis cos at step 0: median 0.996, sign-flipped 0/29
