@@ -72,3 +72,31 @@ Root causes on sub6 (points lost per episode, all 153 episodes):
 | **Lying M24 read as M30** | 5.6 | 2.4 | mostly fixed by det_alex_v1 (M24-goal episodes 14/31 -> 18/31) |
 | Grasp-miss loop, flat small parts | 6.1 | 2.4 | mostly fixed (on a non-on-edge part) |
 | False done | 1.7 | 1.4 | |
+
+## Batch 2 (28 Nov, ~21:35), build-sub7b e8b4f3a + det_alex_v1, packed L40S
+
+513 camera episodes, one distinct seed per task (packs `configs/sweep/b2_standins` x4 reps, `b2_stress` x3, `b2_evalprof` x3),
+`tools/sweep_packed.py --eval-fast --deterministic`: 11 minutes, about $3.4 on Tejas's Modal. **375/513 ok (73%), 67.7 pts**;
+0 crashes, 1 protective stop (speed:tcp 0.613 m/s, b2_025_pose s42115), 4 episodes with an /act call > 3 s.
+
+| slice | eps | ok | mean pts |
+|---|---|---|---|
+| stand-ins, wide | 216 | 181 | 77.8 |
+| G2 stress, wide | 135 | 72 | 48.8 |
+| stand-ins, eval-like profile | 162 | 122 | 69.9 |
+
+Eval-like is not worse than wide stand-ins' neighbours once each task has its own seed (batch 1's -5.6 was one scene draw).
+
+**On-edge nuts: 75/123 (61%) goal-nut episodes succeed, from 10/39 (26%) on sub6** (different scenes; by kit M12 10/19, M16 6/15, M20 7/11, M24 14/21, M30 23/41, M36 19/29). #128 touch_onedge etc. work. Still the weakest nut case (M16 40%).
+
+Top modes now (pts lost / ep, 513 eps):
+
+| mode | eps | pts/ep | note |
+|---|---|---|---|
+| goal part at far spawn edge never seen | 30 | 5.6 | G2 edge_reach / edge_front / edge_right axes (21 of 30); lying M24/M30 bolts to tray, M30 nuts. Stress-only geometry; check it is inside the judged spawn box before spending effort |
+| grasp-miss loop | 31 | 5.5 | washer over M16/M20 bore (6), washer on M16 bolt (6), M16 bolt into bore (5), flat washers to tray (3), M36 nut to hex (3); 23/31 are small parts, 27/31 have close-phase xy error > 8 mm |
+| goal part missed at step 0 (seen later) / mis-located > 6 cm | 30 | 5.0 | multi-goal scenes with clutter |
+| low precision on successes, washer position | 50 | 2.1 | washer position error 4-5 mm vs 5 mm tolerance |
+| on-edge nut read as flat | 10 | 1.8 | |
+| false done ("placed (own estimate)") | 7 | 1.2 | small washers |
+| order violated | 6 | 0.9 | ordered tasks with washers, goal 2 before goal 1 |
