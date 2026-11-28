@@ -284,6 +284,14 @@ class TeacherConfig:
     wd_budget_main: bool = False    # the same budget in the first rounds (before any park)
     wd_search: float = 0.03     # m: re-look viewpoint offset for a part whose grasps missed (0 = off)
     wd_sanity: bool = True      # camera sources: drop part estimates below the table (keep the last plausible one)
+    grasp_clear_fixture: bool = False   # (flag, default off) flat washers / nuts next to the fixture: turn the top-down
+                                # grasp about the vertical so both fingers land outside the fixture footprint. Off,
+                                # the closing axis follows the wrist only; a finger then comes down on the block
+                                # (sweep b2/b3: right_follower / right_coupler vs fixture_box, the descend stalls
+                                # 4-40 mm above and 13-28 mm aside for its 120 steps, the close misses, and every
+                                # retry repeats the same turn: 'estimate suspect at the same spot')
+    grasp_clear_m: float = 0.015    # ... clearance (m) from the finger footprint to the fixture footprint that needs no turn
+    grasp_finger_out: float = 0.03  # ... finger links beyond the inner pad face, along the closing axis (m)
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -1164,6 +1172,68 @@ class Teacher:
 
         yield from self._grasp_at(name, *pose(), width=width, approach=DOWN, track=pose)
 
+    def _finger_clearance(self, p: np.ndarray, closing: np.ndarray, gap: float) -> float:
+        """Signed distance (m, negative = inside) from the fingers of a top-down grasp at xy `p`, pads `gap` apart
+        along the horizontal `closing`, to the fixture footprint: the inner pad faces out to the finger links
+        (`grasp_finger_out`), across the pad width plus 1 cm."""
+        fx = self.s.fixture
+        c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+        cl = np.array([closing[0], closing[1]], float)
+        cl /= max(float(np.linalg.norm(cl)), 1e-9)
+        ac = np.array([-cl[1], cl[0]])
+        hx = float(self.r.pad_half[0]) + 0.01
+        hfx, hfy = fx.half_footprint
+        worst = 1e9
+        for side in (-1.0, 1.0):
+            for along in (0.5 * gap, 0.5 * gap + 0.5 * self.cfg.grasp_finger_out, 0.5 * gap + self.cfg.grasp_finger_out):
+                for a in (-hx, 0.0, hx):
+                    pt = np.asarray(p[:2], float) + side * along * cl + a * ac
+                    dx, dy = float(pt[0]) - fx.x, float(pt[1]) - fx.y
+                    ex, ey = abs(c * dx + sn * dy) - hfx, abs(-sn * dx + c * dy) - hfy
+                    d = math.hypot(max(ex, 0.0), max(ey, 0.0)) if (ex > 0 or ey > 0) else max(ex, ey)
+                    worst = min(worst, d)
+        return worst
+
+    def _clear_R(self, name: str, p: np.ndarray, Rs: np.ndarray, gap: float, sym: float) -> np.ndarray:
+        """grasp_clear_fixture: keep the top-down site rotation Rs unless the part lies on the table outside the
+        fixture footprint and a finger would come down on (or within grasp_clear_m of) it; then the turn about the vertical (by multiples of `sym`, the part's
+        symmetry, in 15-deg steps for a washer) with the most clearance and a wrist margin >= 0.3 rad. Chosen once
+        per phase (IK checks are not free); an event records each turn."""
+        if not self.cfg.grasp_clear_fixture or self.s.fixture is None:
+            return Rs
+        key = (self.phase, name)
+        cache = getattr(self, "_clear_cache", None)
+        if cache is not None and cache[0] == key:
+            return cache[1] if cache[1] is not None else Rs
+        c0 = self._finger_clearance(p, Rs[:, 1], gap)
+        choice = None
+        # only a part on the table beside the fixture: one on the block / in a seat has the block under both fingers
+        # whatever the turn (a turn there only costs time)
+        fx = self.s.fixture
+        c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+        dx, dy = float(p[0]) - fx.x, float(p[1]) - fx.y
+        outside = max(abs(c * dx + sn * dy) - fx.half_footprint[0], abs(-sn * dx + c * dy) - fx.half_footprint[1])
+        if c0 < self.cfg.grasp_clear_m and outside > 0.005 and float(p[2]) < self.s.table_z + 0.03:
+            step = math.radians(15.0) if sym >= math.pi - 1e-6 else sym
+            n = max(1, int(round(math.pi / step)))
+            cands = sorted(((self._finger_clearance(p, (Rs @ rot_z(k * step))[:, 1], gap), k * step)
+                            for k in range(1, n)), reverse=True)
+            ik = 0
+            for ck, a in cands:            # most clearance first; IK (wrist margin) only for the few best
+                if ck <= c0 + 0.002 or ik >= 4:
+                    break
+                for R in (Rs @ rot_z(a), Rs @ rot_z(a - math.pi)):   # the same closing axis, turned either way
+                    ik += 1
+                    if self._wrist_margin(R, p) >= 0.3:
+                        choice = R
+                        break
+                if choice is not None:
+                    self.trace.events.append(f"{self.step}: {name} grasp turned {math.degrees(a):.0f} deg: fingers "
+                                             f"clear of the fixture ({1000 * c0:.0f} -> {1000 * ck:.0f} mm)")
+                    break
+        self._clear_cache = (key, choice)
+        return choice if choice is not None else Rs
+
     def pick_flat_nut(self, name: str, tip_above_bottom: float) -> Iterator[Action]:
         g = self.s.parts[name].kit
         cfg = self.cfg
@@ -1173,6 +1243,7 @@ class Teacher:
             yaw = math.atan2(R[1, 0], R[0, 0])
             # pads across a pair of flats: any of the six turns by 60 deg (nearest the wrist, clear of its limit)
             Rs = self._topdown_R(np.array([math.cos(yaw), math.sin(yaw), 0.0]), sym=math.pi / 3, p=p)
+            Rs = self._clear_R(name, p, Rs, g.across_flats + cfg.preshape_margin, math.pi / 3)
             bottom = float(p[2]) - 0.5 * g.thickness
             tip_z = max(self.s.table_z + cfg.pad_table_clear, bottom + tip_above_bottom)
             return self._site_for_pad_tip(p, Rs, g.across_flats, tip_z), Rs
@@ -1187,6 +1258,7 @@ class Teacher:
             p, R = self.pose(name)
             _p, Rn = self.site_cmd()
             Rs = self._topdown_R(Rn[:, 1])
+            Rs = self._clear_R(name, p, Rs, g.outer_diameter + cfg.preshape_margin, math.pi)
             bottom = float(p[2]) - 0.5 * g.thickness
             return self._site_for_pad_tip(p, Rs, g.outer_diameter, max(self.s.table_z + 0.0008, bottom + 0.0008)), Rs
 
