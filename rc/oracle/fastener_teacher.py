@@ -123,8 +123,8 @@ class TeacherConfig:
                                      # this much (m; 0 = off)
     # touch_v2 (hc-touch, engine sweep on true state, tools/teacher_touch_cal.py-style logs, 2 cases left after #86):
     #  1. a nut held on edge / tilted reads across its thickness or corners (M30 15.6 mm 'M20', M24 10.7 'M16', M20
-    #     5.9 'M16', M30 44.9 'M36'): the right nut was put back and the goal skipped. A nut's first disagreeing read
-    #     now puts it back, pushes it at on-edge height along the pad axis (tips it if on edge, passes over a flat
+    #     5.9 'M16', M30 44.9 'M36'): the right nut was put back and the goal skipped. Those reads fall BETWEEN the
+    #     kits' own readings (>1 mm off any), a flat decoy reads its own to ~0.2 mm. Such a first read now puts it back, pushes it at on-edge height along the pad axis (tips it if on edge, passes over a flat
     #     one) and grasps again; only a second disagreeing read rules it out.
     #  2. under a soft close every part at least as big as the target reads the target, so a bigger decoy passed
     #     (M33 for the M20 washer, M20 for the M16): the right part reads target +0.24..+0.58 mm, a bigger one
@@ -132,6 +132,8 @@ class TeacherConfig:
     #  3. a reject with no other candidate on a one-goal task keeps the part (skipping scores 0 there anyway).
     touch_v2: bool = False
     touch_soft_big: float = 0.0007   # soft-close reading above the soft target that means a bigger part (m)
+    touch_exact: float = 0.001       # a first disagreeing read this close to another kit's own reading is that kit
+                                     # (a flat decoy reads its table value to ~0.2 mm): no re-grasp, reject at once
     touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
                                      # size match) instead of skipping the goal. Off: a decoy in a seat zeroes the
                                      # whole rep, a skipped goal loses only that goal
@@ -385,18 +387,18 @@ class Teacher:
         self.touch_log.append((self.step, name, self.s.parts[name].kit_id, kind, gap))
         if not self.cfg.touch_check or self.platform != "sim":
             return None
-        soft = getattr(self, "_soft_gap", None)
-        if self.cfg.touch_v2 and self.cfg.touch_soft_model and soft is not None and \
-                getattr(self, "_soft_close", None) is not None and gap - soft > self.cfg.touch_soft_big:
-            bigger = [kid for kid, k in KIT.items() if k.shape == KIT[want].shape and k.width > KIT[want].width + 1e-6]
-            if bigger:               # squeezed well past first contact: a part bigger than the one wanted
-                return min(bigger, key=lambda kid: KIT[kid].width)
         best, r_best, _ = self.touch_classify(name, gap)
         r_want = abs(gap - self.touch_expected_now(want, kind if KIT[want].shape == "bolt" else ""))
         if self.touch_expected_now(want, kind) < 0.0015 and gap < 0.0015:
             return None                  # too small to tell from an empty close (M12 nut)
         if best != want and r_want > self.cfg.touch_tol and r_best < r_want - 0.002:
             return best
+        soft = getattr(self, "_soft_gap", None)
+        if self.cfg.touch_v2 and self.cfg.touch_soft_model and soft is not None and \
+                getattr(self, "_soft_close", None) is not None and gap - soft > self.cfg.touch_soft_big:
+            bigger = [kid for kid, k in KIT.items() if k.shape == KIT[want].shape and k.width > KIT[want].width + 1e-6]
+            if bigger:               # squeezed well past first contact: a part bigger than the one wanted
+                return min(bigger, key=lambda kid: KIT[kid].width)
         if best == want:
             self.touch_kit[name] = want
         return None
@@ -2177,7 +2179,8 @@ class Teacher:
                 continue
             wrong = self.touch_mismatch(name, want)
             retry = self.__dict__.setdefault("_touch_retry", {})
-            if wrong is not None and self.cfg.touch_v2 and g.shape == "nut" and name not in retry:
+            exact = wrong is not None and abs(float(self.r.gap()) - self.touch_expected_now(wrong, "")) < self.cfg.touch_exact
+            if wrong is not None and self.cfg.touch_v2 and g.shape == "nut" and name not in retry and not exact:
                 # a nut's first disagreeing read: it may be the right nut held on edge or tilted (read across its
                 # thickness or corners). Put it back, push it at on-edge height along the pad axis (that tips an
                 # on-edge nut and passes over a flat one), grasp again; only a second disagreeing read rules it out
@@ -2192,7 +2195,7 @@ class Teacher:
                 yield from self.lift(0.08)
                 yield from self.push_over_nut(name, fallback=True)
                 continue
-            if wrong is not None and self.cfg.touch_v2 and g.shape == "washer" and name not in retry and \
+            if wrong is not None and self.cfg.touch_v2 and g.shape == "washer" and name not in retry and not exact and \
                     float(self.r.gap()) < self.touch_expected_now(want, "") - self.cfg.touch_tol:
                 # a washer reading well UNDER the one wanted: the pads can catch the ring across its band (one pad
                 # in the hole; sim, M33 onto a bolt: 6.9 mm 'M12'). Grasp again before ruling it out
