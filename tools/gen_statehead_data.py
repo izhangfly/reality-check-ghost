@@ -89,17 +89,17 @@ def split_of(task: str, seed: int) -> str:
 
 # ------------------------------------------------------------------------------------------- worker process
 
-def _setup(profile: str) -> None:
+def _setup(profile: str, only_pack: str = "") -> None:
     for p in ("/repo", "/repo/tools", os.environ["RC_FASTENER"]):
         if p not in sys.path:
             sys.path.insert(0, p)
     os.chdir("/repo")
     from fastener_pack import register_pack
-    for p in PACKS.values():
+    for p in ([only_pack] if only_pack else PACKS.values()):     # generated packs reuse v4-style ids: alone
         register_pack(p)
     doc = profile_doc(profile)
     if doc is not None:
-        d = Path(f"/tmp/prof_{profile}/profiles")
+        d = Path(f"/tmp/prof_{profile}_{os.getpid()}/profiles")   # per process: no read / write race
         d.mkdir(parents=True, exist_ok=True)
         (d / "eval.json").write_text(json.dumps(doc))
         from rc_engine.tasks import variation
@@ -107,6 +107,7 @@ def _setup(profile: str) -> None:
     from rc.sim.tabletop_env import TabletopCell
     _W["cell"] = TabletopCell()
     _W["profile"] = profile
+    _W["only_pack"] = Path(only_pack).name if only_pack else ""
 
 
 def _held(cell) -> set:
@@ -132,7 +133,7 @@ def _emit(store: list, frames: list, key: dict, images: dict, rng: random.Random
     masks = cell.masks()
     cams = [c for c in ("left", "right", "wrist") if c == "wrist" or side_keep >= 1.0 or rng.random() < side_keep]
     held = _held(cell)
-    fid = f"{key['mode']}|{key['profile']}|{key['task']}|{key['seed']}|{key['frame']}"
+    fid = f"{key['mode']}|{key.get('gpack', '')}|{key['profile']}|{key['task']}|{key['seed']}|{key['frame']}"
     for row, crop in L.view_rows(cell, masks, images, cams=cams, held=held):
         buf = io.BytesIO()
         Image.fromarray(crop).save(buf, format="JPEG", quality=92)
@@ -180,7 +181,8 @@ def _scene(mode: str, task: str, seed: int) -> tuple[list, list, str | None]:
     cell = _W["cell"]
     rng = random.Random(seed * 7 + len(task))
     store, frames = [], []
-    key = {"mode": mode, "profile": _W["profile"], "task": task, "seed": seed, "split": split_of(task, seed)}
+    key = {"mode": mode, "profile": _W["profile"], "task": task, "seed": seed, "split": split_of(task, seed),
+           "gpack": _W.get("only_pack", "")}
     try:
         cell._get(task).profile = "public" if _W["profile"] == "public" else "eval"
         if mode == "ep":
@@ -250,14 +252,14 @@ def _job(args):
 
 @app.function(image=image, gpu=GPU, cpu=float(NPROC + 2), memory=4096 * NPROC // 2 + 4096, timeout=3 * 3600,
               volumes={"/vol": VOL}, max_containers=int(os.environ.get("RC_SH_MAX", "8")), retries=1)
-def render_chunk(name: str, mode: str, profile: str, jobs: list, shard: str) -> dict:
+def render_chunk(name: str, mode: str, profile: str, jobs: list, shard: str, only_pack: str = "") -> dict:
     import tempfile
     from multiprocessing import get_context
     t0 = time.time()
     local = Path(tempfile.mkdtemp()) / f"{shard}.tar"
     n_crop, n_frame, errs, secs = 0, 0, [], []
     with tarfile.open(local, "w") as tar, get_context("spawn").Pool(NPROC, initializer=_setup,
-                                                                       initargs=(profile,)) as pool:
+                                                                       initargs=(profile, only_pack)) as pool:
         rows_buf, frames_buf = io.StringIO(), io.StringIO()
         for st, fr, err, task, seed, dt in pool.imap_unordered(_job, [(mode, t, s) for t, s in jobs]):
             secs.append(dt)
@@ -289,7 +291,8 @@ def render_chunk(name: str, mode: str, profile: str, jobs: list, shard: str) -> 
 
 @app.local_entrypoint()
 def gen(name: str = "sh_v1", s0_scenes: int = 12000, seated_scenes: int = 1500, episodes: int = 500,
-        chunk: int = 60, ep_chunk: int = 20, seed0: int = 5_000_000, smoke: int = 0):
+        chunk: int = 60, ep_chunk: int = 20, seed0: int = 5_000_000, smoke: int = 0, gen_packs: str = "",
+        gen_scenes: int = 0, gen_seated: int = 0, washer_boost: float = 3.0):
     sys.path.insert(0, str(ROOT / "tools"))
     from fastener_pack import pack_ids
     rng = random.Random(seed0)
@@ -320,10 +323,24 @@ def gen(name: str = "sh_v1", s0_scenes: int = 12000, seated_scenes: int = 1500, 
     for (mode, prof), jobs in sorted(groups.items()):
         size = ep_chunk if mode == "ep" else chunk
         for i in range(0, len(jobs), size):
-            calls.append((name, mode, prof, jobs[i:i + size], f"{mode}_{prof}_{len(calls):04d}"))
+            calls.append((name, mode, prof, jobs[i:i + size], f"{mode}_{prof}_{len(calls):04d}", ""))
+    # generated v4-style packs (tools/gen_standins.py --seed N: all 13 kit parts, adjacent sizes, decoys), one pack
+    # per call; washer-goal tasks weighted up (thin flat washers: the sweep's top pickup misses)
+    for gp in (p for p in gen_packs.split(",") if p):
+        ids = pack_ids(ROOT / gp)
+        w = [washer_boost if ("washer" in t or "over" in t or "onbolt" in t) else 1.0 for t in ids]
+        tag = Path(gp).name
+        for mode, n in (("s0", gen_scenes), ("seated", gen_seated)):
+            gj: dict = {}
+            for _ in range(n):
+                gj.setdefault(pick(prof_w), []).append((rng.choices(ids, weights=w)[0], s))
+                s += 1
+            for prof, jobs in sorted(gj.items()):
+                for i in range(0, len(jobs), chunk):
+                    calls.append((name, mode, prof, jobs[i:i + chunk], f"{mode}{tag}_{prof}_{len(calls):04d}", gp))
     rng.shuffle(calls)
     if smoke:
-        calls = [(n_, m, p, j[:smoke], sh) for n_, m, p, j, sh in calls[:3]]
+        calls = [(n_, m, p, j[:smoke], sh, gp) for n_, m, p, j, sh, gp in calls[-3:]]
     print(f"[gen] {len(calls)} calls, {sum(len(c[3]) for c in calls)} scenes -> alex-statehead:/shards/{name}",
           flush=True)
     t0, nc, nerr = time.time(), 0, 0
