@@ -49,6 +49,17 @@ TRACE = os.environ.get("RC_GHOST_TRACE", "1") == "1"
 TRACE_TASKS = ("bolt_to_tray", "bolt_and_nut_to_fixture")
 TRACE_EVERY = 100
 GOAL_VIEWS = os.environ.get("RC_GOAL_VIEWS", "1") == "1"     # ghost/goal_views.py cross-check (on since sub6; RC_GOAL_VIEWS=0 turns it off)
+# TeacherConfig.act_chunk (> 1): one /act answers up to that many steps as an `action_chunk` (docs/api.md: the
+# runner applies the elements in order, one 20 Hz step each, then calls /act again) while the teacher is in a
+# free-space move. Each further element comes from the teacher stepped on a predicted request: the joint target it
+# tracks itself (RuntimeView.commit, governed step by step from the advancing target) and joint_pos = that target
+# minus the servo lag seen in the last real request; the gripper reading and the perception state are held. The
+# chunk ends before the move's last CHUNK_MARGIN steps, at any phase change, look hint, teacher event, gripper or
+# held-part change, so every contact-sensitive step (descend, close, insert, release, probes, looks) is still
+# computed from a fresh request.
+CHUNK_MAX = 16
+CHUNK_MARGIN = 2
+CHUNK_PHASES = ("approach", "carry", "lift", "done", "relook", "verify", "rescan", "redetect")   # moves before a look: the look itself (after its hint) is never chunked
 
 
 def weights_dir() -> Path:
@@ -69,6 +80,10 @@ class TeacherPolicy(Policy):
         self._goals, self._ordered, self.plan_notes = None, False, []
         self.restarts = 0               # this episode's controller restarts after a teacher exception
         self._tr: dict[str, Any] = {}   # RC_GHOST_TRACE state for this episode
+        self.ep_stats: dict[str, Any] = {}   # this episode's /act calls, steps and chunks per phase kind
+        self._chunk_n = 1               # TeacherConfig.act_chunk for this episode
+        self._cap_s = 0.0               # TeacherConfig.act_call_cap_s for this episode
+        self._job = None                # act_call_cap_s: the call still computing in its worker thread
 
     # ------------------------------------------------------------ trace (public task ids only)
     def _say(self, text: str) -> None:
@@ -220,6 +235,61 @@ class TeacherPolicy(Policy):
         return {"type": "joint_delta", "values": vals, "gripper": max(0.0, min(1.0, g))}
 
     def act(self, obs: dict[str, Any]) -> dict[str, Any]:
+        """act_call_cap_s > 0: the call runs in a worker thread; past the cap it answers a hold (zero delta, the
+        last gripper command, the tracked target unchanged) and a later call hands out the finished action instead
+        of starting new work. A new episode waits for the old work first. Off (0): the plain call."""
+        if self._cap_s <= 0 and self._job is None:
+            return self._act_safe(obs)
+        try:
+            return self._act_capped(obs)
+        except BaseException:  # noqa: BLE001  never raise from act()
+            self.errors += 1
+            return self._wire(np.zeros(6), 1.0)
+
+    def _hold_now(self) -> dict[str, Any]:
+        g = 1.0
+        try:
+            g = float(self.view.grip_cmd) if self.view is not None and self.ctrl is not None else 1.0
+        except BaseException:  # noqa: BLE001
+            pass
+        return self._wire(np.zeros(6), g)
+
+    def _act_capped(self, obs: dict[str, Any]) -> dict[str, Any]:
+        import threading
+        key = (obs.get("episode_id"), obs.get("step", 0)) if isinstance(obs, dict) else None
+        if self._last is not None and self._last[0] == key:
+            return self._last[1]
+        job = self._job
+        if job is not None:
+            new_ep = isinstance(obs, dict) and (obs.get("episode_id") != self._ep or obs.get("step", 0) == 0)
+            job["done"].wait(None if new_ep else self._cap_s)
+            if not job["done"].is_set():
+                act = self._hold_now()
+                self.ep_stats["cap_holds"] = self.ep_stats.get("cap_holds", 0) + 1
+                self._last = (key, act)
+                return act
+            self._job = None
+            if not new_ep:
+                act = job["out"] if job["out"] is not None else self._hold_now()
+                self._last = (key, act)        # the finished work answers this call; this request is skipped
+                return act
+        job = {"done": threading.Event(), "out": None}
+
+        def work():
+            try:
+                job["out"] = self._act_safe(obs)
+            finally:
+                job["done"].set()
+        threading.Thread(target=work, daemon=True, name="teacher-act").start()
+        if job["done"].wait(self._cap_s if self._cap_s > 0 else None):
+            return job["out"] if job["out"] is not None else self._hold_now()
+        self._job = job
+        self.ep_stats["cap_fires"] = self.ep_stats.get("cap_fires", 0) + 1
+        act = self._hold_now()
+        self._last = (key, act)
+        return act
+
+    def _act_safe(self, obs: dict[str, Any]) -> dict[str, Any]:
         """Never raises, whatever happens inside: an exception escaping the server's handler thread (even a
         BaseException such as SystemExit) closes the connection without a response, which the judge counts as
         `policy_timeout`. Any failure answers with a hold (zero delta, last gripper command)."""
@@ -267,12 +337,21 @@ class TeacherPolicy(Policy):
                 self._tr = {"on": self._trace_on(obs), "ep": str(ep)[:48], "err0": self.errors}
             self.ep_compute, self.lean = 0.0, False
             self.restarts = 0
+            self.ep_stats = {"calls": 0, "steps": 0, "chunks": 0, "phase": {}}
+            try:
+                from ghost.fastener_teacher import TeacherConfig
+                c = TeacherConfig()
+                self._chunk_n = max(1, min(CHUNK_MAX, int(getattr(c, "act_chunk", 1) or 1)))
+                self._cap_s = float(getattr(c, "act_call_cap_s", 0.0) or 0.0)
+            except Exception:  # noqa: BLE001
+                self._chunk_n, self._cap_s = 1, 0.0
         else:
             self.view.update(proprio)
         dq, grip = np.zeros(6), self.view.grip_cmd if self.ctrl is not None else 1.0
         if self.ctrl is not None and self.ep_compute > EP_HOLD_S:     # out of compute: hold, keep the grip
             dq, grip = self.view.commit(dq, grip)
             action = self._wire(dq, grip)
+            self._count(1)
             self._last = (key, action)
             return action
         if not self.lean and self.ep_compute > EP_LEAN_S:
@@ -316,7 +395,69 @@ class TeacherPolicy(Policy):
                 self._trace_step(obs, step)
             except Exception:  # noqa: BLE001  tracing never changes the action
                 pass
+        lag = self.view.target() - self.view.live_q()      # servo lag in this (real) request
         dq, grip = self.view.commit(dq, grip)
         action = self._wire(dq, grip)
+        actions = [action]
+        if self._chunk_n > 1 and self.ctrl is not None:
+            actions += self._chunk_more(proprio, lag, grip)
+        self._count(len(actions))
+        if len(actions) > 1:
+            action = {"type": "action_chunk", "actions": actions}
+            self.ep_stats["chunks"] = self.ep_stats.get("chunks", 0) + 1
         self._last = (key, action)
         return action
+
+    # ------------------------------------------------------------ act_chunk
+    def _count(self, n: int) -> None:
+        st = self.ep_stats
+        st["calls"] = st.get("calls", 0) + 1
+        st["steps"] = st.get("steps", 0) + n
+        t = getattr(self.ctrl, "teacher", None)
+        kind = (getattr(t, "phase", "") or "none").split(":")[0] if t is not None else "none"
+        ph = st.setdefault("phase", {}).setdefault(kind, [0, 0])
+        ph[0] += n
+        ph[1] += 1
+        if t is not None and kind in CHUNK_PHASES and int(getattr(t, "chunk_left", 0)) >= CHUNK_MARGIN:
+            st["free_calls"] = st.get("free_calls", 0) + 1       # calls that could have opened a chunk
+
+    def _chunk_ok(self, t, mark) -> bool:
+        """May the teacher's next step be computed without a fresh request? `mark` = state after the first step."""
+        if self.ctrl.done:
+            return True
+        if getattr(t, "idle", False):
+            return t.phase == mark[0]
+        return ((t.phase or "").split(":")[0] in CHUNK_PHASES and t.phase == mark[0]
+                and int(getattr(t, "chunk_left", 0)) >= CHUNK_MARGIN and getattr(t, "_cal_reads", None) is None
+                and len(self.ctrl.src.hints) == mark[1] and len(t.trace.events) == mark[2] and t.held == mark[3])
+
+    def _chunk_more(self, proprio: dict[str, Any], lag: np.ndarray, grip0: float) -> list:
+        t = self.ctrl.teacher
+        mark = (t.phase, len(self.ctrl.src.hints), len(t.trace.events), t.held)
+        out: list = []
+        base = {k: v for k, v in proprio.items() if k not in ("ee_pos", "ee_quat")}
+        try:
+            while len(out) + 1 < self._chunk_n and self._chunk_ok(t, mark):
+                if self.ep_compute > EP_HOLD_S:
+                    break
+                pred = dict(base)
+                pred["joint_pos"] = [float(x) for x in (self.view.target() - lag)]
+                self.view.update(pred)
+                dq, grip = self.ctrl.step(self.state, self.view)
+                dq, grip = self.view.commit(dq, grip)
+                out.append(self._wire(dq, grip))
+                if abs(float(grip) - grip0) > 1e-9:
+                    break          # (never inside a move: its gripper command is fixed) sent, and the chunk ends
+        except Exception:  # noqa: BLE001  as in _act: this step holds; a dead generator restarts on the next call
+            self.errors += 1
+            if DEBUG:
+                traceback.print_exc()
+            if RESTART and self.ctrl is not None and self.restarts < RESTART_MAX and \
+                    not getattr(self.ctrl, "done", False) and getattr(self.ctrl.gen, "gi_frame", 1) is None:
+                self.restarts += 1
+                self.ctrl = None
+            dq, g = self.view.commit(np.zeros(6), self.view.grip_cmd)
+            out.append(self._wire(dq, g))
+        finally:
+            self.view.proprio = proprio       # the real request stays the reference until the next one
+        return out

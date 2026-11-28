@@ -270,6 +270,12 @@ class TeacherConfig:
     servo_vmax: float = 0.65    # m/s of that first-order model, which reads ~1.3-1.6x the engine's peak (no inertia):
                                 # the three #137 stops read 0.81-1.14 one step before, free motion at 0.5 m/s 0.46-0.51
     servo_floor: float = 0.0    # m/s: the servo-model guard never slows a step under this commanded flange speed
+    act_chunk: int = 1          # judge-time wrapper (policy/teacher.py): >1 = answer up to this many steps (<= 16) as
+                                # ONE action_chunk while the teacher is in a free-space move (approach / carry / lift /
+                                # park, not the last CHUNK_MARGIN steps of a move, no look, no hint, no gripper change).
+                                # Cuts /act calls (each one a new TCP connect on the HTTP/1.0 runtime). 1 = off
+    act_call_cap_s: float = 0.0  # judge-time wrapper: > 0 = a single /act whose own compute passes this answers a
+                                 # hold and hands the finished work to the next call (insurance vs one long call); 0 = off
     small_grasp_min_gap: float = 0.003  # washers and nuts under 20 mm across: any reading above this is a hold
     soft_close_depth: float = 0.008  # thin washers: close to a gap this far under the OD (a full squeeze flips
                                      # it onto its edge between the pads); 0 = close fully
@@ -346,6 +352,8 @@ class Teacher:
         self.step = 0
         self.trace = Trace()
         self.phase = "start"
+        self.chunk_left = 0   # act_chunk: steps the current free-space move has left after the step just yielded
+        self.idle = False     # act_chunk: the final hold-still loop (nothing left to do)
         self.held: str | None = None
         self.T_sp: tuple[np.ndarray, np.ndarray] | None = None   # part pose in the site frame (p, R)
         self._noise_left = 0
@@ -701,7 +709,12 @@ class Teacher:
                     return
             if stop is not None and stop():
                 return
+            if settle is None and stop is None and tol_p > 0 and tol_r > 0:
+                # act_chunk: a free-space move (no settle wait, no stop test, not a tracking look) has this many
+                # steps left after this one at full speed (fewer than it really has when the governor slows it)
+                self.chunk_left = int(max(ep / max(v * 0.05, 1e-6), er / max(w * 0.05, 1e-6))) - 1
             yield from self._emit(dq, g)
+            self.chunk_left = 0
 
     def move_path(self, waypoints: list[tuple[np.ndarray, np.ndarray, float]], grip: float | None = None,
                   tol_p: float = 0.01, tol_r: float = 0.08) -> Iterator[Action]:
@@ -886,7 +899,9 @@ class Teacher:
                 return
             if k > 1.0:
                 dq = dq / k
+            self.chunk_left = int(k) - 1          # act_chunk: joint-line steps left after this one
             yield from self._emit(dq, g)
+            self.chunk_left = 0
 
     def joint_path_clear(self, q0: np.ndarray, q1: np.ndarray, n: int = 10) -> bool:
         """No robot-vs-scene contact, and the held part clear of the table and the fixture, at n poses along the
@@ -2977,6 +2992,7 @@ class Teacher:
         yield from self._park()
         if self.cfg.watchdog:
             yield from self.watchdog(goals)
+        self.idle = True          # act_chunk: from here on only holds
         while True:
             yield from self.hold(1)
 

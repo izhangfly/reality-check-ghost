@@ -178,11 +178,13 @@ def run_one(job: tuple) -> dict:
         eid = f"{task}-{seed}-{'n' if nudge else 'p'}"
         step, res, act_s, act_max = 0, None, 0.0, 0.0
         phase_err, last_phase = [], None
+        n_calls = 0
         cams = ("wrist", "left", "right") if cell.render else ()
         while step < cell.episode_length:
             env_d = obs_to_envelope(obs, eid, cameras=cams, goal_camera="goal" if cell.render else None)
             t1 = time.perf_counter()
             acts = _actions(pol.act(env_d))
+            n_calls += 1
             dt = time.perf_counter() - t1
             act_s += dt
             act_max = max(act_max, dt)
@@ -226,6 +228,7 @@ def run_one(job: tuple) -> dict:
                 "points": round(float(info.get("score", 0.0)), 3), "quality": info.get("quality"),
                 "quality_limit": info.get("quality_limit"), "measures": measures, "seat_err_mm": seat_err,
                 "act_ms_max": round(1000 * act_max, 1), "act_s_total": round(act_s, 2),
+                "act_calls": n_calls, "act_stats": getattr(pol, "ep_stats", None),
                 "safety_peaks": {k: round(float(v), 2) for k, v in (getattr(cell.env, "safety_peaks", None) or {}).items()},
                 "steps": step, "act_ms_mean": round(1000 * act_s / max(step, 1), 2), "goals": goals,
                 "policy_errors": pol.errors, "wall_s": round(time.time() - t0, 1), "plan_notes": pol.plan_notes,
