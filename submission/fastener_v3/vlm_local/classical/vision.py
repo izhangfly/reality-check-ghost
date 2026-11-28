@@ -2118,7 +2118,7 @@ def estimate_scene(obs: dict[str, Any]) -> dict[str, Any]:
     identifies parts and sizes, triangulating with the classical cameras and placing parts against the classical
     fixture. `RC_HYBRID=0` restores the organiser behaviour (detector geometry when confident).
     """
-    classical = _estimate_scene_classical(obs)
+    classical = _estimate_scene_classical(obs, fixture_hint=_wrist_fixture_hint(obs))
     if isinstance(obs, dict):
         try:
             from . import detector as _det
@@ -2144,7 +2144,40 @@ def estimate_scene(obs: dict[str, Any]) -> dict[str, Any]:
     return classical
 
 
-def _estimate_scene_classical(obs: dict[str, Any]) -> dict[str, Any]:
+def _wrist_fixture_hint(obs: dict[str, Any]) -> dict[str, Any] | None:
+    """Fixture pose from the detector's seat keypoints in the wrist view alone (real cell). The wrist camera's pose
+    comes from the joint readings, so it is exact; the tripods are jittered per episode, and the silhouette fit does
+    not match the cyan fixture well (14-37 mm). Keypoints are cast onto the seat-top plane and fitted rigidly to the
+    known seat layout. None (use the silhouette fit) when off ($RC_WRIST_FIXTURE=0, default on for the cyan cell),
+    without a detector, or when fewer than 3 seats are seen."""
+    flag = os.environ.get("RC_WRIST_FIXTURE", "1" if _cell.FIXTURE_COLOUR == "cyan" else "0")
+    if flag == "0" or not isinstance(obs, dict):
+        return None
+    try:
+        from . import detector as _det
+        if not (_det.detector_enabled() and _det.detector_weights_path().is_file()):
+            return None
+        det = _det.get_detector()
+        img = _decode_image((obs.get("images") or {}).get("wrist"))
+        if det is None or img is None:
+            return None
+        cams = _det.build_nominal_cameras(obs, {"wrist": img})
+        if "wrist" not in cams:
+            return None
+        fx_dets = [d for d in det.predict_views({"wrist": img}).get("wrist", []) if d.kind == "fixture"]
+        if not fx_dets:
+            return None
+        best = max(fx_dets, key=lambda d: d.conf)
+        r = _det.reconstruct_fixture({"wrist": best}, {"wrist": cams["wrist"]}, det.fixture_kpt_seats,
+                                     det.fixture_seat_spec)
+        if not r.get("detected") or len(r.get("observed_seats") or {}) < 3:
+            return None
+        return r
+    except Exception:  # noqa: BLE001  the silhouette fit remains the fallback
+        return None
+
+
+def _estimate_scene_classical(obs: dict[str, Any], fixture_hint: dict[str, Any] | None = None) -> dict[str, Any]:
 
     raw_images = obs.get("images") or {}
     img_left = _decode_image(raw_images.get("left"))
@@ -2178,7 +2211,11 @@ def _estimate_scene_classical(obs: dict[str, Any]) -> dict[str, Any]:
     # 2. Fixture pose estimation
     goal_cam: Camera | None = None
     use_goal = _is_valid_goal_image(img_goal)
-    if use_goal and img_goal is not None:
+    if fixture_hint is not None:
+        fixture_xyyaw = np.array([float(fixture_hint["fixture_position"][0]), float(fixture_hint["fixture_position"][1]),
+                                  float(fixture_hint["fixture_yaw"])])
+        fix_conf = float(fixture_hint.get("fixture_confidence", 0.8))
+    elif use_goal and img_goal is not None:
         Hg, Wg = img_goal.shape[:2]
         goal_cam = Camera("goal", np.array(GOAL_CAMERA_POS, float), _look_mat(GOAL_CAMERA_POS, GOAL_CAMERA_TARGET), GOAL_CAMERA_FOVY, Wg, Hg)
         g_sf, _, g_gf, g_gc = _edge_maps(img_goal)
