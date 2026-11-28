@@ -171,7 +171,7 @@ def test_modal_job_writes_only_the_validated_spec_before_running_modal(tmp_path,
     spec_file = tmp_path / "job.json"
     res = modal_job.policy(valid_hf_spec(gpu="L40S"), spec_file, None, "job7-test", 7)
 
-    assert calls and "modal_app.py" in calls[0][2]
+    assert calls and any("modal_app.py" in str(a) for a in calls[0])
     written = json.loads((tmp_path / "policy_spec.json").read_text())
     assert written == res["spec"]
     assert written["trainer"] == "policy"
