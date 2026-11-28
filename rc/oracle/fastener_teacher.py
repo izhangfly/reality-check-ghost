@@ -1068,6 +1068,12 @@ class Teacher:
         if on and on in self.s.parts:          # through a washer lying over the hole: the head rests on it
             w = self.s.parts[on]
             top = float(w.pos[2]) + 0.5 * w.kit.thickness
+            flat_top = seat.top_z + w.kit.thickness
+            if not self.inhand_reliable and abs(top - flat_top) > 0.003:
+                # the washer's height estimate is stale (it still reads the table it was picked from, or a hand
+                # estimate): it lies on the block's top face, so its top is known. A stale z put the release into the
+                # block: no IK for the insert, lay-down loop to 1200 (bolt through washer 0/27 on the camera path)
+                top = flat_top
             rest_uh = top
         # headings for the (horizontal) site z: away from the robot along the fixture x first
         hx = np.array([math.cos(fx.yaw), math.sin(fx.yaw), 0.0])
@@ -1632,6 +1638,8 @@ class Teacher:
             if goal.on and goal.on in self.s.parts:
                 w = self.s.parts[goal.on]
                 rest = float(w.pos[2]) + 0.5 * w.kit.thickness
+                if not self.inhand_reliable and abs(rest - seat.top_z - w.kit.thickness) > 0.003:
+                    rest = seat.top_z + w.kit.thickness      # stale washer height: it lies on the top face
             tilt = math.acos(max(-1.0, min(1.0, float(ps.R[2, 0]))))
             tip, uh = ps.point(k.tip_x), ps.point(k.under_head_x)
             off = max(np.linalg.norm(tip[:2] - seat.xy), np.linalg.norm(uh[:2] - seat.xy))
