@@ -113,6 +113,8 @@ class TeacherConfig:
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     align_z_press_max: float = 0.003     # in-hand servo: the command may go at most this far below its target (m)
     washer_over_drop: float = 0.010      # washer over a hole: let go with its centre this far above resting (m)
+    tray_side_stand: bool = True         # a side-held bolt with no lying tray pose goes in standing on its head
+    tray_side_drop: float = 0.05         # ... let go with its head at most this far above the tray floor (m)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
     # real-arm safety box (contestants/SAFETY.md, fastener_safety.py): every step is governed before it is sent
     safety: bool = True         # off: the behaviour before the safety box (protective stops on the new engine)
@@ -1019,6 +1021,24 @@ class Teacher:
             body_axis = np.array([0, 0, 1.0])
         centre = np.array([seat.xy[0], seat.xy[1], z])
         ch = self.orient_part(body_axis, axis_opts, zpref, centre, n_roll=36)
+        if ch is None and g.shape == "bolt" and self.cfg.tray_side_stand and \
+                getattr(self, "_picked_state", "") == "tilted":
+            # side-held (it was leaning; often read as standing) and no top-down pose clears the tray: stand it on its
+            # head in the tray from the side grasp, as for a hole (the tray takes a bolt in any pose), instead of
+            # laying it down for a re-grasp (~200 steps)
+            for drop in (0.004, 0.02, 0.035, self.cfg.tray_side_drop):    # lowest let-go the hand clears the tray at
+                centre = np.array([seat.xy[0], seat.xy[1], seat.floor_z + 0.5 * (g.length + g.head_height) + drop])
+                ch = self.orient_part(body_axis, [np.array([0, 0, -1.0])], lambda zs: abs(float(zs[2])), centre,
+                                      n_roll=36)
+                if ch is not None:
+                    self.trace.events.append(f"{self.step}: {name} side-held: standing it in the tray "
+                                             f"(let go {1000 * drop:.0f} mm up)")
+                    # turn the wrist in place high above the pick spot first: the joint-space carry with the whole
+                    # turn in it dips the fingers into the fixture
+                    p_up = self.site_cmd()[0]
+                    yield from self.move((np.array([p_up[0], p_up[1], max(float(p_up[2]), self.transit_z + 0.06)]),
+                                          ch[1]), self.cfg.v_near, grip=0.0, tol_p=0.01, tol_r=0.05, max_steps=80)
+                    break
         if ch is None and g.shape == "bolt" and getattr(self, "_picked_state", "") == "tilted":
             # side-held (it was leaning): lay it down clear of the fixture, the next attempt grasps it lying
             yield from self.lay_down(name)
