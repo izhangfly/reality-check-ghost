@@ -1,0 +1,24 @@
+[teacher] loaded (controller=teacher, perception=real)
+[teacher] loaded (controller=teacher, perception=real)
+[teacher-sub] bolt_and_nut_to_fixture    s102 no     7.5 pts 1200 st 14.58 ms/act err 0 | small_bolt->bore_m16:0.1547 nut->hex_m30:ok 
+[teacher-sub] bolt_and_nut_to_fixture    s100 no     7.5 pts 1200 st 18.2 ms/act err 0 | small_bolt->bore_m16:0.1615 nut->hex_m30:ok 
+{
+ "bolt_and_nut_to_fixture": {
+  "n": 2,
+  "success": 0,
+  "mean_points": 7.5,
+  "mean_steps_success": null,
+  "mean_quality_success": null,
+  "errors": 0
+ }
+}
+TOTAL 0/2 in 79s
+[phase-err] bolt_m16x50/standing/push                {'n': 7, 'xy_mm': '3.6/4.0', 'z_mm': '198.1/200.7', 'along_mm': '164.6/167.4', 'axis_deg': '1.9/3.2'}
+[phase-err] bolt_m16x50/tilted/push                  {'n': 5, 'xy_mm': '3.4/3.5', 'z_mm': '186.1/186.3', 'along_mm': '151.3/155.1', 'axis_deg': '2.6/2.7'}
+[phase-err] nut_m30/flat/approach                    {'n': 12, 'xy_mm': '241.9/258.6', 'z_mm': '289.0/289.0', 'yaw60_deg': '13.8/19.4'}
+[phase-err] nut_m30/flat/close                       {'n': 12, 'xy_mm': '241.9/258.6', 'z_mm': '289.0/289.0', 'yaw60_deg': '13.8/19.4'}
+[phase-err] nut_m30/flat/descend                     {'n': 12, 'xy_mm': '241.9/258.6', 'z_mm': '289.0/289.0', 'yaw60_deg': '13.8/19.4'}
+[phase-err] nut_m30/flat/insert                      {'n': 2, 'xy_mm': '0.7/1.0', 'z_mm': '187.8/188.3', 'yaw60_deg': '0.0/0.0'}
+[phase-err] nut_m30/flat/push                        {'n': 2, 'xy_mm': '250.2/256.9', 'z_mm': '289.0/289.0', 'yaw60_deg': '16.6/18.8'}
+[phase-err] nut_m30/flat/release                     {'n': 2, 'xy_mm': '0.9/0.9', 'z_mm': '192.2/193.1', 'yaw60_deg': '0.1/0.1'}
+wrote results/2026-11-28-ian/runs/probe_f864e36_perc_v2_tiltpush.json
