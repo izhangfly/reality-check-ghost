@@ -28,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 GPUS = ("H100", "A100", "A100-80GB", "L40S", "L4", "A10G")
-MODAL = str(ROOT / ".venv" / "bin" / "modal")
+MODAL = str(Path(sys.executable).parent / "modal")     # the modal CLI next to the Python running this
 
 
 def fail(msg: str, result: Path | None) -> None:

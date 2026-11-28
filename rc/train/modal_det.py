@@ -24,7 +24,7 @@ vol = modal.Volume.from_name("rc-det", create_if_missing=True)
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("libgl1", "libglib2.0-0")
-    .uv_pip_install("ultralytics==8.4.216", "opencv-python-headless")
+    .uv_pip_install("ultralytics==8.4.216", "opencv-python-headless", "pyyaml")
     .env({"YOLO_OFFLINE": "1"})
 )
 GPU = os.environ.get("RC_MODAL_GPU", "H100")
@@ -91,10 +91,20 @@ def main(data: str, init: str, out: str, epochs: int = 12, batch: int = 64, imgs
     folders = _pack(data_p, tar_path)
     print(f"packed {folders} -> {tar_path} ({tar_path.stat().st_size / 1e6:.0f} MB) in {time.time() - t0:.0f}s", flush=True)
     init_name = f"{Path(init).parent.parent.name}_{Path(init).name}"
-    with vol.batch_upload(force=True) as b:
-        b.put_file(str(tar_path), f"/datasets/{tar_name}")
-        b.put_file(init, f"/init/{init_name}")
-    print(f"uploaded in {time.time() - t0:.0f}s; training on {GPU}", flush=True)
+    have = {}
+    for d in ("datasets", "init"):
+        try:
+            have.update({f"/{e.path.lstrip('/')}": e.size for e in vol.listdir(d)})
+        except Exception:  # noqa: BLE001  first run: the folder doesn't exist yet
+            pass
+    todo = [(str(tar_path), f"/datasets/{tar_name}"), (init, f"/init/{init_name}")]
+    todo = [(src, dst) for src, dst in todo if have.get(dst) != Path(src).stat().st_size]   # same size: already there
+    if todo:
+        with vol.batch_upload(force=True) as b:
+            for src, dst in todo:
+                b.put_file(src, dst)
+    print(f"uploaded {[d for _s, d in todo] or 'nothing (already on the volume)'} in {time.time() - t0:.0f}s; "
+          f"training on {GPU}", flush=True)
     info = train.remote(tar_name, init_name, out_p.name, epochs, batch, imgsz, lr0)
     dst = out_p / "perception"
     dst.mkdir(parents=True, exist_ok=True)
