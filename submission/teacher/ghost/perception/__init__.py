@@ -68,6 +68,10 @@ SEAT_SPEC = {
 BLOCK_TOP_Z, BLOCK_X, HALF_FOOTPRINT = 0.115, (-0.026, 0.125), (0.125, 0.115)
 # (camera-right, camera-up) correction in metres added to wrist re-look positions, per shape (see _wrist_relook)
 WRIST_BIAS_M = {"nut": (0.0039, 0.0024), "washer": (0.0038, 0.0)}
+# Leaning bolts (engine tabletop.lean_pose): on the head against the block's -y face, tip rim on the face, tilted
+# tip_over_angle + U(3, 8) deg from vertical. With the fixture known, only the position along the face is free.
+TIP_OVER_DEG = {"bolt_m16x50": 26.66, "bolt_m24x70": 28.21, "bolt_m30x100": 25.99}
+LEAN_EXTRA_DEG, LEAN_GAP, BLOCK_Y0 = 5.5, 0.0005, -0.115
 LYING_BOLT_ALONG_BIAS = 0.045   # fraction of a lying bolt's full length its wrist estimate sits toward the head
 
 
@@ -226,6 +230,35 @@ class Estimator:
         return FS.PartState(name, kit, pos, R, cls, float(raw.get("confidence", 0.5)), step,
                             str(raw.get("material") or ""))
 
+    def _lean_pose(self, kit, u: float, fixture) -> tuple[np.ndarray, np.ndarray]:
+        """(origin, R) of a bolt leaning against the block's -y face at fixture-local x `u` (the engine's lean_pose)."""
+        yaw = fixture.yaw
+        n = np.array([-math.sin(yaw), math.cos(yaw), 0.0])                 # horizontal, into the face
+        up = np.array([0.0, 0.0, 1.0])
+        th = math.radians(TIP_OVER_DEG.get(kit.kit_id, 26.5) + LEAN_EXTRA_DEG)
+        c, s = math.cos(th), math.sin(th)
+        x = -c * up - s * n                                                # body +x (toward the head): down, away
+        z = (n + s * x) / c
+        full = kit.length + kit.head_height
+        fw = fixture.to_world(u, BLOCK_Y0)
+        face = np.array([fw[0], fw[1], self.state.table_z if self.state is not None else 0.0])
+        out = s * full - c * 0.5 * (kit.across_flats - kit.diameter) + LEAN_GAP
+        edge = face - out * n + LEAN_GAP * up
+        return edge - 0.5 * full * x - 0.5 * kit.across_flats * z, np.column_stack([x, np.cross(z, x), z])
+
+    def _snap_lean(self, p, fixture):
+        """A tilted bolt next to the block's -y face is leaning on it: put it on the engine's lean model."""
+        if p.shape != "bolt" or p.cls() != self.FS.TILTED or fixture is None:
+            return p
+        c, s = math.cos(fixture.yaw), math.sin(fixture.yaw)
+        dx, dy = p.pos[0] - fixture.x, p.pos[1] - fixture.y
+        lx, ly = c * dx + s * dy, -s * dx + c * dy                         # fixture-local
+        if not (BLOCK_X[0] - 0.02 <= lx <= BLOCK_X[1] + 0.02 and BLOCK_Y0 - 0.10 <= ly <= BLOCK_Y0 + 0.01):
+            return p
+        u = float(np.clip(lx, BLOCK_X[0], BLOCK_X[1]))
+        pos, R = self._lean_pose(p.kit, u, fixture)
+        return replace(p, pos=pos, R=R, pose_class=self.FS.TILTED)
+
     def _clean(self, parts: list) -> list:
         """Down-weight parts whose height is implausible for their pose (a bad triangulation was picked as 'the nut'),
         and merge same-kit detections closer than 4 cm (one bolt reported as lying and as standing), keeping the
@@ -308,6 +341,7 @@ class Estimator:
             fix, seats = self.state.fixture, self.state.seats
         parts = [p for p in (self._part(r, f"n{i}", step) for i, r in enumerate(raw.get("parts", []))) if p is not None]
         parts = self._clean(parts)
+        parts = [self._snap_lean(p, fix) for p in parts]
         if not first:
             parts = [p for p in parts if p.pos[2] < 0.25 + self.state.table_z]          # nothing floats
             if self.held is not None:
@@ -427,6 +461,15 @@ class Estimator:
             elif pts[0] is not None:
                 k0 = -0.75 * kit.head_height                            # shank_axis_centre in body x
                 pos = np.array([pts[0][0] - k0 * R[0, 0], pts[0][1] - k0 * R[1, 0], cur.pos[2]])
+        elif cur.shape == "bolt" and cls == FS.TILTED and self._snap_lean(cur, self.state.fixture) is not cur:
+            # leaning on the block: the wrist only has to say where along the face; tilt and height are the model's
+            hits = [q for q in (pts[0], pts[1], pts[2]) if q is not None]
+            pred = {0: cur.pos + (-0.75 * kit.head_height) * cur.R[:, 0], 1: cur.point(kit.head_x), 2: cur.point(kit.tip_x)}
+            if hits:
+                dxy = np.mean([pts[k][:2] - pred[k][:2] for k in (0, 1, 2) if pts[k] is not None], axis=0)
+                moved = replace(cur, pos=np.array([cur.pos[0] + dxy[0], cur.pos[1] + dxy[1], cur.pos[2]]))
+                snapped = self._snap_lean(moved, self.state.fixture)
+                pos, R = snapped.pos, snapped.R
         elif cur.shape == "bolt" and cls == FS.TILTED:
             H, T = pts[1], pts[2]
             if H is not None and T is not None and np.linalg.norm(H - T) > 0.3 * (kit.length + kit.head_height):
