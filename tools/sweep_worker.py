@@ -13,34 +13,6 @@ import sys
 
 _READY: dict = {"snap": {}, "pol": None}
 _PROF: dict = {}
-_ARM: dict = {}          # per-job TeacherConfig overrides (paired A/B arms in one pool), applied after the base cfg
-
-
-def _arm_hook() -> None:
-    """Patch TeacherConfig.__init__ once so every new config also takes the current job's arm overrides."""
-    import dataclasses
-    import ghost.fastener_teacher as ft
-    if getattr(ft.TeacherConfig, "_arm_hooked", False):
-        return
-    orig = ft.TeacherConfig.__init__
-
-    def init(self, *a, **k):
-        orig(self, *a, **k)
-        for name, val in _ARM.items():
-            setattr(self, name, val)
-    ft.TeacherConfig.__init__ = init
-    ft.TeacherConfig._arm_hooked = True
-    globals()["_KINDS"] = {f.name: type(f.default) for f in dataclasses.fields(ft.TeacherConfig)}
-
-
-def _set_arm(text: str) -> None:
-    _ARM.clear()
-    for kv in (text or "").split(","):
-        if not kv:
-            continue
-        k, v = kv.split("=", 1)
-        t = _KINDS[k]
-        _ARM[k] = (v.lower() in ("1", "true", "yes")) if t is bool else t(v)
 
 
 def _M():
@@ -117,12 +89,9 @@ def worker_init(packs: list, cfg: str = "", eval_fast: bool = False) -> None:
     from rc_engine.tasks import variation
     from tools.fastener_pack import register_pack
     for p in packs:
-        if not p:                 # "" = the engine's own public tasks (bolt_and_nut_to_fixture, ...)
-            continue
         register_pack(p)
         _PROF[p] = variation.load_eval_profile(p)
     _hook(m)
-    _arm_hook()
     if eval_fast:
         ef.install_lazy_envelope()
     ef._INFO["eval_fast"] = bool(eval_fast)
@@ -132,9 +101,7 @@ def worker_run(job) -> dict:
     import eval_fast as ef
     from rc_engine.tasks import variation
     m = _M()
-    pack, profile, task, seed = job[:4]
-    arm = job[4] if len(job) > 4 else ""
-    _set_arm(arm.split(":", 1)[1] if ":" in arm else "")
+    pack, profile, task, seed = job
     if profile == "wide":
         if _PROF.get(pack) is None:
             return {"task": task, "seed": seed, "pack": pack, "profile": profile, "points": 0.0, "success": False,
@@ -168,7 +135,6 @@ def worker_run(job) -> dict:
     r["perturb"] = ""
     r["state"] = "perception"
     r["pack"], r["profile"] = pack, profile
-    r["arm"] = arm.split(":", 1)[0] if arm else ""
     try:
         r["state_hash"] = ef.state_hash(m._W["cell"])
     except Exception as exc:  # noqa: BLE001

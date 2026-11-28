@@ -1,0 +1,1390 @@
+[
+ {
+  "task": "b3_000_baseline",
+  "axis": "baseline",
+  "family": "multi2o_2",
+  "goals": [
+   {
+    "part": "nut_m36",
+    "seat": "hex_m36"
+   },
+   {
+    "part": "nut_m12",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m36",
+   "nut_m12"
+  ],
+  "poses": {
+   "nut_m36": [
+    "lying"
+   ],
+   "nut_m12": [
+    "lying",
+    "on_edge"
+   ]
+  },
+  "ordered": true
+ },
+ {
+  "task": "b3_001_edge_front",
+  "axis": "edge_front",
+  "family": "hex_nut_m30",
+  "goals": [
+   {
+    "part": "nut_m30",
+    "seat": "hex_m30"
+   }
+  ],
+  "parts": [
+   "nut_m30",
+   "nut_m24",
+   "nut_m12"
+  ],
+  "poses": {
+   "nut_m30": [
+    "on_edge"
+   ],
+   "nut_m24": [
+    "on_edge"
+   ],
+   "nut_m12": [
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m30",
+  "x": 1.005,
+  "y": -0.208
+ },
+ {
+  "task": "b3_002_edge_right",
+  "axis": "edge_right",
+  "family": "multi2o_4",
+  "goals": [
+   {
+    "part": "nut_m20",
+    "seat": "tray"
+   },
+   {
+    "part": "nut_m16",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m20",
+   "nut_m16"
+  ],
+  "poses": {
+   "nut_m20": [
+    "lying",
+    "on_edge"
+   ],
+   "nut_m16": [
+    "lying",
+    "on_edge"
+   ]
+  },
+  "ordered": true,
+  "target": "nut_m20",
+  "x": 0.938,
+  "y": -0.415
+ },
+ {
+  "task": "b3_003_edge_reach",
+  "axis": "edge_reach",
+  "family": "tray_nut_m36",
+  "goals": [
+   {
+    "part": "nut_m36",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m36",
+   "nut_m12"
+  ],
+  "poses": {
+   "nut_m36": [
+    "lying"
+   ],
+   "nut_m12": [
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m36",
+  "x": 0.963,
+  "y": -0.384
+ },
+ {
+  "task": "b3_004_near_fixture",
+  "axis": "near_fixture",
+  "family": "tray_nut_m36",
+  "goals": [
+   {
+    "part": "nut_m36",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m36"
+  ],
+  "poses": {
+   "nut_m36": [
+    "lying"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m36",
+  "x": 0.75,
+  "y": -0.035
+ },
+ {
+  "task": "b3_005_decoy_adjacent",
+  "axis": "decoy_adjacent",
+  "family": "size_nut",
+  "goals": [
+   {
+    "part": "nut_m20",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m12",
+   "nut_m20",
+   "nut_m30"
+  ],
+  "poses": {
+   "nut_m12": [
+    "lying",
+    "on_edge"
+   ],
+   "nut_m20": [
+    "on_edge"
+   ],
+   "nut_m30": [
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m20",
+  "near": "nut_m12",
+  "gap_mm": 34.3
+ },
+ {
+  "task": "b3_006_dense",
+  "axis": "dense",
+  "family": "sort_bolts",
+  "goals": [
+   {
+    "part": "bolt_m16x50",
+    "seat": "bore_m16"
+   },
+   {
+    "part": "bolt_m24x70",
+    "seat": "bore_m24"
+   },
+   {
+    "part": "bolt_m30x100",
+    "seat": "bore_m30"
+   }
+  ],
+  "parts": [
+   "bolt_m16x50",
+   "bolt_m24x70",
+   "bolt_m30x100"
+  ],
+  "poses": {
+   "bolt_m16x50": [
+    "lying"
+   ],
+   "bolt_m24x70": [
+    "lying",
+    "standing"
+   ],
+   "bolt_m30x100": [
+    "lying",
+    "standing",
+    "leaning"
+   ]
+  },
+  "ordered": false,
+  "target": "bolt_m16x50"
+ },
+ {
+  "task": "b3_007_pose",
+  "axis": "pose",
+  "family": "size_nut",
+  "goals": [
+   {
+    "part": "nut_m20",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m12",
+   "nut_m20",
+   "nut_m30"
+  ],
+  "poses": {
+   "nut_m12": [
+    "on_edge"
+   ],
+   "nut_m20": [
+    "on_edge"
+   ],
+   "nut_m30": [
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m20"
+ },
+ {
+  "task": "b3_008_yaw",
+  "axis": "yaw",
+  "family": "tray_nut_m36",
+  "goals": [
+   {
+    "part": "nut_m36",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m36",
+   "nut_m24"
+  ],
+  "poses": {
+   "nut_m36": [
+    "on_edge"
+   ],
+   "nut_m24": [
+    "lying"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m36",
+  "yaw": {
+   "nut_m36": 0,
+   "nut_m24": 0
+  }
+ },
+ {
+  "task": "b3_009_baseline",
+  "axis": "baseline",
+  "family": "over_washer_m20_bore_m16",
+  "goals": [
+   {
+    "part": "washer_m20",
+    "seat": "bore_m16"
+   }
+  ],
+  "parts": [
+   "washer_m20",
+   "washer_m33"
+  ],
+  "poses": {},
+  "ordered": false
+ },
+ {
+  "task": "b3_010_edge_front",
+  "axis": "edge_front",
+  "family": "onbolt_washer_m20_bolt_m16x50",
+  "goals": [
+   {
+    "part": "washer_m20",
+    "on": "bolt_m16x50"
+   }
+  ],
+  "parts": [
+   "bolt_m16x50",
+   "washer_m20",
+   "washer_m16"
+  ],
+  "poses": {
+   "bolt_m16x50": [
+    "standing"
+   ]
+  },
+  "ordered": false,
+  "target": "washer_m20",
+  "x": 1.008,
+  "y": -0.041
+ },
+ {
+  "task": "b3_011_edge_right",
+  "axis": "edge_right",
+  "family": "stand_bolt_m16x50",
+  "goals": [
+   {
+    "part": "bolt_m16x50",
+    "seat": "tray",
+    "pose": "standing"
+   }
+  ],
+  "parts": [
+   "bolt_m16x50",
+   "bolt_m24x70"
+  ],
+  "poses": {
+   "bolt_m16x50": [
+    "standing"
+   ],
+   "bolt_m24x70": [
+    "lying"
+   ]
+  },
+  "ordered": false,
+  "target": "bolt_m16x50",
+  "x": 0.59,
+  "y": -0.408
+ },
+ {
+  "task": "b3_012_edge_reach",
+  "axis": "edge_reach",
+  "family": "sort_nuts",
+  "goals": [
+   {
+    "part": "nut_m24",
+    "seat": "hex_m24"
+   },
+   {
+    "part": "nut_m30",
+    "seat": "hex_m30"
+   },
+   {
+    "part": "nut_m36",
+    "seat": "hex_m36"
+   }
+  ],
+  "parts": [
+   "nut_m24",
+   "nut_m30",
+   "nut_m36"
+  ],
+  "poses": {
+   "nut_m24": [
+    "lying",
+    "on_edge"
+   ],
+   "nut_m30": [
+    "lying"
+   ],
+   "nut_m36": [
+    "lying",
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m24",
+  "x": 0.994,
+  "y": -0.318
+ },
+ {
+  "task": "b3_013_near_fixture",
+  "axis": "near_fixture",
+  "family": "tray_nut_m20",
+  "goals": [
+   {
+    "part": "nut_m20",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m20"
+  ],
+  "poses": {
+   "nut_m20": [
+    "lying",
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m20",
+  "x": 0.819,
+  "y": 0.033
+ },
+ {
+  "task": "b3_014_decoy_adjacent",
+  "axis": "decoy_adjacent",
+  "family": "bore_bolt_m24x70",
+  "goals": [
+   {
+    "part": "bolt_m24x70",
+    "seat": "bore_m24"
+   }
+  ],
+  "parts": [
+   "bolt_m24x70",
+   "bolt_m16x50"
+  ],
+  "poses": {
+   "bolt_m24x70": [
+    "lying",
+    "leaning"
+   ],
+   "bolt_m16x50": [
+    "lying"
+   ]
+  },
+  "ordered": false,
+  "target": "bolt_m24x70",
+  "near": "bolt_m16x50",
+  "gap_mm": 42.6
+ },
+ {
+  "task": "b3_015_dense",
+  "axis": "dense",
+  "family": "sort_nuts",
+  "goals": [
+   {
+    "part": "nut_m24",
+    "seat": "hex_m24"
+   },
+   {
+    "part": "nut_m30",
+    "seat": "hex_m30"
+   },
+   {
+    "part": "nut_m36",
+    "seat": "hex_m36"
+   }
+  ],
+  "parts": [
+   "nut_m24",
+   "nut_m30",
+   "nut_m36",
+   "nut_m16"
+  ],
+  "poses": {
+   "nut_m24": [
+    "lying",
+    "on_edge"
+   ],
+   "nut_m30": [
+    "on_edge"
+   ],
+   "nut_m36": [
+    "lying",
+    "on_edge"
+   ],
+   "nut_m16": [
+    "lying",
+    "on_edge"
+   ]
+  },
+  "ordered": true,
+  "target": "nut_m24"
+ },
+ {
+  "task": "b3_016_pose",
+  "axis": "pose",
+  "family": "multi2_0",
+  "goals": [
+   {
+    "part": "nut_m36",
+    "seat": "tray"
+   },
+   {
+    "part": "washer_m33",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m36",
+   "washer_m33",
+   "nut_m20"
+  ],
+  "poses": {
+   "nut_m36": [
+    "on_edge"
+   ],
+   "washer_m33": [
+    "lying"
+   ],
+   "nut_m20": [
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m36"
+ },
+ {
+  "task": "b3_017_yaw",
+  "axis": "yaw",
+  "family": "multi2_5",
+  "goals": [
+   {
+    "part": "nut_m20",
+    "seat": "tray"
+   },
+   {
+    "part": "washer_m16",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m20",
+   "washer_m16"
+  ],
+  "poses": {
+   "nut_m20": [
+    "lying",
+    "on_edge"
+   ],
+   "washer_m16": [
+    "lying"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m20",
+  "yaw": {
+   "nut_m20": 0
+  }
+ },
+ {
+  "task": "b3_018_baseline",
+  "axis": "baseline",
+  "family": "multi2_2",
+  "goals": [
+   {
+    "part": "bolt_m24x70",
+    "seat": "tray"
+   },
+   {
+    "part": "washer_m20",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "bolt_m24x70",
+   "washer_m20",
+   "bolt_m16x50"
+  ],
+  "poses": {
+   "bolt_m24x70": [
+    "standing"
+   ],
+   "washer_m20": [
+    "lying"
+   ],
+   "bolt_m16x50": [
+    "lying"
+   ]
+  },
+  "ordered": false
+ },
+ {
+  "task": "b3_019_edge_front",
+  "axis": "edge_front",
+  "family": "tray_nut_m30",
+  "goals": [
+   {
+    "part": "nut_m30",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m30",
+   "nut_m12"
+  ],
+  "poses": {
+   "nut_m30": [
+    "lying"
+   ],
+   "nut_m12": [
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m30",
+  "x": 1.008,
+  "y": -0.087
+ },
+ {
+  "task": "b3_020_edge_right",
+  "axis": "edge_right",
+  "family": "size_washer",
+  "goals": [
+   {
+    "part": "washer_m16",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "washer_m16",
+   "washer_m20",
+   "washer_m33"
+  ],
+  "poses": {
+   "washer_m16": [
+    "lying"
+   ],
+   "washer_m20": [
+    "lying"
+   ],
+   "washer_m33": [
+    "lying"
+   ]
+  },
+  "ordered": false,
+  "target": "washer_m16",
+  "x": 0.581,
+  "y": -0.412
+ },
+ {
+  "task": "b3_021_edge_reach",
+  "axis": "edge_reach",
+  "family": "bore_bolt_m24x70",
+  "goals": [
+   {
+    "part": "bolt_m24x70",
+    "seat": "bore_m24"
+   }
+  ],
+  "parts": [
+   "bolt_m24x70"
+  ],
+  "poses": {
+   "bolt_m24x70": [
+    "lying",
+    "standing",
+    "leaning"
+   ]
+  },
+  "ordered": false,
+  "target": "bolt_m24x70",
+  "x": 1.009,
+  "y": -0.3
+ },
+ {
+  "task": "b3_022_near_fixture",
+  "axis": "near_fixture",
+  "family": "multi2_0",
+  "goals": [
+   {
+    "part": "nut_m36",
+    "seat": "hex_m36"
+   },
+   {
+    "part": "washer_m16",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m36",
+   "washer_m16",
+   "washer_m12"
+  ],
+  "poses": {
+   "nut_m36": [
+    "lying",
+    "on_edge"
+   ],
+   "washer_m16": [
+    "lying"
+   ],
+   "washer_m12": [
+    "lying"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m36",
+  "x": 0.837,
+  "y": -0.138
+ },
+ {
+  "task": "b3_023_decoy_adjacent",
+  "axis": "decoy_adjacent",
+  "family": "tray_nut_m30",
+  "goals": [
+   {
+    "part": "nut_m30",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m30",
+   "nut_m16"
+  ],
+  "poses": {
+   "nut_m30": [
+    "lying",
+    "on_edge"
+   ],
+   "nut_m16": [
+    "lying"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m30",
+  "near": "nut_m16",
+  "gap_mm": 36.1
+ },
+ {
+  "task": "b3_024_dense",
+  "axis": "dense",
+  "family": "sort_bolts",
+  "goals": [
+   {
+    "part": "bolt_m16x50",
+    "seat": "bore_m16"
+   },
+   {
+    "part": "bolt_m24x70",
+    "seat": "bore_m24"
+   },
+   {
+    "part": "bolt_m30x100",
+    "seat": "bore_m30"
+   }
+  ],
+  "parts": [
+   "bolt_m16x50",
+   "bolt_m24x70",
+   "bolt_m30x100"
+  ],
+  "poses": {
+   "bolt_m16x50": [
+    "lying"
+   ],
+   "bolt_m24x70": [
+    "lying",
+    "leaning"
+   ],
+   "bolt_m30x100": [
+    "standing"
+   ]
+  },
+  "ordered": false,
+  "target": "bolt_m16x50"
+ },
+ {
+  "task": "b3_025_pose",
+  "axis": "pose",
+  "family": "tray_bolt_m24x70",
+  "goals": [
+   {
+    "part": "bolt_m24x70",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "bolt_m24x70",
+   "bolt_m16x50"
+  ],
+  "poses": {
+   "bolt_m24x70": [
+    "standing"
+   ],
+   "bolt_m16x50": [
+    "standing"
+   ]
+  },
+  "ordered": false,
+  "target": "bolt_m24x70"
+ },
+ {
+  "task": "b3_026_yaw",
+  "axis": "yaw",
+  "family": "through_bolt_m24x70_washer_m33",
+  "goals": [
+   {
+    "part": "washer_m33",
+    "seat": "bore_m24"
+   },
+   {
+    "part": "bolt_m24x70",
+    "seat": "bore_m24",
+    "on": "washer_m33"
+   }
+  ],
+  "parts": [
+   "washer_m33",
+   "bolt_m24x70"
+  ],
+  "poses": {
+   "bolt_m24x70": [
+    "lying",
+    "leaning"
+   ]
+  },
+  "ordered": true,
+  "target": "washer_m33",
+  "yaw": {
+   "bolt_m24x70": -23
+  }
+ },
+ {
+  "task": "b3_027_baseline",
+  "axis": "baseline",
+  "family": "multi3_2",
+  "goals": [
+   {
+    "part": "washer_m16",
+    "seat": "tray"
+   },
+   {
+    "part": "bolt_m30x100",
+    "seat": "bore_m30"
+   },
+   {
+    "part": "nut_m16",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "washer_m16",
+   "bolt_m30x100",
+   "nut_m16"
+  ],
+  "poses": {
+   "washer_m16": [
+    "lying"
+   ],
+   "bolt_m30x100": [
+    "lying",
+    "standing"
+   ],
+   "nut_m16": [
+    "lying",
+    "on_edge"
+   ]
+  },
+  "ordered": false
+ },
+ {
+  "task": "b3_028_edge_front",
+  "axis": "edge_front",
+  "family": "tray_nut_m20",
+  "goals": [
+   {
+    "part": "nut_m20",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m20",
+   "nut_m16",
+   "nut_m30"
+  ],
+  "poses": {
+   "nut_m20": [
+    "on_edge"
+   ],
+   "nut_m16": [
+    "lying"
+   ],
+   "nut_m30": [
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m20",
+  "x": 1.001,
+  "y": -0.112
+ },
+ {
+  "task": "b3_029_edge_right",
+  "axis": "edge_right",
+  "family": "tray_washer_m12",
+  "goals": [
+   {
+    "part": "washer_m12",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "washer_m12"
+  ],
+  "poses": {
+   "washer_m12": [
+    "lying"
+   ]
+  },
+  "ordered": false,
+  "target": "washer_m12",
+  "x": 0.884,
+  "y": -0.407
+ },
+ {
+  "task": "b3_030_edge_reach",
+  "axis": "edge_reach",
+  "family": "tray_nut_m12",
+  "goals": [
+   {
+    "part": "nut_m12",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m12",
+   "nut_m16"
+  ],
+  "poses": {
+   "nut_m12": [
+    "lying",
+    "on_edge"
+   ],
+   "nut_m16": [
+    "lying",
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m12",
+  "x": 0.952,
+  "y": -0.394
+ },
+ {
+  "task": "b3_031_near_fixture",
+  "axis": "near_fixture",
+  "family": "multi3_1",
+  "goals": [
+   {
+    "part": "washer_m20",
+    "seat": "tray"
+   },
+   {
+    "part": "washer_m16",
+    "seat": "tray"
+   },
+   {
+    "part": "bolt_m30x100",
+    "seat": "bore_m30"
+   }
+  ],
+  "parts": [
+   "washer_m20",
+   "washer_m16",
+   "bolt_m30x100"
+  ],
+  "poses": {
+   "washer_m20": [
+    "lying"
+   ],
+   "washer_m16": [
+    "lying"
+   ],
+   "bolt_m30x100": [
+    "lying",
+    "standing",
+    "leaning"
+   ]
+  },
+  "ordered": false,
+  "target": "washer_m20",
+  "x": 0.631,
+  "y": -0.019
+ },
+ {
+  "task": "b3_032_decoy_adjacent",
+  "axis": "decoy_adjacent",
+  "family": "hex_nut_m30",
+  "goals": [
+   {
+    "part": "nut_m30",
+    "seat": "hex_m30"
+   }
+  ],
+  "parts": [
+   "nut_m30",
+   "nut_m16",
+   "nut_m20"
+  ],
+  "poses": {
+   "nut_m30": [
+    "lying"
+   ],
+   "nut_m16": [
+    "lying",
+    "on_edge"
+   ],
+   "nut_m20": [
+    "lying",
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m30",
+  "near": "nut_m16",
+  "gap_mm": 32.3
+ },
+ {
+  "task": "b3_033_dense",
+  "axis": "dense",
+  "family": "size_bolt",
+  "goals": [
+   {
+    "part": "bolt_m30x100",
+    "seat": "bore_m30"
+   }
+  ],
+  "parts": [
+   "bolt_m16x50",
+   "bolt_m24x70",
+   "bolt_m30x100"
+  ],
+  "poses": {
+   "bolt_m16x50": [
+    "lying"
+   ],
+   "bolt_m24x70": [
+    "lying",
+    "leaning"
+   ],
+   "bolt_m30x100": [
+    "lying"
+   ]
+  },
+  "ordered": false,
+  "target": "bolt_m30x100"
+ },
+ {
+  "task": "b3_034_pose",
+  "axis": "pose",
+  "family": "through_bolt_m24x70_washer_m33",
+  "goals": [
+   {
+    "part": "washer_m33",
+    "seat": "bore_m24"
+   },
+   {
+    "part": "bolt_m24x70",
+    "seat": "bore_m24",
+    "on": "washer_m33"
+   }
+  ],
+  "parts": [
+   "washer_m33",
+   "bolt_m24x70"
+  ],
+  "poses": {
+   "bolt_m24x70": [
+    "leaning"
+   ]
+  },
+  "ordered": true,
+  "target": "washer_m33"
+ },
+ {
+  "task": "b3_035_yaw",
+  "axis": "yaw",
+  "family": "multi2_0",
+  "goals": [
+   {
+    "part": "washer_m20",
+    "seat": "tray"
+   },
+   {
+    "part": "bolt_m24x70",
+    "seat": "bore_m24"
+   }
+  ],
+  "parts": [
+   "washer_m20",
+   "bolt_m24x70",
+   "bolt_m30x100"
+  ],
+  "poses": {
+   "washer_m20": [
+    "lying"
+   ],
+   "bolt_m24x70": [
+    "lying",
+    "standing",
+    "leaning"
+   ],
+   "bolt_m30x100": [
+    "lying",
+    "standing"
+   ]
+  },
+  "ordered": false,
+  "target": "washer_m20",
+  "yaw": {
+   "bolt_m24x70": -113,
+   "bolt_m30x100": 155
+  }
+ },
+ {
+  "task": "b3_036_baseline",
+  "axis": "baseline",
+  "family": "tray_nut_m36",
+  "goals": [
+   {
+    "part": "nut_m36",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m36"
+  ],
+  "poses": {
+   "nut_m36": [
+    "on_edge"
+   ]
+  },
+  "ordered": false
+ },
+ {
+  "task": "b3_037_edge_front",
+  "axis": "edge_front",
+  "family": "size_bolt",
+  "goals": [
+   {
+    "part": "bolt_m16x50",
+    "seat": "bore_m16"
+   }
+  ],
+  "parts": [
+   "bolt_m16x50",
+   "bolt_m24x70",
+   "bolt_m30x100"
+  ],
+  "poses": {
+   "bolt_m16x50": [
+    "lying",
+    "standing"
+   ],
+   "bolt_m24x70": [
+    "lying",
+    "standing",
+    "leaning"
+   ],
+   "bolt_m30x100": [
+    "lying",
+    "standing"
+   ]
+  },
+  "ordered": false,
+  "target": "bolt_m16x50",
+  "x": 1.004,
+  "y": -0.046
+ },
+ {
+  "task": "b3_038_edge_right",
+  "axis": "edge_right",
+  "family": "through_bolt_m16x50_washer_m20",
+  "goals": [
+   {
+    "part": "washer_m20",
+    "seat": "bore_m16"
+   },
+   {
+    "part": "bolt_m16x50",
+    "seat": "bore_m16",
+    "on": "washer_m20"
+   }
+  ],
+  "parts": [
+   "washer_m20",
+   "bolt_m16x50"
+  ],
+  "poses": {
+   "bolt_m16x50": [
+    "lying",
+    "standing",
+    "leaning"
+   ]
+  },
+  "ordered": true,
+  "target": "washer_m20",
+  "x": 0.929,
+  "y": -0.407
+ },
+ {
+  "task": "b3_039_edge_reach",
+  "axis": "edge_reach",
+  "family": "tray_nut_m30",
+  "goals": [
+   {
+    "part": "nut_m30",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m30"
+  ],
+  "poses": {
+   "nut_m30": [
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m30",
+  "x": 0.954,
+  "y": -0.391
+ },
+ {
+  "task": "b3_040_near_fixture",
+  "axis": "near_fixture",
+  "family": "size_nut",
+  "goals": [
+   {
+    "part": "nut_m30",
+    "seat": "hex_m30"
+   }
+  ],
+  "parts": [
+   "nut_m24",
+   "nut_m30",
+   "nut_m36"
+  ],
+  "poses": {
+   "nut_m24": [
+    "lying",
+    "on_edge"
+   ],
+   "nut_m30": [
+    "lying"
+   ],
+   "nut_m36": [
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m30",
+  "x": 0.692,
+  "y": -0.024
+ },
+ {
+  "task": "b3_041_decoy_adjacent",
+  "axis": "decoy_adjacent",
+  "family": "tray_nut_m12",
+  "goals": [
+   {
+    "part": "nut_m12",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m12",
+   "nut_m16",
+   "nut_m24"
+  ],
+  "poses": {
+   "nut_m12": [
+    "lying"
+   ],
+   "nut_m16": [
+    "lying"
+   ],
+   "nut_m24": [
+    "lying"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m12",
+  "near": "nut_m16",
+  "gap_mm": 35.0
+ },
+ {
+  "task": "b3_042_dense",
+  "axis": "dense",
+  "family": "sort_bolts",
+  "goals": [
+   {
+    "part": "bolt_m16x50",
+    "seat": "bore_m16"
+   },
+   {
+    "part": "bolt_m24x70",
+    "seat": "bore_m24"
+   },
+   {
+    "part": "bolt_m30x100",
+    "seat": "bore_m30"
+   }
+  ],
+  "parts": [
+   "bolt_m16x50",
+   "bolt_m24x70",
+   "bolt_m30x100"
+  ],
+  "poses": {
+   "bolt_m16x50": [
+    "lying",
+    "standing",
+    "leaning"
+   ],
+   "bolt_m24x70": [
+    "lying"
+   ],
+   "bolt_m30x100": [
+    "lying",
+    "leaning"
+   ]
+  },
+  "ordered": false,
+  "target": "bolt_m16x50"
+ },
+ {
+  "task": "b3_043_pose",
+  "axis": "pose",
+  "family": "multi2_0",
+  "goals": [
+   {
+    "part": "nut_m30",
+    "seat": "hex_m30"
+   },
+   {
+    "part": "nut_m12",
+    "seat": "tray"
+   }
+  ],
+  "parts": [
+   "nut_m30",
+   "nut_m12",
+   "nut_m20"
+  ],
+  "poses": {
+   "nut_m30": [
+    "on_edge"
+   ],
+   "nut_m12": [
+    "on_edge"
+   ],
+   "nut_m20": [
+    "on_edge"
+   ]
+  },
+  "ordered": false,
+  "target": "nut_m30"
+ },
+ {
+  "task": "b3_044_yaw",
+  "axis": "yaw",
+  "family": "multi2o_0",
+  "goals": [
+   {
+    "part": "bolt_m30x100",
+    "seat": "bore_m30"
+   },
+   {
+    "part": "washer_m33",
+    "seat": "bore_m16"
+   }
+  ],
+  "parts": [
+   "bolt_m30x100",
+   "washer_m33"
+  ],
+  "poses": {
+   "bolt_m30x100": [
+    "standing"
+   ],
+   "washer_m33": [
+    "lying"
+   ]
+  },
+  "ordered": true,
+  "target": "bolt_m30x100",
+  "yaw": {
+   "bolt_m30x100": -16
+  }
+ }
+]

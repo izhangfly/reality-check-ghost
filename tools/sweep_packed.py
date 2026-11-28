@@ -7,6 +7,8 @@ tools/sweep_classify.py reads them directly.
         --spec "configs/sweep/b2_standins:wide:41000:4,configs/sweep/b2_stress:wide:42000:3,configs/sweep/b2_evalprof:wide:43000:3" \
         --eval-fast --deterministic --out sweep_b2.json
 
+--repro RUN.json[,RUN2.json]: also re-run every FAILED (pack, profile, task, seed) of those earlier sweep outputs
+(use it on each new build to confirm that fixes landed; task ids must not collide across packs).
 --spec: comma list of PACK:PROFILE:SEED_BASE:REPS (PROFILE wide = the pack's profiles/eval.json, or public); job seed =
 SEED_BASE + rep * n_tasks + task index. Same env knobs and rules as modal_eval_packed.py (one GPU type, RC_MODAL_PROCS,
 RC_MODAL_MAX, RC_MODAL_APP; never mix EGL and OSMesa rows in an A/B; act_ms is CPU-contended: no latency audits).
@@ -46,8 +48,7 @@ image = (
                  "scipy==1.18.1", "pyyaml==6.0.4", "ultralytics==8.4.216")
     .env({"RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
           "MUJOCO_GL": "egl" if GPU else "osmesa", "PYOPENGL_PLATFORM": "egl" if GPU else "osmesa",
-          "YOLO_OFFLINE": "1", "RC_TEACHER_LEAN_S": os.environ.get("RC_TEACHER_LEAN_S", "175"),
-          "RC_TEACHER_HOLD_S": os.environ.get("RC_TEACHER_HOLD_S", "250")})     # judge-timing x5 (#122)
+          "YOLO_OFFLINE": "1"})
     .add_local_dir(str(ENGINE), "/engine", ignore=IGNORE)
     .add_local_dir(str(WEIGHTS), "/weights", ignore=IGNORE)
     .add_local_dir(str(ROOT), "/repo", ignore=IGNORE)
@@ -175,7 +176,7 @@ def batch(jobs: list, packs: list, cfg: str, procs: int, eval_fast: bool, determ
             hung = f"packed: no episode finished for {EP_TIMEOUT:.0f}s (worker lost or hung)"
             break
         r.update(gpu_name=gpu_name, cpu_model=cpu_model, procs=procs, host=container)
-        seen.add((r["task"], r["seed"], r.get("arm", "")))
+        seen.add((r["task"], r["seed"]))
         rows.append(r)
     if hung:                      # a dead worker never returns its task: report the missing jobs and rebuild the pool
         with _LOCK:
@@ -183,9 +184,8 @@ def batch(jobs: list, packs: list, cfg: str, procs: int, eval_fast: bool, determ
             if _POOL.get("pool") is pool:
                 _POOL.clear()
         for j in jobs:
-            arm = j[4].split(":", 1)[0] if len(j) > 4 else ""
-            if (j[2], j[3], arm) not in seen:
-                rows.append({"task": j[2], "seed": j[3], "pack": j[0], "profile": j[1], "arm": arm, "error": hung, "points": 0.0,
+            if (j[2], j[3]) not in seen:
+                rows.append({"task": j[2], "seed": j[3], "pack": j[0], "profile": j[1], "error": hung, "points": 0.0,
                              "success": False, "steps": 0, "gpu_name": gpu_name, "cpu_model": cpu_model,
                              "procs": procs, "eval_fast": eval_fast, "host": container})
     stop.set()
@@ -217,38 +217,30 @@ def _goals(pack: str) -> dict:
 
 @app.local_entrypoint()
 def main(spec: str = "", cfg: str = "", out: str = "", eval_fast: bool = False, chunk: int = 0,
-         deterministic: bool = False, jobs_file: str = "", arms: str = ""):
-    """--jobs-file: JSON list of [pack, profile, task, seed] (instead of --spec). --arms "A:k=v,k=v;B:" runs every
-    job once per arm in the SAME chunk (paired A/B in one container; arm overrides apply on top of --cfg)."""
+         deterministic: bool = False, repro: str = ""):
     sys.path.insert(0, str(ROOT))
     from tools.fastener_pack import pack_ids
     jobs, packs = [], []
-    if jobs_file:
-        for j in json.loads(Path(jobs_file).read_text()):
-            jobs.append((j[0], j[1], j[2], int(j[3])))
-            if j[0] not in packs:
-                packs.append(j[0])
-    for item in [x for x in spec.split(",") if x]:
+    if repro:      # re-run the failed (pack, profile, task, seed) rows of earlier sweep JSONs (comma list) on this build
+        seen = set()
+        for rp in repro.split(","):
+            for r in json.loads(Path(rp).read_text())["episodes"]:
+                k = (r["pack"], r["profile"], r["task"], int(r["seed"]))
+                if not r.get("success") and k not in seen:
+                    seen.add(k)
+                    jobs.append(k)
+                    if r["pack"] not in packs:
+                        packs.append(r["pack"])
+    for item in (spec.split(",") if spec else []):
         pack, profile, base, reps = item.split(":")
         packs.append(pack)
         tl = pack_ids(str(ROOT / pack))
         jobs += [(pack, profile, t, int(base) + r * len(tl) + i) for r in range(int(reps)) for i, t in enumerate(tl)]
-    owner = {}
-    for p in packs:          # one pool registers every pack: a task id in two packs runs the LAST pack's definition
-        for t in (pack_ids(str(ROOT / p)) if p else []):
-            if t in owner and owner[t] != p:
-                raise SystemExit(f"task id {t} is in both {owner[t]} and {p}: run those packs in separate apps")
-            owner[t] = p
     g = {}
     for p in packs:
         g.update(_goals(p))
     jobs.sort(key=lambda j: (-g.get(j[2], 1), j[2], j[3]))        # multi-goal (long) episodes first
-    arm_list = [a for a in arms.split(";") if a]
-    if arm_list:          # every arm of a job lands in the same chunk -> same container
-        jobs = [j + (a,) for j in jobs for a in arm_list]
     size = max(1, chunk or PROCS)
-    if arm_list:
-        size = max(len(arm_list), size - size % len(arm_list))
     chunks = [jobs[i:i + size] for i in range(0, len(jobs), size)]
     path = Path(out or STORE / "runs" / "sweep" / f"sweep_packed_{int(time.time())}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -275,7 +267,7 @@ def main(spec: str = "", cfg: str = "", out: str = "", eval_fast: bool = False, 
     ok = sum(bool(r.get("success")) for r in rows)
     print(f"TOTAL {ok}/{len(rows)} of {len(jobs)}, mean {sum(float(r.get('points') or 0) for r in rows) / max(len(rows), 1):.1f} "
           f"pts, {time.time() - t0:.0f}s")
-    path.write_text(json.dumps({"episodes": rows, "args": {"spec": spec, "jobs_file": jobs_file, "arms": arms, "cfg": cfg, "gpu": GPU or "cpu",
+    path.write_text(json.dumps({"episodes": rows, "args": {"spec": spec, "cfg": cfg, "gpu": GPU or "cpu",
                                                            "procs": PROCS, "eval_fast": eval_fast,
                                                            "deterministic": deterministic,
                                                            "weights": WEIGHTS.name}}, indent=1, default=str))
