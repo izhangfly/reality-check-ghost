@@ -124,12 +124,29 @@ def _copy_dirs(ghost: Path) -> list[str]:
     return notes
 
 
+def build_weights(src: Path, out: Path) -> None:
+    """The judged /weights layout the package reads: perception/detector.pt + classes.json (+ cell.json for the
+    real-cell engine only), with the detector's licence files next to it (organiser weights: AGPL-3.0)."""
+    need = ["perception/detector.pt", "perception/classes.json"]
+    missing = [n for n in need if not (src / n).is_file()]
+    if missing:
+        raise SystemExit(f"weights source {src} lacks {missing}")
+    out.mkdir(parents=True, exist_ok=True)
+    for n in need + ["perception/cell.json", "LICENSE", "NOTICE.md"]:
+        if (src / n).is_file():
+            (out / n).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src / n, out / n)
+            print(f"weights: {n}")
+    print("weights layout ready at", out, "(upload as a public, ungated HF model repo)")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="")
     ap.add_argument("--sync", action="store_true", help="only refresh the vendored copies in submission/teacher/ghost")
     ap.add_argument("--selftest", action="store_true", help="run the starter selftest in the built folder")
     ap.add_argument("--weights", default="", help="weights dir for the selftest (detector snapshot)")
+    ap.add_argument("--weights-out", default="", help="also lay out the HF model repo (= /weights) here from --weights")
     a = ap.parse_args()
     if a.sync or not a.out:
         for n in sync():
@@ -140,6 +157,8 @@ def main() -> None:
     for n in build(out):
         print(n)
     print("built", out)
+    if a.weights_out:
+        build_weights(Path(a.weights), Path(a.weights_out))
     if a.selftest:
         cmd = [sys.executable, "scripts/selftest.py"] + (["--weights", a.weights] if a.weights else [])
         r = subprocess.run(cmd, cwd=out, capture_output=True, text=True)
