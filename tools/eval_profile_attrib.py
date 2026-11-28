@@ -819,7 +819,7 @@ def report_ab(cam_paths, base: str = "base", arms: list[str] | None = None) -> s
     by = {(r["task"], int(r["seed"]), r["variant"], r.get("arm")): r for r in rows}
     arms = arms or sorted({r.get("arm") for r in rows} - {base})
     L = ["| variant | arm | n pairs | base pts | arm pts | delta (paired) | success base/arm | stops base/arm | "
-         "act total p95/max s (base) | act total p95/max s (arm) | act call max s (arm) | errors |",
+         "act total p95/max s (base) | act total p95/max s (arm) | act call max s base/arm | errors |",
          "|---|" + "---|" * 11]
     for v in VARIANTS:
         for a in arms:
@@ -836,6 +836,7 @@ def report_ab(cam_paths, base: str = "base", arms: list[str] | None = None) -> s
                      f"{sum(x.get('end_reason') == 'protective_stop' for x, _ in pairs)}/"
                      f"{sum(y.get('end_reason') == 'protective_stop' for _, y in pairs)} | "
                      f"{_pq(bt, .95):.1f}/{max(bt):.1f} | {_pq(at, .95):.1f}/{max(at):.1f} | "
+                     f"{max(float(x.get('act_max_s') or 0) for x, _ in pairs):.2f}/"
                      f"{max(float(y.get('act_max_s') or 0) for _, y in pairs):.2f} | "
                      f"{sum(1 for x, y in pairs if x.get('error') or y.get('error'))} |")
     return "\n".join(L)
