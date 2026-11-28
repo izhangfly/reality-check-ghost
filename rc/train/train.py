@@ -51,6 +51,14 @@ class TrainSpec:
     state_key: str = "observation.state"
     action_key: str = "action"
     tags: dict = field(default_factory=dict)
+    # VLA memory/speed knobs (smolvla/pi05 only; None = keep the pretrained config's value)
+    dtype: str | None = None               # float32 | bfloat16 (pi05: bf16 to fit full fine-tuning on one H100)
+    gradient_checkpointing: bool | None = None
+    freeze_vision_encoder: bool | None = None
+    train_expert_only: bool | None = None
+    lr_warmup_steps: int | None = None     # pi05 scheduler: warmup / cosine decay length (defaults 1k / 30k)
+    lr_decay_steps: int | None = None
+    tokenizer_path: str | None = None      # local PaliGemma tokenizer dir (the hub repo is gated); see rc/train/modal_prep.py
 
     def validate(self) -> "TrainSpec":
         """Fail before a long-running job when the spec cannot describe a valid training run."""
@@ -84,6 +92,8 @@ class TrainSpec:
             raise ValueError("state_key and action_key must be non-empty")
         if not isinstance(self.tags, dict):
             raise ValueError("tags must be a JSON object/dict")
+        if self.dtype not in (None, "float32", "bfloat16"):
+            raise ValueError(f"dtype must be float32/bfloat16, got {self.dtype!r}")
         return self
 
 
@@ -161,6 +171,13 @@ def build_config(spec: TrainSpec):
             policy.use_peft = True
         if spec.lr:
             policy.optimizer_lr = spec.lr
+        for name in ("dtype", "gradient_checkpointing", "freeze_vision_encoder", "train_expert_only"):
+            if getattr(spec, name) is not None and hasattr(policy, name):
+                setattr(policy, name, getattr(spec, name))
+        if spec.lr_warmup_steps is not None and hasattr(policy, "scheduler_warmup_steps"):
+            policy.scheduler_warmup_steps = spec.lr_warmup_steps
+        if spec.lr_decay_steps is not None and hasattr(policy, "scheduler_decay_steps"):
+            policy.scheduler_decay_steps = spec.lr_decay_steps
     else:
         raise ValueError(f"unknown backbone {spec.backbone}")
 
@@ -194,8 +211,33 @@ def last_checkpoint(output_dir: Path) -> Path | None:
     return cands[-1] if cands else None
 
 
+PALIGEMMA_HUB_ID = "google/paligemma-3b-pt-224"
+
+
+def redirect_tokenizer(local_dir: str) -> None:
+    """Load the gated hub tokenizer id from a local folder instead. Saved processors keep the hub id, which
+    tools/build_pi05_weights.py rewrites to /weights/tokenizer for the judged snapshot."""
+    from transformers import AutoTokenizer
+
+    if getattr(AutoTokenizer, "_rc_redirect", None) == local_dir:
+        return
+    orig = AutoTokenizer.from_pretrained.__func__
+
+    def from_pretrained(cls, name, *args, **kwargs):
+        if str(name) == PALIGEMMA_HUB_ID:
+            name = local_dir
+        return orig(cls, name, *args, **kwargs)
+
+    AutoTokenizer.from_pretrained = classmethod(from_pretrained)
+    AutoTokenizer._rc_redirect = local_dir
+
+
 def run(spec: TrainSpec, portal: bool = True) -> dict:
     setup_env()
+    if spec.tokenizer_path:
+        if not (Path(spec.tokenizer_path) / "tokenizer_config.json").is_file():
+            raise FileNotFoundError(f"tokenizer_path {spec.tokenizer_path} has no tokenizer_config.json")
+        redirect_tokenizer(spec.tokenizer_path)
     from lerobot.scripts.lerobot_train import train
 
     cfg = build_config(spec)

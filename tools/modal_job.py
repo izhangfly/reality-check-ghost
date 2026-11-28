@@ -119,7 +119,7 @@ def policy(spec: dict, spec_file: Path, result: Path | None, run_key: str, job_i
         fail(str(exc), result)
     tmp = spec_file.with_name("policy_spec.json")
     tmp.write_text(json.dumps(clean, indent=1))
-    cmd = [MODAL, "run", str(ROOT / "rc" / "train" / "modal_app.py"), "--spec-file", str(tmp)]
+    cmd = [MODAL, "run", "--detach", str(ROOT / "rc" / "train" / "modal_app.py"), "--spec-file", str(tmp)]   # outlives a dropped link
     print(f"[modal_job] job_id={job_id or '-'} run_key={run_key}", flush=True)
     print("[modal_job] " + " ".join(cmd), flush=True)
     rc = subprocess.call(cmd, cwd=ROOT, env=dict(os.environ, PYTHONUNBUFFERED="1"))

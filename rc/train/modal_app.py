@@ -21,16 +21,23 @@ import time
 import uuid
 from pathlib import Path
 
+import shutil
+
+import subprocess
+
+from dataclasses import asdict
+
 import modal
 
 from rc.train.policy_spec import validate_policy_spec
 
-ROOT = Path(__file__).resolve().parents[2]
+_HERE = Path(__file__).resolve()
+ROOT = _HERE.parents[2] if len(_HERE.parents) > 2 else Path("/repo")   # /root/<file>.py inside the container
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("ffmpeg", "git", "libgl1", "libglib2.0-0")
-    .uv_pip_install("lerobot[smolvla,pi,peft]==0.7.0", "transformers==5.22.2", "mujoco==4.0.1", "httpx", "pyyaml",
+    .uv_pip_install("lerobot[smolvla,pi,peft,training]==0.7.0", "transformers==5.22.2", "mujoco==4.0.1", "httpx", "pyyaml",
                     "huggingface_hub")
     .env({"HF_HOME": "/store/hf", "HF_LEROBOT_HOME": "/store/lerobot", "TORCH_HOME": "/store/torch",
           "PYTHONPATH": "/repo"})
@@ -71,7 +78,10 @@ def invocation_options(spec: dict, available_secrets: set[str] | None = None) ->
         available_secrets = deployed_secret_names()
     options = {}
     gpu = spec.get("gpu", "H100")
-    if gpu != "H100":
+    n = spec.get("num_gpus", 1)
+    if n > 1:
+        options.update(gpu=f"{gpu}:{n}", cpu=min(12 * n, 64), memory=min(65536 * n, 262144))
+    elif gpu != "H100":
         options["gpu"] = gpu
     secrets = []
     if "rc-portal" in available_secrets:
@@ -86,7 +96,7 @@ def invocation_options(spec: dict, available_secrets: set[str] | None = None) ->
     return options
 
 
-@app.function(gpu="H100", timeout=6 * 3600, volumes={"/store": store}, memory=65536)
+@app.function(gpu="H100", timeout=12 * 3600, volumes={"/store": store}, memory=98304, cpu=16)
 def train_remote(spec: dict) -> dict:
     import os
 
@@ -113,13 +123,29 @@ def train_remote(spec: dict) -> dict:
     out = spec["output_dir"]
     if Path(out).exists() and any(Path(out).iterdir()):
         raise FileExistsError(f"output_dir {out} already exists and is not empty; choose a new name/output_dir")
+    if not spec.get("dataset_hf"):
+        local = f"/tmp/ghost-datasets/{run_key}"      # video decode from local disk, not the network volume
+        t_copy = time.time()
+        shutil.copytree(root, local)
+        print(f"[train] dataset copied to local disk in {time.time() - t_copy:.0f} s", flush=True)
+        root = local
     ts = TrainSpec(**{k: v for k, v in spec.items() if k in TrainSpec.__dataclass_fields__})
     ts.dataset_root = str(root)
     ts.output_dir = out
     ts.device = "cuda"
-    res = run(ts, portal=bool(os.environ.get("RC_PORTAL_TOKEN")))
+    n = spec.get("num_gpus", 1)
+    if n > 1:
+        spec_path = Path("/tmp/ddp_spec.json")
+        spec_path.write_text(json.dumps(asdict(ts)))
+        subprocess.run(["accelerate", "launch", "--multi_gpu", f"--num_processes={n}", "--num_machines=1",
+                        "--mixed_precision=no", "--dynamo_backend=no", "/repo/rc/train/ddp_entry.py", str(spec_path)],
+                       check=True, cwd="/repo")
+        res = json.loads((Path(out) / "ghost_train_result.json").read_text())
+        res.pop("spec", None)
+    else:
+        res = run(ts, portal=bool(os.environ.get("RC_PORTAL_TOKEN")))
     res.update({"dataset_root": str(root), "gpu": spec.get("gpu", "H100"), "name": spec["name"],
-                "modal_run_key": run_key})
+                "modal_run_key": run_key, "num_gpus": n})
     store.commit()
     if spec.get("push_to") and res.get("checkpoint"):
         from huggingface_hub import HfApi

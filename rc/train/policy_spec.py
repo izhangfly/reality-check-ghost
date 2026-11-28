@@ -21,13 +21,14 @@ NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 HF_REPO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,94}/[A-Za-z0-9][A-Za-z0-9._-]{0,94}$")
 
 TRAIN_KEYS = set(TrainSpec.__dataclass_fields__)
-MODAL_KEYS = {"trainer", "profile", "dataset_hf", "dataset_volume_path", "push_to", "name", "gpu",
+MODAL_KEYS = {"num_gpus", "trainer", "profile", "dataset_hf", "dataset_volume_path", "push_to", "name", "gpu",
               "_run_key", "cache_root", "template"}
 ALLOWED_KEYS = TRAIN_KEYS | MODAL_KEYS
-INT_FIELDS = {"steps", "batch_size", "chunk_size", "n_action_steps", "num_workers", "save_freq", "seed"}
+INT_FIELDS = {"steps", "batch_size", "chunk_size", "n_action_steps", "num_workers", "save_freq", "seed",
+              "lr_warmup_steps", "lr_decay_steps", "num_gpus"}
 FLOAT_FIELDS = {"lr", "view_dropout", "state_noise"}
-BOOL_FIELDS = {"use_peft", "augment"}
-STR_FIELDS = {"backbone", "dataset_repo_id", "views", "init_from", "output_dir", "device",
+BOOL_FIELDS = {"use_peft", "augment", "gradient_checkpointing", "freeze_vision_encoder", "train_expert_only"}
+STR_FIELDS = {"backbone", "dataset_repo_id", "views", "init_from", "output_dir", "device", "dtype", "tokenizer_path",
               "state_key", "action_key", "dataset_hf", "dataset_volume_path", "push_to", "name", "gpu", "profile",
               "_run_key", "cache_root", "template"}
 
@@ -78,15 +79,19 @@ def _cache_path(value: Any, key: str) -> str:
     return p.as_posix()
 
 
+# TrainSpec fields whose default is None ("keep the pretrained config's value"): a validated spec carries them as None
+OPTIONAL = {"lr", "lr_warmup_steps", "lr_decay_steps", "gradient_checkpointing", "freeze_vision_encoder",
+            "train_expert_only", "dtype", "tokenizer_path"}
+
+
 def _types(spec: dict) -> None:
+    original, spec = spec, {k: v for k, v in spec.items() if not (k in OPTIONAL and v is None)}
     for key in INT_FIELDS & spec.keys():
         v = spec[key]
         if isinstance(v, bool) or not isinstance(v, int):
             _fail(f"{key} must be an integer, got {v!r}")
     for key in FLOAT_FIELDS & spec.keys():
         v = spec[key]
-        if key == "lr" and v is None:
-            continue                      # None is TrainSpec's default: use the backbone config's learning rate
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             _fail(f"{key} must be a number, got {v!r}")
     for key in BOOL_FIELDS & spec.keys():
@@ -95,7 +100,7 @@ def _types(spec: dict) -> None:
     for key in STR_FIELDS & spec.keys():
         if spec[key] is not None and not isinstance(spec[key], str):
             _fail(f"{key} must be a string, got {spec[key]!r}")
-    if "tags" in spec and not isinstance(spec["tags"], dict):
+    if "tags" in original and not isinstance(original["tags"], dict):
         _fail("tags must be a JSON object")
 
 
@@ -157,6 +162,9 @@ def validate_policy_spec(raw: dict) -> dict:
     if gpu not in GPUS:
         _fail(f"gpu must be one of {GPUS}, got {gpu!r}")
     spec["gpu"] = gpu
+    spec["num_gpus"] = spec.get("num_gpus", 1)
+    if not 1 <= spec["num_gpus"] <= 8:
+        _fail(f"num_gpus must be 1..8, got {spec['num_gpus']}")
 
     name = spec.get("name")
     if not name:
