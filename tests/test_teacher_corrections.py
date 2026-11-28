@@ -23,6 +23,16 @@ def _goal(part, seat="hole_a", on=""):
     return types.SimpleNamespace(part=part, seat=seat, on=on, pose="")
 
 
+def _pocket():
+    from rc.oracle.fastener_state import POCKET
+    return types.SimpleNamespace(xy=np.zeros(2), kind=POCKET, top_z=0.0)
+
+
+def _nut(pos, stamp=40, cls="flat"):
+    return types.SimpleNamespace(stamp=stamp, confidence=0.9, pos=pos, cls=lambda: cls,
+                                 kit=types.SimpleNamespace(shape="nut"))
+
+
 def _teacher(ordered=False, n_goals=2, **cfg):
     t = Teacher.__new__(Teacher)
     t.cfg = TeacherConfig(**cfg)
@@ -148,12 +158,12 @@ def test_verify_seat_only_after_a_stall():
         looked.append(name)
         return iter(())
     t.verify_look = vl
-    seat = types.SimpleNamespace(xy=np.zeros(2))
+    seat = _pocket()
     t.placed["p0"] = (10, np.zeros(3), np.eye(3))
     list(t._verify_seat(_goal("p0"), "p0", seat))
     assert not looked                                  # dropped straight in: nothing to check
     t._insert_stalled["p0"] = True
-    cur = types.SimpleNamespace(stamp=40, confidence=0.9, pos=np.array([0.10, 0.0, 0.0]), cls=lambda: "standing")
+    cur = _nut(np.array([0.10, 0.0, 0.01]))            # on the block top, 10 cm away
     t.s.parts = {"p0": cur}
     list(t._verify_seat(_goal("p0"), "p0", seat))
     assert looked == ["p0"] and "p0" not in t.placed   # seen 10 cm away: no longer 'placed'
@@ -166,8 +176,8 @@ def test_verify_seat_keeps_placement_when_not_refound():
     t.verify_look = lambda n, s: iter(())
     t.placed["p0"] = (10, np.zeros(3), np.eye(3))
     t._insert_stalled["p0"] = True
-    t.s.parts = {"p0": types.SimpleNamespace(stamp=5, confidence=0.9, pos=np.zeros(3), cls=lambda: "standing")}
-    list(t._verify_seat(_goal("p0"), "p0", types.SimpleNamespace(xy=np.zeros(2))))
+    t.s.parts = {"p0": _nut(np.zeros(3), stamp=5)}
+    list(t._verify_seat(_goal("p0"), "p0", _pocket()))
     assert "p0" in t.placed                            # stale estimate: the hand's estimate still decides
 
 
@@ -214,7 +224,18 @@ def test_verify_seat_undoes_a_wrongly_learned_offset():
     t.placed["p0"] = (10, np.zeros(3), np.eye(3))
     t._insert_stalled["p0"] = True
     t._fix_corr = np.array([-0.0077, 0.0025])          # learned at the stall
-    t.s.parts = {"p0": types.SimpleNamespace(stamp=40, confidence=0.9, pos=np.array([0.012, 0.0, 0.0]),
-                                             cls=lambda: "flat")}
-    list(t._verify_seat(_goal("p0"), "p0", types.SimpleNamespace(xy=np.zeros(2))))
+    t.s.parts = {"p0": _nut(np.array([0.012, 0.0, 0.01]))}
+    list(t._verify_seat(_goal("p0"), "p0", _pocket()))
     assert "p0" not in t.placed and np.allclose(t._fix_corr, [0.001, 0.0])
+
+
+def test_verify_seat_never_pulls_out_a_sunk_part():
+    t = _teacher(verify_seat=True)
+    t.seat_ok = lambda g: False                        # the seat estimate is off by the fixture error ...
+    t._seat_seen_filled = lambda g, s, st: False
+    t.verify_look = lambda n, s: iter(())
+    t.placed["p0"] = (10, np.zeros(3), np.eye(3))
+    t._insert_stalled["p0"] = True
+    t.s.parts = {"p0": _nut(np.array([0.009, 0.0, -0.012]))}   # ... but the nut is down in a pocket
+    list(t._verify_seat(_goal("p0"), "p0", _pocket()))
+    assert "p0" in t.placed

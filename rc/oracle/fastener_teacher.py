@@ -2139,6 +2139,22 @@ class Teacher:
             self.trace.events.append(f"{self.step}: {name} found its seat {1000 * float(np.linalg.norm(corr)):.1f} mm "
                                      f"from the estimate: fixture offset {np.round(1000 * corr, 1).tolist()} mm")
 
+    def _on_surface(self, cur, seat) -> bool:
+        """A fresh estimate shows the part resting ON something rather than sunk into the block: a bolt lying or on
+        its head, or with its tip above the block top; a nut or washer on edge, or not below the top face. A part
+        sunk into the block is in a seat even when the seat estimate is off (the camera fixture error), so it is
+        never pulled back out."""
+        cls = cur.cls()
+        if cls in ("lying", "on_edge"):
+            return True
+        k = cur.kit
+        if k.shape == "bolt":
+            tip = cur.point(k.tip_x)
+            return float(tip[2]) > seat.top_z - 0.005
+        if seat.kind == POCKET:
+            return float(cur.pos[2]) > seat.top_z - 0.002
+        return float(np.linalg.norm(cur.pos[:2] - seat.xy)) > 0.02    # a washer over a hole: nothing to sink into
+
     def _verify_seat(self, goal, name: str, seat) -> Iterator[Action]:
         """verify_seat: the insertion stalled at least once (rim contact; the part may have slid up in the pads, so
         the hand's estimate of how deep it went is not to be trusted) and no look since the release confirms the
@@ -2162,7 +2178,7 @@ class Teacher:
         where = (f"{1000 * float(np.linalg.norm(cur.pos[:2] - seat.xy)):.0f} mm from the seat, {cur.cls()}"
                  if fresh else "not re-found")
         self.trace.events.append(f"{self.step}: {name} verify-in-seat: {where}")
-        if fresh and cur.confidence >= 0.5 and not self.seat_ok(goal):
+        if fresh and cur.confidence >= 0.5 and not self.seat_ok(goal) and self._on_surface(cur, seat):
             self.placed.pop(name, None)          # seen out of its seat: the hand's estimate is no longer believed
             lf = getattr(self, "_learned_from", None)
             if lf is not None and lf[0] == name:
