@@ -71,11 +71,22 @@ def _init(state: str, pack: str, render: bool, limits: str = "official", phase_e
           cfg: str = "", profile: str = "public") -> None:
     from eval_fastener import limit_threads
     limit_threads()
+    # eval-only key in the cfg string: eval_packs=1 runs every task of a pack that has profiles/eval.json on that
+    # eval profile (lets one launch mix public-profile tasks with eval-like stand-ins; packed eval has no --profile)
+    kv = [x for x in cfg.split(",") if x]
+    eval_packs = any(x.replace(" ", "") in ("eval_packs=1", "eval_packs=true") for x in kv)
+    cfg = ",".join(x for x in kv if not x.startswith("eval_packs="))
     _apply_cfg(cfg)
     from rc.sim.tabletop_env import TabletopCell
-    if pack:
+    _W["eval_tasks"] = set()
+    for pk in [p for p in pack.split(",") if p]:    # one or more pack folders, comma-separated
         from tools.fastener_pack import register_pack
-        register_pack(pack)
+        ids = register_pack(pk)
+        if eval_packs:
+            from rc_engine.tasks import variation
+            if variation.load_eval_profile(pk) is not None:
+                _W["eval_tasks"].update(ids)
+    pack = pack.split(",")[0] if pack else pack
     _W["profile"] = "public"
     if profile == "wide":       # the pack's own wider scene profile (profiles/eval.json, tools/gen_standins.py)
         from rc_engine.tasks import variation
@@ -160,7 +171,7 @@ def run_one(job: tuple) -> dict:
     try:
         pol = TeacherPolicy()
         pol.load()
-        cell._get(task).profile = _W.get("profile", "public")
+        cell._get(task).profile = "eval" if task in _W.get("eval_tasks", ()) else _W.get("profile", "public")
         obs = cell.reset(task, seed, nudge=nudge)
         cell.peak_flange = 0.0
         if _W["state"] in ("truth", "truth-planner"):
