@@ -121,6 +121,9 @@ class TeacherConfig:
                                      # reach: the extended arm sags ~1.1 mm, so the pads close over a 2.5 mm washer
                                      # and pin it instead of catching the rim), command it lower by the lag, up to
                                      # this much (m; 0 = off)
+    descend_z_onbolt: bool = True    # False: no descend_z_comp when the goal puts the washer onto a standing bolt (camera:
+                                     # v4_27 M20 washer onto the bolt 6/8 -> 3/8 with it; the in-hand height that
+                                     # skill aims the hole with assumes the unlowered grasp)
     touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
                                      # size match) instead of skipping the goal. Off: a decoy in a seat zeroes the
                                      # whole rep, a skipped goal loses only that goal
@@ -723,7 +726,8 @@ class Teacher:
             self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
         yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
         kd = self.s.parts[name].kit
-        if cfg.descend_z_comp > 0 and ((kd.shape == "washer" and kd.thickness < 0.004) or
+        if cfg.descend_z_comp > 0 and (cfg.descend_z_onbolt or not getattr(self, "_goal_onbolt", False)) and \
+                ((kd.shape == "washer" and kd.thickness < 0.004) or
                                        (kd.shape == "nut" and kd.across_flats < 0.02)):
             p_t, R_t = tgt()
             dz = float(self.r.site_live()[0][2] - p_t[2])
@@ -1923,6 +1927,7 @@ class Teacher:
                 self.trace.events.append(f"{self.step}: {name} placed (own estimate; perception stale)")
                 return
             self._xy_corr = np.zeros(3)
+            self._goal_onbolt = seat is None and bool(getattr(goal, "on", ""))
             self._soft_close = None
             self.grasp_kind = ""
             st = self.state_of(name)
