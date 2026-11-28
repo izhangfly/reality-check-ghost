@@ -38,7 +38,7 @@ The engine runs in-process at about 36 steps/s with all three cameras rendering,
 |---|---|---|
 | `rc/sim/tabletop_env.py` | `TabletopCell`: the official engine as our EnvAdapter. `reset/step/privileged(masks=True)`. Sim-truth masks for every part, seat and the robot; `res.info["score"]` is the official engine-v2 points | Ian's Claude (stable, ask before changing) |
 | `submission/fastener/` | **Policy v0**: organiser reference (Apache-2.0, commit 36fbff1) with kit and fixture tables fixed for the pack engine (742e99b). Classical colour vision | frozen baseline |
-| `submission/fastener_v2/` | **Policy v2**: organiser branch `v2-detector-latest-engine` (fe9336b), unmodified. YOLO-pose detector plus classical fallback; reads `$RC_WEIGHTS_DIR/perception/detector.pt` | **Ian's Claude is editing this** |
+| `submission/fastener_v2/` | **Policy v2 (the line we submit)**: organiser branch `v2-detector-latest-engine` (fe9336b) plus our hybrid perception (bccf452). Reads `$RC_WEIGHTS_DIR/perception/detector.pt` | **Skills** (`planner.py`, `controller.py`, `plan.py`, `finisher.py`, `skills_v2.py`): **Tejas's Claude**. **Perception** (`vision.py`, `detector.py`, `selfcal.py`, `scene_interface.py`, `policy.py`): Ian's Claude |
 | `tools/eval_fastener.py` | Parallel scorer (official points). `--truth` snaps perception to sim truth (eval only) | Ian's Claude |
 | `tools/trace_fastener.py` | One episode, step by step: skill line, end-effector, true part poses, filmstrip | shared, add flags freely |
 | `tools/calib_fastener_vision.py` | Vision vs sim truth per part type in about 20 s (size, pose, position error) | shared |
@@ -77,12 +77,13 @@ detector's along-axis bolt bias against truth.
 Why the small bolt is never inserted: the grasp aims "4 mm from the bolt centre toward the head", and a ~3 cm
 position error puts the fingers past the end of the bolt (seen in `trace_fastener.py`, seed 2).
 
-## 5. Ian's Claude is doing now (don't touch these)
+## 5. Who is doing what now
 
-1. `submission/fastener_v2/`: detector for identity and size, classical for the fixture, bolt bias correction,
-   re-score both tasks.
-2. Then the small-bolt grasp and insertion in the same folder.
-3. Keeping this file, `PLAN.md` and the board current.
+- **Ian's Claude:** perception in `submission/fastener_v2` (hybrid done in bccf452; next our own sim-trained detector
+  for the grey kick-off parts, bolt along-axis bias, nut-on-edge pose), `rc/sim/tabletop_env.py`, `tools/eval_fastener.py`,
+  this file and the board.
+- **Tejas's Claude (tng4480):** skills in `submission/fastener_v2` (small-bolt insertion first, then grasp verify,
+  nudge re-look, decoy check, hex yaw, M30/M36/washer paths) and optionally `tools/eval_suite_fastener.py`.
 
 ## 6. Open work: claim one on the board first
 
