@@ -101,7 +101,7 @@ class TeacherConfig:
     stand_grasp_frac: float = 0.45
     relook_push: bool = True    # camera sources: wrist re-look at a part before pushing it over (a far estimate)
     relook_h: float = 0.14      # site height above the part for that look (m)
-    onedge_reacquire: bool = False    # camera sources (#121): after an on-edge nut push, wrist-look at the predicted
+    onedge_reacquire: bool = True     # camera sources (#121): after an on-edge nut push, wrist-look at the predicted
                                       # landing spot (pivot + (t + af) / 2 along the push), then further along the push;
                                       # not found at either: skip the goal this round (no grasps at the stale spot)
     onedge_reacq_far: float = 0.03    # second look this far past the predicted landing spot, along the push (m)
