@@ -1904,7 +1904,7 @@ class Teacher:
                     seen.append(np.asarray(seat.xy, float))
                     try:
                         yield from self.verify_look(g.part, seat)
-                    except (ValueError, FloatingPointError, np.linalg.LinAlgError, KeyError):
+                    except Exception:  # noqa: BLE001
                         pass
                     if self._left() < cfg.wd_min_left:
                         return
@@ -1936,7 +1936,7 @@ class Teacher:
                 if missed:
                     try:
                         yield from self._wd_search_look(name, k)
-                    except (ValueError, FloatingPointError, np.linalg.LinAlgError, KeyError):
+                    except Exception:  # noqa: BLE001
                         pass
                 self.suspect.pop(name, None)
                 self.miss_spots.pop(name, None)
@@ -1950,11 +1950,13 @@ class Teacher:
                     self._wd_force = None
                 try:
                     yield from self._goal_budgeted(g, cfg.wd_goal_budget)
-                except (ValueError, FloatingPointError, np.linalg.LinAlgError, KeyError) as exc:
+                except Exception as exc:  # noqa: BLE001  (as in the rounds: never end the generator)
                     self.trace.events.append(f"{self.step}: {name} skill error {type(exc).__name__}: {exc}")
                     self.held, self.T_sp = None, None
                     self._wd_force = None
                     yield from self.hold(5)
+                if self.s.ordered and not self._goal_done(g):
+                    break                          # ordered: never place a later goal before this one
             yield from self._park()
 
 
