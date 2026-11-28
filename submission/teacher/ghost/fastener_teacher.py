@@ -126,6 +126,7 @@ class TeacherConfig:
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     align_z_press_max: float = 0.003     # in-hand servo: the command may go at most this far below its target (m)
     washer_over_drop: float = 0.010      # washer over a hole: let go with its centre this far above resting (m)
+    vertical_reapproach: bool = True     # rise before crossing to a near hover pose / before a big wrist turn
     tray_spread: bool = True             # several parts to the tray: each goes clear of those already in it
     tray_side_stand: bool = True         # a side-held bolt with no lying tray pose goes in standing on its head
     tray_side_drop: float = 0.05         # ... let go with its head at most this far above the tray floor (m)
@@ -544,6 +545,15 @@ class Teacher:
             return p - hv * approach, R
 
         yield from self.go_high(g_open, hover_pose()[0], hover_pose()[1])
+        if cfg.vertical_reapproach:
+            # a near target (a re-grasp, a part in or next to the tray or the block): go_high does not lift for it,
+            # and a straight line from a low hand sweeps the fingers through the tray wall or the block face. Rise
+            # to the hover height first, then go across.
+            p_now, R_now = self.site_cmd()
+            hz = float(hover_pose()[0][2])
+            if float(p_now[2]) < hz - 0.01:
+                yield from self.move((np.array([p_now[0], p_now[1], hz]), R_now), cfg.v_near, grip=g_open,
+                                     tol_p=0.01, tol_r=0.1, max_steps=40)
         yield from self.move(hover_pose, cfg.v_fast, grip=g_open, tol_p=0.004, tol_r=0.03)
         self.src.hint(Hint.HOVER, name, self.step)
         look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
@@ -1119,9 +1129,12 @@ class Teacher:
                                              f"(let go {1000 * drop:.0f} mm up)")
                     # turn the wrist in place high above the pick spot first: the joint-space carry with the whole
                     # turn in it dips the fingers into the fixture
-                    p_up = self.site_cmd()[0]
-                    yield from self.move((np.array([p_up[0], p_up[1], max(float(p_up[2]), self.transit_z + 0.06)]),
-                                          ch[1]), self.cfg.v_near, grip=0.0, tol_p=0.01, tol_r=0.05, max_steps=80)
+                    p_up, R_up = self.site_cmd()
+                    up = np.array([p_up[0], p_up[1], max(float(p_up[2]), self.transit_z + 0.06)])
+                    if self.cfg.vertical_reapproach:    # straight up clear of the block first, then turn
+                        yield from self.move((up, R_up), self.cfg.v_near, grip=0.0, tol_p=0.01, tol_r=0.1,
+                                             max_steps=60)
+                    yield from self.move((up, ch[1]), self.cfg.v_near, grip=0.0, tol_p=0.01, tol_r=0.05, max_steps=80)
                     break
         if ch is None and g.shape == "bolt" and getattr(self, "_picked_state", "") == "tilted":
             # side-held (it was leaning): lay it down clear of the fixture, the next attempt grasps it lying
