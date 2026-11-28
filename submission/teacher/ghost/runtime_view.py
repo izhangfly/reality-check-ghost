@@ -109,6 +109,10 @@ class RuntimeView:
         jp = np.asarray(self.proprio.get("joint_pos", self.q_cmd), float).reshape(-1)
         return jp if jp.size == 6 and np.all(np.isfinite(jp)) else self.q_cmd.copy()
 
+    def live_qd(self) -> np.ndarray:
+        jv = np.asarray(self.proprio.get("joint_vel", np.zeros(6)), float).reshape(-1)
+        return jv if jv.size == 6 and np.all(np.isfinite(jv)) else np.zeros(6)
+
     def site_pose(self) -> tuple[np.ndarray, np.ndarray]:
         p, q = self.proprio.get("ee_pos"), self.proprio.get("ee_quat")
         try:

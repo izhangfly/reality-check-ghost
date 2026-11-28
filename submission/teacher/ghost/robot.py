@@ -43,6 +43,9 @@ class JudgeRobot:
     def joint_pos(self) -> np.ndarray:
         return self.view.live_q()
 
+    def joint_vel(self) -> np.ndarray:
+        return self.view.live_qd()
+
     def site_live(self):
         return self.view.site_pose()
 

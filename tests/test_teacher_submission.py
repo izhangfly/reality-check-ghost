@@ -125,3 +125,13 @@ def test_policy_survives_odd_requests():
         a = pol.act(r)
         assert a["type"] == "joint_delta" and len(a["values"]) == 6 and 0.0 <= a["gripper"] <= 1.0
         assert all(abs(v) <= 0.15708 for v in a["values"])
+
+
+def test_judge_robot_covers_teacher_robot_io():
+    """Every robot method the vendored teacher calls exists on the judge-time robot (a missing one silently
+    zeroes the submission: each act() would raise and hold)."""
+    import re
+    from ghost.robot import JudgeRobot
+    used = set(re.findall(r"self\.r\.([a-z_]+)", (SUB / "ghost" / "fastener_teacher.py").read_text()))
+    missing = [m for m in sorted(used) if not hasattr(JudgeRobot, m) and m not in ("pad_half", "arm")]
+    assert not missing, missing
