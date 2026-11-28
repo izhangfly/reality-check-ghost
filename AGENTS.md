@@ -3,6 +3,8 @@
 Project: GHOST, our pipeline for the Reality Check robotics hackathon (London, 28–29 Nov 2026).
 Read `docs/GHOST.md` (the spec) and `docs/INTEL.md` (the judged contract) before writing code.
 
+**Overnight 28 Nov: read `docs/OVERNIGHT_28NOV.md` first.** It lists what exists, what is being edited right now, and the open work items to claim on the board.
+
 ## 0. Hard rules
 
 - **Never write the team server's IP address or any hostname that encodes it** into any file, commit, log or post. Use `robo.ianzhyy.com` for the portal and `HETZNER_IP` in notes.

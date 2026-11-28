@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections import defaultdict
 from multiprocessing import get_context
@@ -20,7 +21,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "tools"))
-sys.path.insert(0, str(HERE / "submission" / "fastener"))
+sys.path.insert(0, os.environ.get("RC_FASTENER", str(HERE / "submission" / "fastener")))
 
 _W: dict = {}
 
