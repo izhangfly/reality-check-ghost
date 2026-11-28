@@ -98,6 +98,16 @@ def test_teacher_verdict_gate(p, step, part, on, want):
         assert any("seatcheck says not seated" in e for e in t.trace.events)
 
 
+def test_through_washer_seats_get_no_verdict():
+    """seatcheck_through=False (default): a seat shared with a bolt-through-washer goal is left to the old logic."""
+    f, t = _teacher_stub({"p": [0.01, 0.0, 0.99], "step": 120, "part": "nut"})
+    t.s.goals = [SimpleNamespace(part="nut", seat="hex_m30", on=None),
+                 SimpleNamespace(part="bolt", seat="hex_m30", on="nut")]
+    assert f() is None
+    t.cfg.seatcheck_through = True
+    assert f() is False
+
+
 def test_teacher_no_entry_and_truth_source():
     f, t = _teacher_stub(None)
     assert f() is None
