@@ -52,13 +52,18 @@ def _official_step(cell, action):
 def _apply_cfg(text: str) -> None:
     """Eval-only: override TeacherConfig fields in the package's teacher ("k=v,k=v"), for A/B runs."""
     if not text:
+        ft0 = sys.modules.get("ghost.fastener_teacher")
+        if ft0 is not None and ft0.TeacherConfig.__dict__.get("_rc_orig_init"):
+            ft0.TeacherConfig.__init__ = ft0.TeacherConfig._rc_orig_init     # drop earlier overrides
         return
     import dataclasses
     import ghost.fastener_teacher as ft
     kinds = {f.name: type(f.default) for f in dataclasses.fields(ft.TeacherConfig)}
     over = {k: kinds[k](v) if kinds[k] is not bool else v.lower() in ("1", "true", "yes")
             for k, v in (kv.split("=", 1) for kv in text.split(",") if kv)}
-    orig = ft.TeacherConfig.__init__
+    # idempotent: a later call replaces the earlier overrides (per-job cfg in tools/eval_fast.worker_run)
+    orig = ft.TeacherConfig.__dict__.get("_rc_orig_init") or ft.TeacherConfig.__init__
+    ft.TeacherConfig._rc_orig_init = orig
 
     def init(self, *a, **k):
         orig(self, *a, **k)
@@ -147,6 +152,9 @@ def _phase_error(cell, teacher, phase: str, step: int) -> dict | None:
     elif p.shape == "nut":
         yp, yt = math.atan2(p.R[1, 0], p.R[0, 0]), math.atan2(tR[1, 0], tR[0, 0])
         out["yaw60_deg"] = round(abs((math.degrees(yp - yt) + 30) % 60 - 30), 1)
+        out["true_axis_z"] = round(float(tR[2, 2]), 2)     # +-1 flat, ~0 on edge (truth)
+        out["true_xy"] = [round(float(tp[0]), 3), round(float(tp[1]), 3)]
+        out["est_xy"] = [round(float(p.pos[0]), 3), round(float(p.pos[1]), 3)]
     return out
 
 
@@ -225,7 +233,8 @@ def run_one(job: tuple) -> dict:
                 "instruction": getattr(getattr(cell.env, "episode", None), "instruction", ""),
                 "truth_goals": [(g.goal.part, cell.env._parts[g.goal.part].part.part_id, g.goal.seat, g.goal.on)
                                 for g in ev.goals],
-                "events": (ctrl.teacher.trace.events[-30:] if ctrl is not None else []), "phase_errors": phase_err}
+                "events": (ctrl.teacher.trace.events[-30:] if ctrl is not None else []), "phase_errors": phase_err,
+                "phases": (ctrl.teacher.trace.phases[-200:] if ctrl is not None else [])}
     except Exception as exc:  # noqa: BLE001
         return {"task": task, "seed": seed, "nudge": nudge, "error": f"{type(exc).__name__}: {exc}",
                 "trace": traceback.format_exc()[-1500:], "points": 0.0, "success": False, "steps": 0}

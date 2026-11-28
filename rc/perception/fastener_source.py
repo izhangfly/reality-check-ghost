@@ -661,6 +661,11 @@ class Estimator:
 
     def _full(self, obs: dict, step: int, first: bool) -> None:
         raw = self.V.estimate_scene(obs)
+        if first:
+            # the step-0 camera poses after self-calibration, for the policy's trace line only (a shifted tripod
+            # shows as a pose away from the public one)
+            self.cams0 = {k: (getattr(c, "pos", None), getattr(c, "mat", None))
+                          for k, c in (raw.get("cameras") or {}).items()}
         self.last_full = step
         fx, fy, _ = raw.get("fixture_position", [0.66, 0.15, 0.0])
         fyaw = float(raw.get("fixture_yaw", 0.0))
