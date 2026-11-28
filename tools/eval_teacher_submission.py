@@ -9,11 +9,17 @@ the same request envelope and action boundary as the judge, with a chosen state 
     python tools/eval_teacher_submission.py --state truth --seeds 0-7 --workers 3
     python tools/eval_teacher_submission.py --state truth --pack configs/fastener_tasks --tasks all --seeds 0-3
 
+Timing (issue #120, tools/eval_timing.py): the package's compute guards (RC_TEACHER_LEAN_S/HOLD_S, plan_soft_s /
+plan_hard_s, #113 plan_step_s / plan_min_s) are scaled by RC_TIME_SCALE (default 5: harness containers are 3-7x
+slower than the judge's RTX PRO 6000; RC_TIME_SCALE=1 = the package's own timings). RC_ENGINE must be set to the
+60b22ac / b19c5a6 pack engine. Every row carries profile_played, engine_sha, weights_hash, time_scale, guard_fires.
+
 Points are the engine's own (engine-v2), as in tools/eval_fastener.py.
 """
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import sys
@@ -40,6 +46,12 @@ def _official_step(cell, action):
     cell.last = r
     cell._obs = cell._to_obs(r.obs, int(cell.env.step_count))
     info = {"score": float(r.score), "quality": float(r.quality or 0.0), "quality_limit": r.quality_limit}
+    box = getattr(cell.env, "_box", None)
+    if box is not None:             # end-of-step flange speed (diagnostic; the engine checks every substep)
+        cell.peak_flange = max(getattr(cell, "peak_flange", 0.0), box.speed(cell.env.data))
+    stop = (getattr(r, "limits", None) or {}).get("protective_stop")
+    if stop is not None:            # a4979fc safety box (contestants/SAFETY.md): the engine ended the repetition
+        info["protective_stop"] = dict(stop)
     return StepResult(cell._obs, bool(r.success), bool(r.done), info)
 
 
@@ -62,14 +74,23 @@ def _apply_cfg(text: str) -> None:
 
 
 def _init(state: str, pack: str, render: bool, limits: str = "official", phase_errors: bool = False,
-          cfg: str = "") -> None:
+          cfg: str = "", *, profile: str | None = None) -> None:
     from eval_fastener import limit_threads
     limit_threads()
+    import eval_timing
+    _W["engine_sha"] = eval_timing.require_engine()
+    eval_timing.apply()             # before _apply_cfg: an explicit --cfg plan_*_s value is taken as given
     _apply_cfg(cfg)
     from rc.sim.tabletop_env import TabletopCell
     if pack:
         from tools.fastener_pack import register_pack
         register_pack(pack)
+    # None: keep whatever profile the caller set on the task (cell._get(task).profile); never silently re-apply public
+    _W["profile"] = profile
+    if profile == "eval":           # the pack's own harder scene profile (profiles/eval.json) as the engine's eval
+        from rc_engine.tasks import variation
+        if not pack or variation.load_eval_profile(pack) is None:
+            raise SystemExit("--profile eval needs a --pack with profiles/eval.json")
     _W["cell"] = TabletopCell(render=render)
     _W["state"] = state
     _W["limits"] = limits
@@ -143,25 +164,35 @@ def run_one(job: tuple) -> dict:
     from eval_fastener import _actions
     from policy.teacher import TeacherPolicy
     from rc.common.types import JointDelta, obs_to_envelope
+    import eval_timing
+    eval_timing.apply()             # no-op after _init; covers callers that skip _init's ordering
     cell = _W["cell"]
     t0 = time.time()
     try:
         pol = TeacherPolicy()
         pol.load()
+        if _W.get("profile"):
+            cell._get(task).profile = _W["profile"]
         obs = cell.reset(task, seed, nudge=nudge)
+        played = eval_timing.profile_played(cell)
+        meter = eval_timing.GuardMeter()
+        cell.peak_flange = 0.0
         if _W["state"] in ("truth", "truth-planner"):
             tp = _TruthPerception(cell, plan=_W["state"] == "truth-planner")
             tp.start()
             pol._perception = tp
         eid = f"{task}-{seed}-{'n' if nudge else 'p'}"
-        step, res, act_s = 0, None, 0.0
+        step, res, act_s, act_max = 0, None, 0.0, 0.0
         phase_err, last_phase = [], None
         cams = ("wrist", "left", "right") if cell.render else ()
         while step < cell.episode_length:
             env_d = obs_to_envelope(obs, eid, cameras=cams, goal_camera="goal" if cell.render else None)
             t1 = time.perf_counter()
             acts = _actions(pol.act(env_d))
-            act_s += time.perf_counter() - t1
+            dt = time.perf_counter() - t1
+            act_s += dt
+            act_max = max(act_max, dt)
+            meter.tick(pol, step)
             if _W.get("phase_errors") and pol.ctrl is not None and pol.ctrl.teacher.phase != last_phase:
                 last_phase = pol.ctrl.teacher.phase
                 e = _phase_error(cell, pol.ctrl.teacher, last_phase, step)
@@ -179,15 +210,55 @@ def run_one(job: tuple) -> dict:
         goals = [{"part": g.goal.part, "seat": g.goal.seat or f"on:{g.goal.on}", "met": bool(g.met),
                   "distance": round(float(g.distance), 4)} for g in ev.goals]
         ctrl = pol.ctrl
-        return {"task": task, "seed": seed, "nudge": nudge, "success": bool(res.success) if res else False,
+        measures = _goal_measures(cell, ev)
+        seat_err = {}
+        try:            # the policy's seat estimates (fixture pose from cameras) vs the engine's seats, xy mm
+            for g in ev.goals:
+                sn = g.goal.seat
+                if sn and pol.state is not None and sn in pol.state.seats and sn in cell.env.seats:
+                    import numpy as np
+                    d = np.asarray(pol.state.seats[sn].xy, float) - np.asarray(cell.env.seats[sn].xy, float)
+                    seat_err[sn] = [round(1000 * float(d[0]), 2), round(1000 * float(d[1]), 2)]
+        except Exception as exc:  # noqa: BLE001
+            seat_err["error"] = repr(exc)
+        stop = info.get("protective_stop")
+        if stop is not None:
+            end_reason = "protective_stop"
+        elif res is not None and res.success:
+            end_reason = "done"
+        else:
+            end_reason = "step_limit" if step >= cell.episode_length else "incomplete"
+        return {**eval_timing.row_meta(pol, cell, meter, played), "task": task, "end_reason": end_reason, "protective_stop": stop,
+                "peak_flange_mps": round(float(getattr(cell, "peak_flange", 0.0)), 3), "seed": seed, "nudge": nudge, "success": bool(res.success) if res else False,
                 "points": round(float(info.get("score", 0.0)), 3), "quality": info.get("quality"),
+                "quality_limit": info.get("quality_limit"), "measures": measures, "seat_err_mm": seat_err,
+                "act_ms_max": round(1000 * act_max, 1), "act_s_total": round(act_s, 2),
                 "steps": step, "act_ms_mean": round(1000 * act_s / max(step, 1), 2), "goals": goals,
                 "policy_errors": pol.errors, "wall_s": round(time.time() - t0, 1), "plan_notes": pol.plan_notes,
                 "planned": [(g.part, g.seat, g.on) for g in (pol._goals or [])],
-                "events": (ctrl.teacher.trace.events[-6:] if ctrl is not None else []), "phase_errors": phase_err}
+                "events": (ctrl.teacher.trace.events[-30:] if ctrl is not None else []), "phase_errors": phase_err}
     except Exception as exc:  # noqa: BLE001
         return {"task": task, "seed": seed, "nudge": nudge, "error": f"{type(exc).__name__}: {exc}",
                 "trace": traceback.format_exc()[-1500:], "points": 0.0, "success": False, "steps": 0}
+
+
+def _goal_measures(cell, ev) -> list:
+    """Every scored measurement of every goal at the end (engine `goal_measures`): label, error, pass tolerance and
+    its `measurement_quality` (1 inside 25% of the tolerance, 0 at it). The judged quality is the minimum of these
+    over the success hold; the lowest one here is normally the reported `quality_limit`."""
+    out = []
+    try:
+        from rc_engine.score import measurement_quality
+        task = cell.env
+        for g in ev.goals:
+            ms = task.goal_measures(g.goal) if hasattr(task, "goal_measures") else None
+            for m in ms or []:
+                out.append({"label": m.label, "err_mm": round(1000 * m.err, 2) if m.tol < 0.1 else round(m.err, 4),
+                            "tol": round(1000 * m.tol, 2) if m.tol < 0.1 else round(m.tol, 4),
+                            "q": round(measurement_quality(m.err, m.tol), 3)})
+    except Exception as exc:  # noqa: BLE001
+        out.append({"error": repr(exc)})
+    return out
 
 
 def phase_error_table(rows: list[dict]) -> dict:
@@ -227,8 +298,12 @@ def main() -> None:
     ap.add_argument("--phase-errors", action="store_true",
                     help="record the target part's pose error vs truth at every teacher phase (perception diagnosis)")
     ap.add_argument("--cfg", default="", help="eval only: TeacherConfig overrides, e.g. v_fine=0.09,carry_frac=0.7")
+    ap.add_argument("--profile", default="", choices=["", "public", "eval", "wide"],
+                    help="scene profile for every job (eval: the pack's profiles/eval.json); empty = engine default")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
+    import eval_timing
+    eval_timing.require_engine()    # refuse here, before the pool (an initializer exit would respawn forever)
     tasks = a.tasks.split(",")
     if a.pack and tasks == ["all"]:
         from tools.fastener_pack import pack_ids
@@ -237,13 +312,15 @@ def main() -> None:
     render = a.state == "perception"
     t0 = time.time()
     rows = []
-    with get_context("spawn").Pool(max(1, min(a.workers, MAX_WORKERS)), initializer=_init,
+    init = functools.partial(_init, profile={"wide": "eval"}.get(a.profile, a.profile) or None)
+    with get_context("spawn").Pool(max(1, min(a.workers, MAX_WORKERS)), initializer=init,
                                    initargs=(a.state, a.pack, render, a.limits, a.phase_errors, a.cfg)) as pool:
         for r in pool.imap_unordered(run_one, jobs):
             rows.append(r)
             g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else x['distance']}" for x in r.get("goals", []))
             print(f"[teacher-sub] {r['task']:26s} s{r['seed']:<3d} {'OK ' if r['success'] else 'no '} {r['points']:6.1f} pts "
-                  f"{r.get('steps', 0):4d} st {r.get('act_ms_mean', 0)} ms/act err {r.get('policy_errors', 0)} | {g} "
+                  f"{r.get('steps', 0):4d} st {r.get('act_ms_mean', 0)}/{r.get('act_ms_max', 0)} ms/act q {r.get('quality')} "
+                  f"[{r.get('quality_limit')}] err {r.get('policy_errors', 0)} {'STOP ' + str(r['protective_stop']) if r.get('protective_stop') else ''}| {g} "
                   f"{r.get('error', '')}", flush=True)
     for r in rows:
         r.setdefault("quality", None)
@@ -251,13 +328,19 @@ def main() -> None:
     summ = summarise(rows)
     print(json.dumps(summ, indent=1))
     print(f"TOTAL {sum(v['success'] for v in summ.values())}/{len(rows)} in {time.time() - t0:.0f}s")
+    fired = [r for r in rows if (r.get("guard_fires") or {}).get("any")]
+    print(f"TIMING RC_TIME_SCALE={rows[0].get('time_scale') if rows else '?'} engine {rows[0].get('engine_sha', '?')[:7] if rows else '?'}: "
+          f"guards fired in {len(fired)}/{len(rows)} reps (lean {sum((r.get('guard_fires') or {}).get('lean', 0) for r in rows)}, "
+          f"hold {sum((r.get('guard_fires') or {}).get('hold', 0) for r in rows)}, "
+          f"plan cuts {sum((r.get('guard_fires') or {}).get('plan_soft', 0) + (r.get('guard_fires') or {}).get('plan_hard', 0) for r in rows)})")
     if a.phase_errors:
         summ["_phase_errors"] = phase_error_table(rows)
         for k, v in summ["_phase_errors"].items():
             print(f"[phase-err] {k:40s} {v}")
     out = a.out or f"{os.environ.get('RC_STORE', '/tmp')}/runs/fastener/teacher_sub_{a.state}_{int(time.time())}.json"
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    Path(out).write_text(json.dumps({"summary": summ, "episodes": rows, "args": vars(a)}, indent=1, default=str))
+    Path(out).write_text(json.dumps({"summary": summ, "episodes": rows, "args": {**vars(a), "time_scale": os.environ.get("RC_TIME_SCALE", "5"),
+                                                                              "engine_sha": _W.get("engine_sha")}}, indent=1, default=str))
     print("wrote", out)
 
 

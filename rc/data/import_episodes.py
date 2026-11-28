@@ -120,10 +120,14 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--action-source", choices=LABEL_SOURCES, default="auto",
                     help="label source: auto = clean teacher actions when present, otherwise applied")
+    ap.add_argument("--vcodec", default="auto",
+                    help="video encoder: auto uses hardware when available (h264_videotoolbox on macOS)")
+    ap.add_argument("--encoder-threads", type=int, default=0, help="codec threads; 0 lets the codec decide")
     a = ap.parse_args()
 
     import os
 
+    from lerobot.configs.video import RGBEncoderConfig
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
     src = Path(a.src)
@@ -143,7 +147,9 @@ def main() -> None:
     if out.exists():
         shutil.rmtree(out)
     ds = LeRobotDataset.create(repo_id=f"local/{out.name}", fps=20, features=features(a.height, a.width), root=out,
-                               robot_type="ur12e_2f140", use_videos=True)
+                               robot_type="ur12e_2f140", use_videos=True,
+                               rgb_encoder=RGBEncoderConfig(vcodec=a.vcodec),
+                               encoder_threads=a.encoder_threads or None)
     t0, n, frames, skipped = time.time(), 0, 0, []
     per_task: dict[str, int] = {}
     label_sources: dict[str, int] = {}
