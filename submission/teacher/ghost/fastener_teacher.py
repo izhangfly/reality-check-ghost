@@ -46,6 +46,10 @@ UP = np.array([0.0, 0.0, 1.0])
 Action = tuple[np.ndarray, float]
 
 
+class Dropped(Exception):
+    """The held part left the hand during a carry (the pads closed on nothing)."""
+
+
 @dataclass
 class TeacherConfig:
     v_fast: float = 0.55        # m/s free-space site speed
@@ -117,6 +121,14 @@ class TeacherConfig:
                                 # command backs off toward the live pose (0 = off); a release would snap the flange
     soft_steps: int = 10        # ... and the next steps run at soft_vmax
     soft_vmax: float = 0.15
+    small_grasp_min_gap: float = 0.003  # washers and nuts under 20 mm across: any reading above this is a hold
+    soft_close_depth: float = 0.008  # thin washers: close to a gap this far under the OD (a full squeeze flips
+                                     # it onto its edge between the pads); 0 = close fully
+    soft_close_nut: float = 0.006     # nuts under 20 mm across (M12): the same partial close; a full close
+                                      # squeezes the M12 nut out of the pads (sim: gap reads 0, 0/6 grasps)
+    thin_washer_lift: float = 0.0068  # how far a thin washer rides up the pads when they close (in-hand frame)
+    carry_frac_small: float = 0.45  # carry speed for thin washers (< 4 mm) and nuts under 20 mm across: a light
+                                    # part pinched on its edge is flung out of the pads at full speed
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -145,6 +157,7 @@ class Teacher:
         self._fix_corr = np.zeros(2)          # fixture offset learned by touch (camera sources)
         self.s: FastenerState = self._observe(0)
         self.grip = 1.0
+        self._soft_close: float | None = None
         self.step = 0
         self.trace = Trace()
         self.phase = "start"
@@ -195,6 +208,8 @@ class Teacher:
             dq = govern(self.q, dq, vmax, cfg.box_margin, cfg.joint_margin_deg, STEP_SAFE,
                         q_live=q_live, dq_prev=prev, snap_tol=cfg.snap_tol)
             self._dq_sent = np.vstack([self._dq_sent[1:], np.asarray(dq, float)])
+        if grip <= 0.0 and self._soft_close is not None:
+            grip = self._soft_close       # a thin washer: squeeze to a gap under its width, not fully shut
         self.grip = float(grip)
         yield np.asarray(dq, float), float(grip)
         self.q = self.r.q_cmd()      # the commanded target after the (clamped, scaled) step
@@ -309,6 +324,10 @@ class Teacher:
                 # the last close drags the part a little along the wrist's turn (sim: 0.75 mm nut, 0.55 washer)
                 tp[0] += getattr(self, "_centre_sgn", 0.0) * (self.cfg.centre_drag_nut if sp.shape == "nut"
                                                                else self.cfg.centre_drag_washer)
+            if sp.shape == "washer" and sp.kit.thickness < 0.004 and abs(float(tR[2, 2])) > 0.8:
+                # a thin washer rides ~7 mm up the closing pads (sim: M12, M16, M20 alike): the hand holds it higher
+                # than where it lay; the site z points down
+                tp[2] -= self.cfg.thin_washer_lift
             if sp.shape == "bolt" and getattr(self, "_picked_state", "") == "lying" and abs(float(tR[2, 0])) > 0.7 \
                     and name in self._lying_ax:
                 # aimed-at estimate was upright (flicker): a top-down lying grasp holds the axis along the pads
@@ -515,6 +534,11 @@ class Teacher:
             self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
         yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
         self._set_phase(f"close:{name}")
+        k = self.s.parts[name].kit
+        self._soft_close = (self.r.grip_for_gap(max(0.0, width - cfg.soft_close_depth))
+                            if cfg.soft_close_depth > 0 and k.shape == "washer" and k.thickness < 0.004 else
+                            self.r.grip_for_gap(max(0.0, width - cfg.soft_close_nut))
+                            if cfg.soft_close_nut > 0 and k.shape == "nut" and k.across_flats < 0.02 else None)
         yield from self.gripper(0.0, max_steps=30)
         yield from self.hold(2, 0.0)
         self._centred = False
@@ -576,7 +600,12 @@ class Teacher:
         head = getattr(self, "grasp_kind", "") == "head"
         w = k.across_flats * 2 / math.sqrt(3) if head else k.width
         gap = self.r.gap()       # reads ~10 mm under the true width while squeezing (linkage compliance)
-        if max(0.002, w - 0.016) < gap < w + 0.008:
+        lo = max(0.002, w - 0.016)
+        if k.shape == "washer" or w < 0.02:
+            # a thin washer (2.5-3 mm) or a small nut is squeezed harder (or caught tilted): the M16 washer reads
+            # 13 mm for its 30 mm; an empty close reads ~0
+            lo = min(lo, self.cfg.small_grasp_min_gap)
+        if lo < gap < w + 0.008:
             return True
         if head and self.cfg.head_catch_shank and k.shape == "bolt" and max(0.002, k.diameter - 0.016) < gap < k.diameter + 0.008:
             # aimed at the head, closed on the shank next to it (the estimate was off along the axis): still held,
@@ -913,6 +942,7 @@ class Teacher:
             # the back-off would take a joint origin out of the safety box (a side-grasped bolt released into a
             # hole near the left edge: wrist 2 at y = 0.45): back off straight up instead
             back = np.array([0.0, 0.0, float(np.linalg.norm(back))])
+        self._soft_close = None
         yield from self.move((p + back, R), self.cfg.v_near, grip=g, tol_p=0.005, tol_r=0.05)
 
     def _pose_path_safe(self, p: np.ndarray, R: np.ndarray) -> bool:
@@ -936,6 +966,7 @@ class Teacher:
         q_mid, ok = self.arm.solve(seed, mid, Rs, iters=200)
         gentle = getattr(self, "grasp_kind", "") == "coaxial"     # a long bolt held at its tip swings
         heavy_bolt = self.held is not None and self.s.parts[self.held].shape == "bolt"
+        small = self.held is not None and self._small(self.held)
         if ok and not self.joint_path_clear(self.q, q_mid):
             # the straight joint line sweeps the hand through the scene (a big turn near the fixture): turn higher up
             p, R = self.site_cmd()
@@ -949,14 +980,21 @@ class Teacher:
                     yield from self.move_joint(q_hi, frac=self.cfg.carry_frac, grip=0.0)
                     break
         if ok:
-            yield from self.move_joint(q_mid, frac=0.3 if gentle else (self.cfg.carry_frac_bolt if heavy_bolt else self.cfg.carry_frac), grip=0.0)
-        yield from self.move((mid, Rs), cfg.v_near if gentle else cfg.v_fast, w=cfg.w_fast, grip=0.0, tol_p=0.005,
-                             tol_r=0.03, max_steps=150)
+            yield from self.move_joint(q_mid, frac=0.3 if gentle else cfg.carry_frac_small if small else (
+                self.cfg.carry_frac_bolt if heavy_bolt else self.cfg.carry_frac), grip=0.0)
+        yield from self.move((mid, Rs), cfg.v_near if gentle or small else cfg.v_fast, w=cfg.w_fast, grip=0.0,
+                             tol_p=0.005, tol_r=0.03, max_steps=150)
         if gentle:
             yield from self.hold(4, 0.0)
         yield from self.move((above, Rs), cfg.v_near, grip=0.0, tol_p=0.003, tol_r=0.02)
+        if small and not self.grasped(self.held):
+            raise Dropped(self.held)          # the pads closed on nothing: do not "place" an empty hand
         # the part may have slipped or swung in the hand during the carry: re-measure, the final moves use it
         self.measure_hold(self.held)
+
+    def _small(self, name: str) -> bool:
+        k = self.s.parts[name].kit
+        return (k.shape == "washer" and k.thickness < 0.004) or (k.shape == "nut" and k.across_flats < 0.02)
 
     def place_tray(self, name: str, seat, pose: str = "") -> Iterator[Action]:
         g = self.s.parts[name].kit
@@ -1599,6 +1637,7 @@ class Teacher:
                 self.trace.events.append(f"{self.step}: {name} placed (own estimate; perception stale)")
                 return
             self._xy_corr = np.zeros(3)
+            self._soft_close = None
             self.grasp_kind = ""
             st = self.state_of(name)
             self._picked_state = st
@@ -1689,26 +1728,37 @@ class Teacher:
                 yield from self.hold(8)
                 continue
             # -------- place
-            if seat is None:
-                if g.shape != "washer" or not goal.on:
-                    raise NotImplementedError(f"{g.shape} with no seat")
-                yield from self.place_washer_on_bolt(name, goal.on)
-            elif seat.kind == TRAY:
-                yield from self.place_tray(name, seat, goal.pose)
-            elif seat.kind == HOLE and g.shape == "washer":
-                yield from self.place_washer_over_hole(name, seat)
-            elif seat.kind == HOLE and g.shape == "bolt":
-                yield from self.place_hole(name, seat, on=goal.on)
-            elif seat.kind == POCKET:
-                yield from self.place_pocket(name, seat)
-            else:
-                raise NotImplementedError(f"{g.shape} to {seat.kind}")
+            try:
+                yield from self._place(goal, name, g, seat)
+            except Dropped:
+                self.trace.events.append(f"{self.step}: {name} dropped during the carry")
+                self.held, self.T_sp = None, None
+                self.placed.pop(name, None)
+                yield from self.gripper(self.preshape(g.width), max_steps=10)
+                yield from self.relook(name, force=True)
+                continue
             yield from self.hold(6)
             yield from self.lift(0.05)
             if not self.inhand_reliable and seat is not None and self.cfg.verify_steps:
                 yield from self.verify_look(name, seat)
             if self.seat_ok(goal):
                 return
+
+    def _place(self, goal, name: str, g, seat) -> Iterator[Action]:
+        if seat is None:
+            if g.shape != "washer" or not goal.on:
+                raise NotImplementedError(f"{g.shape} with no seat")
+            yield from self.place_washer_on_bolt(name, goal.on)
+        elif seat.kind == TRAY:
+            yield from self.place_tray(name, seat, goal.pose)
+        elif seat.kind == HOLE and g.shape == "washer":
+            yield from self.place_washer_over_hole(name, seat)
+        elif seat.kind == HOLE and g.shape == "bolt":
+            yield from self.place_hole(name, seat, on=goal.on)
+        elif seat.kind == POCKET:
+            yield from self.place_pocket(name, seat)
+        else:
+            raise NotImplementedError(f"{g.shape} to {seat.kind}")
 
     def _goal_done(self, goal) -> bool:
         part = self.alias.get(goal.part, goal.part) if hasattr(self, "alias") else goal.part
