@@ -61,9 +61,13 @@ def record_one_mixed(cell, task, seed, dataset, policy, max_policy_steps, freeze
     teacher_started = False
 
     while step < cell.episode_length:
-        frame_images = {c: np.asarray(obs.images[c]) for c in CAMS if c in obs.images}
+        import cv2 as _cv2
+        frame_images = {c: _cv2.resize(np.asarray(obs.images[c]), (256, 144), interpolation=_cv2.INTER_AREA) for c in CAMS if c in obs.images}
         state = np.concatenate([np.asarray(obs.proprio.joint_pos, dtype=np.float32),
-                                np.array([obs.proprio.gripper], dtype=np.float32)])
+                                np.asarray(obs.proprio.joint_vel, dtype=np.float32),
+                                np.array([obs.proprio.gripper], dtype=np.float32),
+                                np.asarray(obs.proprio.ee_pos, dtype=np.float32),
+                                np.asarray(obs.proprio.ee_quat, dtype=np.float32)])
         label_task = instruction + (":correction" if correction else "")
 
         if not correction and policy is not None:
@@ -101,7 +105,10 @@ def record_one_mixed(cell, task, seed, dataset, policy, max_policy_steps, freeze
                 "task": label_task,
             })
             state = np.concatenate([np.asarray(obs.proprio.joint_pos, dtype=np.float32),
-                                    np.array([obs.proprio.gripper], dtype=np.float32)])
+                                    np.asarray(obs.proprio.joint_vel, dtype=np.float32),
+                                    np.array([obs.proprio.gripper], dtype=np.float32),
+                                    np.asarray(obs.proprio.ee_pos, dtype=np.float32),
+                                    np.asarray(obs.proprio.ee_quat, dtype=np.float32)])
             q_hist.append(np.asarray(obs.proprio.joint_pos, dtype=float))
             if len(q_hist) > freeze_window:
                 q_hist.pop(0)
@@ -154,10 +161,10 @@ def main() -> None:
 
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
     features = {
-        "observation.images.wrist": {"dtype": "video", "shape": (360, 640, 3), "names": ["height", "width", "channels"]},
-        "observation.images.left": {"dtype": "video", "shape": (360, 640, 3), "names": ["height", "width", "channels"]},
-        "observation.images.right": {"dtype": "video", "shape": (360, 640, 3), "names": ["height", "width", "channels"]},
-        "observation.state": {"dtype": "float32", "shape": (7,)},
+        "observation.images.wrist": {"dtype": "video", "shape": (144, 256, 3), "names": ["height", "width", "channels"]},
+        "observation.images.left": {"dtype": "video", "shape": (144, 256, 3), "names": ["height", "width", "channels"]},
+        "observation.images.right": {"dtype": "video", "shape": (144, 256, 3), "names": ["height", "width", "channels"]},
+        "observation.state": {"dtype": "float32", "shape": (20,)},
         "action": {"dtype": "float32", "shape": (7,)},
     }
     dataset = LeRobotDataset.create(repo_id=args.repo_id, fps=20, features=features,

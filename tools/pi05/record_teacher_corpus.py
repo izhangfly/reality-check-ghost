@@ -36,6 +36,7 @@ def decode_jpeg(data: bytes) -> np.ndarray:
 
 
 def record_one(cell, task, seed, dataset) -> dict:
+    import cv2
     from eval_fastener import _actions
     from policy.teacher import TeacherPolicy
     from rc.common.types import obs_to_envelope
@@ -61,9 +62,12 @@ def record_one(cell, task, seed, dataset) -> dict:
     while step < cell.episode_length:
         env_d = obs_to_envelope(obs, eid, cameras=cams, goal_camera=None)
         acts = _actions(pol.act(env_d))
-        frame_images = {c: np.asarray(obs.images[c]) for c in cams if c in obs.images}
+        frame_images = {c: cv2.resize(np.asarray(obs.images[c]), (256, 144), interpolation=cv2.INTER_AREA) for c in cams if c in obs.images}
         state = np.concatenate([np.asarray(obs.proprio.joint_pos, dtype=np.float32),
-                                np.array([obs.proprio.gripper], dtype=np.float32)])
+                                np.asarray(obs.proprio.joint_vel, dtype=np.float32),
+                                np.array([obs.proprio.gripper], dtype=np.float32),
+                                np.asarray(obs.proprio.ee_pos, dtype=np.float32),
+                                np.asarray(obs.proprio.ee_quat, dtype=np.float32)])
         for a in acts:
             res = cell.step(a)
             obs, step = res.obs, step + 1
@@ -79,7 +83,10 @@ def record_one(cell, task, seed, dataset) -> dict:
                 "task": instruction,
             })
             state = np.concatenate([np.asarray(obs.proprio.joint_pos, dtype=np.float32),
-                                    np.array([obs.proprio.gripper], dtype=np.float32)])
+                                    np.asarray(obs.proprio.joint_vel, dtype=np.float32),
+                                    np.array([obs.proprio.gripper], dtype=np.float32),
+                                    np.asarray(obs.proprio.ee_pos, dtype=np.float32),
+                                    np.asarray(obs.proprio.ee_quat, dtype=np.float32)])
             if res.done:
                 break
         if res is not None and res.done:
@@ -122,10 +129,10 @@ def main() -> None:
 
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
     features = {
-        "observation.images.wrist": {"dtype": "video", "shape": (360, 640, 3), "names": ["height", "width", "channels"]},
-        "observation.images.left": {"dtype": "video", "shape": (360, 640, 3), "names": ["height", "width", "channels"]},
-        "observation.images.right": {"dtype": "video", "shape": (360, 640, 3), "names": ["height", "width", "channels"]},
-        "observation.state": {"dtype": "float32", "shape": (7,)},
+        "observation.images.wrist": {"dtype": "video", "shape": (144, 256, 3), "names": ["height", "width", "channels"]},
+        "observation.images.left": {"dtype": "video", "shape": (144, 256, 3), "names": ["height", "width", "channels"]},
+        "observation.images.right": {"dtype": "video", "shape": (144, 256, 3), "names": ["height", "width", "channels"]},
+        "observation.state": {"dtype": "float32", "shape": (20,)},
         "action": {"dtype": "float32", "shape": (7,)},
     }
     out = Path(args.out)
