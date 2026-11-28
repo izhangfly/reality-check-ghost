@@ -227,6 +227,8 @@ class TeacherConfig:
     bore_probe: bool = True     # (sub4 candidate) camera sources: centre a bolt in its bore by touch before letting go
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
+    goal_step_cap: int = 0      # (flag, default off; steps, e.g. 450) a goal whose first two attempts took longer than
+                                # this returns once, so the other goals are tried before its later attempts
     lean_topdown: bool = False  # (flag, default off) a leaning bolt whose side-grasp pose the arm cannot reach is gripped
                                 # from straight above instead (then laid down / carried as any side-held bolt)
     probe_gate: float = 0.005    # (flag, default off; m, e.g. 0.005) camera sources: a bolt whose bore probe finds no wall,
@@ -2440,7 +2442,16 @@ class Teacher:
                 float(np.linalg.norm(self.pose(name)[0][:2] - self.suspect[name])) < 0.01:
             return                                     # still reported where grasps found nothing: later
         prior = self.trace.attempts.get(name, 0)
+        t_goal = self.step
         for attempt in range(self.cfg.max_attempts):
+            if self.cfg.goal_step_cap > 0 and attempt >= 2 and self.held is None and \
+                    self.step - t_goal > self.cfg.goal_step_cap and len(self.s.goals) > 1 and \
+                    name not in getattr(self, "_capped", set()):
+                # two attempts took this long (slow misses): the other goals get their turn, the rounds come back
+                self._capped = getattr(self, "_capped", set()) | {name}
+                self.trace.events.append(f"{self.step}: {name} {attempt} attempts took {self.step - t_goal} steps: "
+                                         f"the other goals first")
+                return
             if (prior or attempt) and self._order_skip(goal) and name not in self._order_bailed:
                 # ladder, ordered: too few steps left to finish this goal and the later ones in order
                 self._order_bailed.add(name)
