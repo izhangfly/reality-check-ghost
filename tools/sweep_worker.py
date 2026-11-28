@@ -101,11 +101,17 @@ def worker_run(job) -> dict:
     import eval_fast as ef
     from rc_engine.tasks import variation
     m = _M()
-    pack, profile, task, seed = job
+    pack, profile, task, seed = job[:4]
+    arm = job[4] if len(job) > 4 else ""          # "K=V,K2=V2": env overrides for this episode only (paired A/B in one container)
+    saved = {}
+    for kv in [x for x in arm.split(",") if x]:
+        k, v = kv.split("=", 1)
+        saved[k] = os.environ.get(k)
+        os.environ[k] = v
     if profile == "wide":
         if _PROF.get(pack) is None:
             return {"task": task, "seed": seed, "pack": pack, "profile": profile, "points": 0.0, "success": False,
-                    "steps": 0, "error": f"no profiles/eval.json in {pack}"}
+                    "steps": 0, "error": f"no profiles/eval.json in {pack}", "arm": arm}
         variation._EVAL = _PROF[pack]
         m._W["profile"] = "eval"
     else:
@@ -134,7 +140,12 @@ def worker_run(job) -> dict:
     r["percep_error"] = _READY["snap"].get("error")
     r["perturb"] = ""
     r["state"] = "perception"
-    r["pack"], r["profile"] = pack, profile
+    r["pack"], r["profile"], r["arm"] = pack, profile, arm
+    for k, v in saved.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
     try:
         r["state_hash"] = ef.state_hash(m._W["cell"])
     except Exception as exc:  # noqa: BLE001

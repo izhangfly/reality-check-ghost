@@ -9,6 +9,7 @@ tools/sweep_classify.py reads them directly.
 
 --repro RUN.json[,RUN2.json]: also re-run every FAILED (pack, profile, task, seed) of those earlier sweep outputs
 (use it on each new build to confirm that fixes landed; task ids must not collide across packs).
+--arms "ENV1=a;ENV1=b": run every job once per arm (env overrides applied per episode in the same worker; rows carry `arm`).
 --spec: comma list of PACK:PROFILE:SEED_BASE:REPS (PROFILE wide = the pack's profiles/eval.json, or public); job seed =
 SEED_BASE + rep * n_tasks + task index. Same env knobs and rules as modal_eval_packed.py (one GPU type, RC_MODAL_PROCS,
 RC_MODAL_MAX, RC_MODAL_APP; never mix EGL and OSMesa rows in an A/B; act_ms is CPU-contended: no latency audits).
@@ -176,7 +177,7 @@ def batch(jobs: list, packs: list, cfg: str, procs: int, eval_fast: bool, determ
             hung = f"packed: no episode finished for {EP_TIMEOUT:.0f}s (worker lost or hung)"
             break
         r.update(gpu_name=gpu_name, cpu_model=cpu_model, procs=procs, host=container)
-        seen.add((r["task"], r["seed"]))
+        seen.add((r["task"], r["seed"], r.get("arm", "")))
         rows.append(r)
     if hung:                      # a dead worker never returns its task: report the missing jobs and rebuild the pool
         with _LOCK:
@@ -184,8 +185,9 @@ def batch(jobs: list, packs: list, cfg: str, procs: int, eval_fast: bool, determ
             if _POOL.get("pool") is pool:
                 _POOL.clear()
         for j in jobs:
-            if (j[2], j[3]) not in seen:
-                rows.append({"task": j[2], "seed": j[3], "pack": j[0], "profile": j[1], "error": hung, "points": 0.0,
+            if (j[2], j[3], j[4] if len(j) > 4 else "") not in seen:
+                rows.append({"task": j[2], "seed": j[3], "pack": j[0], "profile": j[1], "arm": j[4] if len(j) > 4 else "",
+                             "error": hung, "points": 0.0,
                              "success": False, "steps": 0, "gpu_name": gpu_name, "cpu_model": cpu_model,
                              "procs": procs, "eval_fast": eval_fast, "host": container})
     stop.set()
@@ -217,7 +219,7 @@ def _goals(pack: str) -> dict:
 
 @app.local_entrypoint()
 def main(spec: str = "", cfg: str = "", out: str = "", eval_fast: bool = False, chunk: int = 0,
-         deterministic: bool = False, repro: str = ""):
+         deterministic: bool = False, repro: str = "", arms: str = ""):
     sys.path.insert(0, str(ROOT))
     from tools.fastener_pack import pack_ids
     jobs, packs = [], []
@@ -239,7 +241,9 @@ def main(spec: str = "", cfg: str = "", out: str = "", eval_fast: bool = False, 
     g = {}
     for p in packs:
         g.update(_goals(p))
-    jobs.sort(key=lambda j: (-g.get(j[2], 1), j[2], j[3]))        # multi-goal (long) episodes first
+    if arms:      # paired A/B in the same containers: every job once per arm, e.g. --arms "RC_STATEHEAD=0;RC_STATEHEAD=1"
+        jobs = [j + (a,) for j in jobs for a in arms.split(";")]
+    jobs.sort(key=lambda j: (-g.get(j[2], 1), j[2], j[3], j[4] if len(j) > 4 else ""))        # multi-goal (long) episodes first
     size = max(1, chunk or PROCS)
     chunks = [jobs[i:i + size] for i in range(0, len(jobs), size)]
     path = Path(out or STORE / "runs" / "sweep" / f"sweep_packed_{int(time.time())}.json")
