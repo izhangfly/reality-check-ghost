@@ -85,10 +85,10 @@ position error puts the fingers past the end of the bolt (seen in `trace_fastene
 - **Skills and controller** belong to **Tejas Gharat (@tng4480)**: small-bolt insertion first, then grasp verify,
   nudge re-look, decoy check, hex yaw, M30/M36/washer paths. The planner files (`plan.py`, `llm_planner.py`) moved to
   Ian.
-- **Evaluation suite, compute, packaging** belong to **@londrwus**: `tools/eval_suite_fastener.py`, Docker practice
-  runs, HF model repos, Modal GPU jobs.
-- **Ian (@izhangfly)**: lead, integration, kick-off engine port, planner, sim adapter, side-bet learned policy,
-  real-arm readiness with Sam.
+- **Evaluation suite, research loops, compute, packaging, learned/RL side bet** belong to **Alexander Saberov
+  (@londrwus)**: `tools/eval_suite_fastener.py`, automatic hill-climbing of policy parameters (speed bonus, precision),
+  Docker practice runs, HF model repos, Modal GPU jobs, then ACT/SmolVLA fine-tuning or RL in the in-process engine.
+- **Ian (@izhangfly)**: lead, integration, kick-off engine port, planner, sim adapter, real-arm readiness with Sam.
 - **Resource rule for Ian's Mac** (16 GB): at most 3 parallel workers, one thread each, never alongside MPS training.
   The tools enforce it (`limit_threads()`, `MAX_WORKERS = 3` in `tools/eval_fastener.py`). Ten workers froze it
   on 28 Nov.
