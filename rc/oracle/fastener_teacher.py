@@ -110,6 +110,8 @@ class TeacherConfig:
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
+    align_z_press_max: float = 0.003     # in-hand servo: the command may go at most this far below its target (m)
+    washer_over_drop: float = 0.010      # washer over a hole: let go with its centre this far above resting (m)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
     # real-arm safety box (contestants/SAFETY.md, fastener_safety.py): every step is governed before it is sent
     safety: bool = True         # off: the behaviour before the safety box (protective stops on the new engine)
@@ -1224,6 +1226,9 @@ class Teacher:
             if i >= min_steps and np.linalg.norm(e[:2]) < tol and abs(e[2]) < 2 * tol:
                 break
             corr = np.clip(corr + 0.5 * e, -0.03, 0.03)
+            # a part already down on a surface cannot reach a lower target: do not wind the command down into it
+            # (a thin washer tilted in the pads was levered to 30 deg by up to 30 mm of pressing)
+            corr[2] = max(float(corr[2]), -self.cfg.align_z_press_max)
             self._xy_corr = corr
             tgt = np.array([c_xy[0] + off[0] * 0, c_xy[1] + off[1] * 0, z]) + corr
             ps, Rs = self.site_for_part(tgt, Rp)
@@ -1234,7 +1239,9 @@ class Teacher:
         """Washer flat on the block top, centred on the hole axis (WASHER_CENTRE_TOL 5 mm)."""
         g = self.s.parts[name].kit
         self.measure_hold(name)
-        c = np.array([seat.xy[0], seat.xy[1], seat.top_z + 0.5 * g.thickness + 0.0015])
+        # let go a little above the top: a thin washer held at two rim points tilts in the pads on the way (up to
+        # ~25 deg), and lowering it until the low edge touches levers it into the hole's chamfer (M20 over bore_m16)
+        c = np.array([seat.xy[0], seat.xy[1], seat.top_z + 0.5 * g.thickness + self.cfg.washer_over_drop])
         yield from self._place_flat(name, c, release_up=0.06)
 
     def place_washer_on_bolt(self, name: str, base: str) -> Iterator[Action]:
