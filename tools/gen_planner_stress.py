@@ -106,7 +106,8 @@ def farthest_ok(parts: list[dict], i: int, ref) -> bool:
 
 
 # ---------------------------------------------------------------- source: engine-format task packs
-def pack_cases(pack_dir: Path, rng: random.Random, reps: int = 1) -> list[dict]:
+def pack_cases(pack_dir: Path, rng: random.Random, reps: int = 1, half: str = "") -> list[dict]:
+    """half: force every case of this pack into one half (e.g. 'dev' / 'test'); default: split by task id."""
     out = []
     name = pack_dir.name if pack_dir.name != "pack" else f"{pack_dir.parent.name}_{pack_dir.name}"
     for f in sorted(pack_dir.glob("*.json")):
@@ -130,7 +131,7 @@ def pack_cases(pack_dir: Path, rng: random.Random, reps: int = 1) -> list[dict]:
                     if case is None:
                         continue
                     case.update(id=f"{name}/{task['task_id']}/v{vi}/p{pi}/r{rep}", source=f"pack:{name}",
-                                half="A" if stable_hash(task["task_id"]) % 2 == 0 else "B", tier="pack",
+                                half=half or ("A" if stable_hash(task["task_id"]) % 2 == 0 else "B"), tier="pack",
                                 gen={"when": bool(when)})
                     out.append(case)
     return out
@@ -760,15 +761,17 @@ def factors(case) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="configs/planner_stress/stress_v1.jsonl")
-    ap.add_argument("--pack", action="append", default=[], help="engine-format task folder (repeatable)")
+    ap.add_argument("--pack", action="append", default=[],
+                    help="engine-format task folder, DIR or DIR:HALF to put the whole pack in one half (repeatable)")
     ap.add_argument("--pack-reps", type=int, default=1, help="scenes per pack phrasing")
-    ap.add_argument("--gen-per-form", type=int, default=90)
+    ap.add_argument("--gen-per-form", type=int, default=90, help="0 = pack cases only")
     ap.add_argument("--seed", type=int, default=20261128)
     a = ap.parse_args()
     rng = random.Random(a.seed)
     cases = []
     for d in a.pack:
-        cases += pack_cases(Path(d), rng, a.pack_reps)
+        d, _, half = d.partition(":")
+        cases += pack_cases(Path(d), rng, a.pack_reps, half)
     cases += gen_cases(rng, a.gen_per_form)
     for c in cases:
         c["factors"] = {**factors(c), **{k: v for k, v in (c.pop("gen", {}) or {}).items()}}

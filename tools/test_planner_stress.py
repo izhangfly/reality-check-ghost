@@ -1,6 +1,7 @@
 """Planner stress test: exact-goal accuracy of rc/planner/fastener_planner.plan on the stress set, by factor.
 
     python tools/test_planner_stress.py [--set configs/planner_stress/stress_v1.jsonl] [--half A|B|all]
+    python tools/test_planner_stress.py --set configs/planner_stress/v4_standins.jsonl.gz --half test2
         [--planner rc.planner.fastener_planner | path/to/planner.py] [--show 20] [--json out.json]
 
 A case is right when the planner's goals, converted exactly as the judged policy converts them
@@ -35,6 +36,14 @@ def load_planner(spec: str):
         s.loader.exec_module(m)
         return m.plan
     return importlib.import_module(spec).plan
+
+
+def load_cases(path) -> list[dict]:
+    """A .jsonl or .jsonl.gz stress set."""
+    import gzip
+    p = Path(path)
+    text = gzip.decompress(p.read_bytes()).decode() if p.suffix == ".gz" else p.read_text()
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
 
 
 def to_goal_states(p) -> list[tuple]:
@@ -125,7 +134,7 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--set", default=str(DEFAULT_SET))
-    ap.add_argument("--half", default="all", choices=["A", "B", "all"])
+    ap.add_argument("--half", default="all", help="A | B | all, or any half name a pack was given (dev, test)")
     ap.add_argument("--planner", default="rc.planner.fastener_planner")
     ap.add_argument("--show", type=int, default=15)
     ap.add_argument("--factors", default="source,tier,form,n_goals,ordered,decoy,clutter,size_abs,size_rank,"
@@ -134,7 +143,7 @@ def main() -> None:
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args()
     plan_fn = load_planner(a.planner)
-    cases = [json.loads(l) for l in Path(a.set).read_text().splitlines() if l.strip()]
+    cases = load_cases(a.set)
     if a.half != "all":
         cases = [c for c in cases if c["half"] == a.half]
     res = []
