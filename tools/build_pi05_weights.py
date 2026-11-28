@@ -175,7 +175,17 @@ def write_license_files(out: Path, gemma_license: Path | None) -> None:
     )
 
 
-def write_root_config(out: Path, dtype: str, chunk_len: int, action_mode: str) -> None:
+def checkpoint_uses_ghost_views(out: Path) -> bool:
+    data = json.loads((out / "policy" / "config.json").read_text())
+    features = data.get("input_features") or {}
+    for key in features:
+        tail = str(key).rsplit(".", 1)[-1]
+        if tail.endswith("_ghost") or tail == "ghost":
+            return True
+    return False
+
+
+def write_root_config(out: Path, dtype: str, chunk_len: int, action_mode: str, observation: str) -> None:
     camera_map = {
         "observation.images.base_0_rgb": "left",
         "observation.images.left_wrist_0_rgb": "wrist",
@@ -186,7 +196,7 @@ def write_root_config(out: Path, dtype: str, chunk_len: int, action_mode: str) -
     cfg = {
         "backend": "pi05",
         "checkpoint": "policy",
-        "observation": "raw",
+        "observation": observation,
         "perception": {"backend": "none"},
         "chunk": {"mode": "fixed", "fixed_len": chunk_len, "min_len": 1, "max_len": 16, "overlap": "none"},
         "model": {
@@ -212,7 +222,8 @@ def write_root_config(out: Path, dtype: str, chunk_len: int, action_mode: str) -
 
 
 def build(checkpoint: Path, tokenizer: Path, out: Path, dtype: str, chunk_len: int,
-          action_mode: str, gemma_license: Path | None = None, horizon: int = 0) -> dict:
+          action_mode: str, gemma_license: Path | None = None, horizon: int = 0,
+          observation: str = "auto") -> dict:
     check_input_output_disjoint(out, [checkpoint, tokenizer])
     if out.exists():
         shutil.rmtree(out)
@@ -220,7 +231,8 @@ def build(checkpoint: Path, tokenizer: Path, out: Path, dtype: str, chunk_len: i
     copy_checkpoint(checkpoint, out, horizon)
     copied_tokenizer = copy_tokenizer(tokenizer, out)
     write_license_files(out, gemma_license)
-    write_root_config(out, dtype, chunk_len, action_mode)
+    obs_mode = ("painted" if checkpoint_uses_ghost_views(out) else "raw") if observation == "auto" else observation
+    write_root_config(out, dtype, chunk_len, action_mode, obs_mode)
     check_rejected_entries(out)
     result = {
         "out": str(out),
@@ -242,13 +254,15 @@ def main() -> None:
     ap.add_argument("--dtype", choices=["bfloat16", "float32"], default="bfloat16")
     ap.add_argument("--chunk-len", type=int, default=16, help="actions returned per /act call (1-16)")
     ap.add_argument("--action-mode", choices=["absolute", "delta"], default="absolute")
+    ap.add_argument("--observation", choices=["auto", "raw", "painted"], default="auto",
+                    help="runtime camera pixels; auto infers painted from *_ghost training inputs")
     ap.add_argument("--horizon", type=int, default=0,
                     help="optionally rewrite the checkpoint's generated action horizon; 0 preserves it")
     args = ap.parse_args()
     if not 1 <= args.chunk_len <= 16 or not 0 <= args.horizon <= 50:
         raise RuntimeError("--chunk-len must be 1..16 and --horizon must be 0..50")
     print(json.dumps(build(args.checkpoint, args.tokenizer, args.out, args.dtype, args.chunk_len,
-                           args.action_mode, args.gemma_license, args.horizon), indent=2))
+                           args.action_mode, args.gemma_license, args.horizon, args.observation), indent=2))
 
 
 if __name__ == "__main__":

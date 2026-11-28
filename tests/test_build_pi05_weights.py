@@ -77,6 +77,22 @@ def test_build_pi05_weights_layout_and_rewrites(tmp_path):
     assert json.loads((out / "packaging_manifest.json").read_text())["total_bytes"] == result["total_bytes"]
 
 
+def test_build_pi05_weights_infers_painted_for_ghost_inputs(tmp_path):
+    ckpt = tmp_path / "checkpoint"
+    tok = tmp_path / "paligemma"
+    write_fake_checkpoint(ckpt)
+    write_fake_tokenizer(tok)
+    cfg_path = ckpt / "config.json"
+    cfg = json.loads(cfg_path.read_text())
+    cfg["input_features"] = {"observation.images.left_ghost": {"type": "VISUAL"}}
+    cfg_path.write_text(json.dumps(cfg))
+    lic = write_license(tmp_path)
+
+    build(ckpt, tok, tmp_path / "weights", "bfloat16", 16, "absolute", lic)
+
+    assert json.loads((tmp_path / "weights" / "config.json").read_text())["observation"] == "painted"
+
+
 def test_build_pi05_weights_refuses_incomplete_tokenizer(tmp_path):
     ckpt = tmp_path / "checkpoint"
     tok = tmp_path / "paligemma"
