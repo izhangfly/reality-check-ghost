@@ -91,6 +91,17 @@ def lean_face(nominal_yaw: float) -> tuple[np.ndarray, float, tuple[float, float
     span = BLOCK_Y if k % 2 == 0 else BLOCK_X
     return out, depth, span
 LYING_BOLT_ALONG_BIAS = -0.077   # was 0.045 on the unrotated wrist view; residual there now -0.122 of the full length
+# Step-0 (multi-view) position of a LYING bolt: a per-kit constant offset along its axis, toward the tip (signed,
+# + = toward the head; results/2026-11-28-ian/runs/calib_60b22ac_norims.json, engine 60b22ac, det_real_v3, n=13/20/5,
+# sd 0.9-1.5 mm). On the M30x100 it is 5.5 mm, the size of the bore-rim search. With the flag on, _part subtracts it
+# along the estimate's own tip->head axis. Issue #48; flag off until the camera-path A/B.
+# The same flag sets the wrist re-look's lying-bolt bias to LYING_BOLT_ALONG_BIAS_48: at the grasp hover the re-look
+# with -0.077 lands +5.4 / +6.2 / +7.6 mm toward the head (M16 / M24 / M30, medians, the aimed-at estimate vs truth),
+# i.e. the raw re-look is within ~1.5 mm. On the M30 that error puts the hand frame 7.6 mm low on the shank, so every
+# insert pose "collides" with the block top and the bolt is laid down and re-grasped until step 1200.
+CORRECT_LYING_BOLT_ALONG = False
+LYING_BOLT_STEP0_ALONG_M = {"bolt_m16x50": -0.0034, "bolt_m24x70": -0.0045, "bolt_m30x100": -0.0055}
+LYING_BOLT_ALONG_BIAS_48 = 0.0
 # Size re-measurement in the wrist look. Lying-bolt length (M30 measured 118.0 vs 118.7 mm) and, since 28 Nov
 # afternoon, flat-nut across-flats from the outline with the calibration below. Uncalibrated (reading compared with
 # the raw AF) it moved correctly-sized M30 nuts to hex_m24. Keypoint spacing echoes the detector's belief: unused.
@@ -371,6 +382,10 @@ class Estimator:
         pose = str(raw.get("pose", ""))
         cls = {"lying": FS.LYING if shape == "bolt" else FS.FLAT, "standing": FS.STANDING, "leaning": FS.TILTED,
                "on_edge": FS.ON_EDGE}.get(pose, "")
+        if CORRECT_LYING_BOLT_ALONG and shape == "bolt" and cls == FS.LYING:
+            a = np.array([R[0, 0], R[1, 0], 0.0])            # body +x: tip -> head
+            if float(np.linalg.norm(a)) > 0.5:
+                pos = pos - LYING_BOLT_STEP0_ALONG_M.get(kit, 0.0) * a / float(np.linalg.norm(a))
         return FS.PartState(name, kit, pos, R, cls, float(raw.get("confidence", 0.5)), step,
                             str(raw.get("material") or ""))
 
@@ -638,7 +653,8 @@ class Estimator:
                 # by similar amounts, so the midpoint cancels it (tip-anchored was +8.3 mm toward the head)
                 origin = 0.5 * (H + T) + 0.25 * kit.head_height * a
                 # residual measured bias: ~4.5% of the full length toward the head (pooled seeds 20-59)
-                origin = origin - LYING_BOLT_ALONG_BIAS * (kit.length + kit.head_height) * a
+                bias = LYING_BOLT_ALONG_BIAS_48 if CORRECT_LYING_BOLT_ALONG else LYING_BOLT_ALONG_BIAS
+                origin = origin - bias * (kit.length + kit.head_height) * a
                 pos = np.array([origin[0], origin[1], cur.pos[2]])
             elif pts[0] is not None:
                 k0 = -0.75 * kit.head_height                            # shank_axis_centre in body x
