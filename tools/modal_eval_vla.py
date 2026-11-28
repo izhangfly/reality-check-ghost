@@ -13,6 +13,7 @@ import json
 import os
 import sys
 import time
+from functools import lru_cache
 from pathlib import Path
 
 import modal
@@ -37,14 +38,50 @@ vol = modal.Volume.from_name("ghost-store", create_if_missing=True)
 app = modal.App("ghost-eval-vla", image=image)
 
 
-def find_checkpoint(run: str, step: str = "") -> Path:
-    runs = sorted(p for p in Path("/vol/runs").glob(f"{run}__*") if (p / "checkpoints").is_dir())
-    if not runs:
-        raise FileNotFoundError(f"no run {run}__* with checkpoints under /vol/runs")
-    ck = runs[-1] / "checkpoints"
-    steps = sorted((p for p in ck.iterdir() if p.name.isdigit()), key=lambda p: int(p.name))
-    pick = next((p for p in steps if p.name == step.zfill(6)), steps[-1]) if step else steps[-1]
-    return pick / "pretrained_model"
+def find_checkpoint(run: str, step: str = "", root: Path = Path("/vol/runs")) -> Path:
+    """Accept an exact run directory or the latest run with a matching name."""
+    if not run or Path(run).name != run or run in {".", ".."}:
+        raise ValueError("run must be a run name or directory name under /vol/runs")
+    if step and not step.isdecimal():
+        raise ValueError(f"checkpoint step must be numeric: {step!r}")
+    ck = root / run / "checkpoints"
+    if not ck.is_dir():
+        runs = sorted(p for p in root.iterdir() if p.name.startswith(run + "__") and (p / "checkpoints").is_dir())
+        if not runs:
+            raise FileNotFoundError(f"no run {run!r} with checkpoints under {root}")
+        ck = runs[-1] / "checkpoints"
+    steps = [p for p in ck.iterdir() if p.is_dir() and p.name.isdecimal()
+             and (not step or int(p.name) == int(step))]
+    if not steps:
+        raise FileNotFoundError(f"no checkpoint step {step or '(latest)'} in {ck}")
+    path = max(steps, key=lambda p: int(p.name)) / "pretrained_model"
+    if not (path / "config.json").is_file():
+        raise FileNotFoundError(f"missing checkpoint config at {path}")
+    return path
+
+
+@app.function(volumes={"/vol": vol})
+def pin_checkpoint(run: str, step: str) -> str:
+    vol.reload()
+    return str(find_checkpoint(run, step))
+
+
+@lru_cache(maxsize=1)
+def load_context(checkpoint: str):
+    from lerobot.policies.factory import make_pre_post_processors
+    from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
+    from rc.sim.tabletop_env import TabletopCell
+    from tools.fastener_pack import register_pack
+
+    if not (Path(checkpoint) / "config.json").is_file():
+        vol.reload()
+    register_pack(Path("/repo/configs/fastener_tasks_v3"))
+    policy = SmolVLAPolicy.from_pretrained(checkpoint).eval()
+    pre, post = make_pre_post_processors(policy.config, pretrained_path=checkpoint,
+                                         preprocessor_overrides={"device_processor": {"device": "cpu"}})
+    keys = [k for k in policy.config.input_features if k.startswith("observation.images.")]
+    hw = tuple(policy.config.input_features[keys[0]].shape[1:])
+    return TabletopCell(render=True), policy, pre, post, keys, hw
 
 
 @app.function(cpu=8, memory=16384, timeout=3600, volumes={"/vol": vol}, max_containers=64, retries=1)
@@ -56,25 +93,10 @@ def episode(job: dict) -> dict:
     from PIL import Image
 
     torch.set_num_threads(8)
-    from lerobot.policies.factory import make_pre_post_processors
-    from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
-
     from rc.common.types import JointDelta
-    from rc.sim.tabletop_env import TabletopCell
 
-    global _CTX
-    if "_CTX" not in globals():
-        from tools.fastener_pack import register_pack
-        register_pack(Path("/repo/configs/fastener_tasks_v3"))
-        path = find_checkpoint(job["run"], job.get("step", ""))
-        policy = SmolVLAPolicy.from_pretrained(str(path)).eval()
-        pre, post = make_pre_post_processors(policy.config, pretrained_path=str(path),
-                                             preprocessor_overrides={"device_processor": {"device": "cpu"}})
-        keys = [k for k in policy.config.input_features if k.startswith("observation.images.")]
-        hw = tuple(policy.config.input_features[keys[0]].shape[1:])
-        _CTX = (TabletopCell(render=True), policy, pre, post, keys, hw, str(path))
-    cell, policy, pre, post, keys, (h, w), path = _CTX
-
+    path = job["checkpoint"]
+    cell, policy, pre, post, keys, (h, w) = load_context(path)
     t0 = time.time()
     obs = cell.reset(job["task"], job["seed"])
     policy.reset()
@@ -117,29 +139,49 @@ def main(run: str, step: str = "", seeds: str = "9000-9011", out: str = "", stan
     jobs = [{"run": run, "step": step, "task": t, "seed": s, "slice": "public"}
             for t in ("bolt_to_tray", "bolt_and_nut_to_fixture") for s in range(a, b + 1)]
     jobs += [{"run": run, "step": step, "task": t, "seed": standin_seed, "slice": "standin"} for t in STANDINS]
-    print(f"[eval-vla] {len(jobs)} episodes, run {run}", flush=True)
+    if b < a:
+        raise ValueError("seed range must be ascending")
+    checkpoint = pin_checkpoint.remote(run, step)
+    for job in jobs:
+        job["checkpoint"] = checkpoint
+    print(f"[eval-vla] {len(jobs)} episodes, checkpoint {checkpoint}", flush=True)
     rows = []
-    for r in episode.map(jobs, order_outputs=False, return_exceptions=True):
-        if isinstance(r, Exception):
-            print(f"[eval-vla] error: {r!r}"[:400], flush=True)
-            continue
-        rows.append(r)
-        print(f"[{len(rows)}/{len(jobs)}] {r['slice']:7s} {r['task']:26s} s{r['seed']} ok={r['success']} "
-              f"{r['points']:6.1f} pts goals {r['goals_met']}/{r['goals']} {r['steps']} st {r['protective_stop']} "
-              f"infer {r['infer_s']} s", flush=True)
+    try:
+        # Ordered delivery preserves the episode identity even for exceptions without a return payload.
+        results = episode.map(jobs, order_outputs=True, return_exceptions=True)
+        for job, result in zip(jobs, results, strict=True):
+            if isinstance(result, Exception):
+                row = {**job, "error": repr(result)[:500]}
+            elif not isinstance(result, dict) or any(result.get(k) != v for k, v in job.items()):
+                row = {**job, "error": "worker returned a different checkpoint or job identity"}
+            else:
+                row = result
+            rows.append(row)
+            prefix = f"[{len(rows)}/{len(jobs)}] {row['slice']:7s} {row['task']:26s} s{row['seed']}"
+            if "error" in row:
+                print(f"{prefix} ERROR {row['error']}", flush=True)
+            else:
+                print(f"{prefix} ok={row['success']} {row['points']:6.1f} pts goals {row['goals_met']}/{row['goals']} "
+                      f"{row['steps']} st {row['protective_stop']} infer {row['infer_s']} s", flush=True)
+    except Exception as exc:
+        if len(rows) == len(jobs):
+            raise
+        rows.extend({**job, "error": f"no worker result: {exc!r}"[:500]} for job in jobs[len(rows):])
     summary = {}
-    for sl in ("public", "standin"):
-        rs = [r for r in rows if r["slice"] == sl]
-        if rs:
-            summary[sl] = {"n": len(rs), "success": sum(r["success"] for r in rs),
-                           "mean_points": round(sum(r["points"] for r in rs) / len(rs), 2)}
-    for t in ("bolt_to_tray", "bolt_and_nut_to_fixture"):
-        rs = [r for r in rows if r["task"] == t]
-        if rs:
-            summary[t] = {"n": len(rs), "success": sum(r["success"] for r in rs),
-                          "mean_points": round(sum(r["points"] for r in rs) / len(rs), 2)}
+    for key in ("slice", "task"):
+        for name in dict.fromkeys(r[key] for r in rows):
+            group = [r for r in rows if r[key] == name]
+            complete = [r for r in group if "error" not in r]
+            summary[name] = {"n": len(group), "completed": len(complete), "errors": len(group) - len(complete),
+                             "success": sum(r["success"] for r in complete),
+                             "mean_points": (round(sum(r["points"] for r in complete) / len(group), 2)
+                                             if len(complete) == len(group) else None)}
+    errors = sum("error" in r for r in rows)
     print("[eval-vla] SUMMARY " + json.dumps(summary), flush=True)
     if out:
         Path(out).parent.mkdir(parents=True, exist_ok=True)
-        Path(out).write_text(json.dumps({"summary": summary, "rows": rows}, indent=1))
+        Path(out).write_text(json.dumps({"checkpoint": checkpoint, "complete": errors == 0,
+                                         "summary": summary, "rows": rows}, indent=1))
         print("wrote", out)
+    if errors:
+        raise RuntimeError(f"incomplete evaluation: {errors}/{len(rows)} episodes have no valid result")
