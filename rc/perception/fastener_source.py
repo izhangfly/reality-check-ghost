@@ -89,6 +89,11 @@ def lean_face(nominal_yaw: float) -> tuple[np.ndarray, float, tuple[float, float
     depth = (BLOCK_X[1], BLOCK_Y[1], -BLOCK_X[0], -BLOCK_Y[0])[k]
     span = BLOCK_Y if k % 2 == 0 else BLOCK_X
     return out, depth, span
+# Track reset (teacher hint "track_reset"): re-association radius around the goal seat after a release (a dropped part
+# lands within ~17 cm, hl1 camera runs) and around the estimate after a missed grasp; the seat look's search radius
+# (tight: a neighbouring pocket's nut must not be taken for the one let go).
+RESET_RADIUS_M = {"seat": 0.20, "here": 0.12}
+RESET_SEAT_LOOK_M = 0.025
 LYING_BOLT_ALONG_BIAS = -0.077   # was 0.045 on the unrotated wrist view; residual there now -0.122 of the full length
 # Size re-measurement in the wrist look. Lying-bolt length (M30 measured 118.0 vs 118.7 mm) and, since 28 Nov
 # afternoon, flat-nut across-flats from the outline with the calibration below. Uncalibrated (reading compared with
@@ -126,10 +131,20 @@ class Estimator:
         self.followup: tuple[str, int] | None = None
         self.followup_steps = 8
         self.stale_steps = 20
+        # track resets (teacher hint "track_reset", sent with TeacherConfig.track_reset): part -> (step, centre xy of
+        # the re-association, "seat" after a release / "here" after a missed grasp). Until a look re-finds the part,
+        # its pre-grasp pose is stale: matching and the verify look then search around that centre, not the old pose.
+        self.reset: dict[str, tuple[int, Any, str]] = {}
+        self._last_ev: dict[str, str] = {}
         self.log: list[dict] = []
 
     # ----------------------------------------------------------------- public
     def hint(self, event: str, part: str, step: int) -> None:
+        if event == "track_reset":               # bookkeeping only: it must not displace the look the teacher asks for
+            self._track_reset(part, step)
+            return
+        if event in ("grasped", "released", "hover"):
+            self._last_ev[part] = event          # "released" (no new approach since): a reset centres on the seat
         self.pending.append((event, part, step))
         if event == "grasped":
             self.held = part
@@ -140,6 +155,7 @@ class Estimator:
         new_episode = self.state is None or step == 0 or step < getattr(self.state, "step", 0)
         if new_episode:
             self._size_votes = {}
+            self.reset, self._last_ev = {}, {}
             self._full(obs, step, first=True)
         elif self.pending:
             ev, part, _ = self.pending.pop(0)
@@ -156,7 +172,9 @@ class Estimator:
             elif ev == "verify":
                 self._full(obs, step, first=False)              # re-classify (a seated bolt now stands in its hole)
                 if part in self.state.parts and part != self.held:
-                    self._wrist_relook(obs, step, part)
+                    at = self._reset_seat_view(part)
+                    if not self._wrist_relook(obs, step, part, at=at) and at is not None:
+                        self.log.append({"step": step, "kind": "verify_not_at_seat", "part": part})
             elif ev == "released":
                 self.last_full = -10**9          # tripods again next update: the part's pose class may have changed
                 self._full(obs, step, first=False)
@@ -482,6 +500,23 @@ class Estimator:
                 claimed.add(i)
                 used.add(name)
                 self.log.append({"kind": "rematched_moved", "part": name, "moved_m": round(d, 3)})
+        # pass 2b: a reset track (the teacher let the part go at its seat, or missed it) that is still stale takes the
+        # nearest unclaimed detection of its SHAPE around the reset centre (a dropped M30 read as M24 would otherwise
+        # become a new track while the old one keeps its pre-grasp pose), keeping its kit
+        for name, (rstep, centre, mode) in list(self.reset.items()):
+            q = old.get(name)
+            if q is None or name in used or name == self.held or int(q.stamp) > rstep:
+                continue
+            radius = RESET_RADIUS_M[mode]
+            cands = [(float(np.linalg.norm(p.pos[:2] - centre)), i) for i, p in enumerate(parts)
+                     if i not in claimed and p.shape == q.shape]
+            cands = [c for c in cands if c[0] < radius]
+            if cands:
+                d, i = min(cands)
+                out[name] = replace(parts[i], name=name, kit_id=q.kit_id)
+                claimed.add(i)
+                used.add(name)
+                self.log.append({"kind": "rematched_reset", "part": name, "mode": mode, "from_centre_m": round(d, 3)})
         # pass 3: a part that flipped (on-edge nut pushed flat) can come back with another size label; same shape,
         # within 10 cm of its old spot, keeps its name and its original (multi-view) size
         for name, q in old.items():
@@ -560,7 +595,39 @@ class Estimator:
         self.log.append({"step": 0, "kind": "plan", "goals": [(g.part, g.seat, g.on) for g in goals], "notes": p.notes})
         return goals, bool(p.ordered)
 
-    def _wrist_relook(self, obs: dict, step: int, name: str) -> bool:
+    def _track_reset(self, part: str, step: int) -> None:
+        """Teacher hint "track_reset" for `part` (just released, or a grasp at it just missed): re-associate its track
+        around its goal seat (after a release) or its current estimate (after a miss) until a look re-finds it."""
+        if self.state is None or part not in self.state.parts:
+            return
+        if self._last_ev.get(part) == "released":
+            g = next((g for g in self.state.goals if g.part == part and g.seat in self.state.seats), None)
+            if g is not None:
+                self.reset[part] = (step, np.asarray(self.state.seats[g.seat].xy, float)[:2].copy(), "seat")
+                return
+        self.reset[part] = (step, self.state.parts[part].pos[:2].copy(), "here")
+
+    def _reset_seat_view(self, name: str):
+        """(xy, z) to re-look at for a flat part (nut, washer) released at a hole or pocket whose track is still stale
+        (the verify look points at the seat, the stale pose is the pre-grasp spot), else None."""
+        r = self.reset.get(name)
+        cur = self.state.parts.get(name)
+        if r is None or r[2] != "seat" or cur is None or int(cur.stamp) > r[0] or cur.shape not in ("nut", "washer"):
+            return None
+        FS = self.FS
+        g = next((g for g in self.state.goals if g.part == name and g.seat in self.state.seats), None)
+        if g is None:
+            return None
+        seat = self.state.seats[g.seat]
+        if seat.kind == FS.HOLE:
+            z = float(seat.top_z) + 0.5 * cur.kit.thickness
+        elif seat.kind == FS.POCKET:
+            z = float(seat.floor_z) + 0.5 * cur.kit.thickness
+        else:
+            return None
+        return np.asarray(seat.xy, float)[:2].copy(), z
+
+    def _wrist_relook(self, obs: dict, step: int, name: str, at=None) -> bool:
         """Re-measure one part from the wrist camera alone. The detector's 2D keypoints are cast as rays from the
         wrist camera (pose from the joint readings) onto the plane each keypoint must lie in for the part's current
         pose class: the axis height of a lying bolt, the tip of a standing (head-down) bolt, the mid-plane of a flat
@@ -581,6 +648,8 @@ class Estimator:
             self.log.append({"step": step, "kind": "relook_error", "part": name, "error": repr(exc)})
             return False
         cur = self.state.parts[name]
+        if at is not None:          # stale track of a part let go at its seat: look for it there, flat, at seat height
+            cur = replace(cur, pos=np.array([at[0][0], at[0][1], at[1]]), R=self._rot(cur.shape, np.array([0.0, 0.0, 1.0])))
         kit, cls = cur.kit, cur.cls()
         self._last_wrist = (img, cam)
         # plane height of keypoints 0, 1, 2 for this pose class (world z, table top = 0)
@@ -597,6 +666,8 @@ class Estimator:
         else:
             zs = [0.5 * kit.thickness] * 3
         zs = [z + self.state.table_z for z in zs]
+        if at is not None:
+            zs = [float(at[1])] * 3
 
         def hit(d, k):
             if not d.usable_kpt(k, w, h, 0.3):
@@ -608,7 +679,7 @@ class Estimator:
             s = (zs[k] - o[2]) / v[2]
             return o + s * v if s > 0 else None
 
-        best, bd = None, 0.08
+        best, bd = None, (RESET_SEAT_LOOK_M if at is not None else 0.08)
         for d in dets:
             if d.kind != cur.shape:
                 continue
@@ -673,7 +744,8 @@ class Estimator:
             if pts[0] is not None:
                 pos = np.array([pts[0][0], pts[0][1], cur.pos[2]])
             if cur.shape == "nut" and cls != FS.ON_EDGE and pts[0] is not None:
-                yaw = self._hex_yaw(img, d, cam, self.state.table_z + kit.thickness)
+                yaw = self._hex_yaw(img, d, cam, (float(at[1]) + 0.5 * kit.thickness) if at is not None
+                                    else self.state.table_z + kit.thickness)
                 if yaw is None:                                     # weak outline: fall back to the keypoints
                     k = next((pts[i] for i in (1, 2) if pts[i] is not None), None)
                     if k is not None:
@@ -691,10 +763,11 @@ class Estimator:
             if np.linalg.norm(right) > 1e-6 and np.linalg.norm(up) > 1e-6:
                 pos = pos + bias[0] * right / np.linalg.norm(right) + bias[1] * up / np.linalg.norm(up)
         parts = dict(self.state.parts)
-        new_kit = self._measure_kit(cur, cls, pts, d, (w, h)) or cur.kit_id
+        new_kit = (self._measure_kit(cur, cls, pts, d, (w, h)) if at is None else None) or cur.kit_id
         if float(np.linalg.norm(pos[:2] - cur.pos[:2])) < RELOOK_MOVE_GATE_M:
             pos = cur.pos.copy()          # agrees with the current estimate: keep the (better) multi-view position
         parts[name] = replace(cur, pos=pos, R=R, kit_id=new_kit, stamp=step, confidence=max(cur.confidence, float(d.conf)))
+        self.reset.pop(name, None)
         goals = self.state.goals
         if new_kit != cur.kit_id:
             # a "matching" seat follows the measured size: bolt -> bore_mNN, nut -> hex_mNN
