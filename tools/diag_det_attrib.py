@@ -48,6 +48,7 @@ if modal is not None:
     ENGINE = Path(os.environ.get("RC_ENGINE", str(STORE / "org" / "reality-check-practice-f864e36" / "engine")))
     WEIGHTS = Path(os.environ.get("RC_WEIGHTS_DIR", str(STORE / "weights" / "det_real_v2" / "det_real_v2")))
     GPU = os.environ.get("RC_MODAL_GPU", "") or None
+    WEIGHTS_ALT = os.environ.get("RC_WEIGHTS_ALT", "")      # arm "pair": both detectors in the same container
     IGNORE = [".git", "**/__pycache__", "**/*.pyc", ".venv", "results", "**/.DS_Store", "**/*.mp4"]
     image = (
         modal.Image.debian_slim(python_version="3.12")
@@ -63,6 +64,8 @@ if modal is not None:
         .add_local_dir(str(WEIGHTS), "/weights", ignore=IGNORE)
         .add_local_dir(str(ROOT), "/repo", ignore=IGNORE)
     )
+    if WEIGHTS_ALT:
+        image = image.add_local_dir(WEIGHTS_ALT, "/weights_alt", ignore=IGNORE)
     app = modal.App("alex-det-attrib", image=image)
 _READY: dict = {}
 
@@ -369,8 +372,29 @@ def _install_fixture_log() -> None:
     TeacherPolicy.act = act
 
 
+def _run_pair(job, arm, pack, profile="", perturb="", stress=0.0, extra=None):
+    """Arm "pair": the same job with /weights (arm "base") and /weights_alt (arm "alt") back to back in one
+    container; the order alternates with the seed so neither detector always runs first."""
+    out = []
+    order = ("base", "alt") if int(job[1]) % 2 == 0 else ("alt", "base")
+    for a in order:
+        if a == "alt":
+            os.environ["RC_DETECTOR_PATH"] = "/weights_alt/perception/detector.pt"
+        else:
+            os.environ.pop("RC_DETECTOR_PATH", None)
+        r = _run_episode(job, "plain", pack, profile, perturb, stress)
+        r["arm"] = a
+        r["detector"] = os.environ.get("RC_DETECTOR_PATH", "/weights/perception/detector.pt")
+        r.update(extra or {})
+        out.append(r)
+    os.environ.pop("RC_DETECTOR_PATH", None)
+    return out
+
+
 def _pool_run(args):
-    return _run_episode(*args)
+    if args[1] == "pair":
+        return _run_pair(*args)
+    return _run_episode(*args[:6])
 
 
 if modal is not None:
@@ -379,8 +403,13 @@ if modal is not None:
 
     @app.function(cpu=2.0, memory=6144, timeout=2400, gpu=GPU,
                   max_containers=int(os.environ.get("RC_MODAL_MAX", "64")))
-    def episode(job: tuple, arm: str, pack: str, profile: str = "", perturb: str = "", stress: float = 0.0) -> dict:
-        return _run_episode(job, arm, pack, profile, perturb, stress)
+    def episode(job: tuple, arm: str, pack: str, profile: str = "", perturb: str = "", stress: float = 0.0,
+                extra: dict | None = None):
+        if arm == "pair":
+            return _run_pair(job, arm, pack, profile, perturb, stress, extra)
+        r = _run_episode(job, arm, pack, profile, perturb, stress)
+        r.update(extra or {})
+        return r
 
     @app.function(cpu=float(PROCS + 2), memory=4096 * PROCS, timeout=6 * 3600, gpu=GPU, max_containers=GPUS)
     def batch(items: list):
@@ -388,7 +417,8 @@ if modal is not None:
         from multiprocessing import get_context
         with get_context("spawn").Pool(PROCS, maxtasksperchild=6) as pool:
             for r in pool.imap_unordered(_pool_run, items):
-                yield r
+                for x in (r if isinstance(r, list) else [r]):
+                    yield x
 
     @app.local_entrypoint()
     def main(tasks: str = "all", pack: str = "configs/fastener_tasks_v3", seeds: str = "500-511",
@@ -411,14 +441,17 @@ if modal is not None:
         rows = []
         path = Path(out or f"/tmp/det_attrib_{int(t0)}.json")
         items = [(list(j), a, pack, pr, perturb, stress) for j, a, pr in jobs]
-        if plan:                                 # mixed packs / arms / profiles in ONE app: [[task, seed, profile, pack, arm]]
-            items = [([t, int(sd), False], a, pk, pr, perturb, stress)
-                     for t, sd, pr, pk, a in json.loads(Path(plan).read_text())]
+        if plan:      # mixed packs / arms / profiles in ONE app: [[task, seed, profile, pack, arm(, extra row fields)]]
+            items = [([x[0], int(x[1]), False], x[4], x[3], x[2], perturb, stress, x[5] if len(x) > 5 else None)
+                     for x in json.loads(Path(plan).read_text())]
             jobs = items
         if skip:                                 # rows already in these result files (resume)
             done = {(r["task"], int(r["seed"]), r.get("profile", "public"), r["arm"]) for f in skip.split(",")
                     for r in json.loads(Path(f).read_text())["episodes"] if "arm" in r and not r.get("error")}
-            items = [it for it in items if (it[0][0], int(it[0][1]), it[3] or "public", it[1]) not in done]
+            items = [it for it in items if not (
+                (it[0][0], int(it[0][1]), it[3] or "public", it[1]) in done
+                or (it[1] == "pair" and all((it[0][0], int(it[0][1]), it[3] or "public", a) in done
+                                            for a in ("base", "alt"))))]
             print(f"[det-attrib] {len(items)} to run after skipping {len(done)} done", flush=True)
         if GPU:
             import random as _r
@@ -427,7 +460,8 @@ if modal is not None:
             chunks = [items[i::n] for i in range(n)]
             it = _iter_batches(batch, chunks)
         else:
-            it = episode.starmap(items, order_outputs=False, return_exceptions=True)
+            it = (x for rr in episode.starmap(items, order_outputs=False, return_exceptions=True)
+                  for x in (rr if isinstance(rr, list) else [rr]))
         for r in it:
             if isinstance(r, Exception):
                 print(f"[det-attrib] container error: {r!r}", flush=True)

@@ -127,8 +127,26 @@ washers on the side cameras (0.72), which det_alex_v2s targets.
 Caveat: the public, v3 and hl1 task definitions also appear in hard_v1 (other seeds), so these are in-distribution
 task layouts; the unseen-task check is the official v4 pack below.
 
-Unseen-task check (official v4 pack, cap profile, decision base, 216 reps, paired with the decision `yolo` arm):
-running at the time of writing, output `v4cap_v1a.json` (see the report).
+Unseen-task checks (task layouts never in the training renders):
+
+- Official v4 pack, cap profile, decision base: stopped at 49 reps on a capacity throttle: +1.2 [-8.9, +11.3]
+  (biased toward the fast episodes; inconclusive).
+- **Sub4-final teacher (938d9cb), engine a4979fc, BOTH detectors in the same container** (`--plan` with arm `pair`,
+  order alternating by seed): jl1 pack (PR #89, 46 tasks) x fresh seeds 4100-4103, 3 public : 1 eval rep (eval
+  variant w20 / c35 as in judged_like.plan_round), plus public b&n x32 and tray x16 (seeds 4100+). Interim at
+  120 complete pairs (run continuing):
+
+| slice | n | det_real_v3 | det_alex_v1 | paired delta (raw pts) |
+|---|---|---|---|---|
+| jl1, eval profile | 26 | 10/26, 33.3 | 19/26, 60.4 | **+27.1 [+12.3, +41.9]** |
+| jl1, public profile | 76 | 48/76, 53.9 | 57/76, 61.2 | +7.3 [+0.5, +14.2] |
+| jl1, all | 102 | | | **+12.4 [+5.8, +19.0]** |
+| public b&n (so far) | 12 | 9/12 | 10/12 | +4.3 (n too small) |
+| public tray (so far) | 6 | 6/6 | 6/6 | 0.0 |
+| HLS (jl-score, task-cluster weighted) | 102 reps / 42 tasks | 53.6 | 54.9 | dHLS +1.3 90% [-13.1, +15.9] |
+| projected total (P1 + P2 + 6 HLS) / 8 | | 61.2 | 62.6 | dTotal +1.4 90% [-9.4, +12.5] |
+
+"planner (no plan)" failures (the detector found no goal part): 47 -> 28.
 
 ## 5b. det_alex_v1 and the narrow follow-up
 
