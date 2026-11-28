@@ -217,6 +217,8 @@ modal run tools/modal_stress.py --tasks <ids> --seeds 0 --perturb "blur:0.5;expo
 python tools/stress_report.py --cam cam.json --truth truth.json --tplan tplan.json --md clusters.md --json clusters.json
 ```
 
+**Dependency:** `tools/gen_fastener_stress.py` imports `tools/gen_standins.py` from PR #61 (hidden-standins-v4), and `--profile wide` needs #61's eval-tool flag. The committed pack, `tools/modal_stress.py` (falls back when `_init` has no `profile`) and `tools/stress_report.py` work on main alone. Regenerating the pack needs #61.
+
 `tools/modal_stress.py` sizes itself to the workspace's free containers (`fit_containers`, as in tools/modal_eval.py).
 `--perturb` needs a checkout with PR #20's perturbation layer, and refuses to run without it. Run JSONs from this
 report are on Tejas's machine under `$RC_STORE/runs/fastener/stress/` (`c3_*` = sub3 + #36, `c4_*` = sub4-build
