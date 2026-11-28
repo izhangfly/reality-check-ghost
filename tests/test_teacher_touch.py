@@ -64,3 +64,40 @@ def test_touch_table_separates_sizes_within_a_shape():
     for shape in ("bolt", "nut", "washer"):
         gaps = sorted(g for (kid, kind), g in TOUCH_GAP.items() if KIT[kid].shape == shape and kind != "head")
         assert min(np.diff(gaps)) > TeacherConfig().touch_tol + 0.002, shape
+
+
+def _soft(kit: str, gap_read: float, label: str | None = None) -> Teacher:
+    """A sim teacher right after a soft close (#43) on `label` (default: the kit itself), reading `gap_read`."""
+    t = _teacher(label or kit, 0.0, "sim")
+    k = KIT[label or kit]
+    cfg = t.cfg
+    t._soft_gap = (k.width - cfg.soft_close_depth) if k.shape == "washer" else (k.width - cfg.soft_close_nut)
+    t._soft_close = t.r.grip_for_gap(t._soft_gap)
+    t.r.reading = t.r.grip_for_gap(gap_read)
+    t.touch_log, t.touch_kit = [], {}
+    return t
+
+
+# issue #77, sim readings of the right part under the soft close (tools/teacher_touch_cal.py, cov3_* tray tasks)
+SOFT_READ = {"nut_m12": 0.01238, "washer_m12": 0.01645, "washer_m16": 0.02252, "washer_m20": 0.02957}
+
+
+def test_soft_close_reading_of_the_right_part_is_not_a_mismatch():
+    for kit, gap in SOFT_READ.items():
+        assert _soft(kit, gap).touch_mismatch("p", kit) is None, kit
+
+
+def test_soft_close_without_the_model_rejects_the_right_part():
+    # the bug: the full-close table reads the M12 nut as an M16, the M12 washer as an M16, the M16 washer as an M20
+    for kit, gap in SOFT_READ.items():
+        t = _soft(kit, gap)
+        t.cfg.touch_soft_model = False
+        if kit != "washer_m20":
+            assert t.touch_mismatch("p", kit) is not None, kit
+
+
+def test_soft_close_still_catches_a_clearly_bigger_part():
+    # aimed at an M12 washer (soft target 16 mm) but squeezing an M20 / M33 washer: the part holds the pads wider
+    for big in ("washer_m20", "washer_m33"):
+        t = _soft("washer_m12", TOUCH_GAP[(big, "")])
+        assert t.touch_mismatch("p", "washer_m12") == big, big
