@@ -282,7 +282,13 @@ class MujocoArm(ArmBase):
         for c in d.contact[:d.ncon]:
             b1, b2 = int(m.geom_bodyid[c.geom1]), int(m.geom_bodyid[c.geom2])
             r1, r2 = self.robot_body[b1], self.robot_body[b2]
-            if r1 == r2:
+            if not r1 and not r2:
+                continue
+            if r1 and r2:     # self-collision (MuJoCo already drops parent-child pairs); not the gripper linkage
+                n1, n2 = m.geom(int(c.geom1)).name, m.geom(int(c.geom2)).name
+                if n1.startswith("gripper/") or n2.startswith("gripper/") or c.dist >= -margin:
+                    continue
+                out.append((n1, n2, float(c.dist)))
                 continue
             other = b2 if r1 else b1
             if other in ignore_bodies:

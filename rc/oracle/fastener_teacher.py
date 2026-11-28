@@ -275,6 +275,9 @@ class Teacher:
                         continue
                     if self.r.collisions(q, self.held):
                         continue
+                    q_up, ok_up = self.arm.solve(q, ps + np.array([0, 0, 0.05]), Rs, iters=80)
+                    if ok_up and self.r.collisions(q_up, self.held):
+                        continue
                     best, best_cost = (Rp, Rs, q), cost
             if best is not None:
                 break
