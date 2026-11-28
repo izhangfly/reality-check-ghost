@@ -62,7 +62,9 @@ class TeacherConfig:
     head_grasp: bool = True     # lying bolt to a hole: grasp the hex head (release closer to the seat)
     look_steps: int = 0
     comply_gain: float = 0.5    # insertion descents follow sideways deflection of the wrist (0 = off)
-    verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait         # hold this many steps at the pre-grasp hover (a perception source re-looks)
+    verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait
+    tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
+                                    # grasp), or "side" (side grasp, turned head-up in the air)
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -228,7 +230,9 @@ class Teacher:
     # ---------------------------------------------------------------- orientation choice
     def orient_part(self, axis_body: np.ndarray, axis_world_options: list[np.ndarray],
                     site_z_pref: list[np.ndarray] | Callable[[np.ndarray], float], p_part: np.ndarray,
-                    check_ik: bool = True, n_roll: int = 24) -> tuple[np.ndarray, np.ndarray] | None:
+                    check_ik: bool = True, n_roll: int = 24,
+                    check_down: float | Callable[[np.ndarray, np.ndarray], float] = 0.0
+                    ) -> tuple[np.ndarray, np.ndarray] | None:
         """Choose a part rotation whose body axis `axis_body` points along one of `axis_world_options`, the free
         roll about that axis chosen for (a) the site z preference (a list of preferred directions, or a cost
         function of the site z), (b) a reachable, collision-free arm pose near the current one (cheap joint
@@ -281,6 +285,11 @@ class Teacher:
                     q_up, ok_up = self.arm.solve(q, ps + np.array([0, 0, 0.05]), Rs, iters=80)
                     if ok_up and self.r.collisions(q_up, self.held):
                         continue
+                    dn = check_down(ps, Rs) if callable(check_down) else check_down
+                    if dn > 0:      # the pose it is let go at (wrist and camera clear of the block)
+                        q_dn, ok_dn = self.arm.solve(q, ps - np.array([0, 0, dn]), Rs, iters=80)
+                        if not ok_dn or self.r.collisions(q_dn, self.held):
+                            continue
                     best, best_cost = (Rp, Rs, q), cost
             if best is not None:
                 break
@@ -301,6 +310,13 @@ class Teacher:
             if k > 1.0:
                 dq = dq / k
             yield from self._emit(dq, g)
+
+    def joint_path_clear(self, q0: np.ndarray, q1: np.ndarray, n: int = 10) -> bool:
+        """No robot-vs-scene contact at n poses along the straight joint line q0 -> q1 (end points excluded)."""
+        for t in np.linspace(0.0, 1.0, n + 2)[1:-1]:
+            if self.r.collisions(q0 + t * (q1 - q0), self.held):
+                return False
+        return True
 
     # ================================================================ skills: grasping
     def preshape(self, width: float) -> float:
@@ -384,18 +400,44 @@ class Teacher:
                 return np.array([pos[0], pos[1], rest]), ps.R
         return ps.pos, ps.R
 
-    def _topdown_R(self, closing: np.ndarray) -> np.ndarray:
-        """Site rotation pointing down with pads closing along the horizontal `closing`; of the two signs, the
-        one nearer the current wrist roll."""
+    def _wrist_margin(self, R_target: np.ndarray, p_target: np.ndarray | None = None) -> float:
+        """Room (rad) the last wrist joint keeps to its nearest limit after turning the site to R_target in place
+        (IK from the commanded pose, which is where the Cartesian moves take it)."""
+        p = self.site_cmd()[0] if p_target is None else p_target
+        q, _ok = self.arm.solve(self.q, p, R_target, iters=100)
+        q6 = float(q[5])
+        return min(q6 - float(self.arm.lo[5]), float(self.arm.hi[5]) - q6)
+
+    def _topdown_R(self, closing: np.ndarray, sym: float = math.pi, p: np.ndarray | None = None) -> np.ndarray:
+        """Site rotation pointing down with pads closing along the horizontal `closing` (or any turn of it by a
+        multiple of `sym`, the part's symmetry): the one nearest the current wrist roll that keeps the last
+        wrist joint clear of its limit."""
         c = np.array([closing[0], closing[1], 0.0])
         c /= np.linalg.norm(c)
         _p, Rn = self.site_cmd()
         best = None
-        for s in (1.0, -1.0):
-            R = frame(z=DOWN, y=s * c)
+        n = max(2, int(round(2 * math.pi / sym)))
+        key = (self.phase, n)
+        cache = getattr(self, "_td_cache", {})
+        if key in cache:            # chosen once per phase (the IK checks are not free): keep the same turn
+            ref = cache[key]
+            cands = []
+            for k in range(n):
+                a = k * 2 * math.pi / n
+                ck = np.array([math.cos(a) * c[0] - math.sin(a) * c[1], math.sin(a) * c[0] + math.cos(a) * c[1], 0.0])
+                cands.append((-float(ck @ ref), ck))
+            return frame(z=DOWN, y=min(cands, key=lambda t: t[0])[1])
+        for k in range(n):
+            a = k * 2 * math.pi / n
+            ck = np.array([math.cos(a) * c[0] - math.sin(a) * c[1], math.sin(a) * c[0] + math.cos(a) * c[1], 0.0])
+            R = frame(z=DOWN, y=ck)
             cost = float(np.linalg.norm(rot_err(R, Rn)))
+            m = self._wrist_margin(R, p)
+            if m < 0.6:          # the site's travel turns the wrist further (base yaw): keep a margin
+                cost += 2.0 * (0.6 - m) + (10.0 if m < 0.15 else 0.0)
             if best is None or cost < best[0]:
                 best = (cost, R)
+        self._td_cache = {key: best[1][:, 1].copy()}
         return best[1]
 
     def _site_for_pad_tip(self, contact: np.ndarray, Rs: np.ndarray, width: float, tip_z: float) -> np.ndarray:
@@ -422,7 +464,7 @@ class Teacher:
             if on_head:
                 s = g.head_x + 0.5 * g.head_height - float(self.r.pad_half[0]) - 0.001
             c = p + s * R[:, 0]
-            Rs = self._topdown_R(np.array([-a[1], a[0], 0.0]))
+            Rs = self._topdown_R(np.array([-a[1], a[0], 0.0]), p=c)
             tip_z = max(self.s.table_z + cfg.pad_table_clear, float(c[2]) - 0.5 * width - 0.004)
             return self._site_for_pad_tip(c, Rs, width, tip_z), Rs
 
@@ -435,11 +477,8 @@ class Teacher:
         def pose():
             p, R = self.pose(name)
             yaw = math.atan2(R[1, 0], R[0, 0])
-            _p, Rn = self.site_cmd()
-            cur = math.atan2(Rn[1, 1], Rn[0, 1])          # current closing (site y) yaw
-            k = round((cur - yaw) / (math.pi / 3))
-            cy = yaw + k * math.pi / 3
-            Rs = self._topdown_R(np.array([math.cos(cy), math.sin(cy), 0.0]))
+            # pads across a pair of flats: any of the six turns by 60 deg (nearest the wrist, clear of its limit)
+            Rs = self._topdown_R(np.array([math.cos(yaw), math.sin(yaw), 0.0]), sym=math.pi / 3, p=p)
             bottom = float(p[2]) - 0.5 * g.thickness
             tip_z = max(self.s.table_z + cfg.pad_table_clear, bottom + tip_above_bottom)
             return self._site_for_pad_tip(p, Rs, g.across_flats, tip_z), Rs
@@ -580,10 +619,11 @@ class Teacher:
     def _push(self, name: str, p: np.ndarray, d: np.ndarray, z_tip: float, back: float, fwd: float
               ) -> Iterator[Action]:
         self._set_phase(f"push:{name}")
-        Rs = self._topdown_R(np.array([-d[1], d[0], 0.0]))   # pads side by side across the push line
         reach = self.r.reach_for_gap(0.0) + float(self.r.pad_half[1])
         start = p - back * d
         end = p + fwd * d
+        Rs = self._topdown_R(np.array([-d[1], d[0], 0.0]),       # pads side by side across the push line
+                             p=np.array([end[0], end[1], z_tip + reach]))
         yield from self.gripper(0.0, max_steps=12)
         yield from self.go_high(0.0, np.array([start[0], start[1], z_tip + reach + 0.06]), Rs)
         yield from self.move((np.array([start[0], start[1], z_tip + reach + 0.05]), Rs), self.cfg.v_fast, grip=0.0)
@@ -621,6 +661,15 @@ class Teacher:
         q_mid, ok = self.arm.solve(seed, mid, Rs, iters=200)
         gentle = getattr(self, "grasp_kind", "") == "coaxial"     # a long bolt held at its tip swings
         heavy_bolt = self.held is not None and self.s.parts[self.held].shape == "bolt"
+        if ok and not self.joint_path_clear(self.q, q_mid):
+            # the straight joint line sweeps the hand through the scene (a big turn near the fixture): turn higher up
+            p, R = self.site_cmd()
+            for extra in (0.08, 0.16):
+                q_hi, ok_hi = self.arm.solve(self.q, np.array([p[0], p[1], self.transit_z + extra]), R, iters=150)
+                if ok_hi and self.joint_path_clear(q_hi, q_mid, n=8):
+                    self.trace.events.append(f"{self.step}: carry path blocked, turning {extra:.2f} m higher")
+                    yield from self.move_joint(q_hi, frac=self.cfg.carry_frac, grip=0.0)
+                    break
         if ok:
             yield from self.move_joint(q_mid, frac=0.3 if gentle else (self.cfg.carry_frac_bolt if heavy_bolt else self.cfg.carry_frac), grip=0.0)
         yield from self.move((mid, Rs), cfg.v_near if gentle else cfg.v_fast, w=cfg.w_fast, grip=0.0, tol_p=0.005,
@@ -693,7 +742,18 @@ class Teacher:
         pre = centre_for(top + (-g.tip_x + g.under_head_x) + 0.030)   # tip 30 mm above the top face
         self._set_phase(f"carry:{name}")
         horiz = lambda zs: abs(float(zs[2]))  # noqa: E731
-        ch = self.orient_part(np.array([1.0, 0, 0]), [UP], horiz, pre, n_roll=36)
+        # also collision-check the hand at the bottom of the insertion (a side-held bolt: wrist plate vs the table)
+        full = float(pre[2] - centre_for(rest_uh)[2])
+        wid = g.across_flats if self.grasp_kind == "head" else g.diameter
+        down = lambda ps_, Rs_: min(full, self.pad_low_z_free(ps_, Rs_, wid) - top - 0.004)  # noqa: E731
+        ch = self.orient_part(np.array([1.0, 0, 0]), [UP], horiz, pre, n_roll=36, check_down=down)
+        if ch is None and self.grasp_kind != "head":
+            # side-held (it was leaning): no hand pose reaches the release depth clear of the table. Lay it down
+            # lying, clear of the fixture; the next attempt grasps it by the head.
+            yield from self.lay_down(name)
+            return
+        if ch is None:
+            ch = self.orient_part(np.array([1.0, 0, 0]), [UP], horiz, pre, n_roll=36)
         if ch is None:
             self.trace.events.append(f"{self.step}: no IK for hole insert, unchecked")
             ch = self.orient_part(np.array([1.0, 0, 0]), [UP], horiz, pre, check_ik=False)
@@ -701,7 +761,8 @@ class Teacher:
         yield from self.carry_to(pre, Rp, Rs, approach_up=0.05)
         # carry_to re-measured the bolt in the hand; if it turned, re-plan the (collision-checked) heading
         if float(np.linalg.norm(rot_err(self.site_for_part(pre, Rp)[1], Rs))) > math.radians(2):
-            ch2 = self.orient_part(np.array([1.0, 0, 0]), [UP], horiz, pre, n_roll=36)
+            ch2 = self.orient_part(np.array([1.0, 0, 0]), [UP], horiz, pre, n_roll=36, check_down=down) or \
+                self.orient_part(np.array([1.0, 0, 0]), [UP], horiz, pre, n_roll=36)
             if ch2 is not None:
                 self.trace.events.append(f"{self.step}: bolt turned in the hand, re-planned the heading")
                 Rp, Rs = ch2
@@ -742,6 +803,30 @@ class Teacher:
         yield from self.align_part_xy(name, c_xy, tgt[2], Rp, steps=4)
         yield from self.release(g.across_flats if self.grasp_kind == "head" else g.diameter, back=-0.06 * Rs[:, 2],
                                 n_wait=self.cfg.release_wait + 2)
+
+    def lay_down(self, name: str) -> Iterator[Action]:
+        """Put a held bolt down lying on the table (axis horizontal, site z down), away from the fixture."""
+        g = self.s.parts[name].kit
+        self._set_phase(f"laydown:{name}")
+        self.trace.events.append(f"{self.step}: {name} laid down for a re-grasp")
+        d = self._free_dir(name, 0.07)
+        p0 = self.s.parts[name].pos
+        land = np.array([p0[0] + 0.07 * d[0], p0[1] + 0.07 * d[1], self.s.table_z + g.lying_radius + 0.002])
+        a_now = self.pose(name)[1][:, 0]
+        h = np.array([a_now[0], a_now[1], 0.0])
+        h = h / np.linalg.norm(h) if np.linalg.norm(h) > 0.2 else np.array([1.0, 0, 0])
+        opts = [h, -h, np.array([-h[1], h[0], 0.0]), np.array([h[1], -h[0], 0.0])]
+        ch = self.orient_part(np.array([1.0, 0, 0]), opts, [DOWN], land + np.array([0, 0, 0.03]), n_roll=36)
+        if ch is None:
+            ch = self.orient_part(np.array([1.0, 0, 0]), opts, [DOWN], land, check_ik=False)
+        Rp, Rs = ch
+        ps, _ = self.site_for_part(land, Rp)
+        lift = max(0.0, self.s.table_z + 0.003 - self.pad_low_z_free(ps, Rs, g.diameter))
+        land = land + np.array([0, 0, lift])
+        yield from self.carry_to(land, Rp, Rs, approach_up=0.05)
+        yield from self.move(lambda: self.site_for_part(land, Rp), self.cfg.v_near, grip=0.0, tol_p=0.002,
+                             tol_r=0.03, settle=0.01, max_steps=60)
+        yield from self.release(g.diameter, back=np.array([0, 0, 0.06]), n_wait=self.cfg.release_wait)
 
     def descend_watch(self, target: Callable[[], tuple[np.ndarray, np.ndarray]], v: float,
                       max_steps: int = 120) -> Iterator[Action]:
@@ -1052,8 +1137,9 @@ class Teacher:
             if g.shape == "nut" and st == "on_edge":
                 yield from self.push_over_nut(name)
                 continue
+            tilted_push = 0 if (self.cfg.tilted_to_hole == "push" and seat is not None and seat.kind == HOLE) else 2
             if (g.shape == "bolt" and st == "standing" and seat is not None and seat.kind == HOLE) or \
-                    (g.shape == "bolt" and st == "tilted" and attempt >= 2):
+                    (g.shape == "bolt" and st == "tilted" and attempt >= tilted_push):
                 yield from self.push_over_bolt(name)
                 continue
             # -------- grasp

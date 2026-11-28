@@ -28,7 +28,7 @@ for p in (str(ROOT), str(ROOT / "tools"), str(SUB)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-MAX_WORKERS = 3
+MAX_WORKERS = int(os.environ.get("RC_MAX_WORKERS", "3"))
 _W: dict = {}
 
 
