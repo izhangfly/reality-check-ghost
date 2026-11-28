@@ -62,7 +62,7 @@ def _apply_cfg(text: str) -> None:
 
 
 def _init(state: str, pack: str, render: bool, limits: str = "official", phase_errors: bool = False,
-          cfg: str = "") -> None:
+          cfg: str = "", perturb: str = "", stress: float = 0.0) -> None:
     from eval_fastener import limit_threads
     limit_threads()
     _apply_cfg(cfg)
@@ -70,6 +70,9 @@ def _init(state: str, pack: str, render: bool, limits: str = "official", phase_e
     if pack:
         from tools.fastener_pack import register_pack
         register_pack(pack)
+    from rc.robust.fastener_perturb import apply_scene_stress, parse_spec
+    _W["perturb"] = parse_spec(perturb)
+    apply_scene_stress(stress)
     _W["cell"] = TabletopCell(render=render)
     _W["state"] = state
     _W["limits"] = limits
@@ -149,6 +152,11 @@ def run_one(job: tuple) -> dict:
         pol = TeacherPolicy()
         pol.load()
         obs = cell.reset(task, seed, nudge=nudge)
+        pert = None
+        if _W.get("perturb"):
+            from rc.robust.fastener_perturb import Perturber
+            pert = Perturber(_W["perturb"], seed)
+            obs = pert.on_reset(cell, obs)
         if _W["state"] in ("truth", "truth-planner"):
             tp = _TruthPerception(cell, plan=_W["state"] == "truth-planner")
             tp.start()
@@ -158,7 +166,12 @@ def run_one(job: tuple) -> dict:
         phase_err, last_phase = [], None
         cams = ("wrist", "left", "right") if cell.render else ()
         while step < cell.episode_length:
-            env_d = obs_to_envelope(obs, eid, cameras=cams, goal_camera="goal" if cell.render else None)
+            if pert is not None:
+                from rc.common.types import JPEG_QUALITY
+                env_d = obs_to_envelope(pert.obs(obs), eid, cameras=cams, goal_camera="goal" if cell.render else None,
+                                        jpeg_quality=pert.jpeg_quality(JPEG_QUALITY))
+            else:
+                env_d = obs_to_envelope(obs, eid, cameras=cams, goal_camera="goal" if cell.render else None)
             t1 = time.perf_counter()
             acts = _actions(pol.act(env_d))
             act_s += time.perf_counter() - t1
@@ -168,12 +181,16 @@ def run_one(job: tuple) -> dict:
                 if e is not None:
                     phase_err.append(e)
             for a in acts:
+                if pert is not None:
+                    a = pert.action(a)
                 res = _official_step(cell, a) if _W["limits"] == "official" else cell.step(a)
                 obs, step = res.obs, step + 1
                 if res.done:
                     break
             if res is not None and res.done:
                 break
+        if pert is not None:
+            pert.restore(cell)
         ev = cell.evaluation()
         info = res.info if res is not None else {}
         goals = [{"part": g.goal.part, "seat": g.goal.seat or f"on:{g.goal.on}", "met": bool(g.met),
@@ -227,6 +244,9 @@ def main() -> None:
     ap.add_argument("--phase-errors", action="store_true",
                     help="record the target part's pose error vs truth at every teacher phase (perception diagnosis)")
     ap.add_argument("--cfg", default="", help="eval only: TeacherConfig overrides, e.g. v_fine=0.09,carry_frac=0.7")
+    ap.add_argument("--perturb", default="", help="rc/robust/fastener_perturb.py axes, e.g. blur:0.5,act_latency:1")
+    ap.add_argument("--stress", type=float, default=0.0,
+                    help="scene stress level (fixture/camera/clutter/spawn ranges beyond the public profile), 0-1")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     tasks = a.tasks.split(",")
@@ -238,7 +258,8 @@ def main() -> None:
     t0 = time.time()
     rows = []
     with get_context("spawn").Pool(max(1, min(a.workers, MAX_WORKERS)), initializer=_init,
-                                   initargs=(a.state, a.pack, render, a.limits, a.phase_errors, a.cfg)) as pool:
+                                   initargs=(a.state, a.pack, render, a.limits, a.phase_errors, a.cfg, a.perturb,
+                                             a.stress)) as pool:
         for r in pool.imap_unordered(run_one, jobs):
             rows.append(r)
             g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else x['distance']}" for x in r.get("goals", []))
