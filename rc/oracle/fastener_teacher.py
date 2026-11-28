@@ -118,6 +118,8 @@ class TeacherConfig:
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
+    skip_unsupported_goals: bool = True   # a goal no skill can do (nut onto a bolt, 'next to', unknown seat) is
+                                          # skipped before any part is touched, instead of raising mid-carry
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     align_z_press_max: float = 0.003     # in-hand servo: the command may go at most this far below its target (m)
     washer_over_drop: float = 0.010      # washer over a hole: let go with its centre this far above resting (m)
@@ -1700,7 +1702,35 @@ class Teacher:
                     and err < fit + math.radians(3))
         return False
 
+    def goal_supported(self, goal) -> str:
+        """'' if the skills can do this goal, else why not. The public task schema has (part, seat[, pose]),
+        (bolt, hole, on=washer) and (washer, on=standing bolt); anything else (a nut onto a bolt, 'next to', a seat
+        this state does not have) would raise in _place() only after the part was grasped and carried."""
+        if goal.part not in self.s.parts:
+            return f"no part {goal.part!r}"
+        shape = self.s.parts[goal.part].shape
+        if goal.seat:
+            if goal.seat not in self.s.seats:
+                return f"unknown seat {goal.seat!r}"
+            kind = self.s.seats[goal.seat].kind
+            ok = (kind == TRAY or (kind == HOLE and shape in ("bolt", "washer"))
+                  or (kind == POCKET and shape == "nut"))
+            if goal.on and not (kind == HOLE and shape == "bolt"):
+                ok = False
+            return "" if ok else f"{shape} to a {kind} seat{' on ' + goal.on if goal.on else ''}"
+        if goal.on and shape == "washer" and goal.on in self.s.parts and self.s.parts[goal.on].shape == "bolt":
+            return ""
+        return f"{shape} with no seat (on {goal.on!r})"
+
     def do_goal(self, goal) -> Iterator[Action]:
+        if self.cfg.skip_unsupported_goals:
+            why = self.goal_supported(goal)
+            if why:
+                skipped = self.__dict__.setdefault("_skipped_goals", set())
+                if goal.part not in skipped:
+                    skipped.add(goal.part)
+                    self.trace.events.append(f"{self.step}: {goal.part} goal skipped: {why}")
+                return
         name = goal.part
         seat = self.s.seats[goal.seat] if goal.seat else None
         g = self.s.parts[name].kit
@@ -1857,7 +1887,7 @@ class Teacher:
         rank = {HOLE: 0, POCKET: 1, TRAY: 2}
 
         def key(g):
-            kind = self.s.seats[g.seat].kind if g.seat else TRAY
+            kind = self.s.seats[g.seat].kind if g.seat in self.s.seats else TRAY   # unknown seats: skipped in do_goal
             base = rank.get(kind, 3)
             if g.on:                   # after the goal of the part it rests on
                 base += 5
