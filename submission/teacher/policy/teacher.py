@@ -24,11 +24,11 @@ HERE = Path(__file__).resolve().parents[1]
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-try:
-    from rc_sdk.policy import Policy
-except ImportError:  # outside the image and without ./rc_sdk on the path
-    sys.path.insert(0, str(HERE / "rc_sdk"))
-    from rc_sdk.policy import Policy
+# The judged image ships rc_sdk; outside it use ./rc_sdk (appended, so an installed copy wins). `HERE` on sys.path
+# makes ./rc_sdk look like a namespace package; a regular package later on the path still takes precedence.
+if str(HERE / "rc_sdk") not in sys.path:
+    sys.path.append(str(HERE / "rc_sdk"))
+from rc_sdk.policy import Policy  # noqa: E402
 
 MAX_JOINT_DELTA = (0.10472, 0.10472, 0.15708, 0.15708, 0.15708, 0.15708)
 DEBUG = os.environ.get("RC_TEACHER_DEBUG") == "1"

@@ -24,8 +24,9 @@ ORACLE = ROOT / "rc" / "oracle"
 # rc/oracle file -> ghost/ file. Relative imports between vendored files keep working because names are kept.
 VENDOR = {
     "fastener_state.py": "fastener_state.py",
-    "fastener_skills.py": "fastener_skills.py",
-    "fastener_controller.py": "controller.py",
+    "fastener_geom.py": "fastener_geom.py",
+    "fastener_arm.py": "fastener_arm.py",
+    "fastener_teacher.py": "fastener_teacher.py",
 }
 FORBIDDEN = re.compile(r"^\s*(import|from)\s+(rc(\.|\s)|rc_engine|mujoco|requests|httpx|urllib\.request)", re.M)
 SKIP = {"__pycache__", ".pytest_cache", ".DS_Store"}
@@ -39,7 +40,8 @@ def build(out: Path) -> list[str]:
     for src, dst in VENDOR.items():
         p = ORACLE / src
         if p.is_file():
-            shutil.copy2(p, out / "ghost" / dst)
+            head = f'# Vendored from rc/oracle/{src} by tools/build_teacher_submission.py. Do not edit here.\n'
+            (out / "ghost" / dst).write_text(head + p.read_text())
             notes.append(f"vendored rc/oracle/{src} -> ghost/{dst}")
         else:
             notes.append(f"skip rc/oracle/{src} (not present yet)")
@@ -54,12 +56,30 @@ def build(out: Path) -> list[str]:
     return notes
 
 
+def sync() -> list[str]:
+    """Refresh the vendored copies inside the repo's submission/teacher/ghost/ (commit them with the change)."""
+    notes = []
+    for src, dst in VENDOR.items():
+        p = ORACLE / src
+        if p.is_file():
+            head = f'# Vendored from rc/oracle/{src} by tools/build_teacher_submission.py --sync. Do not edit here.\n'
+            (SRC / "ghost" / dst).write_text(head + p.read_text())
+            notes.append(f"synced rc/oracle/{src} -> submission/teacher/ghost/{dst}")
+    return notes
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out", default="")
+    ap.add_argument("--sync", action="store_true", help="only refresh the vendored copies in submission/teacher/ghost")
     ap.add_argument("--selftest", action="store_true", help="run the starter selftest in the built folder")
     ap.add_argument("--weights", default="", help="weights dir for the selftest (detector snapshot)")
     a = ap.parse_args()
+    if a.sync or not a.out:
+        for n in sync():
+            print(n)
+        if not a.out:
+            return
     out = Path(a.out).resolve()
     for n in build(out):
         print(n)

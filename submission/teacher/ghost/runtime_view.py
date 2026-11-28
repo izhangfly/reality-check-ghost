@@ -25,12 +25,36 @@ from typing import Any
 import numpy as np
 
 from .arm import JOINT_HI, JOINT_LO, STEP_LIMIT, calib
-from .kin import HOME_Q, fk_pose, quat_to_mat
+from .kin import HOME_Q, fk_pose, forward_kinematics, jacobian, quat_to_mat
 
-RESYNC_RAD = 0.25     # if measured joints drift this far from the tracked command, a step was lost: resync
+RESYNC_RAD = 1.5     # only a gross mismatch (a lost step cannot be seen otherwise: joint_pos lags the command by design)
+SPEED_LIMIT = 1.5     # m/s, TCP (gripperframe) and elbow (forearm_link origin): engine arm_limits.scale_step
+CONTROL_DT = 0.05
+
+
+def speed_scale(start: np.ndarray, dq: np.ndarray) -> float:
+    """The engine's step scaling (rc_engine/arm_limits.py SpeedScaler.scale_step): speeds from the position
+    Jacobians at the commanded target start + dq; if the faster of TCP / elbow exceeds 1.5 m/s, the whole step is
+    scaled so it is exactly 1.5 m/s."""
+    q1 = start + dq
+    fk = forward_kinematics(q1)
+    J = jacobian(q1, fk)
+    tcp = float(np.linalg.norm(J[:3] @ dq)) / CONTROL_DT
+    pe = fk.joint_pos_world[2]          # forearm_link origin = the elbow
+    Je = np.zeros((3, 6))
+    for i in range(2):                   # only base and shoulder move the elbow joint's origin
+        Je[:, i] = np.cross(fk.joint_axes_world[i], pe - fk.joint_pos_world[i])
+    elbow = float(np.linalg.norm(Je @ dq)) / CONTROL_DT
+    worst = max(tcp, elbow) / SPEED_LIMIT
+    return 1.0 if worst <= 1.0 else 1.0 / worst
 
 
 class RuntimeView:
+    # Per-joint step limit the action boundary applies (official: RULES "action boundary"). Evaluation through
+    # rc.sim.TabletopCell clips to 0.05 rad instead (rc/common/types.MAX_JOINT_DELTA); tools/eval_teacher_submission.py
+    # sets this to match whichever boundary it runs.
+    step_limit = STEP_LIMIT
+
     def __init__(self) -> None:
         c = calib()
         self.pad_half = np.asarray(c["pad_half"], float)
@@ -65,10 +89,15 @@ class RuntimeView:
 
     def commit(self, dq: np.ndarray, grip: float) -> tuple[np.ndarray, float]:
         """Clamp an action to the rules and advance the tracked command by what the engine will apply."""
-        dq = np.clip(np.nan_to_num(np.asarray(dq, float)), -STEP_LIMIT * 0.999, STEP_LIMIT * 0.999)
+        lim = np.asarray(self.step_limit, float) * 0.999
+        dq = np.clip(np.nan_to_num(np.asarray(dq, float)), -lim, lim)
         q_new = np.clip(self.q_cmd + dq, JOINT_LO, JOINT_HI)
         dq = q_new - self.q_cmd
-        self.q_cmd = q_new
+        k = speed_scale(self.q_cmd, dq)
+        if k < 1.0:
+            # Send the scaled step ourselves, so the engine applies exactly what we track.
+            dq = dq * k * 0.999
+        self.q_cmd = self.q_cmd + dq
         self.grip_cmd = float(np.clip(grip if math.isfinite(grip) else 1.0, 0.0, 1.0))
         return dq, self.grip_cmd
 
