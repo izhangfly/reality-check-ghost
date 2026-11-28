@@ -83,13 +83,45 @@ class VLMPolicy:
         self._last = ((ep, step), action)
         return action
 
+    # Evaluation only: a callable returning simulator truth [(kit_id, shape, pos, axis, pose)] and the fixture
+    # (x, y, yaw). When set, every part vision reports is snapped to the nearest true part (within truth_radius),
+    # so a run measures the controller without perception error. Never set in a submission.
+    truth_fn = None
+    truth_radius = 0.08
+    truth_fixture = True
+
     def _estimate(self, obs):
         self.vision_calls += 1
         try:
-            return normalize_scene(V.estimate_scene(obs))
+            raw = V.estimate_scene(obs)
+            if self.truth_fn is not None:
+                raw = self._snap_to_truth(raw)
+            return normalize_scene(raw)
         except Exception:  # noqa: BLE001
             self.vision_errors += 1
             return None
+
+    def _snap_to_truth(self, raw: dict) -> dict:
+        parts, fixture = self.truth_fn()
+        used = set()
+        for p in raw.get("parts", []):
+            pos = np.asarray(p.get("position", [0, 0, 0]), float)
+            best, bd = None, self.truth_radius
+            for i, (kit, shape, tpos, axis, pose) in enumerate(parts):
+                d = float(np.linalg.norm(np.asarray(tpos[:2]) - pos[:2]))
+                if d < bd and i not in used:
+                    best, bd = i, d
+            if best is None:
+                continue
+            used.add(best)
+            kit, shape, tpos, axis, pose = parts[best]
+            p.update({"kind": kit, "shape": shape, "position": [float(x) for x in tpos], "pose": pose,
+                      "axis": [float(x) for x in axis], "yaw": float(math.atan2(axis[1], axis[0])), "confidence": 0.99})
+        if self.truth_fixture and fixture is not None:
+            raw["fixture_position"] = [float(fixture[0]), float(fixture[1]), 0.0]
+            raw["fixture_yaw"] = float(fixture[2])
+            raw.pop("seats", None)
+        return raw
 
     def _plan(self, obs, scene) -> list:
         t0 = time.perf_counter()

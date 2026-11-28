@@ -40,8 +40,9 @@ def parse_seeds(s: str) -> list[int]:
 _W: dict = {}
 
 
-def _init(policy_path: str, factory: str, env_kw: dict) -> None:
+def _init(policy_path: str, factory: str, env_kw: dict, truth: bool = False) -> None:
     os.environ.setdefault("PYTHONHASHSEED", "0")
+    _W["truth"] = truth
     if policy_path and policy_path not in sys.path:
         sys.path.insert(0, policy_path)
     from rc.sim.tabletop_env import TabletopCell
@@ -57,6 +58,36 @@ def _actions(reply: dict) -> list:
     return [JointDelta(tuple(float(x) for x in it["values"]), float(it["gripper"])) for it in items]
 
 
+def truth_parts(env):
+    """Simulator truth in the reference policy's terms: [(kit_id, shape, pos, axis, pose)], (x, y, yaw)."""
+    e = env.env
+    out = []
+    for name, tp in e._parts.items():
+        pos, quat = e.part_pose(name)
+        pos = np.asarray(pos, float)
+        if pos[2] < -0.1:
+            continue
+        q = np.asarray(quat, float)
+        if q.shape == (3, 3) or q.size == 9:      # part_pose returns a rotation matrix
+            R = q.reshape(3, 3)
+        else:
+            w, x, y, z = [float(v) for v in q]
+            R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+                          [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+                          [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
+        shape = tp.part.shape
+        if shape == "bolt":
+            axis = R[:, 0]                      # engine bolts: local +x runs tip -> head
+            tilt = abs(axis[2])
+            pose = "standing" if tilt > 0.9 else ("leaning" if tilt > 0.25 else "lying")
+        else:
+            axis = R[:, 2]                      # nut / washer: hole axis
+            pose = "lying" if abs(axis[2]) > 0.7 else "on_edge"
+        out.append((tp.part.part_id, shape, pos, axis, pose))
+    fp = e.fixture_pose
+    return out, (fp.x, fp.y, fp.yaw)
+
+
 def run_one(job: tuple[str, int, bool]) -> dict:
     task, seed, nudge = job
     from rc.common.types import obs_to_envelope
@@ -65,6 +96,8 @@ def run_one(job: tuple[str, int, bool]) -> dict:
     try:
         pol = _W["make"]()
         pol.load()
+        if _W.get("truth"):
+            pol.truth_fn = lambda: truth_parts(env)
         obs = env.reset(task, seed, nudge=nudge)
         eid = f"{task}-{seed}-{'n' if nudge else 'p'}"
         step, res, act_s, calls, held = 0, None, 0.0, 0, 0
@@ -126,13 +159,14 @@ def main() -> None:
     ap.add_argument("--nudge", default="off", choices=["off", "on", "both"])
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", default="")
+    ap.add_argument("--truth", action="store_true", help="snap perceived parts and fixture to simulator truth")
     a = ap.parse_args()
     nudges = {"off": [False], "on": [True], "both": [False, True]}[a.nudge]
     jobs = [(t, s, n) for n in nudges for t in a.tasks.split(",") for s in parse_seeds(a.seeds)]
     t0 = time.time()
     rows: list[dict] = []
     ctx = get_context("spawn")
-    with ctx.Pool(a.workers, initializer=_init, initargs=(a.policy_path, a.factory, {})) as pool:
+    with ctx.Pool(a.workers, initializer=_init, initargs=(a.policy_path, a.factory, {}, a.truth)) as pool:
         for r in pool.imap_unordered(run_one, jobs):
             rows.append(r)
             g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else round(x['distance'], 3)}" for x in r.get("goals", []))
@@ -141,7 +175,7 @@ def main() -> None:
                   f"Q {r.get('quality') or 0:.2f} {r.get('quality_limit') or ''} | {g} {r.get('error', '')}", flush=True)
     summ = summarise(rows)
     total = {"summary": summ, "wall_s": round(time.time() - t0), "jobs": len(jobs), "factory": a.factory,
-             "policy_path": a.policy_path, "episodes": sorted(rows, key=lambda r: (r["task"], r["nudge"], r["seed"]))}
+             "policy_path": a.policy_path, "truth": a.truth, "episodes": sorted(rows, key=lambda r: (r["task"], r["nudge"], r["seed"]))}
     print(json.dumps(summ, indent=1))
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
