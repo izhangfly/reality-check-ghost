@@ -788,6 +788,7 @@ class Estimator:
             self.state = self.FS.FastenerState(step, str(obs.get("task_id") or ""), named, seats, fix, goals, ordered)
             self.state.extra["order_cue"] = getattr(self, "_order_cue", "")   # teacher soft_then (#80)
             self.state.extra["plan_missing"] = int(getattr(self, "_plan_missing", 0))   # teacher ordered_look_first
+            self.state.extra["plan_missing_kinds"] = list(getattr(self, "_plan_missing_kinds", []))
         else:
             named = self._match(parts, self.state.parts)
             keep = dict(self.state.parts)
@@ -825,7 +826,8 @@ class Estimator:
         self.log.append({"step": 0, "kind": "plan", "goals": [(g.part, g.seat, g.on) for g in goals], "notes": p.notes})
         self._order_cue = getattr(p, "order_cue", "")
         # mentions the planner found no part (or destination) for: "no nut for '20 mm nut'" (ordered_look_first)
-        self._plan_missing = sum(1 for n in p.notes if re.match(r"no \w+ for '", n))
+        kinds = [m.group(1) for m in (re.match(r"no (nut|bolt|washer) for '", n) for n in p.notes) if m]
+        self._plan_missing, self._plan_missing_kinds = len(kinds), kinds
         self._plan_instr = str(obs.get("instruction") or "")
         return goals, bool(p.ordered)
 
@@ -835,6 +837,7 @@ class Estimator:
         objects stay (goal-view fixes), the new ones are added in the plan's order."""
         st = self.state
         miss0 = int(getattr(self, "_plan_missing", 0))
+        kinds0 = list(getattr(self, "_plan_missing_kinds", []))
         if st is None or not miss0 or not getattr(self, "_plan_instr", ""):
             return
         parts = {k: v for k, v in st.parts.items() if k != self.held}
@@ -845,10 +848,11 @@ class Estimator:
             merged = [old.get(g.part, g) for g in goals]
             self.state = replace(st, goals=merged, ordered=ordered)
             self.state.extra["plan_missing"] = miss1
+            self.state.extra["plan_missing_kinds"] = list(self._plan_missing_kinds)
             self.log.append({"step": step, "kind": "replan", "goals": [(g.part, g.seat, g.on) for g in merged],
                              "missing": [miss0, miss1]})
         else:
-            self._plan_missing = miss0
+            self._plan_missing, self._plan_missing_kinds = miss0, kinds0
             self.log.append({"step": step, "kind": "replan_none", "missing": [miss0, miss1]})
 
     def _wrist_relook(self, obs: dict, step: int, name: str) -> bool:
