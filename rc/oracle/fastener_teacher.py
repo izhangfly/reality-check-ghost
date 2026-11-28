@@ -34,7 +34,7 @@ from typing import Any, Callable, Iterator
 
 import numpy as np
 
-from .fastener_geom import STEP_SAFE, TABLE_Z, exp_rot, frame, rot_err, rot_z
+from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
 from .fastener_state import HOLE, POCKET, TRAY, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
@@ -49,7 +49,7 @@ class TeacherConfig:
     w_fast: float = 2.5         # rad/s free-space rotation
     v_near: float = 0.20        # approach speed within a few cm
     v_fine: float = 0.06        # final descent / insertion
-    transit_z: float = 0.30     # site height for carrying parts over the scene
+    transit_z: float = 0.30     # site height above the table for carrying parts over the scene
     hover: float = 0.07         # pre-grasp height above the grasp pose
     pad_table_clear: float = 0.003   # pad tips this far above the table when grasping
     preshape_margin: float = 0.022   # pre-grasp pad gap: part width + this
@@ -93,6 +93,12 @@ class Teacher:
         self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
 
     # ================================================================ low level
+    @property
+    def transit_z(self) -> float:
+        """Absolute carry height: every height the skills use is relative to the state's table (kick-off engine:
+        base-frame observations with the table at z = -0.187)."""
+        return self.s.table_z + self.cfg.transit_z
+
     def _set_phase(self, name: str) -> None:
         self.phase = name
         self.trace.phases.append((self.step, name))
@@ -100,7 +106,8 @@ class Teacher:
     def _emit(self, dq: np.ndarray, grip: float) -> Iterator[Action]:
         cfg = self.cfg
         self.last_clean = np.asarray(dq, float).copy()
-        if cfg.noise_std > 0:
+        fine = self.phase.startswith(("descend", "close", "insert", "release", "lower"))
+        if cfg.noise_std > 0 and not fine:      # perturb free-space motion only (recovery data, no jammed parts)
             if self._noise_left <= 0 and self.rng.random() < cfg.noise_prob:
                 self._noise_left = cfg.noise_burst
                 self._noise_vec = self.rng.normal(0, cfg.noise_std, 6)
@@ -323,11 +330,11 @@ class Teacher:
         cfg = self.cfg
         p, R = self.site_cmd()
         far = p_next is not None and float(np.linalg.norm(p_next[:2] - p[:2])) > 0.08
-        if far and p[2] < cfg.transit_z - 0.02:
-            yield from self.move((np.array([p[0], p[1], cfg.transit_z]), R), cfg.v_fast, grip=grip,
+        if far and p[2] < self.transit_z - 0.02:
+            yield from self.move((np.array([p[0], p[1], self.transit_z]), R), cfg.v_fast, grip=grip,
                                  tol_p=0.02, tol_r=0.2)
         if p_next is not None and far:
-            z = max(cfg.transit_z, float(p_next[2]))
+            z = max(self.transit_z, float(p_next[2]))
             yield from self.move((np.array([p_next[0], p_next[1], z]), R_next), cfg.v_fast, grip=grip,
                                  tol_p=0.02, tol_r=0.15)
 
@@ -356,7 +363,7 @@ class Teacher:
                 rest = self.s.table_z + ps.kit.lying_radius
             elif cls == "on_edge":
                 rest = self.s.table_z + 0.5 * ps.kit.across_flats
-            if rest is not None and abs(float(ps.pos[2]) - rest) < 0.03 and float(ps.pos[2]) < 0.06:
+            if rest is not None and abs(float(ps.pos[2]) - rest) < 0.03 and float(ps.pos[2]) < self.s.table_z + 0.06:
                 return np.array([ps.pos[0], ps.pos[1], rest]), ps.R
         return ps.pos, ps.R
 
@@ -399,7 +406,7 @@ class Teacher:
                 s = g.head_x + 0.5 * g.head_height - float(self.r.pad_half[0]) - 0.001
             c = p + s * R[:, 0]
             Rs = self._topdown_R(np.array([-a[1], a[0], 0.0]))
-            tip_z = max(TABLE_Z + cfg.pad_table_clear, float(c[2]) - 0.5 * width - 0.004)
+            tip_z = max(self.s.table_z + cfg.pad_table_clear, float(c[2]) - 0.5 * width - 0.004)
             return self._site_for_pad_tip(c, Rs, width, tip_z), Rs
 
         yield from self._grasp_at(name, *pose(), width=width, approach=DOWN, track=pose)
@@ -417,7 +424,7 @@ class Teacher:
             cy = yaw + k * math.pi / 3
             Rs = self._topdown_R(np.array([math.cos(cy), math.sin(cy), 0.0]))
             bottom = float(p[2]) - 0.5 * g.thickness
-            tip_z = max(TABLE_Z + cfg.pad_table_clear, bottom + tip_above_bottom)
+            tip_z = max(self.s.table_z + cfg.pad_table_clear, bottom + tip_above_bottom)
             return self._site_for_pad_tip(p, Rs, g.across_flats, tip_z), Rs
 
         yield from self._grasp_at(name, *pose(), width=g.across_flats, approach=DOWN, track=pose)
@@ -431,7 +438,7 @@ class Teacher:
             _p, Rn = self.site_cmd()
             Rs = self._topdown_R(Rn[:, 1])
             bottom = float(p[2]) - 0.5 * g.thickness
-            return self._site_for_pad_tip(p, Rs, g.outer_diameter, max(TABLE_Z + 0.0008, bottom + 0.0008)), Rs
+            return self._site_for_pad_tip(p, Rs, g.outer_diameter, max(self.s.table_z + 0.0008, bottom + 0.0008)), Rs
 
         yield from self._grasp_at(name, *pose(), width=g.outer_diameter, approach=DOWN, track=pose)
 
@@ -477,7 +484,7 @@ class Teacher:
                 c = p + s * a
                 ps = c - (reach_tip - depth) * z
                 low = self.pad_low_z_free(ps, Rs, g.diameter)
-                if low < TABLE_Z + 0.004:
+                if low < self.s.table_z + 0.004:
                     continue
                 cost = abs(s - 0.0)
                 if best is None or cost < best[0]:
@@ -583,10 +590,10 @@ class Teacher:
         ps, _ = self.site_for_part(p_part, Rp)
         above = ps + np.array([0, 0, approach_up])
         p, R = self.site_cmd()
-        if p[2] < cfg.transit_z - 0.02:
-            yield from self.move((np.array([p[0], p[1], cfg.transit_z]), R), cfg.v_near, grip=0.0, tol_p=0.01,
+        if p[2] < self.transit_z - 0.02:
+            yield from self.move((np.array([p[0], p[1], self.transit_z]), R), cfg.v_near, grip=0.0, tol_p=0.01,
                                  tol_r=0.3)
-        mid = np.array([above[0], above[1], max(cfg.transit_z, above[2])])
+        mid = np.array([above[0], above[1], max(self.transit_z, above[2])])
         seed = self.plan_q if getattr(self, "plan_q", None) is not None else self.q
         q_mid, ok = self.arm.solve(seed, mid, Rs, iters=200)
         gentle = getattr(self, "grasp_kind", "") == "coaxial"     # a long bolt held at its tip swings
@@ -1052,7 +1059,7 @@ class Teacher:
         # park clear of the parts and wait for the hold
         self._set_phase("done")
         p, R = self.site_cmd()
-        yield from self.move((np.array([p[0], p[1], max(p[2], 0.25)]), R), self.cfg.v_near, tol_p=0.01, tol_r=0.1)
+        yield from self.move((np.array([p[0], p[1], max(p[2], self.s.table_z + 0.25)]), R), self.cfg.v_near, tol_p=0.01, tol_r=0.1)
         while True:
             yield from self.hold(1)
 

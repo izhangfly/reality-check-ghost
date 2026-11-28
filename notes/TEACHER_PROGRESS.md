@@ -17,23 +17,35 @@ The teacher line is now the main submission controller (Ian, board 01:44): perce
 | `tools/teacher_fastener.py` | no | `eval` / `record`, `--state truth|truth+planner|noisy[:k]|module:factory`, `--pack DIR` |
 
 ## Results (engine 742e99b, public profile, nudge on, official engine-v2 points)
-| Run | bolt_to_tray | bolt_and_nut_to_fixture |
+| State source | bolt_to_tray | bolt_and_nut_to_fixture |
 |---|---|---|
-| v1 truth, seeds 100-129 | 30/30, 110.6 pts, 104 steps, Q 1.00 | 30/30, 88.2 pts, 353 steps, Q 0.81 |
-| v5 truth, unclipped steps (main 8f68ee9), seeds 100-129 | 30/30, 112.0 pts, 93 steps, Q 1.00 | 30/30, 86.9 pts, 306 steps, Q 0.69 |
+| truth, seeds 100-129 (d0bc444) | 30/30, 112.1 pts, 92 steps, Q 1.00 | 30/30, 92.3 pts, 298 steps, Q 0.88 |
+| noisy truth (`--state noisy`, Ian's error limits), seeds 100-119 | 20/20, 109.7 pts | 18/20 |
+| Ian's perception (`CellPerceptionSource`), seeds 100-109 | 10/10, 109.7 pts (v8) | 4/10, 81-92 pts when completed (v10) |
 
-Start states covered (v1): bolt lying 6/6, standing 3/3, leaning 6/6, washer 15/15; M16 lying 20/20, leaning 10/10;
-nut flat 20/20, on edge 10/10; 17 of 30 bolt_and_nut episodes were nudged.
+Per part with perception: tray washer 5/5, M30 lying 2/2, standing 1/1, leaning 2/2; bolt_and_nut M16 lying 4/6,
+leaning 2/4, nut flat 6/7, on edge 1/3. History: v1 truth 30/30 + 30/30 (88.2 pts, clipped steps); first perception
+run 0/16 (held-part frame taken from perception, fixed).
 
-Stand-in hidden pack (skills agent's `configs/fastener_tasks/`, branch `skills-hidden-coverage`), seeds 0-7, nudge on:
-113/152 (their v1 run, before washer skills) -> 148/152 (e8dc410). Remaining: leaning M30 into its hole (~2/16 fail:
-heavy brass bolt sags and slips in the side grasp), an M24 seed whose insertion jams.
+Stand-in hidden pack (skills agent's `configs/fastener_tasks/`, branch `skills-hidden-coverage`), seeds 0-7, truth:
+113/152 (before washer skills) -> 148/152 (e8dc410). Physically hard: leaning brass M30 into its hole (sags and slips
+in the side grasp).
 
-Commands:
+Commands (JSON under `$RC_STORE/runs/fastener/teacher_*`):
 ```sh
-python tools/teacher_fastener.py eval --seeds 100-129 --workers 2 --out $RC_STORE/runs/fastener/teacher_eval_v5_unclipped.json
+python tools/teacher_fastener.py eval --seeds 100-129 --workers 2                       # truth
+python tools/teacher_fastener.py eval --state noisy --seeds 100-119 --workers 2
+RC_WEIGHTS_DIR=$RC_STORE/weights/w3joe_perception RC_VLM_LOCAL=$PWD/submission/fastener_v3 \
+  python tools/teacher_fastener.py eval --state rc.perception.fastener_source:CellPerceptionSource --seeds 100-109 --workers 2
 python tools/teacher_fastener.py eval --pack <repo>/configs/fastener_tasks --tasks all --seeds 0-7 --workers 2
 ```
+
+## Diagnosis (perception vs skills)
+- bolt_to_tray: solved end to end (teacher + perception 10/10). Camera-line failures there are skill plumbing.
+- bolt_and_nut: the skills survive Ian's quoted error levels (noisy 18/20). Real-perception losses: nut yaw from the
+  second wrist look off by up to 20 deg (mitigated by the stall-detecting yaw search), leaning M16 position/class,
+  and no look verifies a part once it is in its seat, so a wrong grasp frame goes unnoticed. Biggest lever: a wrist
+  look at the seat after `released`.
 
 ## Demonstrations
 `$RC_STORE/teacher/episodes_v1/<task>/<seed>.tar` (seeds 1000+): 80 bolt_to_tray + 26 bolt_and_nut so far (paused to
@@ -63,8 +75,13 @@ python -m rc.data.import_episodes --src $RC_STORE/teacher/episodes_v1 --out $RC_
 - After every carry the part is re-measured in the hand; if it turned, the final orientation is re-planned.
 - Grasp success from proprio only: the gap reads ~10 mm under the true width while squeezing (linkage compliance).
 
+## Camera-source behaviour (only when the source is not `inhand_reliable`)
+- hover through both wrist looks (12 steps), then freeze the grasp target and the hand frame at that estimate;
+- held-part pose = live wrist pose x grasp frame (snapped: centred between the pads, flats square to the pads);
+- resting parts snapped to their kit rest height; a 'standing' bolt next to the block's -y face treated as leaning;
+- after a release, trust the hand's estimate unless a fresh confident look shows the part fallen or > 3 cm away.
+
 ## Next
-- Teacher + Ian's perception (`rc.perception.fastener_source:CellPerceptionSource`) vs truth: per-part gap.
-- Noisy-truth robustness (`--state noisy`), then fix what breaks.
-- Bolt position quality (Q 0.69 on bolt_and_nut: the dropped M16 rests off-centre).
-- Finish the demo set (26/80 bolt_and_nut) when CPU is free.
+- A wrist look at the seat after `released` (perception) and a re-grasp from inside the seat (skills).
+- Leaning brass M30 to its hole; nut-on-edge with perception.
+- Speed: bolt_and_nut takes ~300 steps (60 s budget = 1200); joint-space carries could be faster.
