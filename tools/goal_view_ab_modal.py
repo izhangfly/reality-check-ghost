@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ENGINE = Path(os.environ.get("RC_ENGINE", "/home/deploy/team/pack-60b22ac/x/reality-check-practice/engine"))
 WEIGHTS = Path(os.environ.get("RC_WEIGHTS_DIR", "/home/deploy/team/weights-det-real-v3/det_real_v3"))
 GPU = os.environ.get("RC_MODAL_GPU", "L40S")
+GPU_SPEC = GPU.split(",") if "," in GPU else GPU          # a fallback list: the first type with capacity
 PROCS = int(os.environ.get("RC_MODAL_PROCS", "20"))
 IGNORE = [".git", "**/__pycache__", "**/*.pyc", ".venv", "results", "**/.DS_Store", "**/*.mp4", ".cache",
           "**/.cache", "notes"]
@@ -81,7 +82,7 @@ def _pool_run(job):
     return out
 
 
-@app.function(cpu=float(PROCS + 2), memory=4096 * PROCS, timeout=6 * 3600, gpu=GPU, max_containers=8)
+@app.function(cpu=float(PROCS + 2), memory=4096 * PROCS, timeout=6 * 3600, gpu=GPU_SPEC, max_containers=8)
 def batch(jobs: list, pack: str):
     from multiprocessing import get_context
     _paths()
