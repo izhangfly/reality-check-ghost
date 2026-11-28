@@ -69,3 +69,16 @@ Command: `python tools/eval_fastener.py --policy-path $PWD/submission/fastener_v
   judge's boundary (RuntimeView now does: per-joint limits + the engine's speed scaling, verified vs `env.target`).
 - Bug fixed on the way: tracking the command with only per-joint clamps lost the target whenever the engine
   speed-scaled a step (6/12 -> 12/12).
+
+## Real perception through the package (Ian's fastener_source + fastener_v3 classical, organiser detector)
+`python tools/eval_teacher_submission.py --state perception --seeds 100-105 --workers 3` (official limits, nudge on)
+| version | bolt_to_tray | bolt_and_nut | small bolt seated | nut seated |
+|---|---|---|---|---|
+| v1 (fa4bd56) | 3/6 (washers 3/3, M30 bolt 0/3) | 0/6, 2.6 pts | 0/6 | 0/6 |
+| v2 + held-part tracker | 3/6 | 0/6, 6.7 pts | **4/6** | 0/6 |
+Diagnosis (seed 101 trace): perception keeps a part's table pose while it is in the hand and after it is released
+(the held bolt read z 0.015 while truth was z 0.17), so `measure_hold` computed a transform from the wrong pose
+and the teacher re-grasped the empty table where the nut used to be. `ghost/controller.HeldPartTracker` freezes the
+part-in-palm transform at `lift:<part>`, follows the measured palm while held, keeps the release pose, re-anchors on a
+newer perception stamp. Remaining: M30 bolt and nut grasps miss ("grasp missed" x3-4), so perception pose error at grasp.
+Also: `fastener_state.rotation_from_axis` returns NaN when a nut's axis is along +-x with yaw 0 (fallback degenerate).
