@@ -102,3 +102,8 @@ nut released on the pocket rim (5-12 mm off). Truth state through the same packa
 - Real perception, seeds 0-1: **17/38**. 0/2: bolt-to-hole (all sizes), M30/M36 nut pockets, three nuts, 3-part,
   washer over hole (6 mm off; even with truth the teacher's washer placement is 4.2-4.9 mm off on first attempts).
 - PR: https://github.com/izhangfly/reality-check-ghost/pull/2 (left for Ian; contains B-fastener-teacher).
+
+## 03:31 real path, second block (seeds 112-123), package e24c9d4
+bolt_to_tray 11/12 (99.9 pts), bolt_and_nut 6/12 (43.3 pts; small bolt 7/12, nut 9/12).
+Over seeds 100-123 (n=24 per task): **bolt_to_tray 23/24, bolt_and_nut 10/24**.
+`python tools/eval_teacher_submission.py --state perception --seeds 112-123 --workers 3`
