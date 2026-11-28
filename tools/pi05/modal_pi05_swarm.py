@@ -91,6 +91,24 @@ def train_16(spec: dict) -> dict:
             "gpus": 16, "effective_batch": 16 * int(spec.get("batch_per_gpu", 32))}
 
 
+@app.function(gpu="H200:8", image=image, timeout=12 * 3600,
+              volumes={"/store": store}, memory=131072)
+@modal.clustered(size=2, rdma=True)
+def train_16_h200(spec: dict) -> dict:
+    cluster = modal.Cluster.from_context()
+    extra = [
+        "--nnodes=2", "--nproc-per-node=8",
+        f"--node-rank={cluster.container_rank()}",
+        f"--master-addr={cluster.container_ips()[0]}",
+        "--master-port=29511",
+    ]
+    _run_torchrun(extra, spec)
+    if cluster.container_rank() == 0:
+        store.commit()
+    return {"name": spec["name"], "out": f"/store/checkpoints/{spec['name']}",
+            "gpus": 16, "gpu_type": "H200", "effective_batch": 16 * int(spec.get("batch_per_gpu", 32))}
+
+
 @app.function(gpu="H100:8", image=image, timeout=12 * 3600,
               volumes={"/store": store}, memory=131072)
 def train_8(spec: dict) -> dict:
@@ -106,7 +124,10 @@ def main(spec_json: str) -> None:
     if "dataset_volume_path" not in spec or "name" not in spec:
         raise SystemExit("spec needs name + dataset_volume_path")
     gpus = int(spec.get("gpus", 16))
-    fn = {16: train_16, 8: train_8}.get(gpus)
+    if gpus == 16 and spec.get("gpu_type") == "H200":
+        fn = train_16_h200
+    else:
+        fn = {16: train_16, 8: train_8}.get(gpus)
     if fn is None:
         raise SystemExit("gpus must be 16 (2x8 clustered) or 8 (single node)")
     print(json.dumps(fn.remote(spec)))
