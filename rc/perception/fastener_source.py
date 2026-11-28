@@ -123,6 +123,14 @@ MEASURE_WASHER_SIZE = False   # fraction of a lying bolt's full length its wrist
 # across-flats reading; and the tripod refreshes keep the measured axis while the nut stays where it was measured.
 ONEDGE_FIX = os.environ.get("RC_ONEDGE_FIX", "1") == "1"   # on since sub5 (#105)
 ONEDGE_MIN_IOU = 0.45            # an on-edge fit below this says nothing about the axis
+# RC_ONEDGE_SIZE (flag, "0" = off; "1"/"2" = agreeing wrist looks needed): an on-edge M20 is read as M24 at step 0 in
+# 34% of fresh scenes (b4+b5 sweeps; every other on-edge kit <= 7%) and the relook keeps the step-0 kit for on-edge
+# nuts, so the push and the grasp run at M24 geometry. The on-edge outline's long side is the across-corners width
+# (M20 34.6, M24 41.6 mm; measured at the wrist hover: M20 33.8-36.5, M24 40.9-42.2 with a low tail): resize between
+# the two only.
+ONEDGE_SIZE_LOOKS = int(os.environ.get("RC_ONEDGE_SIZE", "0") or 0)
+ONEDGE_SIZE_M20_MAX = 0.0370       # long side below this reads M20 ...
+ONEDGE_SIZE_M24_MIN = 0.0395       # ... above this M24; between: no reading
 ONEDGE_FG_BRIGHTER = os.environ.get("RC_ONEDGE_FG_BRIGHTER", "1") != "0"   # foreground must be brighter than the table
 # Re-class margins (IoU), from 166 wrist re-looks on coverage cells x train seeds 100-102: on edge when the on-edge
 # fit wins by 0.10 (81% of true on-edge looks, 4% of flat ones), flat when the flat fit wins by 0.05 (28% of flat
@@ -139,6 +147,56 @@ def _decode(img) -> np.ndarray | None:
     return np.asarray(Image.open(io.BytesIO(base64.b64decode(img))).convert("RGB"))
 
 
+def nut_outline_rect(img: np.ndarray, xyxy, cam, z_plane: float):
+    """A nut's top-down outline in the wrist view as a rectangle on the plane z = z_plane (world, table top 0):
+    (centre_xy, long_m, short_m, short_side_yaw). A flat nut is a hexagon (long/short ~1.1-1.2), an on-edge nut a
+    rectangle of across flats x thickness (1.7-1.9 for every kit size) whose short side runs along the nut axis.
+    Foreground = pixels far from the local background (grey PLA on dark wood). None if no clean outline."""
+    import cv2
+    h, w = img.shape[:2]
+    x0, y0, x1, y1 = [int(round(v)) for v in xyxy]
+    pad = int(0.25 * max(x1 - x0, y1 - y0)) + 4
+    x0, y0, x1, y1 = max(0, x0 - pad), max(0, y0 - pad), min(w, x1 + pad), min(h, y1 + pad)
+    if x1 - x0 < 12 or y1 - y0 < 12:
+        return None
+    patch = np.asarray(img[y0:y1, x0:x1], np.float32)
+    ring = np.ones(patch.shape[:2], bool)
+    ring[3:-3, 3:-3] = False
+    bg = np.median(patch[ring], axis=0)
+    # parts are grey PLA, brighter than the dark wood: keep pixels clearly brighter than the local background, so
+    # the nut's own shadow (darker than the table) doesn't merge into the outline
+    lum = patch @ np.array([0.299, 0.587, 0.114], np.float32)
+    bg_lum = float(bg @ np.array([0.299, 0.587, 0.114], np.float32))
+    fg = (lum > bg_lum + 18.0).astype(np.uint8)
+    fg = cv2.morphologyEx(fg, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    cnts, _ = cv2.findContours(fg, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if not cnts:
+        return None
+    c = max(cnts, key=cv2.contourArea)
+    if cv2.contourArea(c) < 30:
+        return None
+    pts = []
+    for (u, v) in c.reshape(-1, 2)[:: max(1, len(c) // 120)]:
+        o, d = cam.unproject_ray(float(u + x0), float(v + y0))
+        o, d = np.asarray(o, float), np.asarray(d, float)
+        if abs(d[2]) < 1e-6:
+            continue
+        t = (z_plane - o[2]) / d[2]
+        if t > 0:
+            pts.append((o + t * d)[:2])
+    if len(pts) < 8:
+        return None
+    P = (np.asarray(pts) * 1000.0).astype(np.float32)          # mm for cv2
+    (cx, cy), _wh, _ang = cv2.minAreaRect(P)
+    box = cv2.boxPoints(cv2.minAreaRect(P))
+    e1, e2 = box[1] - box[0], box[2] - box[1]
+    l1, l2 = float(np.linalg.norm(e1)), float(np.linalg.norm(e2))
+    short_vec = e1 if l1 < l2 else e2
+    return (np.array([cx, cy]) / 1000.0, max(l1, l2) / 1000.0, min(l1, l2) / 1000.0,
+            math.atan2(float(short_vec[1]), float(short_vec[0])))
+
+
+
 class Estimator:
     def __init__(self, refresh: int = 60, match_radius: float = 0.07):
         self.FS, self.PL, self.V, self.D = _imports()
@@ -153,6 +211,7 @@ class Estimator:
         self._size_votes: dict[str, str] = {}
         self._edge_axis: dict[str, tuple[np.ndarray, np.ndarray]] = {}   # on-edge nut -> (fitted axis, xy) (#74)
         self._expect: dict[str, np.ndarray] = {}   # pushed nut -> xy (obs frame) where the teacher expects it (#121)
+        self._oe_size = {}         # RC_ONEDGE_SIZE: part -> (kit, agreeing looks)
         self._open_claim = None   # part -> kit the last wrist measurement favoured (resize needs two)
         self.followup: tuple[str, int] | None = None
         self.followup_steps = 8
@@ -425,6 +484,33 @@ class Estimator:
         self._open_claim = None
         self.log.append({"step": step, "kind": "release_claim", "part": name, "took": k, "took_kit": c.kit_id,
                          "moved_m": round(float(np.linalg.norm(cur.pos[:2] - c.pos[:2])), 3)})
+
+    def _onedge_size(self, name: str, cur, img, d, cam, step: int) -> str:
+        """RC_ONEDGE_SIZE: M20 vs M24 for an on-edge nut from the outline's long side (across corners); changes the kit
+        only after ONEDGE_SIZE_LOOKS agreeing looks."""
+        try:
+            res = nut_outline_rect(img, d.xyxy, cam, self.state.table_z + 0.0165)    # mid-height of the two (AF/2)
+        except Exception:  # noqa: BLE001
+            res = None
+        if res is None:
+            return cur.kit_id
+        _c, long_m, short_m, _yaw = res
+        aspect = long_m / max(short_m, 1e-6)
+        if not (1.15 < aspect < 2.3 and 0.028 < long_m < 0.048):
+            return cur.kit_id
+        kit = "nut_m20" if long_m < ONEDGE_SIZE_M20_MAX else ("nut_m24" if long_m > ONEDGE_SIZE_M24_MIN else None)
+        self.log.append({"step": step, "kind": "onedge_size", "part": name, "long_mm": round(1000 * long_m, 1),
+                         "aspect": round(aspect, 2), "reads": kit, "kit": cur.kit_id})
+        if kit is None or kit == cur.kit_id:
+            self._oe_size.pop(name, None)
+            return cur.kit_id
+        prev, n = self._oe_size.get(name, (None, 0))
+        n = n + 1 if prev == kit else 1
+        self._oe_size[name] = (kit, n)
+        if n >= ONEDGE_SIZE_LOOKS:
+            self._oe_size.pop(name, None)
+            return kit
+        return cur.kit_id
 
     def _nut_fit(self, img: np.ndarray, d, cam, xy, kit_id: str, z_table: float) -> dict | None:
         """Silhouette fit of a nut in the wrist view (#74). Foreground: the detection crop's pixels whose colour differs
@@ -942,6 +1028,8 @@ class Estimator:
         new_kit = self._measure_kit(cur, cls, pts, d, (w, h)) or cur.kit_id
         if ONEDGE_FIX and cur.shape == "nut" and (cls == FS.ON_EDGE or fit is None or fit["edge_iou"] >= fit["flat_iou"]):
             new_kit = cur.kit_id          # the across-flats reading assumes a flat hexagon: not one that may be on edge
+            if ONEDGE_SIZE_LOOKS and cls == FS.ON_EDGE and cur.kit_id in ("nut_m20", "nut_m24"):
+                new_kit = self._onedge_size(name, cur, img, d, cam, step)
         if float(np.linalg.norm(pos[:2] - cur.pos[:2])) < RELOOK_MOVE_GATE_M:
             pos = cur.pos.copy()          # agrees with the current estimate: keep the (better) multi-view position
         parts[name] = replace(cur, pos=pos, R=R, kit_id=new_kit, stamp=step, confidence=max(cur.confidence, float(d.conf)))

@@ -33,12 +33,26 @@ def _arm_hook() -> None:
     globals()["_KINDS"] = {f.name: type(f.default) for f in dataclasses.fields(ft.TeacherConfig)}
 
 
+_PERC_ORIG: dict = {}
+
+
 def _set_arm(text: str) -> None:
+    """k=v sets a TeacherConfig field; perc.NAME=v sets the package perception module's constant NAME (restored to
+    its import value before every job), e.g. perc.ONEDGE_SIZE_LOOKS=2."""
     _ARM.clear()
+    import ghost.perception as gp
+    for name, val in _PERC_ORIG.items():
+        setattr(gp, name, val)
     for kv in (text or "").split(","):
         if not kv:
             continue
         k, v = kv.split("=", 1)
+        if k.startswith("perc."):
+            name = k[5:]
+            _PERC_ORIG.setdefault(name, getattr(gp, name))
+            cur = _PERC_ORIG[name]
+            setattr(gp, name, (v.lower() in ("1", "true", "yes")) if isinstance(cur, bool) else type(cur)(v))
+            continue
         t = _KINDS[k]
         _ARM[k] = (v.lower() in ("1", "true", "yes")) if t is bool else t(v)
 
