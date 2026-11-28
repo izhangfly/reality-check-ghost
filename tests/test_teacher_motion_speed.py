@@ -27,7 +27,9 @@ def test_speed_cfg_names_real_fields():
     kinds = {f.name: type(f.default) for f in dataclasses.fields(TeacherConfig)}
     over = dict(kv.split("=", 1) for kv in SPEED_CFG.split(","))
     assert set(over) <= set(kinds)
-    frac = float(over["step_frac"])
+    from rc.oracle.fastener_teacher import SPEED_CFG_FULL
+    assert set(dict(kv.split("=", 1) for kv in SPEED_CFG_FULL.split(","))) <= set(kinds)
+    frac = float(over.get("step_frac", 0.92))
     # the policy wrapper clips at 0.999 x 0.05 rad: the speed bundle stays under it, the engine never clamps
     assert frac * float(np.max(STEP_LIMIT)) <= 0.999 * 0.05 + 1e-12 or float(np.max(STEP_LIMIT)) > 0.05
     assert float(over["flange_vmax"]) < 0.6       # the engine's protective stop
@@ -65,6 +67,7 @@ def test_speed_bundle_truth_episode_faster():
         if p not in sys.path:
             sys.path.insert(0, p)
     import eval_teacher_submission as m
-    m._init("truth", "", False, "official", False, SPEED_CFG)
+    from rc.oracle.fastener_teacher import SPEED_CFG_FULL
+    m._init("truth", "", False, "official", False, SPEED_CFG_FULL)
     r = m.run_one(("bolt_to_tray", 8101, False))
     assert r["success"] and r["steps"] < 110 and not r.get("protective_stop")

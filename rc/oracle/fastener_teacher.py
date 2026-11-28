@@ -36,7 +36,7 @@ from typing import Any, Callable, Iterator
 import numpy as np
 
 from .fastener_geom import STEP_LIMIT, STEP_SAFE, exp_rot, frame, rot_err, rot_z
-from .fastener_safety import contact_excess, govern, path_safe, snap_speed, violation
+from .fastener_safety import contact_excess, govern, path_safe, plane_clearance, snap_speed, violation
 from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
@@ -64,11 +64,11 @@ class Dropped(Exception):
 
 
 # issue #118: the motion-speed bundles as TeacherConfig overrides (tools/eval_teacher_submission.py --cfg, A/B tools).
-# SPEED_CFG: the subset that did not move Q on the camera path (step clamp, flange cap, tray-goal waits / drop / look).
+# SPEED_CFG: the subset that did not move Q on the camera path (flange cap, tray-goal waits / drop / look).
 # SPEED_CFG_FULL adds the cuts that help on truth but whose camera Q effect is unresolved (rises, post-release hold
 # before a next goal, faster probes). notes/MOTION_SPEED.md has the numbers.
-SPEED_CFG = "step_frac=0.99,flange_vmax=0.56,tray_release_wait=2,tray_drop=0.02,look_tray_steps=3"
-SPEED_CFG_FULL = SPEED_CFG + ",v_free=0.5,post_release_hold=2,probe_v=0.03,probe_settle=4"
+SPEED_CFG = "flange_vmax=0.56,tray_release_wait=2,tray_drop=0.02,look_tray_steps=3"
+SPEED_CFG_FULL = SPEED_CFG + ",step_frac=0.99,v_free=0.5,post_release_hold=2,probe_v=0.03,probe_settle=4"
 
 
 @dataclass
@@ -173,6 +173,7 @@ class TeacherConfig:
     # rep scores 70 + Q (5 + 10 log2(1200 / steps)), so every step cut on a successful rep is worth points.
     step_frac: float = 0.92     # fraction of the 0.05 rad/step clamp every step may use (the engine clips at 0.05
     #                             exactly, the policy wrapper at 0.04995; 0.92 left 8 % of every rotation-bound step)
+    step_frac_plane_band: float = 0.10  # step_frac > 0.92 only while every joint origin is this far inside the box
     v_free: float = 0.0         # > 0: speed of the free-space rises (lift after a grasp / release, the carry's rise to
     #                             transit height) instead of v_near, except with a thin washer / small nut in the hand;
     #                             the flange governor still caps every step
@@ -293,7 +294,15 @@ class Teacher:
                 self._soft_left = cfg.soft_steps     # held back by a contact: slow down until well clear of it
             vmax = cfg.flange_vmax if self._soft_left <= 0 else min(cfg.flange_vmax, cfg.soft_vmax)
             self._soft_left -= 1
-            dq = govern(self.q, dq, vmax, cfg.box_margin, cfg.joint_margin_deg, self.step_safe,
+            step_max = self.step_safe
+            if cfg.step_frac > 0.92 and plane_clearance(self.q) < cfg.box_margin + cfg.step_frac_plane_band:
+                # near a safety-box plane the live arm trails a full-clamp command by ~2 steps and cuts the corner
+                # (camera A/B: plane:right stop at y = -0.600 in a 0.0495 rad/step grasp descent): old bound there
+                step_max = STEP_SAFE
+                k = float(np.max(np.abs(dq) / STEP_SAFE))
+                if k > 1.0:
+                    dq = np.asarray(dq, float) / k
+            dq = govern(self.q, dq, vmax, cfg.box_margin, cfg.joint_margin_deg, step_max,
                         q_live=q_live, dq_prev=prev, snap_tol=cfg.snap_tol, snap_v=cfg.snap_v)
             self._dq_sent = np.vstack([self._dq_sent[1:], np.asarray(dq, float)])
         if grip <= 0.0 and self._soft_close is not None:
