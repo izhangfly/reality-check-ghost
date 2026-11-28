@@ -40,6 +40,12 @@ def _official_step(cell, action):
     cell.last = r
     cell._obs = cell._to_obs(r.obs, int(cell.env.step_count))
     info = {"score": float(r.score), "quality": float(r.quality or 0.0), "quality_limit": r.quality_limit}
+    box = getattr(cell.env, "_box", None)
+    if box is not None:             # end-of-step flange speed (diagnostic; the engine checks every substep)
+        cell.peak_flange = max(getattr(cell, "peak_flange", 0.0), box.speed(cell.env.data))
+    stop = (getattr(r, "limits", None) or {}).get("protective_stop")
+    if stop is not None:            # a4979fc safety box (contestants/SAFETY.md): the engine ended the repetition
+        info["protective_stop"] = dict(stop)
     return StepResult(cell._obs, bool(r.success), bool(r.done), info)
 
 
@@ -156,6 +162,7 @@ def run_one(job: tuple) -> dict:
         pol.load()
         cell._get(task).profile = _W.get("profile", "public")
         obs = cell.reset(task, seed, nudge=nudge)
+        cell.peak_flange = 0.0
         if _W["state"] in ("truth", "truth-planner"):
             tp = _TruthPerception(cell, plan=_W["state"] == "truth-planner")
             tp.start()
@@ -186,7 +193,15 @@ def run_one(job: tuple) -> dict:
         goals = [{"part": g.goal.part, "seat": g.goal.seat or f"on:{g.goal.on}", "met": bool(g.met),
                   "distance": round(float(g.distance), 4)} for g in ev.goals]
         ctrl = pol.ctrl
-        return {"task": task, "seed": seed, "nudge": nudge, "success": bool(res.success) if res else False,
+        stop = info.get("protective_stop")
+        if stop is not None:
+            end_reason = "protective_stop"
+        elif res is not None and res.success:
+            end_reason = "done"
+        else:
+            end_reason = "step_limit" if step >= cell.episode_length else "incomplete"
+        return {"task": task, "end_reason": end_reason, "protective_stop": stop,
+                "peak_flange_mps": round(float(getattr(cell, "peak_flange", 0.0)), 3), "seed": seed, "nudge": nudge, "success": bool(res.success) if res else False,
                 "points": round(float(info.get("score", 0.0)), 3), "quality": info.get("quality"),
                 "steps": step, "act_ms_mean": round(1000 * act_s / max(step, 1), 2), "goals": goals,
                 "policy_errors": pol.errors, "wall_s": round(time.time() - t0, 1), "plan_notes": pol.plan_notes,
