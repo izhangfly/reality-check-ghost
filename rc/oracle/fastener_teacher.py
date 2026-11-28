@@ -848,18 +848,27 @@ class Teacher:
                              tol_p=0.0015, tol_r=0.01, settle=0.01, max_steps=60)
         yield from self.align_part_xy(name, c[:2], top_c[2], Rp, steps=6)
         seated = False
-        for off in (0.0, 12.0, -12.0, 24.0, -24.0):
+        # tries: as planned, then the hand frame is off sideways (2 / 4 mm rings), then the flats are off (yaw)
+        tries = [(0.0, 0.0, 0.0)]
+        tries += [(r * math.cos(a), r * math.sin(a), 0.0) for r in (0.002, 0.004)
+                  for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+        tries += [(0.0, 0.0, 12.0), (0.0, 0.0, -12.0), (0.0, 0.0, 24.0), (0.0, 0.0, -24.0)]
+        Rq = Rp
+        for k, (ox, oy, off) in enumerate(tries):
             Rq = rot_z(math.radians(off)) @ Rp
-            if off:
-                yield from self.move(lambda: self.site_for_part(self._corrected(top_c + np.array([0, 0, 0.002])), Rq),
+            dxy = np.array([ox, oy, 0.0])
+            if k:
+                yield from self.move(lambda: self.site_for_part(self._corrected(top_c + dxy + np.array([0, 0, 0.002])), Rq),
                                      self.cfg.v_near, grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
-            yield from self.descend_watch(lambda: self.site_for_part(self._corrected(c), Rq), self.cfg.v_fine, 90)
+            yield from self.descend_watch(lambda: self.site_for_part(self._corrected(c) + dxy, Rq), self.cfg.v_fine, 90)
             seated = self.last_descend
             if seated:
                 break
-            if float(self.pose(name)[0][2]) - 0.5 * g.thickness < seat.top_z - 0.004:
-                break                        # inside the pocket already: let go
-            self.trace.events.append(f"{self.step}: {name} stalled on the pocket at yaw offset {off:+.0f}")
+            if float(self.pose(name)[0][2]) - 0.5 * g.thickness < seat.floor_z + 0.003:
+                break                        # down on the floor already: let go
+            self.trace.events.append(f"{self.step}: {name} stalled on the pocket, try {k + 1}")
+            if k >= 10 and self.inhand_reliable:
+                break
         if seated:
             yield from self.align_part_xy(name, c[:2], c[2], Rq, steps=4)
         yield from self.release(g.across_flats, back=np.array([0, 0, 0.07]), n_wait=self.cfg.release_wait)
