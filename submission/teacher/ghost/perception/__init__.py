@@ -166,6 +166,24 @@ class Estimator:
         fixture = replace(fx, x=fx.x - b[0], y=fx.y - b[1], block_top_z=fx.block_top_z - b[2])
         return replace(st, parts=parts, seats=seats, fixture=fixture, table_z=st.table_z - b[2])
 
+    def _rot(self, shape: str, axis, yaw: float = 0.0) -> np.ndarray:
+        """FS.rotation_from_axis, never NaN: for a nut whose axis lies along +-x with yaw 0 the helper's in-plane
+        fallback is the zero vector (Tejas saw 'cannot convert float NaN to integer'). Retry with a turned yaw,
+        then build the frame from world y."""
+        with np.errstate(invalid="ignore", divide="ignore"):
+            R = self.FS.rotation_from_axis(shape, axis, yaw)
+            if np.all(np.isfinite(R)):
+                return R
+            R = self.FS.rotation_from_axis(shape, axis, yaw + math.pi / 2)
+        if np.all(np.isfinite(R)):
+            return R
+        a = np.asarray(axis, float)
+        a = a / (np.linalg.norm(a) or 1.0)
+        y = np.array([0.0, 1.0, 0.0]) - a[1] * a
+        y = y / (np.linalg.norm(y) or 1.0)
+        x = np.cross(y, a)
+        return np.column_stack([a, y, np.cross(a, y)]) if shape == "bolt" else np.column_stack([x, y, a])
+
     def _measure_kit(self, cur, cls, pts) -> str | None:
         """Kit size from keypoint spacing in the wrist view (centre-to-flat = AF/2 for nuts, centre-to-rim = OD/2
         for washers, head-to-tip = full length for lying bolts). Returns a different kit only when the measurement
@@ -315,7 +333,7 @@ class Estimator:
         if not np.all(np.isfinite(axis)) or np.linalg.norm(axis) < 1e-6:
             axis = np.array([1.0, 0, 0]) if shape == "bolt" else np.array([0, 0, 1.0])
         yaw = float(raw.get("yaw", 0.0))
-        R = FS.rotation_from_axis(shape, axis, yaw)
+        R = self._rot(shape, axis, yaw)
         pose = str(raw.get("pose", ""))
         cls = {"lying": FS.LYING if shape == "bolt" else FS.FLAT, "standing": FS.STANDING, "leaning": FS.TILTED,
                "on_edge": FS.ON_EDGE}.get(pose, "")
@@ -551,7 +569,7 @@ class Estimator:
             if H is not None and T is not None and np.linalg.norm(H[:2] - T[:2]) > 0.3 * (kit.length + kit.head_height):
                 a = np.array([H[0] - T[0], H[1] - T[1], 0.0])
                 a /= np.linalg.norm(a)
-                R = FS.rotation_from_axis("bolt", a)
+                R = self._rot("bolt", a)
                 # anchor on the midpoint of head-top and tip (body x = -head_height/4): end keypoints drift inward
                 # by similar amounts, so the midpoint cancels it (tip-anchored was +8.3 mm toward the head)
                 origin = 0.5 * (H + T) + 0.25 * kit.head_height * a
@@ -574,7 +592,7 @@ class Estimator:
             H, T = pts[1], pts[2]
             if H is not None and T is not None and np.linalg.norm(H - T) > 0.3 * (kit.length + kit.head_height):
                 a3 = (H - T) / np.linalg.norm(H - T)
-                R = FS.rotation_from_axis("bolt", a3)
+                R = self._rot("bolt", a3)
                 pos = T + (-kit.tip_x) * a3
             else:
                 hits = [q for q in (pts[0], H, T) if q is not None]
@@ -599,7 +617,7 @@ class Estimator:
                         v = k - pts[0]
                         yaw = math.atan2(v[1], v[0]) - (math.pi / 2 if k is pts[2] else 0.0)
                 if yaw is not None:
-                    R = FS.rotation_from_axis("nut", np.array([0.0, 0.0, 1.0]), yaw)
+                    R = self._rot("nut", np.array([0.0, 0.0, 1.0]), yaw)
         # Measured camera-frame bias of the detector's centre keypoint for flat nuts and washers (pack engine, wrist at
         # 0.14-0.22 m, random gripper yaw, tools/test_fastener_source.py --random-yaw): the estimate sits ~3.9 mm
         # toward image-left (and ~2.4 mm image-down for nuts). Undo it in the camera frame so it follows the gripper.
