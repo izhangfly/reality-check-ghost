@@ -32,3 +32,10 @@ def test_unseen_release_claim_is_marked_only_when_strict():
         e._claim_at_release("p0", np.array([0.6, 0.1]), set(e.state.parts), 120)
         p = e.state.parts["p0"]
         assert np.allclose(p.pos[:2], [0.6, 0.1]) and p.stamp == 120 and abs(p.confidence - conf) < 1e-9
+
+
+def test_track_reset_hint_forces_a_full_refresh_without_queueing():
+    e = _est()
+    e.last_full = 100
+    e.hint("track_reset", "p0", 110)
+    assert e.last_full < 0 and e.pending == []

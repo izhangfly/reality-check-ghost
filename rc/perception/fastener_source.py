@@ -147,6 +147,9 @@ class Estimator:
         if event == "strict_claims":             # teacher TeacherConfig.track_reset (issue #50): bookkeeping only
             self.strict_claims = True
             return
+        if event == "track_reset":               # the part was just let go / missed: full re-detection next update
+            self.last_full = -10**9              # (bookkeeping only: it never displaces the pending look)
+            return
         self.pending.append((event, part, step))
         if event == "grasped":
             self.held = part
