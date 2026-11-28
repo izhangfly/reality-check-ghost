@@ -153,14 +153,14 @@ class TeacherConfig:
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
-    washer_recentre_tol: float = 0.003    # washer over a hole: a fresh estimate this far off the axis -> pick it
+    washer_recentre_tol: float = 0.0      # washer over a hole: a fresh estimate this far off the axis -> pick it
     washer_recentre_max: int = 2          # ... up and place it again, at most this many times (0 tol = off)
     skip_unsupported_goals: bool = True   # a goal no skill can do (nut onto a bolt, 'next to', unknown seat) is
                                           # skipped before any part is touched, instead of raising mid-carry
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     align_z_press_max: float = 0.003     # in-hand servo: the command may go at most this far below its target (m)
     washer_over_drop: float = 0.010      # washer over a hole: let go with its centre this far above resting (m)
-    vertical_reapproach: bool = True    # rise before crossing to a near hover pose / before a big wrist turn (off: no
+    vertical_reapproach: bool = False    # rise before crossing to a near hover pose / before a big wrist turn (off: no
                                          # gain on truth, 651 vs 648/688, same steps; it removes the hand-block contact)
     tray_spread: bool = True             # several parts to the tray: each goes clear of those already in it
     tray_side_stand: bool = True         # a side-held bolt with no lying tray pose goes in standing on its head
@@ -2019,8 +2019,8 @@ class Teacher:
     def do_goal(self, goal, want: str = "", depth: int = 0) -> Iterator[Action]:
         from dataclasses import replace as _replace
         if not want:
-            want = self.want_kit.get(goal.part) or self.s.parts[goal.part].kit_id   # the size the plan asked for
-            if goal.part in self.alias:
+            want = self.__dict__.get("want_kit", {}).get(goal.part) or getattr(self.s.parts.get(goal.part), "kit_id", "")   # the size the plan asked for
+            if goal.part in self.__dict__.get("alias", {}):
                 goal = _replace(goal, part=self.alias[goal.part])
         if self.cfg.skip_unsupported_goals:
             why = self.goal_supported(goal)
