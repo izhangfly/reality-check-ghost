@@ -324,11 +324,9 @@ def jacobian(q: np.ndarray, fk: FKResult | None = None) -> np.ndarray:
     """Analytic 6x6 geometric Jacobian [J_p; J_r] for gripperframe in world frame."""
     res = forward_kinematics(q) if fk is None else fk
     J = np.empty((6, 6), dtype=np.float64)
-    ee = res.ee_pos
-    for i in range(6):
-        axis = res.joint_axes_world[i]
-        J[:3, i] = np.cross(axis, ee - res.joint_pos_world[i])
-        J[3:, i] = axis
+    axes = res.joint_axes_world
+    J[:3, :] = np.cross(axes, res.ee_pos - res.joint_pos_world).T     # one call for all six columns (bitwise same)
+    J[3:, :] = axes.T
     return J
 
 
