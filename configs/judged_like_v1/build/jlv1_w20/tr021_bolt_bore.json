@@ -1,0 +1,114 @@
+{
+ "task_id": "tr021_bolt_bore",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (bolt_bore, fastseat generator). parts bolt=bolt_m30x100 {'lying': 7, 'leaning': 3}, decoy1=bolt_m16x50, decoy2=bolt_m24x70. goals bolt bore bore_m30. decoys decoy1 not in bore_m16,bore_m24,bore_m30; decoy2 not in bore_m16,bore_m24,bore_m30.",
+ "instructions": [
+  "Insert the biggest bolt head up into the hole that matches its size.",
+  {
+   "text": "Insert the bolt nearer the robot into the M30 hole.",
+   "when": [
+    "nearest:bolt:robot"
+   ]
+  },
+  {
+   "text": "Stand the bolt nearer the robot in its hole.",
+   "when": [
+    "nearest:bolt:robot"
+   ]
+  },
+  "Insert the M30 bolt into the hole that matches its size.",
+  "Put the M30 bolt in the big hole.",
+  "Insert the bolt into the largest hole; do not use the M16 bolt.",
+  "Put the bolt in the hole that matches its size."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.698,
+     -0.141
+    ],
+    "jitter": [
+     0.032,
+     0.016
+    ],
+    "yaw_deg": -5.0,
+    "yaw_jitter_deg": 90.0,
+    "pose": {
+     "lying": 7,
+     "leaning": 3
+    }
+   }
+  },
+  {
+   "id": "decoy1",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.91,
+     -0.272
+    ],
+    "jitter": [
+     0.02,
+     0.038
+    ],
+    "yaw_deg": 71.0,
+    "yaw_jitter_deg": 30.0
+   }
+  },
+  {
+   "id": "decoy2",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.538,
+     -0.349
+    ],
+    "jitter": [
+     0.043,
+     0.047
+    ],
+    "yaw_deg": -114.0,
+    "yaw_jitter_deg": 15.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m30"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy1",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  },
+  {
+   "part": "decoy2",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  }
+ ],
+ "ordered": false,
+ "spawn_swap": true,
+ "clutter": [
+  {
+   "part": "washer_m16"
+  },
+  {
+   "part": "washer_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family bolt_bore; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

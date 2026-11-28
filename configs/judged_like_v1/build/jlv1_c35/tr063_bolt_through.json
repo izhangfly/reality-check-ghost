@@ -1,0 +1,106 @@
+{
+ "task_id": "tr063_bolt_through",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (bolt_through, fastseat generator). parts washer=washer_m33, bolt=bolt_m30x100 {'lying': 1, 'standing': 1}, decoy=bolt_m24x70. goals washer washer_hole bore_m30; bolt bolt_through bore_m30 on washer. decoys decoy not in bore_m16,bore_m24,bore_m30. Ordered.",
+ "instructions": [
+  "Lay the washer on the fixture over the largest hole, and only then put the larger bolt through the washer into its matching hole.",
+  "First put the washer flat on top of the big hole, then slide the bolt through the washer down into the largest hole; do not use the other bolt.",
+  "Lay the washer on the fixture over the M30 hole first, then insert the larger bolt through the washer into the hole that matches its size, and leave the smaller bolt where it is.",
+  "Center the washer over the M30 hole, and only then insert the larger of the two bolts into the largest hole through the washer.",
+  {
+   "text": "Place the washer over the M30 hole first, then put the bolt nearest the robot through the washer into the largest hole, and leave the other bolt where it is.",
+   "when": [
+    "nearest:bolt:robot"
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.705,
+     -0.328
+    ],
+    "jitter": [
+     0.034,
+     0.025
+    ],
+    "yaw_deg": -177.0,
+    "yaw_jitter_deg": 45.0
+   }
+  },
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.939,
+     -0.189
+    ],
+    "jitter": [
+     0.037,
+     0.04
+    ],
+    "yaw_deg": 148.0,
+    "yaw_jitter_deg": 45.0,
+    "pose": {
+     "lying": 1,
+     "standing": 1
+    }
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.65,
+     -0.126
+    ],
+    "jitter": [
+     0.022,
+     0.016
+    ],
+    "yaw_deg": 91.0,
+    "yaw_jitter_deg": 90.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "bore_m30"
+  },
+  {
+   "part": "bolt",
+   "seat": "bore_m30",
+   "on": "washer"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  }
+ ],
+ "ordered": true,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family bolt_through; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

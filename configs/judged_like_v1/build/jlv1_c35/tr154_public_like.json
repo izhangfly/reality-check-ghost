@@ -1,0 +1,101 @@
+{
+ "task_id": "tr154_public_like",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (public_like, fastseat generator). parts bolt=bolt_m24x70, decoy=bolt_m30x100, nut=nut_m24 {'lying': 7, 'on_edge': 3}. goals bolt bore bore_m24; nut pocket hex_m24. decoys decoy not in bore_m16,bore_m24,bore_m30.",
+ "instructions": [
+  "Place the smaller bolt head up in the hole that matches its size, then press the nut flat into the hex pocket that matches its size.",
+  "Stand the smaller bolt in the medium-sized hole and press the M24 nut flat into the smallest hex pocket, and leave the M30 bolt where it is.",
+  "Put the M24 bolt in the medium-sized hole and seat the M24 nut in the smallest hex pocket; do not use the other bolt.",
+  "Insert the M24 bolt into its matching hole, and then press the M24 nut flat into the smallest hex pocket.",
+  "Put the smaller of the two bolts in the second-largest hole, then place the M24 nut flat in the M24 hex pocket."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.906,
+     -0.242
+    ],
+    "jitter": [
+     0.022,
+     0.04
+    ],
+    "yaw_deg": -49.0,
+    "yaw_jitter_deg": 180.0
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.707,
+     -0.348
+    ],
+    "jitter": [
+     0.028,
+     0.043
+    ],
+    "yaw_deg": 142.0,
+    "yaw_jitter_deg": 15.0
+   }
+  },
+  {
+   "id": "nut",
+   "part": "nut_m24",
+   "spawn": {
+    "xy": [
+     0.709,
+     -0.17
+    ],
+    "jitter": [
+     0.022,
+     0.021
+    ],
+    "yaw_deg": -28.0,
+    "yaw_jitter_deg": 45.0,
+    "pose": {
+     "lying": 7,
+     "on_edge": 3
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m24"
+  },
+  {
+   "part": "nut",
+   "seat": "hex_m24"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  }
+ ],
+ "ordered": false,
+ "spawn_swap": true,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m16"
+  },
+  {
+   "part": "washer_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family public_like; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

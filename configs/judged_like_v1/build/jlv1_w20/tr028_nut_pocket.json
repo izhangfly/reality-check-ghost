@@ -1,0 +1,87 @@
+{
+ "task_id": "tr028_nut_pocket",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (nut_pocket, fastseat generator). parts nut1=nut_m24 {'lying': 1, 'on_edge': 1}, nut2=nut_m30. goals nut1 pocket hex_m24; nut2 pocket hex_m30.",
+ "instructions": [
+  "Place each nut flat in its own hex pocket.",
+  {
+   "text": "Set the nut nearest the robot into the smallest hex pocket, then press the nut nearest the tray flat into the medium-sized hex pocket.",
+   "when": [
+    "nearest:nut1:robot",
+    "nearest:nut2:tray"
+   ]
+  },
+  "Put the nut in the M24 hex pocket, then press the M30 nut flat into the medium-sized hex pocket.",
+  "Put every nut in its matching hex pocket.",
+  "Press the nut flat into its matching hex pocket and set the M30 nut into the M30 hex pocket.",
+  "Press the smaller nut flat into the hex pocket that matches its size, then put the nut in the medium-sized hex pocket.",
+  {
+   "text": "Set the nut nearer the robot into its hex pocket, then press the larger nut flat into the medium-sized hex pocket.",
+   "when": [
+    "nearest:nut1:robot"
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "nut1",
+   "part": "nut_m24",
+   "spawn": {
+    "xy": [
+     0.801,
+     -0.213
+    ],
+    "jitter": [
+     0.026,
+     0.035
+    ],
+    "yaw_deg": 83.0,
+    "yaw_jitter_deg": 30.0,
+    "pose": {
+     "lying": 1,
+     "on_edge": 1
+    }
+   }
+  },
+  {
+   "id": "nut2",
+   "part": "nut_m30",
+   "spawn": {
+    "xy": [
+     0.547,
+     -0.235
+    ],
+    "jitter": [
+     0.028,
+     0.02
+    ],
+    "yaw_deg": 111.0,
+    "yaw_jitter_deg": 30.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "nut1",
+   "seat": "hex_m24"
+  },
+  {
+   "part": "nut2",
+   "seat": "hex_m30"
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m16"
+  },
+  {
+   "part": "washer_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family nut_pocket; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

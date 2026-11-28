@@ -1,0 +1,89 @@
+{
+ "task_id": "tr135_variants",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (variants, fastseat generator). variant 0: parts nut=nut_m30. goals nut pocket hex_m30. variant 1: parts nut=nut_m36. goals nut pocket hex_m36.",
+ "variants": [
+  {
+   "parts": [
+    {
+     "id": "nut",
+     "part": "nut_m30",
+     "spawn": {
+      "xy": [
+       0.699,
+       -0.244
+      ],
+      "jitter": [
+       0.017,
+       0.044
+      ],
+      "yaw_deg": 37.0,
+      "yaw_jitter_deg": 180.0
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m30"
+    }
+   ],
+   "instructions": [
+    "Set the nut into its hex pocket.",
+    "Press the nut flat into the medium-sized hex pocket.",
+    "Put the nut in its matching hex pocket.",
+    "Press the nut flat into its hex pocket.",
+    "Press the nut flat into the M30 hex pocket.",
+    "Press the nut flat into its matching hex pocket.",
+    "Place the nut flat in the medium-sized hex pocket."
+   ]
+  },
+  {
+   "parts": [
+    {
+     "id": "nut",
+     "part": "nut_m36",
+     "spawn": {
+      "xy": [
+       0.477,
+       -0.139
+      ],
+      "jitter": [
+       0.026,
+       0.021
+      ],
+      "yaw_deg": 179.0,
+      "yaw_jitter_deg": 15.0
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "nut",
+     "seat": "hex_m36"
+    }
+   ],
+   "instructions": [
+    "Put the nut in its matching hex pocket.",
+    "Place the nut flat in its hex pocket.",
+    "Seat the M36 nut in the largest hex pocket.",
+    "Press the nut flat into the largest hex pocket.",
+    "Put the nut in its hex pocket.",
+    "Seat the nut in its hex pocket.",
+    "Set the nut into the largest hex pocket.",
+    "Press the nut flat into the M36 hex pocket."
+   ]
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family variants; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

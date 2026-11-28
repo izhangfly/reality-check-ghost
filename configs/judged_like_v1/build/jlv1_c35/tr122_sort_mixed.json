@@ -1,0 +1,98 @@
+{
+ "task_id": "tr122_sort_mixed",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (sort_mixed, fastseat generator). parts bolt=bolt_m24x70, washer=washer_m33, decoy=bolt_m30x100. goals bolt bore bore_m24; washer tray tray. decoys decoy not in bore_m16,bore_m24,bore_m30,tray. Ordered.",
+ "instructions": [
+  "Put the smaller of the two bolts in its hole, and only then transfer the washer into the tray.",
+  "Insert the bolt into the M24 hole, and only then transfer the washer into the tray.",
+  {
+   "text": "Put the bolt nearest the robot in the M24 hole, and only then move the M33 washer to the tray.",
+   "when": [
+    "nearest:bolt:robot"
+   ]
+  },
+  "First insert the M24 bolt into the hole that matches its size, then pick up the M33 washer and place it in the tray.",
+  "First put the M24 bolt in the medium-sized hole, then put the washer in the tray; do not use the bigger bolt.",
+  "Stand the smaller of the two bolts in the second-largest hole first, then pick up the washer and place it in the tray.",
+  "Place the bolt head up in the medium-sized hole first, then put the M33 washer in the tray, and leave the larger bolt where it is."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.645,
+     -0.361
+    ],
+    "jitter": [
+     0.042,
+     0.028
+    ],
+    "yaw_deg": 38.0,
+    "yaw_jitter_deg": 180.0
+   }
+  },
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.526,
+     -0.196
+    ],
+    "jitter": [
+     0.049,
+     0.034
+    ],
+    "yaw_deg": -33.0,
+    "yaw_jitter_deg": 30.0
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.888,
+     -0.352
+    ],
+    "jitter": [
+     0.035,
+     0.019
+    ],
+    "yaw_deg": 67.0,
+    "yaw_jitter_deg": 15.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m24"
+  },
+  {
+   "part": "washer",
+   "seat": "tray"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30",
+    "tray"
+   ]
+  }
+ ],
+ "ordered": true,
+ "clutter": [
+  {
+   "part": "nut_m16"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family sort_mixed; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

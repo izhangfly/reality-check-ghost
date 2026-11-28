@@ -1,0 +1,83 @@
+{
+ "task_id": "tr118_part_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (part_tray, fastseat generator). parts bolt=bolt_m16x50 {'lying': 7, 'leaning': 3}, decoy=bolt_m24x70. goals bolt tray tray. decoys decoy not in tray.",
+ "instructions": [
+  "Move the smaller of the two bolts to the tray.",
+  {
+   "text": "Move the bolt nearest the tray to the tray.",
+   "when": [
+    "nearest:bolt:tray"
+   ]
+  },
+  "Pick up the M16 bolt and place it in the tray.",
+  "Drop the smaller bolt into the tray.",
+  "Pick up the M16 bolt and put it in the tray."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.662,
+     -0.145
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 177.0,
+    "yaw_jitter_deg": 15.0,
+    "pose": {
+     "lying": 7,
+     "leaning": 3
+    }
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.966,
+     0.148
+    ],
+    "jitter": [
+     0.0179,
+     0.027
+    ],
+    "yaw_deg": 40.0,
+    "yaw_jitter_deg": 30.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "tray"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "tray"
+   ]
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m16"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family part_tray; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

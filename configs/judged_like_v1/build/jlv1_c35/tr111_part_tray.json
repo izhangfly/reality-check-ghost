@@ -1,0 +1,84 @@
+{
+ "task_id": "tr111_part_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (part_tray, fastseat generator). parts nut=nut_m24, washer=washer_m33, decoy=bolt_m16x50. goals nut tray tray; washer tray tray. decoys decoy not in tray.",
+ "instructions": [
+  "Move the nut and the washer to the tray.",
+  "Transfer the M24 nut into the tray and place the M33 washer in the tray.",
+  "Put the M24 nut and the M33 washer in the tray.",
+  "Drop the nut into the tray and move the washer to the tray.",
+  "Transfer the nut into the tray and pick up the washer and put it in the tray.",
+  "Move the nut to the tray, and then transfer the washer into the tray."
+ ],
+ "parts": [
+  {
+   "id": "nut",
+   "part": "nut_m24",
+   "spawn": {
+    "xy": [
+     0.821,
+     -0.151
+    ],
+    "jitter": [
+     0.027,
+     0.03
+    ],
+    "yaw_deg": 149.0,
+    "yaw_jitter_deg": 45.0
+   }
+  },
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.54,
+     -0.248
+    ],
+    "jitter": [
+     0.047,
+     0.032
+    ],
+    "yaw_deg": 104.0,
+    "yaw_jitter_deg": 90.0
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.744,
+     -0.3
+    ],
+    "jitter": [
+     0.047,
+     0.046
+    ],
+    "yaw_deg": 84.0,
+    "yaw_jitter_deg": 30.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "nut",
+   "seat": "tray"
+  },
+  {
+   "part": "washer",
+   "seat": "tray"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "tray"
+   ]
+  }
+ ],
+ "ordered": false,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family part_tray; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

@@ -1,0 +1,78 @@
+{
+ "task_id": "tr082_washer_on_bolt",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (washer_on_bolt, fastseat generator). parts washer=washer_m33, bolt=bolt_m30x100 {'standing': 1}, nut=nut_m24. goals washer washer_on_bolt on bolt; nut pocket hex_m24.",
+ "instructions": [
+  "Place the washer over the shank of the bolt, and then place the nut flat in its matching hex pocket.",
+  "Place the M33 washer over the shank of the bolt and set the nut into the smallest hex pocket.",
+  "Place the washer over the shank of the bolt, then set the nut into the smallest hex pocket.",
+  "Drop the washer onto the M30 bolt, then press the nut flat into the smallest hex pocket.",
+  "Place the washer over the shank of the standing bolt and set the nut into the M24 hex pocket."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.908,
+     -0.273
+    ],
+    "jitter": [
+     0.038,
+     0.017
+    ],
+    "yaw_deg": 98.0,
+    "yaw_jitter_deg": 90.0
+   }
+  },
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.775,
+     -0.139
+    ],
+    "jitter": [
+     0.017,
+     0.034
+    ],
+    "yaw_deg": 88.0,
+    "yaw_jitter_deg": 90.0,
+    "pose": {
+     "standing": 1
+    }
+   }
+  },
+  {
+   "id": "nut",
+   "part": "nut_m24",
+   "spawn": {
+    "xy": [
+     0.751,
+     -0.321
+    ],
+    "jitter": [
+     0.035,
+     0.016
+    ],
+    "yaw_deg": 20.0,
+    "yaw_jitter_deg": 15.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "on": "bolt"
+  },
+  {
+   "part": "nut",
+   "seat": "hex_m24"
+  }
+ ],
+ "ordered": false,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family washer_on_bolt; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

@@ -1,0 +1,42 @@
+{
+ "profile": "eval",
+ "table_tint": 0.06,
+ "fixture_shade": 0.06,
+ "part_shade": 0.04,
+ "sky_rotation": true,
+ "rooms": [
+  "real_cell"
+ ],
+ "fixture_pose": {
+  "xy_m": 0.0,
+  "yaw_deg": 0.0
+ },
+ "camera_jitter": {
+  "pos_m": 0.03,
+  "rot_deg": 3.0
+ },
+ "clutter": {
+  "max": 1,
+  "touching": false
+ },
+ "light": {
+  "azimuth_deg": 35,
+  "elevation_deg": [
+   55,
+   78
+  ],
+  "intensity": [
+   1.15,
+   1.45
+  ],
+  "kelvin": [
+   5800,
+   7000
+  ],
+  "ambient": [
+   1.0,
+   1.2
+  ]
+ },
+ "notes": "JLV1 final-day slice (2/3 of reps): the real cell, nominal fixture, side-camera calibration slack 3 cm / 3 deg, bright daylight, public tints, at most 1 clutter part. Public task phrasings unchanged."
+}

@@ -1,0 +1,83 @@
+{
+ "task_id": "tr017_bolt_bore",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (bolt_bore, fastseat generator). parts bolt=bolt_m24x70 {'lying': 2, 'standing': 1, 'leaning': 1}, decoy=bolt_m24x70. goals bolt bore bore_m24. decoys decoy not in bore_m16,bore_m24,bore_m30.",
+ "instructions": [
+  "Place the bolt head up in its hole.",
+  {
+   "text": "Stand the bolt nearest the robot in the second-largest hole.",
+   "when": [
+    "nearest:bolt:robot"
+   ]
+  },
+  {
+   "text": "Insert the bolt nearer the robot into the medium-sized hole.",
+   "when": [
+    "nearest:bolt:robot"
+   ]
+  },
+  "Stand the bolt in the medium-sized hole.",
+  "Insert the bolt into the hole that matches its size; do not use the other bolt.",
+  "Put the bolt in its hole.",
+  "Stand the bolt in the M24 hole."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.683,
+     -0.148
+    ],
+    "jitter": [
+     0.041,
+     0.016
+    ],
+    "yaw_deg": -19.0,
+    "yaw_jitter_deg": 15.0,
+    "pose": {
+     "lying": 2,
+     "standing": 1,
+     "leaning": 1
+    }
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.816,
+     -0.331
+    ],
+    "jitter": [
+     0.033,
+     0.021
+    ],
+    "yaw_deg": -22.0,
+    "yaw_jitter_deg": 30.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m24"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  }
+ ],
+ "ordered": false,
+ "spawn_swap": true,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family bolt_bore; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

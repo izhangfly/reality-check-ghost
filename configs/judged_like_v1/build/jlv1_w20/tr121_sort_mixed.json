@@ -1,0 +1,74 @@
+{
+ "task_id": "tr121_sort_mixed",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (sort_mixed, fastseat generator). parts bolt=bolt_m30x100 {'lying': 1, 'standing': 1}, nut=nut_m24 {'on_edge': 1}. goals bolt bore bore_m30; nut tray tray.",
+ "instructions": [
+  "Seat the bolt in its matching hole, then place the nut in the tray.",
+  "Seat the M30 bolt in the M30 hole, and then put the M24 nut in the tray.",
+  "Insert the bolt into its matching hole and put the M24 nut in the tray.",
+  "Seat the bolt in the largest hole and place the nut in the tray.",
+  "Insert the M30 bolt head up into the hole that matches its size and drop the nut into the tray."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.961,
+     -0.271
+    ],
+    "jitter": [
+     0.02,
+     0.016
+    ],
+    "yaw_deg": -102.0,
+    "yaw_jitter_deg": 30.0,
+    "pose": {
+     "lying": 1,
+     "standing": 1
+    }
+   }
+  },
+  {
+   "id": "nut",
+   "part": "nut_m24",
+   "spawn": {
+    "xy": [
+     0.517,
+     -0.204
+    ],
+    "jitter": [
+     0.03,
+     0.016
+    ],
+    "yaw_deg": -105.0,
+    "yaw_jitter_deg": 15.0,
+    "pose": {
+     "on_edge": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m30"
+  },
+  {
+   "part": "nut",
+   "seat": "tray"
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family sort_mixed; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

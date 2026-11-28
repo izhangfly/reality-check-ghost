@@ -1,0 +1,87 @@
+{
+ "task_id": "tr010_bolt_bore",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (bolt_bore, fastseat generator). parts bolt=bolt_m30x100 {'lying': 7, 'leaning': 3}, decoy=bolt_m24x70 {'lying': 3, 'standing': 1}. goals bolt bore bore_m30. decoys decoy not in bore_m16,bore_m24,bore_m30.",
+ "instructions": [
+  "Put the larger bolt in its hole.",
+  "Insert the bolt head up into the M30 hole.",
+  {
+   "text": "Seat the bolt nearest the tray in the M30 hole, and leave the M24 bolt where it is.",
+   "when": [
+    "nearest:bolt:tray"
+   ]
+  },
+  "Seat the M30 bolt in the hole that matches its size.",
+  "Place the larger of the two bolts head up in the M30 hole.",
+  {
+   "text": "Stand the bolt nearer the tray in the hole that matches its size.",
+   "when": [
+    "nearest:bolt:tray"
+   ]
+  },
+  "Seat the bigger bolt in the big hole, and leave the smaller of the two bolts where it is.",
+  "Insert the larger of the two bolts head up into the big hole."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.709,
+     -0.14
+    ],
+    "jitter": [
+     0.023,
+     0.017
+    ],
+    "yaw_deg": -9.0,
+    "yaw_jitter_deg": 30.0,
+    "pose": {
+     "lying": 7,
+     "leaning": 3
+    }
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.763,
+     -0.337
+    ],
+    "jitter": [
+     0.026,
+     0.045
+    ],
+    "yaw_deg": -58.0,
+    "yaw_jitter_deg": 90.0,
+    "pose": {
+     "lying": 3,
+     "standing": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m30"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  }
+ ],
+ "ordered": false,
+ "spawn_swap": true,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family bolt_bore; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

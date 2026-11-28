@@ -1,0 +1,60 @@
+{
+ "suite": "judged_like_v1",
+ "pack": "realcell_dim",
+ "dropped": {
+  "tr019_bolt_bore": "loose_fit",
+  "tr061_bolt_through": "n_goals",
+  "tr113_part_tray": "n_goals",
+  "tr124_sort_mixed": "n_goals",
+  "tr132_sort_mixed": "n_goals"
+ },
+ "tasks": {
+  "bolt_and_nut_to_fixture": {
+   "set": "public",
+   "variants": 1,
+   "cell": "P",
+   "scenes": [
+    {
+     "cell": "M2",
+     "excluded": "",
+     "decoy": true,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "bolt_hole+nut_pocket",
+     "ordered": false,
+     "n_goals": 2
+    }
+   ]
+  },
+  "bolt_to_tray": {
+   "set": "public",
+   "variants": 2,
+   "cell": "P",
+   "scenes": [
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "tray_bolt",
+     "ordered": false,
+     "n_goals": 1
+    },
+    {
+     "cell": "T1",
+     "excluded": "",
+     "decoy": false,
+     "m36": false,
+     "off_envelope": false,
+     "base_mult": 1.0,
+     "forms": "tray_washer",
+     "ordered": false,
+     "n_goals": 1
+    }
+   ]
+  }
+ }
+}

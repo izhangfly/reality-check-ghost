@@ -1,0 +1,49 @@
+{
+ "task_id": "tr039_nut_pocket",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (nut_pocket, fastseat generator). parts nut=nut_m30. goals nut pocket hex_m30.",
+ "instructions": [
+  "Put the nut in its hex pocket.",
+  "Place the M30 nut flat in the medium-sized hex pocket.",
+  "Set the nut into its matching hex pocket.",
+  "Set the nut into its hex pocket.",
+  "Press the nut flat into the medium-sized hex pocket.",
+  "Seat the nut in its hex pocket.",
+  "Set the M30 nut into the hex pocket that matches its size."
+ ],
+ "parts": [
+  {
+   "id": "nut",
+   "part": "nut_m30",
+   "spawn": {
+    "xy": [
+     0.779,
+     -0.238
+    ],
+    "jitter": [
+     0.044,
+     0.047
+    ],
+    "yaw_deg": -22.0,
+    "yaw_jitter_deg": 180.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "nut",
+   "seat": "hex_m30"
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m16"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family nut_pocket; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

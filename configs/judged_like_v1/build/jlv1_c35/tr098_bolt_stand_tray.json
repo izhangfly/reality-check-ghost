@@ -1,0 +1,76 @@
+{
+ "task_id": "tr098_bolt_stand_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (bolt_stand_tray, fastseat generator). parts bolt=bolt_m30x100 {'lying': 1, 'standing': 1}, washer=washer_m33. goals bolt tray_standing tray; washer tray tray.",
+ "instructions": [
+  "Put the bolt head down in the tray so it stands, and then transfer the washer into the tray.",
+  "Put the M30 bolt in the tray standing on its head, then place the M33 washer in the tray.",
+  "Place the bolt upright in the tray, head down, and then move the M33 washer to the tray.",
+  "Stand the bolt upright on its head inside the tray and pick up the washer and put it in the tray.",
+  "Put the M30 bolt head down in the tray so it stands and pick up the washer and put it in the tray.",
+  "Put the bolt head down in the tray so it stands and pick up the washer and place it in the tray."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.6,
+     -0.32
+    ],
+    "jitter": [
+     0.033,
+     0.024
+    ],
+    "yaw_deg": -38.0,
+    "yaw_jitter_deg": 30.0,
+    "pose": {
+     "lying": 1,
+     "standing": 1
+    }
+   }
+  },
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.804,
+     -0.346
+    ],
+    "jitter": [
+     0.046,
+     0.036
+    ],
+    "yaw_deg": -41.0,
+    "yaw_jitter_deg": 15.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "tray",
+   "pose": "standing"
+  },
+  {
+   "part": "washer",
+   "seat": "tray"
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family bolt_stand_tray; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

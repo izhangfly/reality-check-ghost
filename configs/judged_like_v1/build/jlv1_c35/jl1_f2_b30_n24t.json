@@ -1,0 +1,87 @@
+{
+ "task_id": "jl1_f2_b30_n24t",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like stand-in (not organiser content), family F2: one part to its seat, the other to the tray.",
+ "instructions": [
+  "Move the nut to the tray; also insert the bolt into the hole that matches its size.",
+  "Drop the nut into the tray, then insert the bolt into its matching hole.",
+  "Leave the nut in the tray, and then place the bolt head up in its hole.",
+  "Seat the M30 bolt in its hole, and then put the M24 nut in the tray.",
+  "Drop the bolt into its hole, and then move the nut to the tray.",
+  "Drop the bolt into the hole that matches its size, and then leave the nut in the tray.",
+  "Put the bolt in its hole, then leave the nut in the tray.",
+  "Carry the nut over to the tray, then drop the bolt into the hole of its size."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.15
+    ],
+    "jitter": [
+     0.0405,
+     0.0252
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30,
+    "pose": {
+     "lying": 2,
+     "leaning": 1,
+     "standing": 1
+    }
+   }
+  },
+  {
+   "id": "nut",
+   "part": "nut_m24",
+   "spawn": {
+    "xy": [
+     0.87,
+     -0.07
+    ],
+    "jitter": [
+     0.027,
+     0.036
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30,
+    "pose": {
+     "lying": 7,
+     "on_edge": 3
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m30"
+  },
+  {
+   "part": "nut",
+   "seat": "tray"
+  }
+ ],
+ "decoys": [],
+ "ordered": false,
+ "spawn_swap": false,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m16"
+  },
+  {
+   "part": "washer_m20"
+  },
+  {
+   "part": "washer_m33"
+  }
+ ],
+ "notes": "Built by tools/gen_standins_jl.py from public conventions only (anchors, start-pose weights, phrasing rules, decoy rule). Size-matched goals; decoys cover every hole or pocket."
+}

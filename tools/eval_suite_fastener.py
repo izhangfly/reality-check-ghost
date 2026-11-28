@@ -28,6 +28,18 @@ Three steps:
        python tools/eval_suite_fastener.py report --pack configs/fastener_tasks_hl1 \
            --truth T.json --planner P.json --perception C.json --out notes/x.md
 
+4. judged-like suite v1 (JLV1, tools/judged_like.py, notes/JUDGED_LIKE_SUITE.md): the selection yardstick. jl-build
+   writes the mounted packs (hl1 + jl1 stand-ins, rule exclusions applied, eval-only phrasings and clutter for every
+   task, one eval profile per pack); jl-run plans a round's fresh seeds (3 public : 1 eval rep per task) and fans
+   out per pack through tools/eval_suite_modal.py; jl-score gives the hidden-likelihood score (HLS) with a
+   task-cluster CI, the judged-like P1 / P2, the projected total and, with two row files, the paired deltas and the
+   promote decision.
+
+       python tools/eval_suite_fastener.py jl-build --engine $RC_ENGINE --validate
+       python tools/eval_suite_fastener.py jl-run --round r1 --arm champ --repo ../wt-x --weights W --tier quick \
+           --engine $RC_ENGINE
+       python tools/eval_suite_fastener.py jl-score results/jlv1_r1_champ.jsonl results/jlv1_r1_cand.jsonl
+
 Points are the engine's own (engine-v2). Needs RC_ENGINE for build validation and run.
 """
 from __future__ import annotations
@@ -877,6 +889,163 @@ def gate_summary(runs: list[tuple[str, str, str, str]], hl_pack: str = "") -> st
     return "\n".join(out)
 
 
+# ------------------------------------------------------------------ judged-like suite v1 (tools/judged_like.py)
+
+def _fmt(x) -> str:
+    return "-" if x is None else f"{x}"
+
+
+def jl_report(rows: list[dict], name: str, p1=None, p2=None, tilts: bool = False) -> dict:
+    """Single-arm JLV1 summary: HLS (90% task-cluster CI, ESS), raw, weighted success, per cell / profile / set,
+    P1 / P2 judged-like, projected total, failure classes, protective stops by limit, /act p95, errors, tier C."""
+    import numpy as np
+    import judged_like as J
+    tags = J.load_tags(J.default_sources())
+    h = J.hls(rows, tags)
+    pub = J.public_block(rows)
+    sets = {r.get("set") or (tags[r["task"]]["set"] if r.get("task") in tags else "public") for r in rows}
+    lab = {k: v for k, v in J.labels_for(rows).items() if k in sets}
+    P1 = pub.get("P1", {}).get("mean", p1)
+    P2 = pub.get("P2", {}).get("mean", p2)
+    out = {"file": name, "labels": lab, "hls": {k: v for k, v in h.items() if not k.startswith("_")}, "public": pub}
+    if h.get("n") and P1 is not None and P2 is not None:
+        out["projected_total"] = round(J.projected_total(P1, P2, h["hls"]), 1)
+        out["projected_inputs"] = {"P1": P1, "P2": P2, "P_source": "rows" if "P1" in pub else "--p1/--p2"}
+    if tilts and h.get("n"):
+        out["sensitivity"] = {
+            "no_envelope_downweight": J.hls(rows, tags, env_mult=1.0, B=200)["hls"],
+            "hard_tilt": J.hls(rows, tags, cells=J.TILTS["hard"], B=200)["hls"],
+            "easy_tilt": J.hls(rows, tags, cells=J.TILTS["easy"], B=200)["hls"],
+            "eval_share_0": J.hls(rows, tags, eval_share=0.0, B=200)["hls"],
+            "eval_share_1": J.hls(rows, tags, eval_share=1.0, B=200)["hls"],
+            "prototype_rules_only": J.hls(rows, tags, rules=J.RULES_REF, B=200)["hls"]}
+    main = [r for r in rows if not J.tier_c(r) and r.get("jl_tier") != "final"]
+    fails = [r for r in main if not r.get("success")]
+    out["failure_classes"] = dict(Counter(zero_progress_class(r) if float(r.get("doneness") or 0) <= 0.05 else
+                                          ("step_limit" if int(r.get("steps") or 0) >= 1200 else "partial")
+                                          for r in fails).most_common())
+    out["protective_stops"] = dict(Counter(str((r.get("protective_stop") or {}).get("limit"))
+                                           for r in main if r.get("protective_stop")))
+    acts = [float(r["act_max_ms"]) for r in main if r.get("act_max_ms") is not None]
+    out["act_max_ms_p95"] = round(float(np.percentile(acts, 95)), 1) if acts else None
+    out["errors"] = sum(bool(r.get("error")) for r in main)
+    tc = [r for r in rows if J.tier_c(r)]
+    if tc:
+        out["tier_c"] = {"n": len(tc), "raw": round(float(np.mean([float(r.get("points") or 0) for r in tc])), 1),
+                         "hls": J.hls([dict(r, stress=0, perturb="", jl_tier="") for r in tc], tags, B=200).get("hls"),
+                         "note": "robustness only, never HLS"}
+    fs = J.final_slice(rows)
+    if fs:
+        out["final_slice"] = fs
+    return out
+
+
+def _print_report(o: dict) -> None:
+    h = o["hls"]
+    lab = o["labels"]
+    print(f"== {o['file']}  [{', '.join(f'{k}: {v}' for k, v in lab.items())}]")
+    if h.get("n"):
+        print(f"HLS {h['hls']} 90% [{h['ci90'][0]}, {h['ci90'][1]}]  ESS {h['ess']}  n={h['n']} reps / {h['n_tasks']} tasks "
+              f"(excluded {h['n_excl']}, off-envelope {h['n_off']})  raw {h['raw']}  weighted success {h['succ']}")
+        print("  cells:   " + "  ".join(f"{c} {_fmt(v['hls'])} (n={v['n']})" for c, v in h["cells"].items()))
+        print("  profile: " + "  ".join(f"{g} {v['hls']} (n={v['n']}, raw {v['raw']})" for g, v in h["profiles"].items()))
+        print("  sets:    " + "  ".join(f"{g} {_fmt(v['hls'])} (n={v['n']}, mass {v['mass']})" for g, v in h["sets"].items()))
+    for k, v in o["public"].items():
+        print(f"{k} judged-like {v['mean']} 90% [{v['ci90'][0]}, {v['ci90'][1]}]  n={v['n']} {v['profiles']}  "
+              f"raw {v['raw']}  success {v['succ']}")
+    if "projected_total" in o:
+        print(f"projected total (P1 + P2 + 6 x HLS) / 8 = {o['projected_total']}  inputs {o['projected_inputs']}")
+    if "sensitivity" in o:
+        print("sensitivity HLS: " + json.dumps(o["sensitivity"]))
+    print(f"failures {o['failure_classes']}  stops {o['protective_stops']}  act_max p95 {o['act_max_ms_p95']} ms  "
+          f"errors {o['errors']}")
+    if "tier_c" in o:
+        print(f"tier C (robustness, not HLS): {o['tier_c']}")
+    if "final_slice" in o:
+        print("final-day slice: " + json.dumps(o["final_slice"]))
+
+
+def jl_main(a) -> None:
+    import judged_like as J
+    if a.cmd == "jl-build":
+        if not a.engine:
+            raise SystemExit("--engine (or RC_ENGINE) is required: the public tasks are read from it")
+        summ = J.build_suite(a.engine)
+        print(json.dumps(summ, indent=1))
+        if a.validate:
+            import subprocess
+            man = J.load_manifest()
+            bad = 0
+            for name, spec in man["packs"].items():
+                p = subprocess.run([sys.executable, __file__, "jl-validate", str(J.JL_DIR / spec["dir"]),
+                                    "--seeds", str(a.seeds)], capture_output=True, text=True,
+                                   env=dict(os.environ, RC_ENGINE=a.engine))
+                print(p.stdout.strip() or p.stderr[-2000:])
+                bad += p.returncode != 0
+            if bad:
+                raise SystemExit(f"{bad} pack(s) failed validation")
+    elif a.cmd == "jl-validate":
+        r = J.validate_pack(a.pack, a.seeds)
+        print(json.dumps(r))
+        if r["errors"]:
+            raise SystemExit(1)
+    elif a.cmd == "jl-run":
+        r = J.run_round(a.round, a.arm, a.tier, a.engine, repo=a.repo, weights=a.weights, cfg=a.cfg,
+                        purpose=a.purpose, gpu=a.gpu, gpus=a.gpus, modal_profile=a.modal_profile, state=a.state,
+                        results_dir=a.results, perturb=a.perturb, dry_run=a.dry_run)
+        print(json.dumps(r, indent=1))
+        if not a.dry_run:
+            rows = J.read_rows(r["merged"])
+            o = jl_report(rows, Path(r["merged"]).name)
+            _print_report(o)
+            Path(r["merged"]).with_suffix(".json").write_text(json.dumps(o, indent=1, default=str))
+    elif a.cmd == "jl-score":
+        ra = J.read_rows(a.rows[0])
+        fa = [r for f in a.final[:1] for r in J.read_rows(f)]
+        oa = jl_report(ra + fa, Path(a.rows[0]).name, a.p1, a.p2, a.tilts)
+        _print_report(oa)
+        res = {"A": oa}
+        if len(a.rows) > 1:
+            rb = J.read_rows(a.rows[1])
+            fb = [r for f in a.final[1:2] for r in J.read_rows(f)]
+            ob = jl_report(rb + fb, Path(a.rows[1]).name, a.p1, a.p2, a.tilts)
+            _print_report(ob)
+            d = J.paired(ra + fa, rb + fb, J.load_tags(J.default_sources()))
+            res.update(B=ob, paired=d)
+            print(f"== paired {Path(a.rows[1]).name} - {Path(a.rows[0]).name} (n common {d['n_common']}):")
+            for k in ("dHLS", "dP1", "dP2", "dTotal", "dFinalSucc"):
+                if k in d:
+                    print(f"  {k} {d[k]['d']:+} 90% [{d[k]['ci90'][0]:+}, {d[k]['ci90'][1]:+}]"
+                          + (f"  n={d[k]['n']}" if "n" in d[k] else ""))
+            print(f"  decision: {d['decision']}")
+        if a.json:
+            Path(a.json).write_text(json.dumps(res, indent=1, default=str))
+    elif a.cmd == "jl-retire":
+        rows = J.load_rounds()
+        if a.round not in rows:
+            raise SystemExit(f"no round {a.round}")
+        r = dict(rows[a.round], retired=True, retired_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+        J.append_round(r)
+        print(json.dumps(r))
+    elif a.cmd == "jl-anchor":
+        row = {"artifact": a.artifact, "round": a.round, "hls": a.hls, "lb_hidden_aggregate": a.lb_hidden,
+               "lb_total": a.lb_total, "note": a.note, "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        p = Path(a.log)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with p.open("a") as fh:
+            fh.write(json.dumps(row) + "\n")
+        rows = [json.loads(x) for x in p.read_text().splitlines() if x.strip()]
+        print(json.dumps(row))
+        if len(rows) >= 2:
+            import numpy as np
+            x = np.array([r["hls"] for r in rows])
+            y = np.array([r["lb_hidden_aggregate"] for r in rows])
+            dx, dy = np.diff(x), np.diff(y)
+            print(f"{len(rows)} anchors; residual (LB - HLS) mean {float((y - x).mean()):+.1f}; paired-delta slope "
+                  f"dLB/dHLS {float((dx @ dy) / max(dx @ dx, 1e-9)):.2f} over {len(dx)} steps "
+                  "(each LB hidden aggregate is 16 reps, about +-17: change weights only on a consistent slope)")
+
+
 # ------------------------------------------------------------------ CLI
 
 def main() -> None:
@@ -904,7 +1073,50 @@ def main() -> None:
     g = sp.add_parser("gate")
     g.add_argument("--run", action="append", default=[], help="NAME:CAM.json:TRUTH.json:PACKDIR (truth may be empty)")
     g.add_argument("--hl-pack", default="")
+    jb = sp.add_parser("jl-build", help="JLV1 packs (configs/judged_like_v1/build/*) from the manifest")
+    jb.add_argument("--engine", default=os.environ.get("RC_ENGINE", ""))
+    jb.add_argument("--validate", action="store_true", help="engine episode draws per task, every pack")
+    jb.add_argument("--seeds", type=int, default=4)
+    jv = sp.add_parser("jl-validate", help="engine check of one built pack (own process)")
+    jv.add_argument("pack")
+    jv.add_argument("--seeds", type=int, default=4)
+    jr = sp.add_parser("jl-run", help="one arm of a JLV1 round on Modal")
+    jr.add_argument("--round", required=True)
+    jr.add_argument("--arm", required=True)
+    jr.add_argument("--tier", default="quick", choices=["quick", "full", "final"])
+    jr.add_argument("--engine", required=True, help="engine dir (60b22ac or later)")
+    jr.add_argument("--repo", default="", help="the arm's worktree (default: this tree)")
+    jr.add_argument("--weights", default="", help="RC_WEIGHTS_DIR for the arm")
+    jr.add_argument("--cfg", default="", help="TeacherConfig overrides (JSON) for the arm")
+    jr.add_argument("--purpose", default="select", choices=["select", "debug"])
+    jr.add_argument("--gpu", default=os.environ.get("RC_MODAL_GPU", "RTX-PRO-6000,L40S"))
+    jr.add_argument("--gpus", type=int, default=4)
+    jr.add_argument("--modal-profile", default=os.environ.get("MODAL_PROFILE", ""))
+    jr.add_argument("--state", default="perception", choices=["perception", "truth", "truth-pplan"])
+    jr.add_argument("--results", default="/home/deploy/team/results")
+    jr.add_argument("--perturb", default="", help="final tier: PR #20 spec (default: the manifest's); 'none' = off")
+    jr.add_argument("--dry-run", action="store_true")
+    js = sp.add_parser("jl-score", help="HLS / P1 / P2 / projected total; paired with a second file")
+    js.add_argument("rows", nargs="+", help="ROWS_A [ROWS_B] (.jsonl or .json)")
+    js.add_argument("--final", nargs="*", default=[], help="final-tier rows (A [B]) for the final-day slice")
+    js.add_argument("--p1", type=float, default=None, help="P1 when the rows carry no public block")
+    js.add_argument("--p2", type=float, default=None)
+    js.add_argument("--tilts", action="store_true", help="also report the sensitivity variants")
+    js.add_argument("--json", default="", help="write the summary here")
+    jt = sp.add_parser("jl-retire", help="mark a round retired (its rows become debug / training data)")
+    jt.add_argument("--round", required=True)
+    ja = sp.add_parser("jl-anchor", help="log one scored submission: HLS vs the leaderboard AGGREGATE hidden mean")
+    ja.add_argument("--artifact", required=True)
+    ja.add_argument("--round", required=True)
+    ja.add_argument("--hls", type=float, required=True)
+    ja.add_argument("--lb-hidden", type=float, required=True, help="aggregate mean over the hidden tasks, never per id")
+    ja.add_argument("--lb-total", type=float, required=True)
+    ja.add_argument("--note", default="")
+    ja.add_argument("--log", default="/home/deploy/team/results/jlv1_anchors.jsonl")
     a = ap.parse_args()
+    if a.cmd.startswith("jl-"):
+        jl_main(a)
+        return
     if a.cmd == "gate":
         print(gate_summary([tuple(x.split(":")) for x in a.run], a.hl_pack))
         return

@@ -1,0 +1,70 @@
+{
+ "task_id": "tr110_part_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (part_tray, fastseat generator). parts bolt=bolt_m16x50 {'lying': 7, 'leaning': 3}, washer=washer_m33. goals bolt tray tray; washer tray tray.",
+ "instructions": [
+  "Place the bolt and the washer in the tray.",
+  "Transfer the M16 bolt into the tray and pick up the M33 washer and put it in the tray.",
+  "Pick up the bolt and place it in the tray and put the washer in the tray.",
+  "Move the M16 bolt and the M33 washer to the tray."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.693,
+     -0.146
+    ],
+    "jitter": [
+     0.045,
+     0.013
+    ],
+    "yaw_deg": -4.0,
+    "yaw_jitter_deg": 45.0,
+    "pose": {
+     "lying": 7,
+     "leaning": 3
+    }
+   }
+  },
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.911,
+     -0.286
+    ],
+    "jitter": [
+     0.031,
+     0.027
+    ],
+    "yaw_deg": -53.0,
+    "yaw_jitter_deg": 45.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "tray"
+  },
+  {
+   "part": "washer",
+   "seat": "tray"
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family part_tray; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

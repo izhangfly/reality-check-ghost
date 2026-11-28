@@ -3,6 +3,7 @@ job of a pack's meta/jobs.json, through the judged-like package path, with the s
 
     modal run tools/eval_suite_modal.py --state perception --pack configs/fastener_tasks_hl1
     modal run tools/eval_suite_modal.py --state truth --pack configs/fastener_tasks_hl1 --limit 8
+    modal run tools/eval_suite_modal.py --pack configs/judged_like_v1/build/jlv1_w20 --jobs JOBS.json   # jl-run
     RC_MODAL_GPU=L40S modal run tools/eval_suite_modal.py --state perception --limit 8     # EGL on a GPU
 
 The image bakes RC_ENGINE (default: the event pack f864e36, team default tool mount 7pi/8), RC_WEIGHTS_DIR (the
@@ -50,7 +51,8 @@ image = (
     .add_local_dir(str(ROOT), "/repo", ignore=IGNORE)
 )
 
-app = modal.App("ghost-hl-suite", image=image)
+# a distinct app name per fan-out (jl-run sets one per round/arm/pack), so stopping one run never stops another
+app = modal.App(os.environ.get("RC_MODAL_APP", "ghost-hl-suite"), image=image)
 _READY: dict = {}
 
 
@@ -105,9 +107,11 @@ def batch(jobs: list, state: str, pack: str, cfg: str, stress: float = 0.0, pert
 @app.local_entrypoint()
 def main(state: str = "perception", pack: str = "configs/fastener_tasks_hl1", limit: int = 0, tasks: str = "",
          every: int = 1, cfg: str = "", stress: float = 0.0, perturb: str = "", seeds: str = "",
-         profile: str = "public",
+         profile: str = "public", jobs: str = "",
          out: str = ""):
-    if seeds:                     # any task pack: every task x these seeds on one profile (public | eval = wide)
+    if jobs:                      # an explicit job list [[task, seed, profile], ...] (tools/judged_like.py jl-run)
+        jobs = json.loads((ROOT / jobs).read_text())
+    elif seeds:                     # any task pack: every task x these seeds on one profile (public | eval = wide)
         sys.path.insert(0, str(ROOT))
         sys.path.insert(0, str(ROOT / "tools"))
         from eval_fastener import parse_seeds
@@ -116,6 +120,7 @@ def main(state: str = "perception", pack: str = "configs/fastener_tasks_hl1", li
         jobs = [[t, s, profile] for t in ids for s in parse_seeds(seeds)]
     else:
         jobs = json.loads((ROOT / pack / "meta" / "jobs.json").read_text())
+    jobs = [list(j) for j in jobs]
     if tasks and pack:
         jobs = [j for j in jobs if j[0] in tasks.split(",")]
     jobs = jobs[::every]

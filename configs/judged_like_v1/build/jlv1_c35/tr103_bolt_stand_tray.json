@@ -1,0 +1,89 @@
+{
+ "task_id": "tr103_bolt_stand_tray",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (bolt_stand_tray, fastseat generator). parts bolt=bolt_m16x50 {'lying': 1, 'standing': 1}, decoy=bolt_m24x70. goals bolt tray_standing tray. decoys decoy not in tray.",
+ "instructions": [
+  "Put the smaller of the two bolts head down in the tray so it stands.",
+  {
+   "text": "Place the bolt nearer the robot upright in the tray, head down.",
+   "when": [
+    "nearest:bolt:robot"
+   ]
+  },
+  "Put the smaller of the two bolts in the tray standing on its head.",
+  "Put the smaller bolt head down in the tray so it stands.",
+  "Put the M16 bolt head down in the tray so it stands.",
+  "Put the smaller bolt in the tray standing on its head."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.936,
+     -0.312
+    ],
+    "jitter": [
+     0.038,
+     0.034
+    ],
+    "yaw_deg": 22.0,
+    "yaw_jitter_deg": 30.0,
+    "pose": {
+     "lying": 1,
+     "standing": 1
+    }
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.721,
+     -0.169
+    ],
+    "jitter": [
+     0.048,
+     0.044
+    ],
+    "yaw_deg": 3.0,
+    "yaw_jitter_deg": 15.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "tray",
+   "pose": "standing"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "tray"
+   ]
+  }
+ ],
+ "ordered": false,
+ "spawn_swap": true,
+ "clutter": [
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  },
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family bolt_stand_tray; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}
