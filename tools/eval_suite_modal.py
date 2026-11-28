@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # policy-side pins (rc-policy v13 lock, as PR #102; RC_MODAL_PINS=legacy = the old image) and RC_TIME_SCALE (default 5:
 # tools/eval_timing.py scales the package's compute guards; the harness is 3-7x slower than the judge's GPU).
 ENGINE = Path(os.environ.get("RC_ENGINE") or "/nonexistent-set-RC_ENGINE")
-if modal.is_local():
+if modal.is_local() and (ROOT / "tools" / "eval_timing.py").is_file():   # not in spawned container workers
     sys.path.insert(0, str(ROOT / "tools"))
     import eval_timing as _et
     ENGINE_SHA = _et.require_engine(str(ENGINE))
