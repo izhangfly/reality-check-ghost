@@ -133,6 +133,23 @@ class TeacherConfig:
     thin_washer_lift: float = 0.0068  # how far a thin washer rides up the pads when they close (in-hand frame)
     carry_frac_small: float = 0.45  # carry speed for thin washers (< 4 mm) and nuts under 20 mm across: a light
                                     # part pinched on its edge is flung out of the pads at full speed
+    # washer stacks on the camera path (issue #49); all off = the behaviour before
+    wob_fix: bool = False       # washer onto a standing bolt: the bolt's heights from the kit (head on the table;
+                                # the camera z reads ~1 cm high, so 'past the tip' fired on a washer resting on the
+                                # tip), a short compliant probe + spiral over the tip, and the hand's own release
+                                # taken as placed when it let go around the shank (the look after it reads the
+                                # raised washer at table height: seat_ok failed and the re-grasps knocked the bolt)
+    wob_look: str = "none"      # ... where to look at the bolt: "none" (keep the multi-view xy), "empty" (wrist look
+                                # with an empty hand before the washer pick, xy kept by the teacher), "inhand" (the
+                                # old look over the tip with the washer in the hand, which hides the tip)
+    wob_spiral_r: float = 0.003     # spiral search radius over the shank tip (m)
+    wob_spiral_n: int = 12          # spiral probe points after the centre
+    wob_press: bool = False         # washer onto a standing bolt (truth and camera): after letting it go, close the
+                                    # pads to the shank + 6 mm and press the washer's top face down to the head (a
+                                    # thin washer let go tilted binds part-way down a tight shank: M16 on M16, truth)
+    thru_washer_centre: bool = False    # bolt through a placed washer: aim between the washer's own centre (the
+                                        # hand's release pose unless a fresh look moved it) and the bore axis, at
+                                        # the point with equal clearance to both
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -179,6 +196,7 @@ class Teacher:
         self.pushes: dict[str, list[str]] = {}  # part -> reported state before each push
         self.miss_spots: dict[str, list[np.ndarray]] = {}   # part -> estimated xy at each missed grasp
         self.suspect: dict[str, np.ndarray] = {}            # part -> xy where its estimate is not trusted
+        self._base_look: dict[str, np.ndarray] = {}         # standing bolt -> axis xy from a close wrist look
 
     # ================================================================ low level
     @property
@@ -1066,6 +1084,7 @@ class Teacher:
         top = seat.top_z
         sink = float(np.clip(seat.radius + seat.chamfer - g.across_flats / math.sqrt(3.0), 0.0, seat.chamfer))
         rest_uh = top - sink
+        c_xy = np.array(seat.xy)
         if on and on in self.s.parts:          # through a washer lying over the hole: the head rests on it
             w = self.s.parts[on]
             top = float(w.pos[2]) + 0.5 * w.kit.thickness
@@ -1075,6 +1094,8 @@ class Teacher:
                 # estimate): it lies on the block's top face, so its top is known. A stale z put the release into the
                 # block: no IK for the insert, lay-down loop to 1200 (bolt through washer 0/27 on the camera path)
                 top = flat_top
+            if self.cfg.thru_washer_centre and not self.inhand_reliable:
+                c_xy = self._through_washer_xy(on, seat, g)
             rest_uh = top
         # headings for the (horizontal) site z: away from the robot along the fixture x first
         hx = np.array([math.cos(fx.yaw), math.sin(fx.yaw), 0.0])
@@ -1082,7 +1103,6 @@ class Teacher:
         rad = np.array([seat.xy[0], seat.xy[1], 0.0])
         rad /= np.linalg.norm(rad)
         prefs = [hx, rad, (hx - hy) / math.sqrt(2), (hx + hy) / math.sqrt(2), -hy]
-        c_xy = np.array(seat.xy)
 
         def centre_for(uh_z):
             return np.array([c_xy[0], c_xy[1], uh_z - g.under_head_x])
@@ -1175,6 +1195,30 @@ class Teacher:
         # back out of its bore.
         rel_w = g.across_flats if self.grasp_kind == "head" else max(g.diameter, g.across_flats * 2 / math.sqrt(3) + 0.002)
         yield from self.release(rel_w, back=-0.06 * Rs[:, 2], n_wait=self.cfg.release_wait + 2)
+
+    def _through_washer_xy(self, on: str, seat, g) -> np.ndarray:
+        """`thru_washer_centre`: where the shank goes through a washer lying over the hole. The washer's centre is the
+        hand's release pose (servoed over the hole, measured in the hand), unless a look since the release moved it
+        by more than 1 cm (knocked). The aim is on the line bore -> washer at equal clearance to the washer's hole
+        and the bore (each clearance = its radius minus the shank's); with the two offset past both clearances it
+        stays at the bore (the washer is off it anyway)."""
+        w = self.s.parts[on]
+        wxy = np.asarray(w.pos[:2], float)
+        if on in self.placed:
+            step, pp, _R = self.placed[on]
+            if not (w.stamp > step + 2 and float(np.linalg.norm(wxy - pp[:2])) > 0.01):
+                wxy = np.asarray(pp[:2], float)
+        b = np.asarray(seat.xy, float)
+        d = wxy - b
+        dist = float(np.linalg.norm(d))
+        rw = 0.5 * (w.kit.hole - g.diameter)
+        rb = seat.radius - 0.5 * g.diameter
+        if dist < 1e-4 or dist > rw + rb + 0.002:
+            return b
+        s = float(np.clip(0.5 * (dist + rb - rw), 0.0, dist))
+        self.trace.events.append(f"{self.step}: aiming {1000 * s:.1f} mm toward the washer {on} "
+                                 f"({1000 * dist:.1f} mm off the bore)")
+        return b + s * d / dist
 
     def lay_down(self, name: str) -> Iterator[Action]:
         """Put a held bolt down lying on the table (axis horizontal, site z down), away from the fixture."""
@@ -1275,6 +1319,11 @@ class Teacher:
         """Washer over the shank of a bolt standing on its head, down onto the head's bearing face."""
         g = self.s.parts[name].kit
         self.measure_hold(name)
+        if self.cfg.wob_fix and not self.inhand_reliable:
+            yield from self._washer_onto_shank(name, base)
+            if self.cfg.wob_press:
+                yield from self.press_washer_down(name, base)
+            return
         b = self.s.parts[base]
         bk = b.kit
         under = b.point(bk.under_head_x)
@@ -1284,6 +1333,141 @@ class Teacher:
         yield from self._place_flat(name, c, pre_z=pre_z, release_up=0.05, base=base,
                                     track_xy=lambda: self.s.parts[base].point(bk.tip_x)[:2] * 0.5
                                     + self.s.parts[base].point(bk.under_head_x)[:2] * 0.5)
+        if self.cfg.wob_press:
+            yield from self.press_washer_down(name, base)
+
+    def _standing_base(self, base: str) -> tuple[np.ndarray, float, float]:
+        """(axis xy, bearing-face z, tip z) of a bolt standing on its head. With `wob_fix` on a camera source the
+        heights come from the kit when the estimate is within 3 cm of 'head on the table' (the camera z of a
+        standing M30x100 reads ~1 cm high), and the xy from the teacher's close look while the estimate stays
+        within 1 cm of it (a later tripod refresh would overwrite it)."""
+        b = self.s.parts[base]
+        k = b.kit
+        under, tip = b.point(k.under_head_x), b.point(k.tip_x)
+        xy = 0.5 * (under[:2] + tip[:2])
+        uz, tz = float(under[2]), float(tip[2])
+        if self.cfg.wob_fix and not self.inhand_reliable:
+            if abs(float(b.pos[2]) - (self.s.table_z + 0.5 * (k.length + k.head_height))) < 0.03:
+                uz, tz = self.s.table_z + k.head_height, self.s.table_z + k.length + k.head_height
+            seen = self._base_look.get(base)
+            if seen is not None and float(np.linalg.norm(seen - xy)) < 0.01:
+                xy = seen.copy()
+        return np.asarray(xy, float), uz, tz
+
+    def look_at_base(self, base: str) -> Iterator[Action]:
+        """`wob_look="empty"`: before picking the washer, a close wrist look at the standing bolt with an empty
+        hand (with the washer held, it hides the tip from the wrist camera); the teacher keeps that xy."""
+        if base not in self.s.parts or self.inhand_reliable:
+            return
+        yield from self.relook(base, force=True)
+        b = self.s.parts.get(base)
+        if b is not None and b.cls() == "standing":
+            self._base_look[base] = 0.5 * (b.point(b.kit.under_head_x)[:2] + b.point(b.kit.tip_x)[:2])
+
+    def _washer_onto_shank(self, name: str, base: str) -> Iterator[Action]:
+        """`wob_fix`: carry the flat-held washer over the bolt tip, servo it onto the axis, then probe down in short
+        compliant strokes: at the axis first, then on a spiral out to `wob_spiral_r`. A stroke that ends with the
+        washer centre below the (kit) tip is around the shank: go down to the bearing face and let go."""
+        cfg = self.cfg
+        g = self.s.parts[name].kit
+        Rp_now = self.pose(name)[1]
+        flip = float(Rp_now[2, 2]) < 0
+        Rp = rot_z(math.atan2(Rp_now[1, 0], Rp_now[0, 0])) @ (np.diag([1.0, -1.0, -1.0]) if flip else np.eye(3))
+        Rs = Rp @ self.T_sp[1].T
+        xy, uz, tz = self._standing_base(base)
+        z_start = tz + 0.5 * g.thickness + 0.004          # washer bottom 4 mm over the tip
+        z_probe = tz - 0.008                               # washer centre 8 mm down the shank
+        z_seat = uz + 0.5 * g.thickness + 0.002
+        pre = np.array([xy[0], xy[1], z_start + 0.012])
+        self._set_phase(f"carry:{name}")
+        yield from self.carry_to(pre, Rp, Rs, approach_up=0.04)
+        yield from self.move(lambda: self.site_for_part(pre, Rp), cfg.v_near, grip=0.0, tol_p=0.0015,
+                             tol_r=0.01, settle=0.01, max_steps=60)
+        if cfg.wob_look == "inhand":
+            self.src.hint(Hint.HOVER, base, self.step)
+            yield from self.hold(12, 0.0)
+            xy = self._standing_base(base)[0]
+        self._xy_corr = np.zeros(3)
+        start = np.array([xy[0], xy[1], z_start])
+        yield from self.move(lambda: self.site_for_part(start, Rp), cfg.v_near, grip=0.0, tol_p=0.0015,
+                             tol_r=0.01, max_steps=40)
+        yield from self.align_part_xy(name, xy, z_start, Rp, steps=10)
+        self.src.hint(Hint.PLACE_PRE, name, self.step)
+        self._set_phase(f"insert:{name}")
+        n = max(0, int(cfg.wob_spiral_n))
+        ga = math.pi * (3.0 - math.sqrt(5.0))               # golden angle: an even spread over the disc
+        tries = [(0.0, 0.0)] + [(cfg.wob_spiral_r * math.sqrt(i / n) * math.cos(i * ga),
+                                 cfg.wob_spiral_r * math.sqrt(i / n) * math.sin(i * ga)) for i in range(1, n + 1)]
+        on = False
+        for k, (ox, oy) in enumerate(tries):
+            dxy = np.array([ox, oy, 0.0])
+            if k:
+                p_hi = np.array([xy[0], xy[1], z_start])
+                yield from self.move(lambda: self.site_for_part(self._corrected(p_hi) + dxy, Rp), cfg.v_near,
+                                     grip=0.0, tol_p=0.0012, tol_r=0.01, max_steps=30)
+            yield from self.descend_watch(
+                lambda: self.site_for_part(self._corrected(np.array([xy[0], xy[1], z_probe])) + dxy, Rp),
+                cfg.v_fine, max_steps=60)
+            if float(self.pose(name)[0][2]) < tz - 0.003:
+                on = True
+                break
+            self.trace.events.append(f"{self.step}: {name} stalled on the shank tip, try {k + 1}")
+        if on:
+            yield from self.descend_watch(
+                lambda: self.site_for_part(self._corrected(np.array([xy[0], xy[1], z_seat])) + dxy, Rp),
+                cfg.v_fine, max_steps=90)
+        else:
+            self.trace.events.append(f"{self.step}: {name} found no way over the shank, letting go over the tip")
+        yield from self.release(g.width, back=np.array([0, 0, 0.05]), n_wait=cfg.release_wait)
+
+    def press_washer_down(self, name: str, base: str) -> Iterator[Action]:
+        """`wob_press`: pads closed to the shank + 6 mm (they straddle it, their tips over the washer's ring), down
+        from above the tip until the tips reach the seated washer's top face (or stall on a washer bound higher up
+        the shank, pushing it down), then back up."""
+        if name not in self.s.parts or base not in self.s.parts:
+            return
+        cfg = self.cfg
+        kw, kb = self.s.parts[name].kit, self.s.parts[base].kit
+        gap = kb.diameter + 0.006
+        if gap > kw.outer_diameter - 0.004:
+            return
+        xy, uz, tz = self._standing_base(base)
+        _p, R = self.site_cmd()
+        Rs = self._topdown_R(R[:, 1])
+        g = self.r.grip_for_gap(gap)
+        self._set_phase(f"press:{name}")
+        above = self._site_for_pad_tip(xy, Rs, gap, tz + 0.012)
+        yield from self.move((above + np.array([0, 0, 0.02]), Rs), cfg.v_near, grip=g, tol_p=0.003, tol_r=0.03,
+                             max_steps=60)
+        yield from self.move((above, Rs), cfg.v_near, grip=g, tol_p=0.0015, tol_r=0.02, max_steps=40)
+        yield from self.gripper(g, max_steps=10)
+        low = self._site_for_pad_tip(xy, Rs, gap, uz + kw.thickness - 0.001)
+        yield from self.move((low, Rs), cfg.v_fine, grip=g, tol_p=0.001, tol_r=0.02, max_steps=90)
+        yield from self.hold(4, g)
+        lag = float(self.r.site_live()[0][2]) - float(low[2])
+        self.trace.events.append(f"{self.step}: {name} pressed down the shank (live {1000 * lag:.1f} mm above)")
+        p_now, R_now = self.site_cmd()
+        yield from self.move((np.array([p_now[0], p_now[1], max(float(p_now[2]), float(above[2])) + 0.03]), R_now),
+                             cfg.v_near, grip=g, tol_p=0.004, tol_r=0.05, max_steps=60)
+
+    def _on_bolt_released(self, goal) -> bool | None:
+        """`wob_fix`, camera source: the hand let the washer go around the shank (centre below the kit tip, within
+        the washer's play + 2 mm of the axis) and nothing since says otherwise -> placed (True). A fresh look that
+        puts the washer > 2 cm off the axis, or the bolt no longer standing -> False. Not released there -> None."""
+        if not (self.cfg.wob_fix and not self.inhand_reliable and goal.part in self.placed
+                and goal.on in self.s.parts and goal.part in self.s.parts):
+            return None
+        step, pp, _Rp = self.placed[goal.part]
+        w, b = self.s.parts[goal.part], self.s.parts[goal.on]
+        xy, _uz, tz = self._standing_base(goal.on)
+        play = 0.5 * (w.kit.hole - b.kit.diameter) + 0.002
+        if not (float(pp[2]) < tz - 0.003 and float(np.linalg.norm(pp[:2] - xy)) < play):
+            return None
+        if b.cls() != "standing":
+            return False
+        if w.stamp > step + 2 and float(np.linalg.norm(w.pos[:2] - xy)) > 0.02:
+            return False
+        return True
 
     def _place_flat(self, name: str, c: np.ndarray, pre_z: float | None = None, release_up: float = 0.06,
                     track_xy: Callable[[], np.ndarray] | None = None, base: str = "") -> Iterator[Action]:
@@ -1544,6 +1728,9 @@ class Teacher:
         let go unless a fresh estimate (newer than the release, confident) puts it clearly out of its seat."""
         if self.inhand_reliable or goal.part not in self.placed:
             return False
+        on_bolt = self._on_bolt_released(goal) if not goal.seat and goal.on else None
+        if on_bolt is not None:
+            return on_bolt
         step, pp, Rp = self.placed[goal.part]
         cur = self.s.parts.get(goal.part)
         seat0 = self.s.seats.get(goal.seat) if goal.seat else None
@@ -1719,6 +1906,9 @@ class Teacher:
                     self._centre_plan = (self.cfg.centre_nut, 60.0)
                 yield from self.pick_flat_nut(name, tip)
             else:
+                if seat is None and goal.on and self.cfg.wob_fix and self.cfg.wob_look == "empty" and \
+                        goal.on not in self._base_look:
+                    yield from self.look_at_base(goal.on)
                 if seat is None or seat.kind == HOLE:
                     self._centre_plan = (self.cfg.centre_washer, 90.0)
                 yield from self.pick_washer(name)
