@@ -88,6 +88,15 @@ class TeacherConfig:
     centre_open: float = 0.022          # pad gap over the part width while turning between squeezes
     lock_kit: bool = True       # camera sources: a part keeps the kit size of its first confident reading
     rim_tries_cam: int = 5      # camera sources: bore-rim offsets before laying the bolt down for a re-grasp
+    # issue #48, camera sources: a bolt that cannot be inserted is laid down and re-grasped with no bound (the M30x100
+    # repeats it to step 1200). laydown_cap > 0: after that many lay-downs of one part, place_hole first tries (a) a
+    # release up to laydown_lift_max higher when the down-pose check fails, (b) a bore-rim search out to rim_wide_cam;
+    # if the bolt still has to be laid down, the other goals go first (the part is retried once per later round).
+    laydown_cap: int = 0        # 0 = off (unbounded lay-downs, the previous behaviour)
+    laydown_lift_max: float = 0.016
+    rim_wide_cam: float = 0.006
+    through_top_from_seat: bool = False   # bolt through a washer over a hole: the washer's top from the seat (block
+                                          # top + thickness), not its camera z (a table-height z -> no insert pose)
     lean_deg: float = 33.0      # camera sources: a 'standing' bolt next to a block face leans this far on it
     lean_face_reach: float = 0.045  # ... centre at most this far out from the face
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
@@ -972,6 +981,8 @@ class Teacher:
         if on and on in self.s.parts:          # through a washer lying over the hole: the head rests on it
             w = self.s.parts[on]
             top = float(w.pos[2]) + 0.5 * w.kit.thickness
+            if self.cfg.through_top_from_seat and not self.inhand_reliable:
+                top = max(top, seat.top_z + w.kit.thickness)
             rest_uh = top
         # headings for the (horizontal) site z: away from the robot along the fixture x first
         hx = np.array([math.cos(fx.yaw), math.sin(fx.yaw), 0.0])
@@ -992,6 +1003,18 @@ class Teacher:
         wid = g.across_flats if self.grasp_kind == "head" else g.diameter
         down = lambda ps_, Rs_: min(full, self.pad_low_z_free(ps_, Rs_, wid) - top - 0.004)  # noqa: E731
         ch = self.orient_part(np.array([1.0, 0, 0]), [UP], horiz, pre, n_roll=36, check_down=down)
+        capped = self._laydown_capped(name)
+        release_lift = 0.0
+        if ch is None and capped and self.grasp_kind != "head" and getattr(self, "_picked_state", "") == "lying":
+            # laid down `laydown_cap` times already: accept a release a little higher (the down-pose check is what
+            # fails when the hand frame is a few mm off along the shank) rather than another identical re-grasp
+            for lift in np.linspace(0.008, self.cfg.laydown_lift_max, 2):
+                ch = self.orient_part(np.array([1.0, 0, 0]), [UP], horiz, pre, n_roll=36,
+                                      check_down=lambda ps_, Rs_, _l=float(lift): down(ps_, Rs_) - _l)
+                if ch is not None:
+                    release_lift = float(lift)
+                    self.trace.events.append(f"{self.step}: {name} insert pose with the release {lift * 1000:.0f} mm higher")
+                    break
         if ch is None and self.grasp_kind != "head":
             # side-held (it was leaning): no hand pose reaches the release depth clear of the table. Lay it down
             # lying, clear of the fixture; the next attempt grasps it by the head.
@@ -1028,12 +1051,19 @@ class Teacher:
         # lowest bearing-face height with the pads clear of the top face
         _ps, _ = self.site_for_part(pre, Rp)
         clear = self.pad_low_z_free(_ps, Rs, g.across_flats if self.grasp_kind == "head" else g.diameter) - top - 0.004
-        uh_release = max(rest_uh + 0.001, (pre[2] + g.under_head_x) - clear)
+        uh_release = max(rest_uh + 0.001, (pre[2] + g.under_head_x) - clear + release_lift)
         tgt = centre_for(uh_release)
         # descend watching progress (proprio: the live site stops while the command goes on); on a stall the tip is
         # on the bore's rim or wall: back up 3 mm and try small offsets around the axis
         offsets = [(0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0012, 0.0024)
                                   for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+        n_rim = self.cfg.rim_tries_cam
+        if capped and self.cfg.rim_wide_cam > 0.0024:
+            # the narrow search failed `laydown_cap` times: search wider rings (8 directions each) before laying it down
+            rings = np.linspace(0.0036, self.cfg.rim_wide_cam, max(1, int(round((self.cfg.rim_wide_cam - 0.0024) / 0.0012))))
+            wide = [(r * math.cos(a), r * math.sin(a)) for r in rings for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
+            offsets = offsets[:n_rim] + wide + [(0.0, 0.0)]     # the last entry is never tried: lay down first
+            n_rim = len(offsets) - 1
         for k, (ox, oy) in enumerate(offsets):
             off = np.array([ox, oy, 0.0])
             yield from self.descend_watch(lambda: (self.site_for_part(self._corrected(tgt) + off, Rp)[0],
@@ -1047,7 +1077,7 @@ class Teacher:
             if tip_z < top - (0.003 if self.inhand_reliable else 0.02):
                 break
             self.trace.events.append(f"{self.step}: {name} stalled on the bore rim, offset {k + 1}")
-            if not self.inhand_reliable and k + 1 >= self.cfg.rim_tries_cam:
+            if not self.inhand_reliable and k + 1 >= n_rim:
                 # the hand frame is off by more than the search covers: lay it down, re-grasp from a fresh look
                 yield from self.lift(0.04, v=self.cfg.v_fine)
                 yield from self.lay_down(name)
@@ -1065,6 +1095,11 @@ class Teacher:
         g = self.s.parts[name].kit
         self._set_phase(f"laydown:{name}")
         self.trace.events.append(f"{self.step}: {name} laid down for a re-grasp")
+        if not hasattr(self, "_laydowns"):
+            self._laydowns: dict[str, int] = {}
+        if self._laydown_capped(name):         # the fallbacks were tried too: the other goals go first
+            self._gave_up = {**getattr(self, "_gave_up", {}), name: getattr(self, "_round", 0)}
+        self._laydowns[name] = self._laydowns.get(name, 0) + 1
         d = self._free_dir(name, 0.07)
         p0 = self.s.parts[name].pos
         land = np.array([p0[0] + 0.07 * d[0], p0[1] + 0.07 * d[1], self.s.table_z + g.lying_radius + 0.002])
@@ -1115,6 +1150,11 @@ class Teacher:
                     return
                 if i - reached_at >= 10:
                     return
+
+    def _laydown_capped(self, name: str) -> bool:
+        """Camera sources, laydown_cap on: this part has been laid down for a re-grasp `laydown_cap` times."""
+        return (self.cfg.laydown_cap > 0 and not self.inhand_reliable
+                and getattr(self, "_laydowns", {}).get(name, 0) >= self.cfg.laydown_cap)
 
     def _corrected(self, p: np.ndarray) -> np.ndarray:
         return p + getattr(self, "_xy_corr", np.zeros(3))
@@ -1441,6 +1481,9 @@ class Teacher:
         for attempt in range(self.cfg.max_attempts):
             self.trace.attempts[name] = attempt + 1
             if self.seat_ok(goal):
+                return
+            if getattr(self, "_gave_up", {}).get(name) == getattr(self, "_round", 0):
+                self.trace.events.append(f"{self.step}: {name} laid down {self._laydowns.get(name, 0)} times, other goals first")
                 return
             if self.trust_own_placement(goal):
                 self.trace.events.append(f"{self.step}: {name} placed (own estimate; perception stale)")
