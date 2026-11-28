@@ -90,6 +90,7 @@ class Teacher:
         self.T_sp: tuple[np.ndarray, np.ndarray] | None = None   # part pose in the site frame (p, R)
         self._noise_left = 0
         self._noise_vec = np.zeros(6)
+        self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
 
     # ================================================================ low level
     def _set_phase(self, name: str) -> None:
@@ -172,7 +173,11 @@ class Teacher:
             return
         ps, Rs = self.r.site_live()
         sp = self.s.parts[name]
-        pp, Rp = sp.pos, sp.R
+        pp, Rp = self.pose(name)
+        ge = getattr(self, "_grasp_est", None)
+        if not self.inhand_reliable and ge is not None and ge[0] == name:
+            pp, Rp = ge[1], ge[2]          # aimed-at estimate (later looks are occluded by the fingers)
+            self._grasp_est = None
         tp, tR = Rs.T @ (pp - ps), Rs.T @ Rp
         if not self.inhand_reliable:
             tp = tp.copy()
@@ -299,9 +304,14 @@ class Teacher:
         yield from self.go_high(g_open, hover_pose()[0], hover_pose()[1])
         yield from self.move(hover_pose, cfg.v_fast, grip=g_open, tol_p=0.004, tol_r=0.03)
         self.src.hint(Hint.HOVER, name, self.step)
-        if cfg.look_steps:
-            yield from self.hold(cfg.look_steps, g_open)
+        look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
+        if look:            # a camera source re-looks (twice) from here: track its estimate while hovering
+            yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
         self._set_phase(f"descend:{name}")
+        if not self.inhand_reliable:     # fingers occlude the part on the way down: commit to the hover estimate
+            frozen = tgt()
+            tgt = lambda: frozen  # noqa: E731
+            self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
         yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
         self._set_phase(f"close:{name}")
         yield from self.gripper(0.0, max_steps=30)
@@ -339,6 +349,15 @@ class Teacher:
         if name == self.held and self.T_sp is not None and not self.inhand_reliable:
             return self.part_from_site(*self.r.site_live())
         ps = self.s.parts[name]
+        if not self.inhand_reliable:     # a resting part's height is known from the kit: drop the camera's z
+            cls = ps.cls()
+            rest = None
+            if cls == "flat" or (cls == "lying" and ps.shape == "bolt"):
+                rest = self.s.table_z + ps.kit.lying_radius
+            elif cls == "on_edge":
+                rest = self.s.table_z + 0.5 * ps.kit.across_flats
+            if rest is not None and abs(float(ps.pos[2]) - rest) < 0.03 and float(ps.pos[2]) < 0.06:
+                return np.array([ps.pos[0], ps.pos[1], rest]), ps.R
         return ps.pos, ps.R
 
     def _topdown_R(self, closing: np.ndarray) -> np.ndarray:
@@ -550,6 +569,9 @@ class Teacher:
         yield from self.gripper(g, max_steps=15)
         yield from self.hold(n_wait, g)
         p, R = self.site_cmd()
+        if self.held:      # where the hand let it go (the teacher's own estimate, used if perception goes stale)
+            pp, Rp = self.part_from_site(*self.r.site_live())
+            self.placed[self.held] = (self.step, pp, Rp)
         self.src.hint(Hint.RELEASED, self.held or "", self.step)
         self.held, self.T_sp = None, None
         yield from self.move((p + back, R), self.cfg.v_near, grip=g, tol_p=0.005, tol_r=0.05)
@@ -777,6 +799,25 @@ class Teacher:
     def state_of(self, name: str) -> str:
         return self.s.parts[name].cls()
 
+    def trust_own_placement(self, goal) -> bool:
+        """With a camera source: after a completed placement, believe the hand's estimate of where the part was
+        let go unless a fresh estimate (newer than the release, confident) puts it clearly out of its seat."""
+        if self.inhand_reliable or goal.part not in self.placed:
+            return False
+        step, pp, Rp = self.placed[goal.part]
+        cur = self.s.parts.get(goal.part)
+        if cur is not None and cur.stamp > step + 2 and cur.confidence >= 0.5:
+            return False                       # fresh look: seat_ok already judged it
+        saved = self.s.parts.get(goal.part)
+        if saved is None:
+            return False
+        from dataclasses import replace as _replace
+        self.s.parts[goal.part] = _replace(saved, pos=pp, R=Rp)
+        try:
+            return self.seat_ok(goal)
+        finally:
+            self.s.parts[goal.part] = saved
+
     def seat_ok(self, goal) -> bool:
         """The teacher's own (deliberately loose) seat test on the state, for retry decisions: a perception
         estimate is noisy near the engine's tolerances, so this asks "is it in the seat" rather than "is it
@@ -833,6 +874,9 @@ class Teacher:
         for attempt in range(self.cfg.max_attempts):
             self.trace.attempts[name] = attempt + 1
             if self.seat_ok(goal):
+                return
+            if self.trust_own_placement(goal):
+                self.trace.events.append(f"{self.step}: {name} placed (own estimate; perception stale)")
                 return
             self._xy_corr = np.zeros(3)
             self.grasp_kind = ""
@@ -914,7 +958,15 @@ class Teacher:
 
     def actions(self) -> Iterator[Action]:
         for goal in self.order_goals():
-            yield from self.do_goal(goal)
+            for _try in range(2):
+                try:
+                    yield from self.do_goal(goal)
+                    break
+                except (ValueError, FloatingPointError, np.linalg.LinAlgError, KeyError) as exc:
+                    # a bad estimate (NaN pose, a part that vanished from the state): drop the hand frame, re-look
+                    self.trace.events.append(f"{self.step}: {goal.part} skill error {type(exc).__name__}: {exc}")
+                    self.held, self.T_sp = None, None
+                    yield from self.hold(5)
         # park clear of the parts and wait for the hold
         self._set_phase("done")
         p, R = self.site_cmd()
