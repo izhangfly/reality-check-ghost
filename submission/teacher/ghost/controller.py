@@ -15,6 +15,13 @@ from .fastener_teacher import Teacher, TeacherConfig
 from .robot import JudgeRobot
 
 
+import os
+
+# Off by default since the teacher fixes the held-part frame itself (de8fd02) and perception refreshes after release:
+# A/B on seeds 100-111 with real perception, bolt_and_nut 3/12 (on) vs 4/12 (off), tray 9/12 both.
+TRACKER = os.environ.get("RC_TEACHER_TRACKER", "0") == "1"
+
+
 class _LatestState:
     """StateSource for the teacher: the latest perception state; hints go on to perception (wrist re-looks)."""
 
@@ -99,7 +106,7 @@ class TeacherController:
 
     def step(self, state, view):
         if state is not None:
-            self.src.state = self.tracker.update(self.teacher, state, view, self.n)
+            self.src.state = self.tracker.update(self.teacher, state, view, self.n) if TRACKER else state
         self.n += 1
         if self.done:
             return np.zeros(6), self._grip
