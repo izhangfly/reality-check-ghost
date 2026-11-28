@@ -267,3 +267,26 @@ No new commits to the contestant pack since 27 Nov 11:57. Everything new is in t
   a competitive policy.
 - **Hidden tasks:** the reference planner's prompt describes destination kinds beyond the public tasks. The
   rules say not to try to learn hidden task contents, so we don't build on it.
+
+## 12. Lessons from earlier assembly competitions and papers (28 Nov, 08:50)
+
+Searched at Ian's request for solutions to our open problems: seat centring, telling similar sizes apart, sim-to-real
+detection.
+
+- **Seat centring and insertion.** Proprio-only tilt search beat spiral search in simulation: 596/600 vs 509/600, at
+  10.2 s vs 102.9 s ([arXiv 2404.03943](https://arxiv.org/abs/2404.03943), 5 N, chamferless). The tilt direction reveals
+  the hole; then move straight to it. WRS 2020's "non-jamming insert" pushes slightly opposite the largest sensed force
+  ([arXiv 2103.15236](https://arxiv.org/abs/2103.15236)). For us, without force sensing: use the command-lag contact
+  signal to bracket the seated part wall to wall and release at the midpoint. Expected effect: Q ~0.45 → ~0.9 on
+  bolt_and_nut.
+- **Spiral search** time grows quadratically with the initial error ([arXiv 2206.08800](https://arxiv.org/pdf/2206.08800)).
+  It's fine for errors of 1–2 mm and slow beyond that.
+- **Perception layout.** WRS 2020 (UR5e) chose wrist cameras over fixed ones to avoid occlusion. Its 6D pose network
+  struggled most with "very small" nuts.
+- **Recovery hierarchy.** Behaviour-tree retries, then re-detection from a keyframe pose, then a watchdog. This took
+  mean time between interventions from 7 min to over 3 h.
+- **Sim-to-real detection.** Synthetic-only YOLO trained with domain randomisation transfers, but a 1:1 mix of real and
+  synthetic images was best ([arXiv 2509.15045](https://arxiv.org/pdf/2509.15045v1),
+  [arXiv 2311.11039](https://arxiv.org/abs/2311.11039v2)). Get real frames of the cell at the event.
+- **Hackathon write-ups** (LeRobot worldwide, Seeed embodied AI, AMD Tokyo) are SO-101 imitation-learning projects.
+  Nothing transfers to precision fastener seating.
