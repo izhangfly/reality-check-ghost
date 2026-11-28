@@ -101,3 +101,15 @@ def test_soft_close_still_catches_a_clearly_bigger_part():
     for big in ("washer_m20", "washer_m33"):
         t = _soft("washer_m12", TOUCH_GAP[(big, "")])
         assert t.touch_mismatch("p", "washer_m12") == big, big
+
+
+def test_soft_hold_check_tells_a_held_small_part_from_an_empty_soft_close():
+    # sim, truth path (issue #77): held M12 nut 12.38 mm / M12 washer 16.45 mm vs empty 12.00 / 16.00 (the target)
+    for kit, held in (("nut_m12", 0.01238), ("washer_m12", 0.01645)):
+        t = _soft(kit, held)
+        t.cfg.soft_hold_check = True
+        assert t.grasped("p"), kit
+        t.r.reading = t.r.grip_for_gap(t._soft_gap)
+        assert not t.grasped("p"), kit
+        t.cfg.soft_hold_check = False
+        assert t.grasped("p"), kit          # the old band: an empty soft close passes as held
