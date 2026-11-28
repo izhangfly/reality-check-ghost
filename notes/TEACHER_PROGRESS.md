@@ -19,17 +19,21 @@ The teacher line is now the main submission controller (Ian, board 01:44): perce
 ## Results (engine 742e99b, public profile, nudge on, official engine-v2 points)
 | State source | bolt_to_tray | bolt_and_nut_to_fixture |
 |---|---|---|
-| truth, seeds 100-129 (d0bc444) | 30/30, 112.1 pts, 92 steps, Q 1.00 | 30/30, 92.3 pts, 298 steps, Q 0.88 |
-| noisy truth (`--state noisy`, Ian's error limits), seeds 100-119 | 20/20, 109.7 pts | 18/20 |
-| Ian's perception (`CellPerceptionSource`), seeds 100-109 | 10/10, 109.7 pts (v8) | 4/10, 81-92 pts when completed (v10) |
+| truth, seeds 100-129 (bb81f2c) | 30/30, 112.0 pts, 93 steps, Q 1.00 | 30/30, 93.1 pts, 277 steps, Q 0.88 |
+| truth, seeds 200-299 (357d559) | 100/100, 111.8 pts, 94 steps | 100/100, 92.9 pts, 280 steps, Q 0.87 |
+| noisy truth (`--state noisy`), seeds 100-119 (bb81f2c) | 20/20, 109.7 pts | 20/20, 79.8 pts |
+| Ian's perception (`CellPerceptionSource`), seeds 100-129 | 29/30 (fe8fff9 and earlier) | 16/30, 46.1 pts mean, ~500 steps when completed (bb81f2c) |
 
-Per part with perception: tray washer 5/5, M30 lying 2/2, standing 1/1, leaning 2/2; bolt_and_nut M16 lying 4/6,
-leaning 2/4, nut flat 6/7, on edge 1/3. History: v1 truth 30/30 + 30/30 (88.2 pts, clipped steps); first perception
-run 0/16 (held-part frame taken from perception, fixed).
+Per part with perception (bb81f2c, bolt_and_nut, 30 seeds): M16 lying 20/20, leaning 7/10; nut flat 14/20, on edge
+5/10. Tray (30 seeds): washer 15/15, M30 lying 6/6, standing 3/3, leaning 5/6. History: start of night truth 30/30 +
+30/30 (88.2 pts, steps clipped at 0.05 rad by the old adapter); first perception run 0/16 (held-part frame from
+perception); perception bolt_and_nut 1/10 -> 4/10 -> 16/30 over the night.
 
-Stand-in hidden pack (skills agent's `configs/fastener_tasks/`, branch `skills-hidden-coverage`), seeds 0-7, truth:
-113/152 (before washer skills) -> 148/152 (e8dc410). Physically hard: leaning brass M30 into its hole (sags and slips
-in the side grasp).
+Stand-in hidden pack (skills agent's `configs/fastener_tasks/`, 19 tasks, branch `skills-hidden-coverage`), truth:
+seeds 0-7 113/152 (start of night) -> 152/152 (357d559, still 152/152 at bb81f2c); seeds 8-15 150/152 (then M30-to-hole
+16/16 with 6 attempts). Noisy truth, seeds 0-7: 137/152; below 8/8: washer over a hole (M16 3/8, M30 2/8: no
+centring feature, 5 mm band, needs <= ~2 mm fixture + in-hand error), M16 to tray, M30 to hole, bolt through washer,
+washer on bolt 7/8 each.
 
 Commands (JSON under `$RC_STORE/runs/fastener/teacher_*`):
 ```sh
@@ -42,18 +46,23 @@ python tools/teacher_fastener.py eval --pack <repo>/configs/fastener_tasks --tas
 
 ## Diagnosis (perception vs skills)
 - bolt_to_tray: solved end to end (teacher + perception 10/10). Camera-line failures there are skill plumbing.
-- bolt_and_nut: the skills survive Ian's quoted error levels (noisy 18/20). Real-perception losses: nut yaw from the
-  second wrist look off by up to 20 deg (mitigated by the stall-detecting yaw search), leaning M16 position/class,
-  and no look verifies a part once it is in its seat, so a wrong grasp frame goes unnoticed. Biggest lever: a wrist
-  look at the seat after `released`.
+- bolt_and_nut: the skills survive Ian's quoted error levels (noisy 20/20). With real perception (16/30) the losses
+  are: the nut held 4-6 mm off in the hand (ends on the pocket rim; compliance + offset search recover some),
+  on-edge nuts (misread as flat, or the estimate stays at the pre-push spot), and no look verifies a part once it
+  is in its seat, so a wrong grasp frame goes unnoticed. Biggest levers for perception: act on `Hint.VERIFY`, and
+  re-acquire a part that moved (after a push or a release).
 
 ## Demonstrations
-`$RC_STORE/teacher/episodes_v1/<task>/<seed>.tar` (seeds 1000+): 80 bolt_to_tray + 26 bolt_and_nut so far (paused to
-free CPU). Layout = public demo set + `action_teacher.npy` (clean labels when noise is injected) and `phases.json`.
+`$RC_STORE/teacher/episodes_v1/<task>/<seed>.tar` (seeds 1000-1079): 80 bolt_to_tray + 79 bolt_and_nut (1 failed seed
+dropped). `$RC_STORE/teacher/episodes_v1_noise/`: 20 + 20 with DART-style joint-noise bursts (0.02 rad, 3%/step,
+6 steps, free-space phases only; seeds 2000-2019 tray, 2020-2039 bolt_and_nut). Layout = public demo set +
+`action_teacher.npy` (clean labels) and `phases.json`. LeRobot v3 proof imports: `$RC_STORE/teacher/lerobot/teacher_v1_50`
+(25 per task, 11,582 frames) and `teacher_v1_noise_20` (10 per task, 7,194 frames). Total RC_STORE use ~5 GB. The
+first 106 clean tars were recorded with older teacher commits (`repo_commit` in each metadata.json).
 ```sh
 python tools/teacher_fastener.py record --seeds 1000-1079 --workers 2 --out $RC_STORE/teacher/episodes_v1
 python tools/teacher_fastener.py record --seeds 2000-2019 --noise 0.02 --noise-prob 0.03 --out $RC_STORE/teacher/episodes_v1_noise
-python -m rc.data.import_episodes --src $RC_STORE/teacher/episodes_v1 --out $RC_STORE/teacher/lerobot/teacher_v1 --workers 2
+python -m rc.data.import_episodes --src $RC_STORE/teacher/episodes_v1 --out $RC_STORE/teacher/lerobot/teacher_v1 --workers 2  # ~19 s/episode (AV1)
 ```
 (import verified on a 4-episode smoke set: 913 frames, LeRobot 0.7.0.)
 
@@ -75,13 +84,29 @@ python -m rc.data.import_episodes --src $RC_STORE/teacher/episodes_v1 --out $RC_
 - After every carry the part is re-measured in the hand; if it turned, the final orientation is re-planned.
 - Grasp success from proprio only: the gap reads ~10 mm under the true width while squeezing (linkage compliance).
 
+## Insertion (all sources)
+Bore, pocket and shank descents watch proprio for a stall (live wrist stops above the command, against the sag
+measured before the descent); on a stall: back up and try an offset spiral (bores, shanks) or side offsets then yaw
+(pockets). During the descent the command follows the wrist's sideways deflection (compliance, `comply_gain`), so
+chamfers guide the part.
+
 ## Camera-source behaviour (only when the source is not `inhand_reliable`)
 - hover through both wrist looks (12 steps), then freeze the grasp target and the hand frame at that estimate;
 - held-part pose = live wrist pose x grasp frame (snapped: centred between the pads, flats square to the pads);
 - resting parts snapped to their kit rest height; a 'standing' bolt next to the block's -y face treated as leaning;
-- after a release, trust the hand's estimate unless a fresh confident look shows the part fallen or > 3 cm away.
+- after a release, trust the hand's estimate unless a fresh confident look shows the part fallen or > 3 cm away;
+- after each placement, a verify look (wrist 22 cm above the seat, `Hint.VERIFY`);
+- a bolt jammed < 2 cm into its bore keeps searching (let go shallow, it tips over);
+- a pushed nut whose estimate stays at the pre-push spot is looked for where it should have landed; after a missed
+  nut grasp the nut is pushed over once (an on-edge nut read as flat).
+
+## Engine-specific constants (re-tune for the kick-off engine)
+`rc/oracle/fastener_geom.py` (TABLE_Z, step limits, HOME_Q), `rc/oracle/fastener_engine.py` (pad geom and site names;
+gripper table measured from the model), seats/fixture from the state (`TruthSource` copies the engine's). All skill
+heights are relative to `FastenerState.table_z`. Kinematics in the sim come from the engine model itself.
 
 ## Next
-- A wrist look at the seat after `released` (perception) and a re-grasp from inside the seat (skills).
+- Perception: act on `Hint.VERIFY` (wrist above the seat after each placement) to re-measure the placed part.
+- A re-grasp from inside the seat (a nut wedged on the pocket edge, a bolt jammed in a bore).
 - Leaning brass M30 to its hole; nut-on-edge with perception.
 - Speed: bolt_and_nut takes ~300 steps (60 s budget = 1200); joint-space carries could be faster.

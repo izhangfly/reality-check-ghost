@@ -79,3 +79,21 @@ def test_truth_state_and_custom_source():
     a = run_episode(cell, "bolt_to_tray", 102, nudge=True)
     b = run_episode(cell, "bolt_to_tray", 102, nudge=True, source=Wrapped)
     assert a["success"] and b["success"] and a["steps"] == b["steps"]
+
+
+def test_runtime_modules_are_judge_safe():
+    """fastener_state/geom/arm/teacher must import without MuJoCo, the engine or rc.sim (they ship in the policy)."""
+    import subprocess
+    import sys
+    code = ("import sys; import rc.oracle.fastener_state, rc.oracle.fastener_geom, rc.oracle.fastener_arm, "
+            "rc.oracle.fastener_teacher; bad = [m for m in sys.modules if m.split('.')[0] in "
+            "('mujoco', 'rc_engine') or m.startswith(('rc.sim', 'rc.common'))]; print(bad); sys.exit(1 if bad else 0)")
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_noisy_source_runs():
+    from rc.oracle.fastener_noisy import factory
+    from rc.oracle.fastener_teacher import run_episode
+    r = run_episode(_cell(), "bolt_to_tray", 101, nudge=True, source=factory(1.0))
+    assert r["error"] is None and r["success"], r

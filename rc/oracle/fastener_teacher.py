@@ -57,9 +57,10 @@ class TeacherConfig:
     pad_table_clear: float = 0.003   # pad tips this far above the table when grasping
     preshape_margin: float = 0.022   # pre-grasp pad gap: part width + this
     release_margin: float = 0.012    # release gap: part width + this
-    max_attempts: int = 4
+    max_attempts: int = 6
     head_grasp: bool = True     # lying bolt to a hole: grasp the hex head (release closer to the seat)
     look_steps: int = 0
+    comply_gain: float = 0.5    # insertion descents follow sideways deflection of the wrist (0 = off)
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait         # hold this many steps at the pre-grasp hover (a perception source re-looks)
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
@@ -95,6 +96,7 @@ class Teacher:
         self._noise_left = 0
         self._noise_vec = np.zeros(6)
         self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
+        self.pushed: dict[str, tuple[np.ndarray, np.ndarray]] = {}   # part -> (pose before the push, predicted xy)
 
     # ================================================================ low level
     @property
@@ -275,6 +277,9 @@ class Teacher:
                         continue
                     if self.r.collisions(q, self.held):
                         continue
+                    q_up, ok_up = self.arm.solve(q, ps + np.array([0, 0, 0.05]), Rs, iters=80)
+                    if ok_up and self.r.collisions(q_up, self.held):
+                        continue
                     best, best_cost = (Rp, Rs, q), cost
             if best is not None:
                 break
@@ -369,8 +374,13 @@ class Teacher:
                 rest = self.s.table_z + ps.kit.lying_radius
             elif cls == "on_edge":
                 rest = self.s.table_z + 0.5 * ps.kit.across_flats
-            if rest is not None and abs(float(ps.pos[2]) - rest) < 0.03 and float(ps.pos[2]) < self.s.table_z + 0.06:
-                return np.array([ps.pos[0], ps.pos[1], rest]), ps.R
+            pos = ps.pos
+            if name in self.pushed and cls == "flat":
+                before, pred = self.pushed[name]
+                if float(np.linalg.norm(pos[:2] - before[:2])) < 0.01:   # estimate still at the pre-push spot
+                    pos = np.array([pred[0], pred[1], pos[2]])
+            if rest is not None and abs(float(pos[2]) - rest) < 0.03 and float(pos[2]) < self.s.table_z + 0.06:
+                return np.array([pos[0], pos[1], rest]), ps.R
         return ps.pos, ps.R
 
     def _topdown_R(self, closing: np.ndarray) -> np.ndarray:
@@ -547,8 +557,14 @@ class Teacher:
         p, R = self.pose(name)
         ax = R[:, 2].copy()
         ax[2] = 0
-        ax /= np.linalg.norm(ax)
-        d = self._free_dir(name, 0.03, [ax, -ax])
+        if float(np.linalg.norm(ax)) < 0.3:      # reported flat (a fallback push): its axis is unknown
+            p = np.array([p[0], p[1], self.s.table_z + 0.5 * g.across_flats])
+            d = self._free_dir(name, 0.03)
+        else:
+            ax /= np.linalg.norm(ax)
+            d = self._free_dir(name, 0.03, [ax, -ax])
+        # where it should land: tipping about its far bottom edge moves the centre (t + af) / 2 along d
+        self.pushed[name] = (np.array(p, float), np.array(p[:2] + 0.5 * (g.thickness + g.across_flats) * d[:2]))
         top = float(p[2]) + 0.5 * g.across_flats
         yield from self._push(name, p, d, top - 0.010, 0.5 * g.thickness + 0.03, 0.5 * g.thickness + 0.02)
 
@@ -713,7 +729,9 @@ class Teacher:
             if self.last_descend or k == len(offsets) - 1:
                 break
             tip_z = float((self.pose(name)[0] + g.tip_x * self.pose(name)[1][:, 0])[2])
-            if tip_z < top - 0.003:          # already in the bore: let go, gravity and the chamfer finish it
+            # in the bore: let go, gravity and the bore finish it. With a camera source the hand frame can be a few
+            # mm off and a bolt jammed shallow tips over when let go, so keep searching until it is 2 cm in.
+            if tip_z < top - (0.003 if self.inhand_reliable else 0.02):
                 break
             self.trace.events.append(f"{self.step}: {name} stalled on the bore rim, offset {k + 1}")
             p_now, R_now = self.site_cmd()
@@ -728,11 +746,21 @@ class Teacher:
                       max_steps: int = 120) -> Iterator[Action]:
         """Drive the command to `target`; afterwards `self.last_descend` is True if the live site followed (within
         the sag it had before the descent + 2 mm), False if it stalled (contact). Proprio only."""
-        sag0 = float(self.r.site_live()[0][2]) - float(self.site_cmd()[0][2])
+        live0, cmd0 = self.r.site_live()[0], self.site_cmd()[0]
+        sag0 = float(live0[2]) - float(cmd0[2])
+        bias_xy = (live0 - cmd0)[:2]
+        comply = np.zeros(3)
         reached_at = None
         self.last_descend = False
         for i in range(max_steps):
             ps_t, Rs_t = target()
+            if self.cfg.comply_gain > 0:
+                # a chamfer pushing the part toward the seat axis shows as the live wrist drifting sideways from the
+                # command: follow it (admittance), so the chamfer can guide the part in
+                dev = (self.r.site_live()[0] - self.site_cmd()[0])[:2] - bias_xy
+                if float(np.linalg.norm(dev)) > 0.0007:
+                    comply[:2] = np.clip(comply[:2] + self.cfg.comply_gain * dev, -0.006, 0.006)
+                ps_t = ps_t + comply
             dq, ep, er = self.arm.step_toward(self.q, ps_t, Rs_t, v, 0.5)
             yield from self._emit(dq, 0.0)
             lag = float(self.r.site_live()[0][2]) - float(self.site_cmd()[0][2])
@@ -789,12 +817,12 @@ class Teacher:
         tip = b.point(bk.tip_x)
         c = np.array([under[0], under[1], float(under[2]) + 0.5 * g.thickness + 0.002])
         pre_z = float(tip[2]) + 0.5 * g.thickness + 0.015
-        yield from self._place_flat(name, c, pre_z=pre_z, release_up=0.05,
+        yield from self._place_flat(name, c, pre_z=pre_z, release_up=0.05, base=base,
                                     track_xy=lambda: self.s.parts[base].point(bk.tip_x)[:2] * 0.5
                                     + self.s.parts[base].point(bk.under_head_x)[:2] * 0.5)
 
     def _place_flat(self, name: str, c: np.ndarray, pre_z: float | None = None, release_up: float = 0.06,
-                    track_xy: Callable[[], np.ndarray] | None = None) -> Iterator[Action]:
+                    track_xy: Callable[[], np.ndarray] | None = None, base: str = "") -> Iterator[Action]:
         """Carry a flat-held part (axis along the site z) to centre c, lowering straight down from pre_z."""
         g = self.s.parts[name].kit
         Rp_now = self.pose(name)[1]
@@ -809,15 +837,38 @@ class Teacher:
                              tol_r=0.01, settle=0.01, max_steps=60)
         self._xy_corr = np.zeros(3)
         xy = (lambda: track_xy()) if track_xy is not None else (lambda: c[:2])
+        if base and not self.inhand_reliable:     # the base part has had no close look yet: look at it now
+            self.src.hint(Hint.HOVER, base, self.step)
+            yield from self.hold(12, 0.0)
+            pre = np.array([*xy(), pre[2]])
+            yield from self.move(lambda: self.site_for_part(pre, Rp), self.cfg.v_near, grip=0.0, tol_p=0.0015,
+                                 tol_r=0.01, settle=0.01, max_steps=40)
         yield from self.align_part_xy(name, xy(), pre[2], Rp, steps=10)
         self.src.hint(Hint.PLACE_PRE, name, self.step)
         self._set_phase(f"insert:{name}")
 
-        def tgt():
-            cc = np.array([*xy(), c[2]])
-            return self.site_for_part(self._corrected(cc), Rp)
+        if track_xy is None:
+            def tgt():
+                cc = np.array([*xy(), c[2]])
+                return self.site_for_part(self._corrected(cc), Rp)
 
-        yield from self.move(tgt, self.cfg.v_fine, grip=0.0, tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=120)
+            yield from self.move(tgt, self.cfg.v_fine, grip=0.0, tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=120)
+        else:
+            # over a shank (2 mm play): watch for a stall on the shank tip, then back up and try offsets around it
+            tries = [(0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0015, 0.003)
+                                    for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+            for k, (ox, oy) in enumerate(tries):
+                dxy = np.array([ox, oy, 0.0])
+                if k:
+                    yield from self.move(lambda: self.site_for_part(self._corrected(pre) + dxy, Rp), self.cfg.v_near,
+                                         grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
+                yield from self.descend_watch(
+                    lambda: self.site_for_part(self._corrected(np.array([*xy(), c[2]])) + dxy, Rp), self.cfg.v_fine)
+                if self.last_descend:
+                    break
+                if float(self.pose(name)[0][2]) < pre[2] - 0.02:   # past the shank tip: it is on, let go
+                    break
+                self.trace.events.append(f"{self.step}: {name} stalled on the shank, try {k + 1}")
         yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait)
 
     def place_pocket(self, name: str, seat) -> Iterator[Action]:
@@ -848,18 +899,27 @@ class Teacher:
                              tol_p=0.0015, tol_r=0.01, settle=0.01, max_steps=60)
         yield from self.align_part_xy(name, c[:2], top_c[2], Rp, steps=6)
         seated = False
-        for off in (0.0, 12.0, -12.0, 24.0, -24.0):
+        # tries: as planned, then the hand frame is off sideways (2 / 4 mm rings), then the flats are off (yaw)
+        tries = [(0.0, 0.0, 0.0)]
+        tries += [(r * math.cos(a), r * math.sin(a), 0.0) for r in (0.002, 0.004)
+                  for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+        tries += [(0.0, 0.0, 12.0), (0.0, 0.0, -12.0), (0.0, 0.0, 24.0), (0.0, 0.0, -24.0)]
+        Rq = Rp
+        for k, (ox, oy, off) in enumerate(tries):
             Rq = rot_z(math.radians(off)) @ Rp
-            if off:
-                yield from self.move(lambda: self.site_for_part(self._corrected(top_c + np.array([0, 0, 0.002])), Rq),
+            dxy = np.array([ox, oy, 0.0])
+            if k:
+                yield from self.move(lambda: self.site_for_part(self._corrected(top_c + dxy + np.array([0, 0, 0.002])), Rq),
                                      self.cfg.v_near, grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
-            yield from self.descend_watch(lambda: self.site_for_part(self._corrected(c), Rq), self.cfg.v_fine, 90)
+            yield from self.descend_watch(lambda: self.site_for_part(self._corrected(c) + dxy, Rq), self.cfg.v_fine, 90)
             seated = self.last_descend
             if seated:
                 break
-            if float(self.pose(name)[0][2]) - 0.5 * g.thickness < seat.top_z - 0.004:
-                break                        # inside the pocket already: let go
-            self.trace.events.append(f"{self.step}: {name} stalled on the pocket at yaw offset {off:+.0f}")
+            if float(self.pose(name)[0][2]) - 0.5 * g.thickness < seat.floor_z + 0.003:
+                break                        # down on the floor already: let go
+            self.trace.events.append(f"{self.step}: {name} stalled on the pocket, try {k + 1}")
+            if k >= 10 and self.inhand_reliable:
+                break
         if seated:
             yield from self.align_part_xy(name, c[:2], c[2], Rq, steps=4)
         yield from self.release(g.across_flats, back=np.array([0, 0, 0.07]), n_wait=self.cfg.release_wait)
@@ -1014,6 +1074,13 @@ class Teacher:
                 yield from self.pick_washer(name)
             if not self.grasped(name):
                 self.trace.events.append(f"{self.step}: {name} grasp missed")
+                if g.shape == "nut" and not self.inhand_reliable and name not in self.pushed:
+                    # cameras confuse a nut on edge with a flat one: a push at on-edge height tips it if so, and
+                    # passes above it if it really is flat
+                    yield from self.gripper(self.preshape(g.width), max_steps=10)
+                    yield from self.lift(0.08)
+                    yield from self.push_over_nut(name)
+                    continue
                 yield from self.gripper(self.preshape(g.width), max_steps=10)
                 yield from self.lift(0.08)
                 continue
