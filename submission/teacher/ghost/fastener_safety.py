@@ -115,6 +115,12 @@ def _joint_guard(q0: np.ndarray, dq: np.ndarray, margin: float) -> np.ndarray:
     return dq
 
 
+def plane_clearance(q: np.ndarray) -> float:
+    """Smallest distance (m) of a joint origin to a safety-box plane at q (negative: outside)."""
+    pts = chain(q)[0]
+    return min(float((sign * (pts[:, axis] - bound)).min()) for axis, bound, sign in PLANES.values())
+
+
 def _barrier(q0: np.ndarray, dq: np.ndarray, margin: float, passes: int = 3) -> np.ndarray:
     pts, axes = chain(q0)
     J = point_jacobians(pts, axes)
@@ -137,13 +143,38 @@ def _barrier(q0: np.ndarray, dq: np.ndarray, margin: float, passes: int = 3) -> 
     return dq
 
 
+def contact_excess(q0: np.ndarray, q_live: np.ndarray, dq_prev: np.ndarray) -> float:
+    """How far (rad) the live joints trail the command beyond the servo lag of the recent steps (`dq_prev`: per
+    joint, the largest |step| sent over the last few steps): > ~0.05 means a contact is holding the arm back."""
+    return float(np.max(np.abs(np.asarray(q0, float) - q_live) - 2.2 * np.abs(np.asarray(dq_prev, float))))
+
+
 def govern(q0: np.ndarray, dq: np.ndarray, vmax: float = 0.50, box_margin: float = 0.01,
-           joint_margin_deg: float = 2.0, step_max: np.ndarray | float | None = None) -> np.ndarray:
+           joint_margin_deg: float = 2.0, step_max: np.ndarray | float | None = None,
+           near_band: float = 0.03, vmax_near: float = 0.12, q_live: np.ndarray | None = None,
+           dq_prev: np.ndarray | None = None, snap_tol: float = 0.08) -> np.ndarray:
     """The safe version of the joint step dq from the commanded target q0 (see the module docstring).
-    `step_max`: per-joint step bound to respect after the barrier projection (common scale)."""
+    `step_max`: per-joint step bound to respect after the barrier projection (common scale).
+    Within `near_band` of the margin the flange speed cap falls linearly to `vmax_near`: the live arm trails the
+    command by ~0.1 s (servo lookahead), and while the command slides along a plane the trailing pose cuts the
+    corner outside it.
+    `q_live` (measured joints): when the live arm itself is within half the margin of a plane or a J1 / J3 limit
+    (a command pressed into a contact deflects the arm away from it: cov_bolt_standing_tray s721, wrist 1 live
+    1.3 cm past a command held at 0.939 m, J2 / J4 0.08 / 0.12 rad off), the command steps back toward the live
+    pose instead, which takes the push out of the contact.
+    `dq_prev` (per joint, the largest |step| sent over the last few steps) with `q_live`: the servo trails a moving
+    command by about two steps (0.1 s lookahead); a joint further than `snap_tol` beyond that is held back by a contact, and when the contact lets go
+    the stored error snaps the flange well past 0.6 m/s (cov_bolt_m16_tray s720: J5 0.25 rad behind a still
+    command, 1.2 m/s on release). The command then steps halfway back toward the live pose."""
     q0 = np.asarray(q0, float)
     dq = np.nan_to_num(np.asarray(dq, float))
     jm = math.radians(joint_margin_deg)
+    if q_live is not None:
+        q_live = np.asarray(q_live, float)
+        if violation(q_live, 0.5 * box_margin, 0.5 * jm) is not None:
+            dq = q_live - q0
+        elif dq_prev is not None and snap_tol > 0 and contact_excess(q0, q_live, dq_prev) > snap_tol:
+            dq = 0.5 * (q_live - q0)
     dq = _joint_guard(q0, _barrier(q0, _joint_guard(q0, dq, jm), box_margin), jm)
     if step_max is not None:
         k = float(np.max(np.abs(dq) / np.asarray(step_max, float)))
@@ -157,6 +188,10 @@ def govern(q0: np.ndarray, dq: np.ndarray, vmax: float = 0.50, box_margin: float
             lo, hi = (mid, hi) if violation(q0 + mid * dq, 0.5 * box_margin, 0.5 * jm) is None else (lo, mid)
         dq = lo * dq
     if vmax > 0:
+        if near_band > 0:
+            h = min(plane_clearance(q0), plane_clearance(q0 + dq)) - box_margin
+            if h < near_band:
+                vmax = min(vmax, vmax_near + (vmax - vmax_near) * max(h, 0.0) / near_band)
         v = flange_speed(q0, dq)
         if v > vmax:
             dq = dq * (vmax / v)

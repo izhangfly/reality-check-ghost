@@ -36,7 +36,7 @@ from typing import Any, Callable, Iterator
 import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
-from .fastener_safety import govern, path_safe
+from .fastener_safety import contact_excess, govern, path_safe
 from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
@@ -99,6 +99,10 @@ class TeacherConfig:
     flange_vmax: float = 0.50   # m/s predicted flange speed cap (the engine stops at 0.6; servo tracks within ~3 %)
     box_margin: float = 0.01    # m, joint origins kept this far inside the safety-box planes
     joint_margin_deg: float = 2.0   # J1 / J3 kept this far inside their ranges
+    snap_tol: float = 0.05      # rad a joint may trail the command beyond the servo lag (contact) before the
+                                # command backs off toward the live pose (0 = off); a release would snap the flange
+    soft_steps: int = 10        # ... and the next steps run at soft_vmax
+    soft_vmax: float = 0.15
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -133,6 +137,8 @@ class Teacher:
         self.T_sp: tuple[np.ndarray, np.ndarray] | None = None   # part pose in the site frame (p, R)
         self._noise_left = 0
         self._noise_vec = np.zeros(6)
+        self._soft_left = 0
+        self._dq_sent = np.zeros((4, 6))      # the last steps sent (servo lag for the governor's contact check)
         self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
         self.pushed: dict[str, tuple[np.ndarray, np.ndarray]] = {}   # part -> (pose before the push, predicted xy)
         self.force_flat: set[str] = set()     # nuts read on edge after pushes that should have laid them flat
@@ -165,7 +171,15 @@ class Teacher:
                 dq = dq + self._noise_vec
                 self._noise_left -= 1
         if cfg.safety:
-            dq = govern(self.q, dq, cfg.flange_vmax, cfg.box_margin, cfg.joint_margin_deg, STEP_SAFE)
+            q_live, prev = self.r.joint_pos(), np.max(np.abs(self._dq_sent), axis=0)
+            excess = contact_excess(self.q, q_live, prev) if cfg.snap_tol > 0 else 0.0
+            if excess > (cfg.snap_tol if self._soft_left <= 0 else 0.5 * cfg.snap_tol):
+                self._soft_left = cfg.soft_steps     # held back by a contact: slow down until well clear of it
+            vmax = cfg.flange_vmax if self._soft_left <= 0 else min(cfg.flange_vmax, cfg.soft_vmax)
+            self._soft_left -= 1
+            dq = govern(self.q, dq, vmax, cfg.box_margin, cfg.joint_margin_deg, STEP_SAFE,
+                        q_live=q_live, dq_prev=prev, snap_tol=cfg.snap_tol)
+            self._dq_sent = np.vstack([self._dq_sent[1:], np.asarray(dq, float)])
         self.grip = float(grip)
         yield np.asarray(dq, float), float(grip)
         self.q = self.r.q_cmd()      # the commanded target after the (clamped, scaled) step
