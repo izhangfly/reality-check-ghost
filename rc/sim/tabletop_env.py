@@ -91,8 +91,12 @@ class TabletopCell:
         return self._obs
 
     def step(self, action: JointDelta) -> StepResult:
-        a = action.clipped()
-        r = self.env.step(self._EngineDelta(list(a.values), float(a.gripper)))
+        # No clipping here: the engine applies the judged boundary itself (per-joint 0.10472 / 0.15708 rad clamps,
+        # 1.5 m/s TCP and elbow scaling). JointDelta.clipped() is the old 0.05 rad rehearsal limit and made every
+        # in-process score slower than judging (spotted by Tejas's Claude, 28 Nov).
+        vals = [float(v) if math.isfinite(float(v)) else 0.0 for v in action.values]
+        grip = float(np.clip(action.gripper, 0.0, 1.0)) if math.isfinite(float(action.gripper)) else 1.0
+        r = self.env.step(self._EngineDelta(vals, grip))
         self.last = r
         self._obs = self._to_obs(r.obs, int(self.env.step_count))
         info = {"score": float(r.score), "quality": float(r.quality or 0.0), "quality_limit": r.quality_limit,
