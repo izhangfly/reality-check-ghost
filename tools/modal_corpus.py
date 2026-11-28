@@ -84,6 +84,11 @@ def record(job: dict) -> dict:
             sys.path.insert(0, p)
     import teacher_fastener as tf
     pack = f"/repo/{job['pack']}" if job["pack"] else None
+    if pack:
+        # Modal reuses containers across inputs and teacher_fastener caches its cell (registering the pack only when
+        # it builds that cell), so a container that ran a public task first would KeyError on every stand-in task.
+        from tools.fastener_pack import register_pack
+        register_pack(pack)
     t0 = time.time()
     r = tf._job((job["task"], job["seed"], False, "record", str(out), job["noise_std"], job["noise_prob"], pack,
                  "truth", {}))

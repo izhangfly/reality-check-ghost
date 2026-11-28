@@ -25,12 +25,13 @@ import modal
 
 from rc.train.policy_spec import validate_policy_spec
 
-ROOT = Path(__file__).resolve().parents[2]
+_HERE = Path(__file__).resolve()
+ROOT = _HERE.parents[2] if len(_HERE.parents) > 2 else Path("/repo")   # /root/<file>.py inside the container
 
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("ffmpeg", "git", "libgl1", "libglib2.0-0")
-    .uv_pip_install("lerobot[smolvla,pi,peft]==0.7.0", "transformers==5.22.2", "mujoco==4.0.1", "httpx", "pyyaml",
+    .uv_pip_install("lerobot[smolvla,pi,peft,training]==0.7.0", "transformers==5.22.2", "mujoco==4.0.1", "httpx", "pyyaml",
                     "huggingface_hub")
     .env({"HF_HOME": "/store/hf", "HF_LEROBOT_HOME": "/store/lerobot", "TORCH_HOME": "/store/torch",
           "PYTHONPATH": "/repo"})
@@ -86,7 +87,7 @@ def invocation_options(spec: dict, available_secrets: set[str] | None = None) ->
     return options
 
 
-@app.function(gpu="H100", timeout=6 * 3600, volumes={"/store": store}, memory=65536)
+@app.function(gpu="H100", timeout=12 * 3600, volumes={"/store": store}, memory=98304, cpu=16)
 def train_remote(spec: dict) -> dict:
     import os
 

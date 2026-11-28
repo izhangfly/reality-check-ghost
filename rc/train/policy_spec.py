@@ -24,10 +24,11 @@ TRAIN_KEYS = set(TrainSpec.__dataclass_fields__)
 MODAL_KEYS = {"trainer", "profile", "dataset_hf", "dataset_volume_path", "push_to", "name", "gpu",
               "_run_key", "cache_root", "template"}
 ALLOWED_KEYS = TRAIN_KEYS | MODAL_KEYS
-INT_FIELDS = {"steps", "batch_size", "chunk_size", "n_action_steps", "num_workers", "save_freq", "seed"}
+INT_FIELDS = {"steps", "batch_size", "chunk_size", "n_action_steps", "num_workers", "save_freq", "seed",
+              "lr_warmup_steps", "lr_decay_steps"}
 FLOAT_FIELDS = {"lr", "view_dropout", "state_noise"}
-BOOL_FIELDS = {"use_peft", "augment"}
-STR_FIELDS = {"backbone", "dataset_repo_id", "views", "init_from", "output_dir", "device",
+BOOL_FIELDS = {"use_peft", "augment", "gradient_checkpointing", "freeze_vision_encoder", "train_expert_only"}
+STR_FIELDS = {"backbone", "dataset_repo_id", "views", "init_from", "output_dir", "device", "dtype", "tokenizer_path",
               "state_key", "action_key", "dataset_hf", "dataset_volume_path", "push_to", "name", "gpu", "profile",
               "_run_key", "cache_root", "template"}
 
