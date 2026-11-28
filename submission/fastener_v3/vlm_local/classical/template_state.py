@@ -354,6 +354,9 @@ def step0_decide(cls_name: str, kind: str, pos, axis_t2h, pose_hint: str, cmap: 
         return None
     if float(pos[2]) > (0.05 if kind == "nut" else 0.09):
         return None                            # raised (in a pocket / bore, on a part, held): table templates only
+    if defer and acting():
+        _count("deferred")
+        return None                            # the state head decided this nut: nothing to do (shadow still records)
     t0 = time.perf_counter()
     if 1000.0 * (t0 - _CALL["t0"]) > BUDGET_MS and _CALL["t0"] > 0:
         _count("over_budget")
