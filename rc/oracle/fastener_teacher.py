@@ -688,11 +688,49 @@ class Teacher:
         clear = self.pad_low_z_free(_ps, Rs, g.across_flats if self.grasp_kind == "head" else g.diameter) - top - 0.004
         uh_release = max(rest_uh + 0.001, (pre[2] + g.under_head_x) - clear)
         tgt = centre_for(uh_release)
-        yield from self.move(lambda: self.site_for_part(self._corrected(tgt), Rp), self.cfg.v_fine, grip=0.0,
-                             tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=120)
-        yield from self.align_part_xy(name, c_xy, tgt[2], Rp, steps=8)
+        # descend watching progress (proprio: the live site stops while the command goes on); on a stall the tip is
+        # on the bore's rim or wall: back up 3 mm and try small offsets around the axis
+        offsets = [(0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0012, 0.0024)
+                                  for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+        for k, (ox, oy) in enumerate(offsets):
+            off = np.array([ox, oy, 0.0])
+            yield from self.descend_watch(lambda: (self.site_for_part(self._corrected(tgt) + off, Rp)[0],
+                                                   self.site_for_part(self._corrected(tgt) + off, Rp)[1]),
+                                          self.cfg.v_fine)
+            if self.last_descend or k == len(offsets) - 1:
+                break
+            tip_z = float((self.pose(name)[0] + g.tip_x * self.pose(name)[1][:, 0])[2])
+            if tip_z < top - 0.003:          # already in the bore: let go, gravity and the chamfer finish it
+                break
+            self.trace.events.append(f"{self.step}: {name} stalled on the bore rim, offset {k + 1}")
+            p_now, R_now = self.site_cmd()
+            live_z = float(self.r.site_live()[0][2])
+            yield from self.move((np.array([p_now[0], p_now[1], live_z + 0.003]), R_now), self.cfg.v_fine, grip=0.0,
+                                 tol_p=0.001, tol_r=0.02, max_steps=20)
+        yield from self.align_part_xy(name, c_xy, tgt[2], Rp, steps=4)
         yield from self.release(g.across_flats if self.grasp_kind == "head" else g.diameter, back=-0.06 * Rs[:, 2],
                                 n_wait=8)
+
+    def descend_watch(self, target: Callable[[], tuple[np.ndarray, np.ndarray]], v: float,
+                      max_steps: int = 120) -> Iterator[Action]:
+        """Drive the command to `target`; afterwards `self.last_descend` is True if the live site followed (within
+        the sag it had before the descent + 2 mm), False if it stalled (contact). Proprio only."""
+        sag0 = float(self.r.site_live()[0][2]) - float(self.site_cmd()[0][2])
+        reached_at = None
+        self.last_descend = False
+        for i in range(max_steps):
+            ps_t, Rs_t = target()
+            dq, ep, er = self.arm.step_toward(self.q, ps_t, Rs_t, v, 0.5)
+            yield from self._emit(dq, 0.0)
+            lag = float(self.r.site_live()[0][2]) - float(self.site_cmd()[0][2])
+            if ep < 0.001 and reached_at is None:
+                reached_at = i
+            if reached_at is not None:
+                if lag - sag0 < 0.002:
+                    self.last_descend = True
+                    return
+                if i - reached_at >= 10:
+                    return
 
     def _corrected(self, p: np.ndarray) -> np.ndarray:
         return p + getattr(self, "_xy_corr", np.zeros(3))
@@ -802,22 +840,12 @@ class Teacher:
             if off:
                 yield from self.move(lambda: self.site_for_part(self._corrected(top_c + np.array([0, 0, 0.002])), Rq),
                                      self.cfg.v_near, grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
-            hist: list[float] = []
-            for _ in range(90):
-                ps_t, Rs_t = self.site_for_part(self._corrected(c), Rq)
-                dq, ep, er = self.arm.step_toward(self.q, ps_t, Rs_t, self.cfg.v_fine, 0.5)
-                yield from self._emit(dq, 0.0)
-                live_z = float(self.r.site_live()[0][2])
-                cmd_z = float(self.site_cmd()[0][2])
-                hist.append(live_z)
-                if ep < 0.001 and live_z - cmd_z < 0.002:
-                    seated = True
-                    break
-                # stalled: the hand has stopped going down (over 8 steps) while still well above the command
-                if len(hist) > 8 and hist[-9] - live_z < 0.0008 and live_z - cmd_z > 0.003:
-                    break
+            yield from self.descend_watch(lambda: self.site_for_part(self._corrected(c), Rq), self.cfg.v_fine, 90)
+            seated = self.last_descend
             if seated:
                 break
+            if float(self.pose(name)[0][2]) - 0.5 * g.thickness < seat.top_z - 0.004:
+                break                        # inside the pocket already: let go
             self.trace.events.append(f"{self.step}: {name} stalled on the pocket at yaw offset {off:+.0f}")
         if seated:
             yield from self.align_part_xy(name, c[:2], c[2], Rq, steps=4)
