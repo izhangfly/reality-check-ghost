@@ -88,3 +88,17 @@ def test_v4_standins_floor():
     cases = load_cases(ROOT / "configs" / "planner_stress" / "v4_standins.jsonl.gz")
     ok = sum(judge(c, plan)[0] for c in cases)
     assert ok / len(cases) >= 0.99, f"{ok}/{len(cases)}"
+
+
+def test_bolt_in_a_seat_reference_is_not_moved():
+    """Gap audit (brief E): a bolt named only inside a seat reference ('the hole that matches the larger bolt') sizes
+    the seat and is what 'that bolt' refers to; only the subject of the 'through' clause gets a through-goal."""
+    parts = [_p("washer_m33", 0.7, -0.2), _p("bolt_m24x70", 0.85, -0.3), _p("bolt_m30x100", 0.6, -0.35)]
+    want_large = [(0, "over:bore_m30"), (2, "through:bore_m30:0")]
+    assert _goals("Lay the washer over the hole that matches the larger bolt, then put that bolt through it.",
+                  parts) == want_large
+    assert _goals("Place the washer flat over the hole that matches the larger bolt and push that bolt through the "
+                  "washer into the hole.", parts) == want_large
+    assert _goals("Lay the washer over the hole that fits the smaller bolt, then insert that bolt through it.",
+                  parts) == [(0, "over:bore_m24"), (1, "through:bore_m24:0")]
+    assert _goals("Put the M24 bolt in the hole that fits the larger bolt.", parts) == [(1, "bore_m30")]

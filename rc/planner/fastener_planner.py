@@ -160,6 +160,11 @@ _AVOID = [
 _ASIDE = re.compile(r"\b(?:even though|though|although|while|whereas|because|since|even if|unless|now that)\b[^,.;:]*")
 
 
+# "the hole that matches the larger bolt", "the pocket that fits the M30 nut", "the hole meant for the bolt"
+_SEATREF = re.compile(r"\b(?:hole|bore|pocket)s?\s+(?:that\s+(?:matches|fits|suits|takes)|which\s+(?:matches|fits|takes)|"
+                      r"(?:meant\s+|made\s+|sized\s+)?for|matching|of)\s+(?:the\s+|a\s+)?(?:[\w-]+\s+){0,2}$")
+
+
 def _avoid_spans(t: str) -> list[tuple[int, int]]:
     spans = []
     for rx in _AVOID:
@@ -206,6 +211,9 @@ class _Mention:
     count: int | None = None             # "both bolts" = 2, "all three nuts" = 3
     avoid: bool = False                  # named in a decoy tail ("leave the M24 bolt where it is"): no goal
     aside: bool = False                  # in a subordinate clause ("even though the nut is on its edge"): no goal
+    seatref: bool = False                # names a seat by its part: "the hole that matches the larger bolt"
+    anaphor: bool = False                # "that bolt" / "the same bolt": the part named just before
+    dest_ref: "._Mention | None" = None  # the seat-ref mention giving this mention's seat size
 
 
 def _size(kit: str) -> int:
@@ -294,6 +302,10 @@ def _parse_mentions(text: str) -> list[_Mention]:
         mt.avoid = any(a <= mt.start < b for a, b in spans)
         if any(a <= mt.start < b for a, b in (m.span() for m in _ASIDE.finditer(t))):
             mt.avoid = mt.aside = True           # no goal, no shared destination, and no part reserved
+        before = t[max(0, mt.start - 60):mt.start]
+        if _SEATREF.search(before) or re.match(r"'s\s+(?:[\w-]+\s+)?(?:hole|bore|hex pocket|pocket)\b", t[mt.end:mt.end + 30]):
+            mt.seatref = True
+        mt.anaphor = bool(re.search(r"\b(?:that|this|the same|the said)\s+$", before))
     # drop mentions that are destinations of a stacking relation ("onto the bolt"): handled in _attach_destinations
     return out
 
@@ -304,6 +316,10 @@ def _attach_destinations(text: str, mentions: list[_Mention]) -> list[_Mention]:
     for i, m in enumerate(mentions):
         if m.avoid:
             continue                             # a decoy tail: neither a part to move nor a relation base
+        if m.seatref:
+            if keep and keep[-1].dest_ref is None:
+                keep[-1].dest_ref = m            # its size names the previous mention's seat; never a goal part
+            continue
         # a mention right after "on/onto/over/through" is the base of a relation, not a part to move
         before = t[max(0, m.start - 30):m.start]
         rel = re.search(r"\b(on top of|onto|on|over|around|through|into)\s+(?:the\s+|a\s+)?(?:[\w'-]+\s+){0,3}$", before)
@@ -468,7 +484,25 @@ def plan(instruction: str, parts: list[dict], seats: dict) -> Plan:
             if i is not None:
                 used.add(i)
                 out.notes.append(f"avoid part {i} ('{m.text}')")
+    # parts named inside a seat reference: they size the seat and are what "that bolt" refers to
+    refs: list[tuple[int, str, int]] = []      # (text position, kind, part index)
+    for m in raw:
+        if m.seatref and not m.avoid:
+            i = _pick(parts, _candidates(parts, m, used), m, seats)
+            if i is not None:
+                refs.append((m.start, m.kind, i))
+                for x in mentions:
+                    if x.dest_ref is m and x.dest_size is None:
+                        x.dest_size = _size(parts[i].get("kit", ""))
     for m in mentions:
+        if m.anaphor and not m.every:
+            prior = [r for r in refs if r[0] < m.start and r[1] == m.kind and r[2] not in used]
+            if prior:
+                i = prior[-1][2]
+                used.add(i)
+                chosen.append((m, i))
+                refs.append((m.start, m.kind, i))
+                continue
         if m.every:
             idx = _candidates(parts, m, used)
             if not idx:
@@ -485,6 +519,7 @@ def plan(instruction: str, parts: list[dict], seats: dict) -> Plan:
             continue
         used.add(i)
         chosen.append((m, i))
+        refs.append((m.start, m.kind, i))
     for m, i in chosen:
         dest = None
         if m.dest == "through" and m.on_mention is not None and m.kind == "bolt":
@@ -526,8 +561,14 @@ def plan(instruction: str, parts: list[dict], seats: dict) -> Plan:
     over = {g.part: g.dest.split(":", 1)[1] for g in out.goals if g.dest.startswith("over:")}
     if re.search(r"through (it|the washer)", low) and over:
         washer, seat = next(iter(over.items()))
+        t2 = " " + text.lower().replace(",", " , ").replace(".", " . ") + " "
+        starts = sorted(x.start for x in raw)
         for m, i in chosen:
             if m.kind != "bolt":
+                continue
+            # only the subject of the "through" clause goes through the washer, not every bolt mentioned
+            nxt = next((st for st in starts if st > m.start), len(t2))
+            if "through" not in t2[m.end:nxt] and m.dest != "through":
                 continue
             # the bolt goes into the washer's hole and rests on the washer: dest "through:<seat>:<washer index>"
             out.goals = [g for g in out.goals if g.part != i]
