@@ -10,6 +10,8 @@
         --out $RC_STORE/teacher/episodes [--noise 0.01 --noise-prob 0.03]
 
     # extra tasks (stand-in hidden pack): --pack configs/fastener_tasks
+    # state source: --state truth (default) or --state some.module:factory, where factory(cell) returns a
+    # rc.oracle.fastener_state.StateSource (perception). teacher+truth minus teacher+perception = perception cost.
 
 Needs RC_ENGINE (the contestant pack's engine/ folder). The teacher reads true poses: never submit it.
 """
@@ -61,16 +63,23 @@ def _cell(render: bool, pack: str | None):
 
 
 def _job(args: tuple) -> dict:
-    task, seed, nudge, mode, out_dir, noise, noise_prob, pack = args
+    task, seed, nudge, mode, out_dir, noise, noise_prob, pack, state = args
     from rc.oracle.fastener_teacher import TeacherConfig, run_episode
     cfg = TeacherConfig(noise_std=noise, noise_prob=noise_prob)
-    cell = _cell(render=(mode == "record"), pack=pack)
+    source = "truth"
+    if state and state != "truth":
+        import importlib
+        mod, attr = state.split(":")
+        source = getattr(importlib.import_module(mod), attr)
+    cell = _cell(render=(mode == "record" or source != "truth"), pack=pack)
     rec = None
     if mode == "record":
         from rc.oracle.fastener_record import TarRecorder
         rec = TarRecorder(Path(out_dir), keep_failures=False)
     try:
-        return run_episode(cell, task, seed, nudge=nudge, cfg=cfg, recorder=rec)
+        r = run_episode(cell, task, seed, nudge=nudge, cfg=cfg, recorder=rec, source=source)
+        r["state_source"] = state or "truth"
+        return r
     except Exception as exc:  # noqa: BLE001
         return {"task": task, "seed": seed, "success": False, "score": 0.0, "error": f"{type(exc).__name__}: {exc}",
                 "start_state": {}, "steps": 0}
@@ -118,6 +127,7 @@ def main() -> None:
     ap.add_argument("--noise", type=float, default=0.0, help="record: joint-delta noise std (rad) in bursts")
     ap.add_argument("--noise-prob", type=float, default=0.0, help="record: chance per step a noise burst starts")
     ap.add_argument("--pack", default="", help="folder of extra task JSONs (stand-in hidden tasks)")
+    ap.add_argument("--state", default="truth", help="truth, or module:factory returning a StateSource from a cell")
     a = ap.parse_args()
     workers = max(1, min(a.workers, MAX_WORKERS))
     tasks = [t for t in a.tasks.split(",") if t]
@@ -127,7 +137,8 @@ def main() -> None:
     store = os.environ.get("RC_STORE", "")
     out = a.out or (f"{store}/runs/fastener/teacher_{a.mode}_{int(time.time())}.json" if a.mode == "eval"
                     else f"{store}/teacher/episodes")
-    jobs = [(t, s, not a.no_nudge, a.mode, out, a.noise, a.noise_prob, a.pack or None) for t in tasks for s in seeds]
+    jobs = [(t, s, not a.no_nudge, a.mode, out, a.noise, a.noise_prob, a.pack or None, a.state)
+            for t in tasks for s in seeds]
     t0 = time.time()
     rows = []
     with get_context("spawn").Pool(workers) as pool:

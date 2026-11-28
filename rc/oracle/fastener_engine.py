@@ -154,12 +154,56 @@ class EngineView:
 
     # gripper command <-> pad gap / reach ----------------------------------------
     def grip_for_gap(self, gap: float) -> float:
-        g, gaps, _ = self.grip_table
+        g, gaps, _, _ = self.grip_table
         return float(np.clip(np.interp(gap, gaps, g), 0.0, 1.0))
 
     def reach_for_gap(self, gap: float) -> float:
-        _, gaps, reach = self.grip_table
+        _, gaps, reach, _ = self.grip_table
         return float(np.interp(gap, gaps, reach))
+
+    def gap_for_obs(self, obs: float) -> float:
+        """Pad gap from the proprio gripper reading (0 closed .. 1 open)."""
+        _, gaps, _, ob = self.grip_table
+        order = np.argsort(ob)
+        return float(np.interp(obs, ob[order], gaps[order]))
+
+
+class SimRobot:
+    """The teacher's robot I/O on the in-process engine: commanded target, proprio, gripper calibration,
+    kinematics and collision checks. A judge-time robot offers the same methods from the /act request."""
+
+    def __init__(self, env):
+        from .fastener_arm import Arm
+        self.view = EngineView(env)
+        self.env = env
+        self.arm = Arm(env.model, self.view.site, self.view.robot_body)
+        self.pad_half = self.view.pad_half
+
+    def q_cmd(self) -> np.ndarray:
+        return np.asarray(self.env.target, float).copy()
+
+    def joint_pos(self) -> np.ndarray:
+        return self.env.data.qpos[:ARM_DOF].copy()
+
+    def site_live(self) -> tuple[np.ndarray, np.ndarray]:
+        return self.view.site_pose()
+
+    def gripper_obs(self) -> float:
+        e, d = self.env, self.env.data
+        return float(np.clip((d.qpos[e.grip_qadr] - e.grip_closed_q) / (e.grip_open_q - e.grip_closed_q), 0, 1))
+
+    def gap(self) -> float:
+        return self.view.gap_for_obs(self.gripper_obs())
+
+    def grip_for_gap(self, gap: float) -> float:
+        return self.view.grip_for_gap(gap)
+
+    def reach_for_gap(self, gap: float) -> float:
+        return self.view.reach_for_gap(gap)
+
+    def collisions(self, q: np.ndarray, held: str | None = None) -> list:
+        ignore = {self.env.part_body[held]} if held else set()
+        return self.arm.collisions(self.env.data, q, ignore)
 
 
 def pad_gap_reach(m, d, site: int, pads) -> tuple[float, float]:
@@ -185,15 +229,16 @@ def calibrate_gripper(env) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     mujoco.mj_copyData(d, m, env.data)
     site = m.site(SITE).id
     pads = [m.geom(n).id for n in PAD_GEOMS]
-    gs, gaps, reach = [], [], []
+    gs, gaps, reach, obs = [], [], [], []
     for g in np.linspace(0.0, 1.0, 21):
         d.ctrl[env.grip_act] = env.grip_closed_ctrl + g * (env.grip_open_ctrl - env.grip_closed_ctrl)
         for _ in range(250):
             mujoco.mj_step(m, d)
         gap, r = pad_gap_reach(m, d, site, pads)
         gs.append(g), gaps.append(gap), reach.append(r)
+        obs.append((d.qpos[env.grip_qadr] - env.grip_closed_q) / (env.grip_open_q - env.grip_closed_q))
     order = np.argsort(gaps)
-    out = (np.array(gs)[order], np.array(gaps)[order], np.array(reach)[order])
+    out = (np.array(gs)[order], np.array(gaps)[order], np.array(reach)[order], np.array(obs)[order])
     _CAL_CACHE[key] = out
     return out
 
