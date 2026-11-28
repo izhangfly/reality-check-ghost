@@ -1,0 +1,84 @@
+{
+ "task_id": "cov_material_bolt",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Stand-in: two M16 bolts of different materials; only the named one goes to its hole.",
+ "instructions": [
+  "Insert the {material:bolt} bolt into the hole that matches its size.",
+  "Seat the {material:bolt} bolt in its hole."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m16x50",
+   "material": "any",
+   "spawn": {
+    "xy": [
+     0.62,
+     -0.15
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30,
+    "pose": {
+     "lying": 1
+    }
+   }
+  },
+  {
+   "id": "other_bolt",
+   "part": "bolt_m16x50",
+   "material": "any",
+   "spawn": {
+    "xy": [
+     0.66,
+     -0.37
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m16"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "other_bolt",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  }
+ ],
+ "distinct_materials": [
+  [
+   "bolt",
+   "other_bolt"
+  ]
+ ],
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "spawn_swap": true,
+ "notes": "Stand-in hidden task (not organiser content): built from the public parts package and pack schema for coverage testing."
+}

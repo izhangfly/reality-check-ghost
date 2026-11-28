@@ -1,0 +1,503 @@
+# Vendored from rc/perception/fastener_source.py by tools/build_teacher_submission.py --sync. Do not edit here.
+"""Cameras -> FastenerState for the teacher line (Ian's perception; vendored into submission/teacher/ghost/perception).
+
+    est = Estimator()                      # loads the hybrid perception (classical cameras + fixture, YOLO-pose parts)
+    state = est.update(obs, step)          # obs = the /act request dict; returns the current FastenerState
+    est.hint("hover", part_name, step)     # teacher events: the next update re-looks with the wrist camera
+
+When it looks: step 0 (both tripods + wrist), the first update after a HOVER or GRASPED hint (wrist camera only,
+refining that part), and every `refresh` steps (tripods, updating free parts; names stay stable by matching).
+Every other update returns the cached state, so per-step cost is ~0.
+
+Dependencies (vendored next to this file at judge time): `vlm_local.classical` (from submission/fastener_v3, hybrid
+perception with a config-driven cell), the teacher's `fastener_state` dataclasses, and `rc.planner.fastener_planner`.
+
+Conventions, checked against simulator truth by tools/test_fastener_source.py: positions are body origins in the
+policy world frame; a bolt's R[:, 0] points tip -> head; a nut's flats face body +-x.
+"""
+from __future__ import annotations
+
+import base64
+import io
+import math
+import os
+import sys
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+HERE = Path(__file__).resolve()
+
+
+def _imports():
+    """(fastener_state module, planner module, vision module, detector module), judge-time or dev layout."""
+    try:
+        from ghost import fastener_state as FS  # type: ignore
+    except ImportError:
+        try:
+            from rc.oracle import fastener_state as FS  # type: ignore
+        except ImportError:                      # dev: the teacher branch checked out elsewhere
+            d = os.environ.get("RC_FASTENER_STATE_DIR")
+            if d and d not in sys.path:
+                sys.path.insert(0, d)
+            import fastener_state as FS  # type: ignore
+    try:
+        from ghost import planner as PL  # type: ignore
+    except ImportError:
+        from rc.planner import fastener_planner as PL
+    vl = os.environ.get("RC_VLM_LOCAL")           # folder holding the vlm_local package (dev)
+    if vl and vl not in sys.path:
+        sys.path.insert(0, vl)
+    from vlm_local.classical import detector as D  # type: ignore
+    from vlm_local.classical import vision as V  # type: ignore
+    return FS, PL, V, D
+
+
+# Printed fixture v3 rev-3 (contestant pack engine/rc_engine/assets/fixture/fixture_v3.json), metres, fixture-local.
+SEAT_SPEC = {
+    "tray": dict(kind="tray", xy=(-0.0735, 0.0), floor_z=0.004, top_z=0.022, half=(0.0475, 0.111)),
+    "bore_m24": dict(kind="hole_vertical", xy=(0.0072, 0.0860), floor_z=0.040, top_z=0.115, diameter=0.028, chamfer=0.008, intended="M24x70"),
+    "bore_m16": dict(kind="hole_vertical", xy=(0.0072, 0.0035), floor_z=0.060, top_z=0.115, diameter=0.020, chamfer=0.008, intended="M16x50"),
+    "bore_m30": dict(kind="hole_vertical", xy=(0.0072, -0.0825), floor_z=0.010, top_z=0.115, diameter=0.035, chamfer=0.008, intended="M30x100"),
+    "hex_m30": dict(kind="hex_pocket", xy=(0.07735, 0.0775), floor_z=0.102, top_z=0.115, across_flats=0.051, chamfer=0.004, intended="M30 nut"),
+    "hex_m36": dict(kind="hex_pocket", xy=(0.07735, -0.0050), floor_z=0.100, top_z=0.115, across_flats=0.060, chamfer=0.004, intended="M36 nut"),
+    "hex_m24": dict(kind="hex_pocket", xy=(0.07735, -0.0825), floor_z=0.105, top_z=0.115, across_flats=0.041, chamfer=0.004, intended="M24 nut"),
+}
+BLOCK_TOP_Z, BLOCK_X, HALF_FOOTPRINT = 0.115, (-0.026, 0.125), (0.125, 0.115)
+# (camera-right, camera-up) correction in metres added to wrist re-look positions, per shape (see _wrist_relook)
+WRIST_BIAS_M = {"nut": (0.0039, 0.0024), "washer": (0.0038, 0.0)}
+LYING_BOLT_ALONG_BIAS = 0.045   # fraction of a lying bolt's full length its wrist estimate sits toward the head
+
+
+def _decode(img) -> np.ndarray | None:
+    if img is None:
+        return None
+    if isinstance(img, np.ndarray):
+        return img
+    from PIL import Image
+    return np.asarray(Image.open(io.BytesIO(base64.b64decode(img))).convert("RGB"))
+
+
+class Estimator:
+    def __init__(self, refresh: int = 60, match_radius: float = 0.07):
+        self.FS, self.PL, self.V, self.D = _imports()
+        self.refresh = refresh
+        self.match_radius = match_radius
+        self.state = None
+        self.fixture_info: dict | None = None
+        self.last_full = -10**9
+        self.pending: list[tuple[str, str, int]] = []
+        self.held: str | None = None
+        self.followup: tuple[str, int] | None = None
+        self.followup_steps = 8
+        self.log: list[dict] = []
+
+    # ----------------------------------------------------------------- public
+    def hint(self, event: str, part: str, step: int) -> None:
+        self.pending.append((event, part, step))
+        if event == "grasped":
+            self.held = part
+        elif event == "released" or (event == "hover" and part == self.held):
+            self.held = None                     # re-approaching a part means the last grasp didn't hold it
+
+    def update(self, obs: dict[str, Any], step: int):
+        new_episode = self.state is None or step == 0 or step < getattr(self.state, "step", 0)
+        if new_episode:
+            self._full(obs, step, first=True)
+        elif self.pending:
+            ev, part, _ = self.pending.pop(0)
+            self.pending.clear()
+            if ev == "hover" and part in self.state.parts:
+                if not self._wrist_relook(obs, step, part):
+                    self._full(obs, step, first=False)          # the part moved (a missed grasp knocks it): find it
+                    self._wrist_relook(obs, step, part)
+                # second look a few steps into the descent: the arm has re-aimed on the first correction, so the
+                # part sits nearer the image centre and larger in it
+                self.followup = (part, step + self.followup_steps)
+            elif ev == "released":
+                self.last_full = -10**9          # tripods again next update: the part's pose class may have changed
+                self._full(obs, step, first=False)
+            # "grasped": the teacher tracks the part in the hand; table-plane geometry would be wrong here
+        elif self.followup is not None and step >= self.followup[1]:
+            part, _ = self.followup
+            self.followup = None
+            if part in self.state.parts and part != self.held:
+                self._wrist_relook(obs, step, part)
+        elif step - self.last_full >= self.refresh and self.held is None:
+            self._full(obs, step, first=False)
+        if self.state is not None and self.state.step != step:
+            self.state = replace(self.state, step=step)
+        return self.state
+
+    def _base_world(self) -> np.ndarray:
+        """Observations are in the robot base frame; the policy world adds the cell's base offset (0 on the pack engine)."""
+        try:
+            from vlm_local.classical import cell  # type: ignore
+            return np.asarray(cell.BASE_WORLD, float)
+        except Exception:  # noqa: BLE001
+            return np.zeros(3)
+
+    # ----------------------------------------------------------------- building blocks
+    def _fixture(self, fx: float, fy: float, fyaw: float):
+        FS = self.FS
+        c, s = math.cos(fyaw), math.sin(fyaw)
+        seats = {}
+        for sid, d in SEAT_SPEC.items():
+            lx, ly = d["xy"]
+            xy = np.array([fx + c * lx - s * ly, fy + s * lx + c * ly])
+            seats[sid] = FS.SeatState(sid, d["kind"], xy, d["top_z"], d["floor_z"], fyaw, d.get("diameter", 0.0),
+                                      d.get("chamfer", 0.0), d.get("across_flats", 0.0),
+                                      fyaw + math.pi / 2 if d["kind"] == "hex_pocket" else 0.0, tuple(d.get("half", (0.0, 0.0))),
+                                      d.get("intended", ""))
+        fix = FS.FixtureState(fx, fy, fyaw, BLOCK_TOP_Z, BLOCK_X, HALF_FOOTPRINT)
+        return fix, seats
+
+    def _part(self, raw: dict, name: str, step: int):
+        FS = self.FS
+        kit = str(raw.get("kind") or "")
+        if kit not in FS.KIT:
+            return None
+        shape = FS.KIT[kit].shape
+        pos = np.asarray(raw.get("position", [0, 0, 0]), float)
+        if shape == "bolt":
+            # vision reports a direction along the bolt; make it point tip -> head (body +x)
+            h2t = raw.get("axis_head_to_tip")
+            axis = -np.asarray(h2t, float) if h2t is not None else np.asarray(raw.get("axis", [1, 0, 0]), float)
+        else:
+            axis = np.asarray(raw.get("axis", [0, 0, 1]), float)
+            pose = str(raw.get("pose", "lying"))
+            if pose in ("lying", "flat") and abs(axis[2]) < 0.7:
+                axis = np.array([0.0, 0.0, 1.0])
+        if not np.all(np.isfinite(axis)) or np.linalg.norm(axis) < 1e-6:
+            axis = np.array([1.0, 0, 0]) if shape == "bolt" else np.array([0, 0, 1.0])
+        yaw = float(raw.get("yaw", 0.0))
+        R = FS.rotation_from_axis(shape, axis, yaw)
+        pose = str(raw.get("pose", ""))
+        cls = {"lying": FS.LYING if shape == "bolt" else FS.FLAT, "standing": FS.STANDING, "leaning": FS.TILTED,
+               "on_edge": FS.ON_EDGE}.get(pose, "")
+        return FS.PartState(name, kit, pos, R, cls, float(raw.get("confidence", 0.5)), step,
+                            str(raw.get("material") or ""))
+
+    def _clean(self, parts: list) -> list:
+        """Down-weight parts whose height is implausible for their pose (a bad triangulation was picked as 'the nut'),
+        and merge same-kit detections closer than 4 cm (one bolt reported as lying and as standing), keeping the
+        more confident."""
+        z0 = self.state.table_z if self.state is not None else 0.0
+        FS = self.FS
+        scored = []
+        for p in parts:
+            k, c = p.kit, p.cls()
+            if p.shape == "bolt":
+                zexp = k.lying_radius if c == FS.LYING else 0.5 * (k.length + k.head_height) * (0.6 if c == FS.TILTED else 1.0)
+            elif p.shape == "nut":
+                zexp = 0.5 * k.across_flats if c == FS.ON_EDGE else 0.5 * k.thickness
+            else:
+                zexp = 0.5 * k.thickness
+            dz = abs(float(p.pos[2]) - (z0 + zexp))
+            # implausible heights (a bad triangulation) lose confidence instead of being deleted: real parts with a
+            # poor z estimate stay, but lose to a plausible twin when the planner picks "the nut"
+            scored.append(replace(p, confidence=float(p.confidence) * math.exp(-max(0.0, dz - 0.01) / 0.015)))
+        parts = scored
+        keep: list = []
+        for p in sorted(parts, key=lambda q: -q.confidence):
+            if any(q.kit_id == p.kit_id and float(np.linalg.norm(q.pos[:2] - p.pos[:2])) < 0.04 for q in keep):
+                self.log.append({"kind": "dedup", "kit": p.kit_id, "pos": [round(float(v), 3) for v in p.pos]})
+                continue
+            keep.append(p)
+        return keep
+
+    def _match(self, parts: list, old: dict) -> dict:
+        """Give new estimates the names of old parts of the same kit (stable names across looks).
+
+        Pass 1: nearest old part within match_radius. Pass 2: a tracked part that wasn't re-seen near its old spot
+        takes an unclaimed detection of the same kit anywhere (a missed grasp knocks parts 10+ cm), so no ghost is
+        left behind for the teacher to grasp at (Tejas's trace, tray seed 100). Only leftovers become new names."""
+        out, used, claimed = {}, set(), set()
+        pairs = sorted(((float(np.linalg.norm(q.pos[:2] - p.pos[:2])), i, name) for i, p in enumerate(parts)
+                        for name, q in old.items() if q.kit_id == p.kit_id and name != self.held), key=lambda x: x[0])
+        for d, i, name in pairs:                                   # pass 1: near matches, globally nearest first
+            if d < self.match_radius and i not in claimed and name not in used:
+                out[name] = replace(parts[i], name=name)
+                claimed.add(i)
+                used.add(name)
+        for d, i, name in pairs:                                   # pass 2: moved parts, any distance
+            if i not in claimed and name not in used:
+                out[name] = replace(parts[i], name=name)
+                claimed.add(i)
+                used.add(name)
+                self.log.append({"kind": "rematched_moved", "part": name, "moved_m": round(d, 3)})
+        n_new = max([int(k[1:]) for k in old if k[1:].isdigit()] + [-1]) + 1
+        for i, p in enumerate(parts):
+            if i not in claimed:
+                out[f"p{n_new}"] = replace(p, name=f"p{n_new}")
+                n_new += 1
+        return out
+
+    def _full(self, obs: dict, step: int, first: bool) -> None:
+        raw = self.V.estimate_scene(obs)
+        self.last_full = step
+        fx, fy, _ = raw.get("fixture_position", [0.66, 0.15, 0.0])
+        fyaw = float(raw.get("fixture_yaw", 0.0))
+        if first or self.fixture_info is None:
+            self.fixture_info = {k: raw[k] for k in ("seats", "seat_meta", "fixture_position", "fixture_yaw",
+                                                     "fixture_confidence") if k in raw}
+            fix, seats = self._fixture(float(fx), float(fy), fyaw)
+        else:
+            fix, seats = self.state.fixture, self.state.seats
+        parts = [p for p in (self._part(r, f"n{i}", step) for i, r in enumerate(raw.get("parts", []))) if p is not None]
+        parts = self._clean(parts)
+        if not first:
+            ee = np.asarray((obs.get("proprio") or {}).get("ee_pos") or [9, 9, 9], float) + self._base_world()
+            parts = [p for p in parts if float(np.linalg.norm(p.pos - ee)) > 0.07 and p.pos[2] < 0.15]
+        if first:
+            named = {f"p{i}": replace(p, name=f"p{i}") for i, p in enumerate(parts)}
+            goals, ordered = self._plan(obs, named, seats)
+            self.state = self.FS.FastenerState(step, str(obs.get("task_id") or ""), named, seats, fix, goals, ordered)
+        else:
+            named = self._match(parts, self.state.parts)
+            keep = dict(self.state.parts)
+            for k, v in named.items():
+                if k != self.held:
+                    keep[k] = v
+            self.state = replace(self.state, parts=keep, step=step)
+        self.log.append({"step": step, "kind": "full", "n": len(parts)})
+
+    def _plan(self, obs: dict, parts: dict, seats: dict):
+        FS = self.FS
+        names = list(parts)
+        plist = [{"kit": parts[n].kit_id, "shape": parts[n].shape, "pos": tuple(parts[n].pos),
+                  "material": parts[n].material or None, "confidence": parts[n].confidence} for n in names]
+        sxyz = {k: (s.xy[0], s.xy[1], s.top_z) for k, s in seats.items()}
+        p = self.PL.plan(str(obs.get("instruction") or ""), plist, sxyz)
+        goals = []
+        for g in p.goals:
+            if g.dest.startswith("on:"):
+                goals.append(FS.GoalState(names[g.part], "", names[int(g.dest.split(":")[1])]))
+            elif g.dest.startswith("over:"):
+                goals.append(FS.GoalState(names[g.part], g.dest.split(":", 1)[1]))
+            else:
+                goals.append(FS.GoalState(names[g.part], g.dest))
+        self.log.append({"step": 0, "kind": "plan", "goals": [(g.part, g.seat, g.on) for g in goals], "notes": p.notes})
+        return goals, bool(p.ordered)
+
+    def _wrist_relook(self, obs: dict, step: int, name: str) -> bool:
+        """Re-measure one part from the wrist camera alone. The detector's 2D keypoints are cast as rays from the
+        wrist camera (pose from the joint readings) onto the plane each keypoint must lie in for the part's current
+        pose class: the axis height of a lying bolt, the tip of a standing (head-down) bolt, the mid-plane of a flat
+        nut or washer. Leaning bolts keep the multi-view estimate."""
+        FS, D = self.FS, self.D
+        images = obs.get("images") or {}
+        img = _decode(images.get("wrist"))
+        if img is None:
+            return False
+        det = D.get_detector()
+        if det is None:
+            return False
+        h, w = img.shape[:2]
+        try:
+            dets = det.predict_views({"wrist": img}).get("wrist", [])
+            cam = D.make_wrist_camera(proprio=obs.get("proprio") or {}, width=w, height=h)
+        except Exception as exc:  # noqa: BLE001
+            self.log.append({"step": step, "kind": "relook_error", "part": name, "error": repr(exc)})
+            return False
+        cur = self.state.parts[name]
+        kit, cls = cur.kit, cur.cls()
+        # plane height of keypoints 0, 1, 2 for this pose class (world z, table top = 0)
+        if cur.shape == "bolt" and cls == FS.LYING:
+            zs = [kit.lying_radius] * 3
+        elif cur.shape == "bolt" and cls == FS.TILTED:            # leaning: keypoint heights from the current tilt
+            az = float(cur.R[2, 0])
+            zs = [cur.pos[2] - 0.75 * kit.head_height * az, cur.pos[2] + kit.head_x * az, cur.pos[2] + kit.tip_x * az]
+        elif cur.shape == "bolt":                                  # standing on its head: tip (kpt 2) on top
+            full = kit.length + kit.head_height
+            zs = [kit.head_height + 0.5 * kit.length, 0.0, full]
+        elif cur.shape == "nut" and cls == FS.ON_EDGE:
+            zs = [0.5 * kit.across_flats] * 3
+        else:
+            zs = [0.5 * kit.thickness] * 3
+        zs = [z + self.state.table_z for z in zs]
+
+        def hit(d, k):
+            if not d.usable_kpt(k, w, h, 0.3):
+                return None
+            o, v = cam.unproject_ray(float(d.kpts_xy[k, 0]), float(d.kpts_xy[k, 1]))
+            o, v = np.asarray(o, float), np.asarray(v, float)
+            if abs(v[2]) < 1e-6:
+                return None
+            s = (zs[k] - o[2]) / v[2]
+            return o + s * v if s > 0 else None
+
+        best, bd = None, 0.08
+        for d in dets:
+            if d.kind != cur.shape:
+                continue
+            pts = {k: hit(d, k) for k in (0, 1, 2)}
+            anchor = pts[2] if (cur.shape == "bolt" and cls == FS.STANDING and pts[2] is not None) else pts[0]
+            if anchor is None:
+                anchor = next((p for p in pts.values() if p is not None), None)
+            if anchor is None:
+                continue
+            dist = float(np.linalg.norm(anchor[:2] - cur.pos[:2]))
+            same = d.class_name == cur.kit_id
+            if dist - (0.01 if same else 0.0) < bd:
+                best, bd = (d, pts, anchor), dist
+        if best is None:
+            self.log.append({"step": step, "kind": "relook_nomatch", "part": name, "n_dets": len(dets)})
+            return False
+        d, pts, anchor = best
+        pos, R = cur.pos.copy(), cur.R.copy()
+        if cur.shape == "bolt" and cls == FS.LYING:
+            H, T = pts[1], pts[2]
+            if H is not None and T is not None and np.linalg.norm(H[:2] - T[:2]) > 0.3 * (kit.length + kit.head_height):
+                a = np.array([H[0] - T[0], H[1] - T[1], 0.0])
+                a /= np.linalg.norm(a)
+                R = FS.rotation_from_axis("bolt", a)
+                # anchor on the midpoint of head-top and tip (body x = -head_height/4): end keypoints drift inward
+                # by similar amounts, so the midpoint cancels it (tip-anchored was +8.3 mm toward the head)
+                origin = 0.5 * (H + T) + 0.25 * kit.head_height * a
+                # residual measured bias: ~4.5% of the full length toward the head (pooled seeds 20-59)
+                origin = origin - LYING_BOLT_ALONG_BIAS * (kit.length + kit.head_height) * a
+                pos = np.array([origin[0], origin[1], cur.pos[2]])
+            elif pts[0] is not None:
+                k0 = -0.75 * kit.head_height                            # shank_axis_centre in body x
+                pos = np.array([pts[0][0] - k0 * R[0, 0], pts[0][1] - k0 * R[1, 0], cur.pos[2]])
+        elif cur.shape == "bolt" and cls == FS.TILTED:
+            H, T = pts[1], pts[2]
+            if H is not None and T is not None and np.linalg.norm(H - T) > 0.3 * (kit.length + kit.head_height):
+                a3 = (H - T) / np.linalg.norm(H - T)
+                R = FS.rotation_from_axis("bolt", a3)
+                pos = T + (-kit.tip_x) * a3
+            else:
+                hits = [q for q in (pts[0], H, T) if q is not None]
+                if hits:
+                    # shift by the mean keypoint offset from where the current pose predicts them
+                    pred = {0: cur.pos + (-0.75 * kit.head_height) * cur.R[:, 0], 1: cur.point(kit.head_x),
+                            2: cur.point(kit.tip_x)}
+                    d = np.mean([pts[k][:2] - pred[k][:2] for k in (0, 1, 2) if pts[k] is not None], axis=0)
+                    pos = np.array([cur.pos[0] + d[0], cur.pos[1] + d[1], cur.pos[2]])
+        elif cur.shape == "bolt":                                       # standing on its head: average the keypoints
+            hits = [q for q in (pts[1], pts[2], pts[0]) if q is not None]  # head on the table, tip on top, mid (3-5 mm each)
+            xy = np.mean([q[:2] for q in hits], axis=0) if hits else anchor[:2]
+            pos = np.array([xy[0], xy[1], cur.pos[2]])
+        else:
+            if pts[0] is not None:
+                pos = np.array([pts[0][0], pts[0][1], cur.pos[2]])
+            if cur.shape == "nut" and cls != FS.ON_EDGE and pts[0] is not None:
+                k = next((pts[i] for i in (1, 2) if pts[i] is not None), None)
+                if k is not None:
+                    v = k - pts[0]
+                    yaw = math.atan2(v[1], v[0]) - (math.pi / 2 if k is pts[2] else 0.0)
+                    R = FS.rotation_from_axis("nut", np.array([0.0, 0.0, 1.0]), yaw)
+        # Measured camera-frame bias of the detector's centre keypoint for flat nuts and washers (pack engine, wrist at
+        # 0.14-0.22 m, random gripper yaw, tools/test_fastener_source.py --random-yaw): the estimate sits ~3.9 mm
+        # toward image-left (and ~2.4 mm image-down for nuts). Undo it in the camera frame so it follows the gripper.
+        bias = WRIST_BIAS_M.get(cur.shape) if cls in (FS.FLAT, "") else None
+        if bias is not None:
+            right, up = np.asarray(cam.mat, float)[:, 0].copy(), np.asarray(cam.mat, float)[:, 1].copy()
+            right[2] = up[2] = 0.0
+            if np.linalg.norm(right) > 1e-6 and np.linalg.norm(up) > 1e-6:
+                pos = pos + bias[0] * right / np.linalg.norm(right) + bias[1] * up / np.linalg.norm(up)
+        parts = dict(self.state.parts)
+        parts[name] = replace(cur, pos=pos, R=R, stamp=step, confidence=max(cur.confidence, float(d.conf)))
+        self.state = replace(self.state, parts=parts)
+        self.log.append({"step": step, "kind": "relook", "part": name, "moved_m": round(float(np.linalg.norm(pos[:2] - cur.pos[:2])), 4)})
+        return True
+
+
+# ------------------------------------------------------------------- simulator adapter (dev and evaluation only)
+class CellPerceptionSource:
+    """StateSource for the teacher's sim runner: builds the /act-style request from a TabletopCell each update.
+
+    Names: the sim harness (collision checks) addresses parts by engine name, so at step 0 every perceived part is
+    matched to the nearest engine part of the same kit (unique, within 8 cm) and reported under that name. Names are
+    labels only: poses, sizes and goals all still come from perception. Hints are translated back."""
+
+    def __init__(self, cell, refresh: int = 60, jpeg_quality: int = 90):
+        from rc.common.types import obs_to_envelope
+        self.cell = cell
+        self.est = Estimator(refresh=refresh)
+        self._env = obs_to_envelope
+        self.q = jpeg_quality
+        self._step = -1
+        self._state = None
+        self.to_engine: dict[str, str] = {}
+        self.to_perc: dict[str, str] = {}
+
+    def _names(self, st) -> None:
+        e = self.cell.env
+        truth = []
+        for n, tp in e._parts.items():
+            pos, _ = e.part_pose(n)
+            if pos[2] > -0.1:
+                truth.append((n, tp.part.part_id, np.asarray(pos, float)))
+        used = set()
+        pairs = sorted(((float(np.linalg.norm(p.pos[:2] - tpos[:2])), pn, tn) for pn, p in st.parts.items()
+                        for tn, kit, tpos in truth if kit == p.kit_id), key=lambda x: x[0])
+        for d, pn, tn in pairs:
+            if d < 0.08 and pn not in self.to_engine and tn not in used:
+                self.to_engine[pn], self.to_perc[tn] = tn, pn
+                used.add(tn)
+
+    def _rename(self, st):
+        m = self.to_engine
+        if not m:
+            return st
+        parts = {m.get(k, k): replace(v, name=m.get(k, k)) for k, v in st.parts.items()}
+        goals = [replace(g, part=m.get(g.part, g.part), on=m.get(g.on, g.on) if g.on else g.on) for g in st.goals]
+        return replace(st, parts=parts, goals=goals)
+
+    def observe(self, step: int):
+        if step == self._step and self._state is not None:
+            return self._state
+        fu = self.est.followup
+        need = (self._state is None or step == 0 or bool(self.est.pending) or step - self.est.last_full >= self.est.refresh
+                or (fu is not None and step >= fu[1]))
+        if need:
+            obs = self._env(self.cell.observe(), "cell", cameras=("wrist", "left", "right"), goal_camera="goal",
+                            jpeg_quality=self.q)
+            obs["step"] = step
+            st = self.est.update(obs, step)
+            if step == 0 or not self.to_engine:
+                self.to_engine, self.to_perc = {}, {}
+                self._names(st)
+            self._state = self._rename(st)
+        else:
+            self._state = replace(self._state, step=step)
+        self._step = step
+        return self._state
+
+    def hint(self, event: str, part: str, step: int) -> None:
+        self.est.hint(event, self.to_perc.get(part, part), step)
+
+
+# ------------------------------------------------------------------- judge-time module API (ghost.perception)
+_EST: Estimator | None = None
+
+
+def load(weights_dir: str | None = None) -> None:
+    """Load the hybrid perception once (detector weights from weights_dir/perception) and warm it."""
+    global _EST
+    if weights_dir:
+        os.environ.setdefault("RC_WEIGHTS_DIR", str(weights_dir))
+    _EST = Estimator()
+    try:
+        _EST.D.warmup_detector()
+    except Exception:  # noqa: BLE001  the classical pipeline still runs without the detector
+        pass
+
+
+def estimate(obs: dict[str, Any], prev_state: Any = None):
+    """FastenerState for this request. Cheap except at step 0, after a hint, and every `refresh` steps."""
+    global _EST
+    if _EST is None:
+        load()
+    step = int(obs.get("step", 0) or 0)
+    return _EST.update(obs, step)
+
+
+def hint(event: str, part: str, step: int) -> None:
+    """Teacher events (ghost.fastener_state.Hint): 'hover', 'grasped', 'released', 'place_pre'."""
+    if _EST is not None:
+        _EST.hint(event, part, step)
