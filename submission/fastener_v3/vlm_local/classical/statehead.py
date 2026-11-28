@@ -9,9 +9,9 @@ Keypoint convention (engine geometry, NOT the YOLO kp1 / kp2 convention): head =
 tip = body x = -(L + hh)/2 (shank end); nut / washer centre = body origin; ax = body origin + r * body z (r = half
 across-flats / half outer diameter): only its 2D direction is used (sign-free).
 
-Fusion across views (fuse_bolt / fuse_point) is plain ray triangulation with a centre vote: every pair of views
-gives a point, the median is taken, views whose ray misses it by more than `cut` are dropped, and the rest are
-re-triangulated with confidence weights.
+Fusion across views (fuse_point) is ray triangulation with a centre vote: every pair of views gives a candidate
+point, the one with the most rays within `cut` (6 mm) wins, and its inlier rays are re-triangulated with confidence
+weights.
 """
 from __future__ import annotations
 
@@ -152,29 +152,34 @@ def _tri(origins, dirs, w=None) -> tuple[np.ndarray, float]:
     return p, max(res)
 
 
+def _ray_res(p, o, d) -> float:
+    d = d / np.linalg.norm(d)
+    q = p - o
+    return float(np.linalg.norm(q - (q @ d) * d))
+
+
 def fuse_point(rays: list[tuple[np.ndarray, np.ndarray, float]], cut: float = 0.006) -> tuple[np.ndarray | None, int]:
-    """rays: (origin, dir, weight). Centre vote: pairwise points -> median -> drop rays > cut away -> refit."""
+    """rays: (origin, dir, weight). Centre vote: every pair of rays gives a candidate point; the candidate with the
+    most rays within `cut` (ties: smallest weighted residual) wins and is re-triangulated from those rays."""
     if len(rays) < 2:
         return None, 0
-    pts = []
+    best = None
     for i in range(len(rays)):
         for j in range(i + 1, len(rays)):
-            p, _ = _tri([rays[i][0], rays[j][0]], [rays[i][1], rays[j][1]])
-            pts.append(p)
-    c = np.median(np.stack(pts), 0)
-    keep = []
-    for o, d, wt in rays:
-        d = d / np.linalg.norm(d)
-        r = float(np.linalg.norm((np.eye(3) - np.outer(d, d)) @ (c - o)))
-        if r <= cut:
-            keep.append((o, d, wt))
-    if len(keep) < 2:
-        if len(rays) == 2:
-            p, res = _tri([r[0] for r in rays], [r[1] for r in rays], [r[2] for r in rays])
-            return (p, 2) if res <= 2.5 * cut else (None, 0)
+            p, res = _tri([rays[i][0], rays[j][0]], [rays[i][1], rays[j][1]])
+            if res > 2.5 * cut:
+                continue
+            inl = [k for k, (o, d, _w) in enumerate(rays) if _ray_res(p, o, d) <= cut]
+            if len(inl) < 2:
+                continue
+            score = (len(inl), -sum(rays[k][2] * _ray_res(p, rays[k][0], rays[k][1]) for k in inl))
+            if best is None or score > best[0]:
+                best = (score, inl)
+    if best is None:
         return None, 0
-    p, _ = _tri([k[0] for k in keep], [k[1] for k in keep], [k[2] for k in keep])
-    return p, len(keep)
+    inl = best[1]
+    p, _ = _tri([rays[k][0] for k in inl], [rays[k][1] for k in inl], [rays[k][2] for k in inl])
+    return p, len(inl)
 
 
 def axis_from_lines(planes: list[tuple[np.ndarray, float]]) -> np.ndarray | None:
