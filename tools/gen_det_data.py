@@ -148,14 +148,31 @@ def _poses(env, rng: random.Random, n_close: int, n_rand: int) -> list[np.ndarra
     return out
 
 
-def scene(job: tuple[str, int, str, int, int]) -> dict:
-    import mujoco
-    from PIL import Image
-    task, seed, out, n_close, n_rand, pack = job
-    if pack and not _W.get("pack"):
+def _prepare(job: tuple) -> tuple:
+    """Job = (task, seed, out, n_close, n_rand, pack[, profile[, profile_dir]]). Registers the job's pack once per
+    process (several packs can share a process) and, for profile "eval", mounts <profile_dir>/profiles/eval.json
+    once. Selects the profile the engine plays for this episode. Returns (task, seed, out, n_close, n_rand)."""
+    task, seed, out, n_close, n_rand, pack = job[:6]
+    profile = job[6] if len(job) > 6 and job[6] else ""
+    profile_dir = job[7] if len(job) > 7 else ""
+    if pack and pack not in _W.setdefault("packs", set()):
         from fastener_pack import register_pack
         register_pack(pack)
-        _W["pack"] = True
+        _W["packs"].add(pack)
+    env = _W["env"]
+    if profile:
+        if profile == "eval" and not _W.get("eval_profile"):
+            from rc_engine.tasks.variation import load_eval_profile
+            assert profile_dir and load_eval_profile(profile_dir), f"no profiles/eval.json in {profile_dir!r}"
+            _W["eval_profile"] = True
+        env._get(task).profile = profile   # a reset without options plays this profile
+    return task, seed, out, n_close, n_rand
+
+
+def scene(job: tuple) -> dict:
+    import mujoco
+    from PIL import Image
+    task, seed, out, n_close, n_rand = _prepare(job)
     env = _W["env"]
     rng = random.Random(seed * 7 + len(task))
     n_img = 0
@@ -189,16 +206,12 @@ def scene(job: tuple[str, int, str, int, int]) -> dict:
         return {"task": task, "seed": seed, "images": n_img, "error": f"{type(exc).__name__}: {exc}"}
 
 
-def scene_fast(job: tuple[str, int, str, int, int]) -> dict:
+def scene_fast(job: tuple) -> dict:
     """scene() with the same outputs, byte for byte: the side-view skip draws come first (same RNG order: left,
     then right, for every arm pose ci > 0), then only the kept cameras are rendered and segmented."""
     import mujoco
     from PIL import Image
-    task, seed, out, n_close, n_rand, pack = job
-    if pack and not _W.get("pack"):
-        from fastener_pack import register_pack
-        register_pack(pack)
-        _W["pack"] = True
+    task, seed, out, n_close, n_rand = _prepare(job)
     env = _W["env"]
     rng = random.Random(seed * 7 + len(task))
     n_img = 0

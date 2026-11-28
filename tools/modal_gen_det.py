@@ -155,7 +155,9 @@ def _generate(jobs: list, out: Path, classes: str, workers: int, fast: bool) -> 
     import gen_det_data as gen
     shutil.rmtree(out, ignore_errors=True)
     gen.write_meta(out, classes)
-    jobs = [(t, s, str(out), c, r, f"{REPO}/{p}" if p else "") for (t, s, c, r, p) in jobs]
+    # job = (task, seed, close, rand, pack[, profile, profile_dir]); --mix jobs carry a profile and its folder
+    jobs = [(j[0], j[1], str(out), j[2], j[3], f"{REPO}/{j[4]}" if j[4] else "",
+             *((j[5], f"{REPO}/{j[6]}" if j[6] else "") if len(j) > 5 else ())) for j in jobs]
     fn = gen.scene_fast if fast else gen.scene
     t0 = time.time()
     n, errs = 0, []
@@ -274,7 +276,7 @@ if modal is not None:
     MAX = int(os.environ.get("RC_GEN_MAX", "8"))
     IGNORE = [".git", ".board", ".secrets", "**/__pycache__", "**/*.pyc", ".venv", "results", "**/.DS_Store",
               "**/*.mp4", "**/*.pt", "**/*.onnx", "**/*.safetensors", "**/*.tar", "**/*.zip", "runs", "outputs",
-              "data", "weights"]
+              "data", "weights", "configs/champion_gate"]
     _NVIDIA_EGL_VENDOR = '{"file_format_version": "1.0.0", "ICD": {"library_path": "libEGL_nvidia.so.0"}}'
 
     image = (
@@ -330,8 +332,11 @@ if modal is not None:
     @app.local_entrypoint()
     def main(mode: str = "gen", run: str = "", scenes: int = 300, seed0: int = 100000, seeds: str = "",
              tasks: str = "", pack: str = "", close: int = 4, rand: int = 2, batch: int = 256, workers: int = 12,
-             ks: str = "1,12", cpu: float = 0.0, base: bool = False, out: str = ""):
+             ks: str = "1,12", cpu: float = 0.0, base: bool = False, out: str = "", mix: str = ""):
         """mode gen: generate --scenes per task from --seed0 (or --seeds) in batches of --batch scenes.
+        --mix smallparts (gen): ignore --tasks/--pack/--scenes; render --scenes TOTAL scenes (default 300 -> pass
+        e.g. 6000) split over the train-like packs with flat washers and small nuts oversampled, half under the
+        eval-cap profile (tools/det_mix.py), seeds from --seed0 (must be >= 7,000,000).
         mode verify: base vs fast at each k in --ks in one container (+ cpu override). mode coldread: --run."""
         assert run, "--run NAME is required (folder on the volume)"
         if mode == "coldread":
@@ -341,12 +346,20 @@ if modal is not None:
             return
         sys.path.insert(0, str(ROOT / "tools"))
         from gen_det_data import TASKS
-        task_list = [t for t in tasks.split(",") if t] or list(TASKS)
-        if pack and not tasks:
-            from fastener_pack import pack_ids
-            task_list += pack_ids(ROOT / pack)
-        seed_list = _seeds(seeds) if seeds else [seed0 + i for i in range(scenes)]
-        jobs = [(t, s, close, rand, pack) for t in task_list for s in seed_list]
+        if mix:
+            assert mix == "smallparts" and mode == "gen", "--mix smallparts, mode gen only"
+            import det_mix
+            rows = det_mix.plan(scenes, seed0)
+            jobs = det_mix.jobs_from_plan(rows, close, rand)
+            task_list, pack = [r["task"] + "@" + r["profile"] + f"x{r['scenes']}" for r in rows], "mix:smallparts"
+            seed_list = [min(j[1] for j in jobs), max(j[1] for j in jobs)]
+        else:
+            task_list = [t for t in tasks.split(",") if t] or list(TASKS)
+            if pack and not tasks:
+                from fastener_pack import pack_ids
+                task_list += pack_ids(ROOT / pack)
+            seed_list = _seeds(seeds) if seeds else [seed0 + i for i in range(scenes)]
+            jobs = [(t, s, close, rand, pack) for t in task_list for s in seed_list]
         t0 = time.time()
         if mode == "verify":
             fn = verify.with_options(cpu=cpu) if cpu else verify
