@@ -272,6 +272,8 @@ class Estimator:
         try:
             SCM = _seatcheck_module()
             kind = SCM.seat_kind(seat.kind, shape, True)
+            if kind not in sc.meta.get("kinds_trained", SCM.KINDS):
+                return                                  # e.g. tray: not a kind this model was trained to judge
             h, w = img.shape[:2]
             cam = self.D.make_wrist_camera(proprio=obs.get("proprio") or {}, width=w, height=h)
             z = seat.floor_z if seat.kind == "tray" else seat.top_z
