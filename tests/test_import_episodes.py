@@ -178,3 +178,28 @@ def test_empty_strict_teacher_import_fails_without_replacing_existing_output(tmp
     assert not (out / "import_summary.json").exists()
     assert not list(tmp_path.glob("*.import-*"))
     assert not list(tmp_path.glob("*.replaced-*"))
+
+
+def test_existing_file_or_symlink_output_is_rejected_not_replaced(tmp_path):
+    src = tmp_path / "episodes"
+    write_episode(src, 0, teacher=True)
+
+    for kind in ("file", "symlink"):
+        out = tmp_path / f"out-{kind}"
+        if kind == "file":
+            out.write_text("keep me")
+        else:
+            target = tmp_path / "target.txt"
+            target.write_text("keep target")
+            out.symlink_to(target)
+        cmd = [sys.executable, "-m", "rc.data.import_episodes", "--src", str(src), "--out", str(out),
+               "--workers", "1", "--height", "32", "--width", "64", "--action-source", "teacher"]
+        proc = subprocess.run(cmd, cwd=ROOT, text=True, capture_output=True, timeout=120)
+
+        assert proc.returncode != 0
+        assert "not a real dataset directory" in proc.stderr
+        if kind == "file":
+            assert out.read_text() == "keep me"
+        else:
+            assert out.is_symlink()
+            assert target.read_text() == "keep target"

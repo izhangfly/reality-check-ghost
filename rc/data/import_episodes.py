@@ -152,6 +152,8 @@ def main() -> None:
             return 997, p
     paths.sort(key=sort_key)
     out = Path(a.out) if a.out.startswith("/") else Path(os.environ.get("RC_STORE", "/Volumes/YES/rc")) / "lerobot" / a.out
+    if out.is_symlink() or (out.exists() and not out.is_dir()):
+        raise SystemExit(f"import_episodes: error: output path {out} exists and is not a real dataset directory")
     out.parent.mkdir(parents=True, exist_ok=True)
     stage = out.parent / f".{out.name}.import-{uuid.uuid4().hex[:8]}"
     if stage.exists() or stage.is_symlink():
