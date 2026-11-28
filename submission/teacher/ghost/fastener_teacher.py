@@ -144,6 +144,9 @@ class TeacherConfig:
                                 # old look over the tip with the washer in the hand, which hides the tip)
     wob_spiral_r: float = 0.003     # spiral search radius over the shank tip (m)
     wob_spiral_n: int = 12          # spiral probe points after the centre
+    wob_press: bool = False         # washer onto a standing bolt (truth and camera): after letting it go, close the
+                                    # pads to the shank + 6 mm and press the washer's top face down to the head (a
+                                    # thin washer let go tilted binds part-way down a tight shank: M16 on M16, truth)
     thru_washer_centre: bool = False    # bolt through a placed washer: aim between the washer's own centre (the
                                         # hand's release pose unless a fresh look moved it) and the bore axis, at
                                         # the point with equal clearance to both
@@ -1318,6 +1321,8 @@ class Teacher:
         self.measure_hold(name)
         if self.cfg.wob_fix and not self.inhand_reliable:
             yield from self._washer_onto_shank(name, base)
+            if self.cfg.wob_press:
+                yield from self.press_washer_down(name, base)
             return
         b = self.s.parts[base]
         bk = b.kit
@@ -1328,6 +1333,8 @@ class Teacher:
         yield from self._place_flat(name, c, pre_z=pre_z, release_up=0.05, base=base,
                                     track_xy=lambda: self.s.parts[base].point(bk.tip_x)[:2] * 0.5
                                     + self.s.parts[base].point(bk.under_head_x)[:2] * 0.5)
+        if self.cfg.wob_press:
+            yield from self.press_washer_down(name, base)
 
     def _standing_base(self, base: str) -> tuple[np.ndarray, float, float]:
         """(axis xy, bearing-face z, tip z) of a bolt standing on its head. With `wob_fix` on a camera source the
@@ -1412,6 +1419,36 @@ class Teacher:
         else:
             self.trace.events.append(f"{self.step}: {name} found no way over the shank, letting go over the tip")
         yield from self.release(g.width, back=np.array([0, 0, 0.05]), n_wait=cfg.release_wait)
+
+    def press_washer_down(self, name: str, base: str) -> Iterator[Action]:
+        """`wob_press`: pads closed to the shank + 6 mm (they straddle it, their tips over the washer's ring), down
+        from above the tip until the tips reach the seated washer's top face (or stall on a washer bound higher up
+        the shank, pushing it down), then back up."""
+        if name not in self.s.parts or base not in self.s.parts:
+            return
+        cfg = self.cfg
+        kw, kb = self.s.parts[name].kit, self.s.parts[base].kit
+        gap = kb.diameter + 0.006
+        if gap > kw.outer_diameter - 0.004:
+            return
+        xy, uz, tz = self._standing_base(base)
+        _p, R = self.site_cmd()
+        Rs = self._topdown_R(R[:, 1])
+        g = self.r.grip_for_gap(gap)
+        self._set_phase(f"press:{name}")
+        above = self._site_for_pad_tip(xy, Rs, gap, tz + 0.012)
+        yield from self.move((above + np.array([0, 0, 0.02]), Rs), cfg.v_near, grip=g, tol_p=0.003, tol_r=0.03,
+                             max_steps=60)
+        yield from self.move((above, Rs), cfg.v_near, grip=g, tol_p=0.0015, tol_r=0.02, max_steps=40)
+        yield from self.gripper(g, max_steps=10)
+        low = self._site_for_pad_tip(xy, Rs, gap, uz + kw.thickness - 0.001)
+        yield from self.move((low, Rs), cfg.v_fine, grip=g, tol_p=0.001, tol_r=0.02, max_steps=90)
+        yield from self.hold(4, g)
+        lag = float(self.r.site_live()[0][2]) - float(low[2])
+        self.trace.events.append(f"{self.step}: {name} pressed down the shank (live {1000 * lag:.1f} mm above)")
+        p_now, R_now = self.site_cmd()
+        yield from self.move((np.array([p_now[0], p_now[1], max(float(p_now[2]), float(above[2])) + 0.03]), R_now),
+                             cfg.v_near, grip=g, tol_p=0.004, tol_r=0.05, max_steps=60)
 
     def _on_bolt_released(self, goal) -> bool | None:
         """`wob_fix`, camera source: the hand let the washer go around the shank (centre below the kit tip, within
