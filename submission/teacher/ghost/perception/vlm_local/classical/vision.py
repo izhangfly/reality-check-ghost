@@ -2259,9 +2259,10 @@ def _wrist_fixture_hint(obs: dict[str, Any]) -> dict[str, Any] | None:
         cams = _det.build_nominal_cameras(obs, {"wrist": img})
         if "wrist" not in cams:
             return None
-        if _flag("RC_STEP0_DET_REUSE", "1"):
-            # one batched YOLO call on all three views; detect_scene() on this same request reuses it instead of
-            # running YOLO again (the batch it would have run itself)
+        if _flag("RC_STEP0_DET_REUSE", "0"):
+            # RC_STEP0_DET_REUSE=1 (default 0: the wrist detections then come from a batch of 3 instead of a batch of
+            # 1, which is not bit-identical on every CPU): one batched YOLO call on all three views; detect_scene()
+            # on this same request reuses it instead of running YOLO again
             raw = obs.get("images") or {}
             views = {"wrist": img, **{k: _decode_image(raw.get(k)) for k in ("left", "right")}}
             all_dets = det.predict_views(views)
