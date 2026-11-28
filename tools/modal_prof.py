@@ -3,6 +3,7 @@
     modal run tools/modal_prof.py --tasks bolt_and_nut_to_fixture,bolt_to_tray --seeds 7000-7011 --out prof.json
     modal run tools/modal_prof.py --pack configs/champion_gate/standins --profile wide --tasks all --seeds 3000-3007
     RC_PROF_ENV="RC_TRIPOD_CACHE=0,RC_CLASSICAL_CAMS_ONLY=0"   perception flags for an A/B arm (set in the container)
+    RC_PROF_CFG="plan_step_s=0"                                 TeacherConfig overrides for an A/B arm
 """
 from __future__ import annotations
 
@@ -37,7 +38,7 @@ _READY: dict = {}
 
 
 @app.function(cpu=2.0, memory=6144, timeout=1800, max_containers=int(os.environ.get("RC_MODAL_MAX", "40")))
-def prof(job: tuple, envs: str) -> dict:
+def prof(job: tuple, envs: str, cfg: str = "") -> dict:
     task, seed, pack, profile = job
     os.chdir("/repo")
     for kv in filter(None, envs.split(",")):
@@ -45,9 +46,9 @@ def prof(job: tuple, envs: str) -> dict:
         os.environ[k] = v
     sys.path.insert(0, "/repo/tools")
     import prof_perception as P
-    key = (pack, profile, envs)
+    key = (pack, profile, envs, cfg)
     if _READY.get("key") != key:
-        P.setup(pack, profile)
+        P.setup(pack, profile, cfg)
         _READY["key"] = key
     return P.run(task, seed)
 
@@ -62,6 +63,7 @@ def main(tasks: str = "bolt_to_tray,bolt_and_nut_to_fixture", pack: str = "", se
     from eval_fastener import parse_seeds
     from tools.fastener_pack import pack_ids
     envs = os.environ.get("RC_PROF_ENV", "")
+    cfg = os.environ.get("RC_PROF_CFG", "")       # TeacherConfig overrides for this arm, e.g. plan_step_s=0
     jobs = []
     for ts, pk, sd, pf in ((tasks, pack, seeds, profile), (tasks2, pack2, seeds2, profile2)):
         if not ts:
@@ -70,7 +72,7 @@ def main(tasks: str = "bolt_to_tray,bolt_and_nut_to_fixture", pack: str = "", se
         jobs += [(t, s, pk, pf) for t in tl for s in parse_seeds(sd)]
     print(f"[modal-prof] {len(jobs)} episodes, env={envs or '-'}", flush=True)
     rows, t0 = [], time.time()
-    for r in prof.map(jobs, kwargs={"envs": envs}, order_outputs=False,
+    for r in prof.map(jobs, kwargs={"envs": envs, "cfg": cfg}, order_outputs=False,
                       return_exceptions=True):
         if isinstance(r, Exception):
             print(f"[modal-prof] error {r!r}", flush=True)
@@ -81,5 +83,5 @@ def main(tasks: str = "bolt_to_tray,bolt_and_nut_to_fixture", pack: str = "", se
               f"max {a.get('max_ms')}", flush=True)
     path = Path(out or STORE / "runs" / "fastener" / f"modal_prof_{int(time.time())}.json")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"rows": rows, "args": {"jobs": jobs, "env": envs}}, default=str))
+    path.write_text(json.dumps({"rows": rows, "args": {"jobs": jobs, "env": envs, "cfg": cfg}}, default=str))
     print(f"wrote {path} ({len(rows)} rows, {time.time() - t0:.0f}s)")
