@@ -10,8 +10,8 @@ only where a goal part left its start spot and where it arrived. That gives, wit
   (b) which perceived parts move (image change at their start spot) and which never move (decoys, clutter, phantoms);
   (c) nothing about the order: that stays with the planner.
 
-The same detector + classical cell geometry also runs on the goal views (fixture from step 0) for the shape of what
-sits in each filled seat. `cross_check` then, on the perception estimator's step-0 state:
+Cameras: the side cameras calibrated by the classical pipeline against the step-0 fixture, the wrist camera from the
+joint readings (one extra ~0.3 s at step 0, no detector pass). `cross_check` then, on the perception estimator's step-0 state:
   - swaps a goal whose part the goal views show unmoved for the one moved part of that shape no goal uses yet;
   - moves a goal off a seat the goal views show empty onto the one filled seat of that kind no goal uses yet;
   - sets a nut/bolt's kit to the size of the hex/bore seat it fills in the goal;
@@ -100,34 +100,36 @@ def _seat_disc(seat) -> tuple[np.ndarray, float]:
     return np.array([xy[0], xy[1], seat.top_z + 0.01]), 0.65 * max(seat.diameter, 0.02)
 
 
-def _goal_scene(est, goal_obs: dict, hint: dict | None) -> dict | None:
-    """vision.estimate_scene on the goal views, with the step-0 fixture (the seats are filled in the goal)."""
-    V = est.V
-    saved = dict(getattr(V, "_HINT_CACHE", {}) or {})
-    try:
-        classical = V._estimate_scene_classical(goal_obs, fixture_hint=hint)
+def _cameras(est, obs: dict, imgs: dict) -> dict:
+    """Side cameras calibrated on the step-0 views against the step-0 fixture (the classical pipeline's own
+    `_calibrate_side_camera`, ~0.1 s for both), wrist camera from the joint readings. The goal views come from the
+    same cameras, so one calibration serves both."""
+    V, D = est.V, est.D
+    st = est.state
+    fx = np.array([float(st.fixture.x), float(st.fixture.y), float(st.fixture.yaw)])
+    proprio = obs.get("proprio") or {}
+    cams = {}
+    caps = V._ur12e_capsules(proprio)
+    for name in ("left", "right"):
+        img = imgs.get(name)
+        if img is None:
+            continue
+        h, w = img.shape[:2]
+        pos, mat = V.side_camera_pose(name)
+        nom = V.Camera(name, pos, mat, V.SIDE_CAMERA_FOVY, w, h)
         try:
-            from vlm_local.classical import detector as _det  # type: ignore
-            if _det.detector_enabled() and _det.detector_weights_path().is_file():
-                _det.CAMERA_OVERRIDE = dict(classical.get("cameras") or {}) or None
-                _det.FIXTURE_OVERRIDE = {k: classical[k] for k in ("seats", "seat_meta", "fixture_position",
-                                                                   "fixture_yaw", "fixture_confidence") if k in classical}
-                try:
-                    res = _det.estimate_scene_from_detector(goal_obs)
-                finally:
-                    _det.CAMERA_OVERRIDE = None
-                    _det.FIXTURE_OVERRIDE = None
-                if res is not None:
-                    if not res.get("cameras"):
-                        res["cameras"] = classical.get("cameras") or {}
-                    return res
-        except Exception:  # noqa: BLE001  the classical result still gives the cameras
+            cams[name], _ = V._calibrate_side_camera(img, name, V._edge_maps(img),
+                                                     V._project_capsules_mask(caps, nom, pad_px=5.0), fx)
+        except Exception:  # noqa: BLE001  nominal pose: still within a few pixels on the public profile
+            cams[name] = nom
+    img = imgs.get("wrist")
+    if img is not None:
+        h, w = img.shape[:2]
+        try:
+            cams["wrist"] = D.make_wrist_camera(proprio=proprio, width=w, height=h)
+        except Exception:  # noqa: BLE001
             pass
-        return classical
-    finally:
-        if hasattr(V, "_HINT_CACHE"):
-            V._HINT_CACHE.clear()
-            V._HINT_CACHE.update(saved)
+    return cams
 
 
 def parse(obs: dict[str, Any], est) -> dict | None:
@@ -139,28 +141,14 @@ def parse(obs: dict[str, Any], est) -> dict | None:
     t0 = time.perf_counter()
     from ghost.perception import _decode
     imgs = obs.get("images") or {}
-    g0 = {v: _grey(_decode(imgs.get(v))) for v in VIEWS}
+    rgb0 = {v: _decode(imgs.get(v)) for v in VIEWS}
+    g0 = {v: _grey(rgb0[v]) for v in VIEWS}
     gg = {v: _grey(_decode(goal.get(v))) for v in VIEWS}
     diffs = {v: np.abs(g0[v] - gg[v]) for v in VIEWS
              if g0[v] is not None and gg[v] is not None and g0[v].shape == gg[v].shape}
     if not diffs:
         return None
-    V, D = est.V, est.D
-    ep = str(obs.get("episode_id") or "")
-    hint = getattr(V, "_HINT_CACHE", {}).get(ep)
-    goal_obs = {"images": {v: goal.get(v) for v in VIEWS}, "proprio": obs.get("proprio") or {},
-                "instruction": "", "episode_id": ep + ":goal", "step": 0}
-    try:
-        graw = _goal_scene(est, goal_obs, hint) or {}
-    except Exception as exc:  # noqa: BLE001
-        graw = {"error": repr(exc)}
-    cams = dict(graw.get("cameras") or {})
-    if "wrist" in diffs and "wrist" not in cams:
-        h, w = diffs["wrist"].shape
-        try:
-            cams["wrist"] = D.make_wrist_camera(proprio=obs.get("proprio") or {}, width=w, height=h)
-        except Exception:  # noqa: BLE001
-            pass
+    cams = _cameras(est, obs, rgb0)
     st = est.state
     parts = {}
     for name, p in st.parts.items():
@@ -191,24 +179,7 @@ def parse(obs: dict[str, Any], est) -> dict | None:
         filled = bool(fr) and fr[0] >= SEAT_FRAC and (len(fr) < 2 or fr[1] >= 0.5 * SEAT_FRAC)
         empty = bool(fr) and fr[0] < STILL_FRAC
         seats[sid] = {"views": per, "filled": filled, "empty": empty}
-    # what the detector sees in each filled seat (shape), from the goal views
-    occupant = {}
-    for gp in graw.get("parts") or []:
-        pos = np.asarray(gp.get("position") or [9, 9, 9], float)
-        best, bd = None, 0.03
-        for sid, s in st.seats.items():
-            if s.kind == "tray":
-                continue
-            d = float(np.linalg.norm(pos[:2] - np.asarray(s.xy, float)[:2]))
-            if d < bd:
-                best, bd = sid, d
-        if best is not None and pos[2] > st.table_z + 0.06:
-            prev = occupant.get(best)
-            if prev is None or float(gp.get("confidence", 0)) > prev["conf"]:
-                occupant[best] = {"shape": str(gp.get("shape") or ""), "kit": str(gp.get("kind") or ""),
-                                  "conf": round(float(gp.get("confidence", 0)), 3), "d_mm": round(1000 * bd, 1)}
-    return {"parts": parts, "seats": seats, "occupant": occupant, "ms": round(1000 * (time.perf_counter() - t0), 1),
-            "goal_error": graw.get("error"), "n_goal_parts": len(graw.get("parts") or [])}
+    return {"parts": parts, "seats": seats, "ms": round(1000 * (time.perf_counter() - t0), 1)}
 
 
 def _seat_type(sid: str) -> str:
@@ -298,6 +269,7 @@ def cross_check(goals: list, ordered: bool, parts: dict, seats: dict, gv: dict, 
 
 def apply(obs: dict[str, Any], est) -> dict | None:
     """Parse the goal views and rewrite the estimator's step-0 goals/kits in place. Returns the readings + notes."""
+    est.__dict__.pop("_measure_kit", None)
     gv = parse(obs, est)
     if gv is None:
         return None
@@ -312,11 +284,14 @@ def apply(obs: dict[str, Any], est) -> dict | None:
     # (it also moves the goal to the "matching" seat when it resizes a part)
     locked = {g.part for g in goals if g.seat in SEAT_KIT and gv["seats"].get(g.seat, {}).get("filled")
               and g.part in parts and parts[g.part].kit_id == SEAT_KIT[g.seat]}
+    est.__dict__.pop("_measure_kit", None)                 # an earlier episode's lock
     if locked and "kit" in RULES:
-        orig = est._measure_kit
+        orig, episode = est._measure_kit, est.fixture_info    # fixture_info is replaced at every new episode
 
         def measure_kit(cur, *a, **k):
-            return None if cur.name in locked else orig(cur, *a, **k)
+            if est.fixture_info is episode and cur.name in locked:
+                return None
+            return orig(cur, *a, **k)
         est._measure_kit = measure_kit
     gv["notes"] = notes
     gv["locked"] = sorted(locked)
