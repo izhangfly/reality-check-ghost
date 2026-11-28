@@ -107,10 +107,13 @@ LYING_ALONG_MOVE_M = 0.025
 # Tall-bolt fix (issue #73, default off): the multi-view keypoint axis of a bolt leaning on the block reads 30-35 deg
 # from vertical, but the detector's pose rule calls anything steeper than 35 deg 'standing' (134/174 leaning bolts
 # at step 0 in the perception atlas), so it never reaches the lean model below. A 'standing' bolt whose axis is
-# more than LEAN_MIN_TILT_DEG off vertical AND that sits in the lean-face band is leaning: classify it TILTED and
-# let _snap_lean put it on the engine's lean pose. Standing bolts read 0-10 deg (p90; max 25.5 over 161, none in the
-# band), leaning ones 30-35 deg (cap_v1 replay, 456 step-0 scenes). Read per call so A/B arms can share a process.
+# more than LEAN_MIN_TILT_DEG off vertical, head away from the face, at the lean model's distance from the face
+# (LEAN_MODEL_TOL_M) is leaning: classify it TILTED and let _snap_lean put it on the engine's lean pose. Leaning bolts
+# read 30-35 deg; standing ones 0-10 deg (p90) but up to 28 deg (wide profile), so the tilt alone is not enough: in the
+# band, standing bolts sit 39+ mm further out than a leaning one would (cap_v1 replay, 456 step-0 scenes; the first
+# A/B had two standing M16s at 26-28 deg reclassified by the tilt-only rule). Read per call (A/B arms share a process).
 LEAN_MIN_TILT_DEG = 20.0
+LEAN_MODEL_TOL_M = 0.015
 
 
 def tall_bolt_fix() -> bool:
@@ -564,24 +567,41 @@ class Estimator:
         edge = face - out * n + LEAN_GAP * up
         return edge - 0.5 * full * x - 0.5 * kit.across_flats * z, np.column_stack([x, np.cross(z, x), z])
 
+    def _face_coords(self, pos, fixture) -> tuple[float, float]:
+        """(along the lean face, outward distance from it) of a world point, metres."""
+        c, s = math.cos(fixture.yaw), math.sin(fixture.yaw)
+        dx, dy = pos[0] - fixture.x, pos[1] - fixture.y
+        loc = np.array([c * dx + s * dy, -s * dx + c * dy])
+        out, depth, _span = self._lean_face()
+        return float(loc @ np.abs(out[::-1])), float(loc @ out) - depth
+
     def _in_lean_band(self, p, fixture) -> bool:
         """The part's origin is in front of the block's lean face (the band _snap_lean accepts)."""
-        c, s = math.cos(fixture.yaw), math.sin(fixture.yaw)
-        dx, dy = p.pos[0] - fixture.x, p.pos[1] - fixture.y
-        loc = np.array([c * dx + s * dy, -s * dx + c * dy])
-        out, depth, span = self._lean_face()
-        a, d = float(loc @ np.abs(out[::-1])), float(loc @ out) - depth
+        a, d = self._face_coords(p.pos, fixture)
+        span = self._lean_face()[2]
         return span[0] - 0.02 <= a <= span[1] + 0.02 and -0.01 <= d <= 0.10
 
     def _lean_from_tilt(self, p, fixture):
-        """A bolt read 'standing' with its axis well off vertical, in front of the lean face, is leaning on it."""
-        if p.shape != "bolt" or p.cls() != self.FS.STANDING or fixture is None:
+        """A bolt read 'standing' that is really leaning on the block: its axis well off vertical, head away from the
+        face, and its origin where the lean model puts one (outward distance within LEAN_MODEL_TOL_M). Standing
+        bolts in the band sit 39+ mm off that distance, leaning ones -5..+2 mm (cap_v1 replay)."""
+        if p.shape != "bolt" or p.cls() != self.FS.STANDING or fixture is None or not self._in_lean_band(p, fixture):
             return p
         tilt = math.degrees(math.acos(max(-1.0, min(1.0, -float(p.R[2, 0])))))
-        if tilt < LEAN_MIN_TILT_DEG or not self._in_lean_band(p, fixture):
+        if tilt < LEAN_MIN_TILT_DEG:
+            return p
+        out, _depth, span = self._lean_face()
+        c, s = math.cos(fixture.yaw), math.sin(fixture.yaw)
+        n_w = np.array([c * out[0] - s * out[1], s * out[0] + c * out[1]])
+        ax = np.array([p.R[0, 0], p.R[1, 0]])
+        align = float(ax @ n_w) / (float(np.linalg.norm(ax)) or 1.0)      # tip -> head points away from the face
+        a, d = self._face_coords(p.pos, fixture)
+        model, _R = self._lean_pose(p.kit, float(np.clip(a, span[0], span[1])), fixture)
+        dd = d - self._face_coords(model, fixture)[1]
+        if align < 0.8 or abs(dd) > LEAN_MODEL_TOL_M:
             return p
         self.log.append({"kind": "lean_from_tilt", "kit": p.kit_id, "tilt_deg": round(tilt, 1),
-                         "pos": [round(float(v), 3) for v in p.pos]})
+                         "dd_mm": round(1000 * dd, 1), "pos": [round(float(v), 3) for v in p.pos]})
         return replace(p, pose_class=self.FS.TILTED)
 
     def _snap_lean(self, p, fixture):

@@ -100,25 +100,22 @@ def test_tall_bolt_fix_stands_it_up(case, monkeypatch):
 
 
 def test_leaning_from_tilt(monkeypatch):
-    """A 'standing' bolt estimate tilted 32 deg in front of the lean face becomes TILTED (then snapped onto the lean
-    model); the same estimate upright, or tilted far from the block, stays as it was."""
+    """A 'standing' estimate posed like a bolt leaning on the block becomes TILTED (then _snap_lean snaps it onto the
+    lean model); the same estimate upright, or tilted but 5 cm further out from the face, stays STANDING."""
     import ghost.perception as GP
     est = GP.Estimator()
     FS = est.FS
     fix, _seats = est._fixture(0.60, -0.02, -math.pi / 2)
-    out, depth, span = est._lean_face()
-    c, s = math.cos(fix.yaw), math.sin(fix.yaw)
-    loc = depth * out + 0.03 * np.abs(out[::-1]) + 0.02 * out          # 2 cm out from the face, 3 cm along it
-    pos = np.array([fix.x + c * loc[0] - s * loc[1], fix.y + s * loc[0] + c * loc[1], 0.03])
-    th = math.radians(32)
-    axis = np.array([math.sin(th), 0.0, -math.cos(th)])                 # tip -> head, head down
     kit = FS.KIT["bolt_m16x50"]
+    pos, R = est._lean_pose(kit, 0.03, fix)
+    out = est._lean_face()[0]
+    c, s = math.cos(fix.yaw), math.sin(fix.yaw)
+    n_w = np.array([c * out[0] - s * out[1], s * out[0] + c * out[1], 0.0])
 
-    def part(p, a):
-        return FS.PartState("p0", kit.kit_id, p, est._rot("bolt", a), FS.STANDING, 0.9, 0, "")
+    def part(p, rot):
+        return FS.PartState("p0", kit.kit_id, np.asarray(p, float), rot, FS.STANDING, 0.9, 0, "")
 
     monkeypatch.setenv("RC_TALL_BOLT_FIX", "1")
-    assert est._lean_from_tilt(part(pos, axis), fix).cls() == FS.TILTED
-    assert est._lean_from_tilt(part(pos, np.array([0.0, 0.0, -1.0])), fix).cls() == FS.STANDING
-    far = pos + np.array([0.0, -0.30, 0.0]) if abs(out[0]) > 0.5 else pos + np.array([0.30, 0.0, 0.0])
-    assert est._lean_from_tilt(part(far, axis), fix).cls() == FS.STANDING
+    assert est._lean_from_tilt(part(pos, R), fix).cls() == FS.TILTED
+    assert est._lean_from_tilt(part(pos, est._rot("bolt", np.array([0.0, 0.0, -1.0]))), fix).cls() == FS.STANDING
+    assert est._lean_from_tilt(part(pos + 0.05 * n_w, R), fix).cls() == FS.STANDING
