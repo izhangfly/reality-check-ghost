@@ -689,11 +689,49 @@ class Teacher:
         clear = self.pad_low_z_free(_ps, Rs, g.across_flats if self.grasp_kind == "head" else g.diameter) - top - 0.004
         uh_release = max(rest_uh + 0.001, (pre[2] + g.under_head_x) - clear)
         tgt = centre_for(uh_release)
-        yield from self.move(lambda: self.site_for_part(self._corrected(tgt), Rp), self.cfg.v_fine, grip=0.0,
-                             tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=120)
-        yield from self.align_part_xy(name, c_xy, tgt[2], Rp, steps=8)
+        # descend watching progress (proprio: the live site stops while the command goes on); on a stall the tip is
+        # on the bore's rim or wall: back up 3 mm and try small offsets around the axis
+        offsets = [(0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0012, 0.0024)
+                                  for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+        for k, (ox, oy) in enumerate(offsets):
+            off = np.array([ox, oy, 0.0])
+            yield from self.descend_watch(lambda: (self.site_for_part(self._corrected(tgt) + off, Rp)[0],
+                                                   self.site_for_part(self._corrected(tgt) + off, Rp)[1]),
+                                          self.cfg.v_fine)
+            if self.last_descend or k == len(offsets) - 1:
+                break
+            tip_z = float((self.pose(name)[0] + g.tip_x * self.pose(name)[1][:, 0])[2])
+            if tip_z < top - 0.003:          # already in the bore: let go, gravity and the chamfer finish it
+                break
+            self.trace.events.append(f"{self.step}: {name} stalled on the bore rim, offset {k + 1}")
+            p_now, R_now = self.site_cmd()
+            live_z = float(self.r.site_live()[0][2])
+            yield from self.move((np.array([p_now[0], p_now[1], live_z + 0.003]), R_now), self.cfg.v_fine, grip=0.0,
+                                 tol_p=0.001, tol_r=0.02, max_steps=20)
+        yield from self.align_part_xy(name, c_xy, tgt[2], Rp, steps=4)
         yield from self.release(g.across_flats if self.grasp_kind == "head" else g.diameter, back=-0.06 * Rs[:, 2],
                                 n_wait=8)
+
+    def descend_watch(self, target: Callable[[], tuple[np.ndarray, np.ndarray]], v: float,
+                      max_steps: int = 120) -> Iterator[Action]:
+        """Drive the command to `target`; afterwards `self.last_descend` is True if the live site followed (within
+        the sag it had before the descent + 2 mm), False if it stalled (contact). Proprio only."""
+        sag0 = float(self.r.site_live()[0][2]) - float(self.site_cmd()[0][2])
+        reached_at = None
+        self.last_descend = False
+        for i in range(max_steps):
+            ps_t, Rs_t = target()
+            dq, ep, er = self.arm.step_toward(self.q, ps_t, Rs_t, v, 0.5)
+            yield from self._emit(dq, 0.0)
+            lag = float(self.r.site_live()[0][2]) - float(self.site_cmd()[0][2])
+            if ep < 0.001 and reached_at is None:
+                reached_at = i
+            if reached_at is not None:
+                if lag - sag0 < 0.002:
+                    self.last_descend = True
+                    return
+                if i - reached_at >= 10:
+                    return
 
     def _corrected(self, p: np.ndarray) -> np.ndarray:
         return p + getattr(self, "_xy_corr", np.zeros(3))
@@ -791,14 +829,42 @@ class Teacher:
         self.src.hint(Hint.PLACE_PRE, name, self.step)
         yield from self.align_part_xy(name, c[:2], pre[2], Rp, steps=10)
         self._set_phase(f"insert:{name}")
-        yield from self.move(lambda: self.site_for_part(self._corrected(c), Rp), self.cfg.v_fine, grip=0.0,
-                             tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=100)
-        yield from self.align_part_xy(name, c[:2], c[2], Rp, steps=6)
+        # Lower to just above the top face, then down to the floor; if the nut stalls on the lead-in (live site
+        # held above the command: proprio only), lift a little, turn it +-12/24 deg about its axis and try again.
+        top_c = c + np.array([0, 0, seat.top_z - seat.floor_z + 0.0015])
+        yield from self.move(lambda: self.site_for_part(self._corrected(top_c), Rp), self.cfg.v_near, grip=0.0,
+                             tol_p=0.0015, tol_r=0.01, settle=0.01, max_steps=60)
+        yield from self.align_part_xy(name, c[:2], top_c[2], Rp, steps=6)
+        seated = False
+        for off in (0.0, 12.0, -12.0, 24.0, -24.0):
+            Rq = rot_z(math.radians(off)) @ Rp
+            if off:
+                yield from self.move(lambda: self.site_for_part(self._corrected(top_c + np.array([0, 0, 0.002])), Rq),
+                                     self.cfg.v_near, grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
+            yield from self.descend_watch(lambda: self.site_for_part(self._corrected(c), Rq), self.cfg.v_fine, 90)
+            seated = self.last_descend
+            if seated:
+                break
+            if float(self.pose(name)[0][2]) - 0.5 * g.thickness < seat.top_z - 0.004:
+                break                        # inside the pocket already: let go
+            self.trace.events.append(f"{self.step}: {name} stalled on the pocket at yaw offset {off:+.0f}")
+        if seated:
+            yield from self.align_part_xy(name, c[:2], c[2], Rq, steps=4)
         yield from self.release(g.across_flats, back=np.array([0, 0, 0.07]), n_wait=6)
 
     # ================================================================ goal logic
     def state_of(self, name: str) -> str:
-        return self.s.parts[name].cls()
+        ps = self.s.parts[name]
+        cls = ps.cls()
+        if cls == "standing" and not self.inhand_reliable and ps.shape == "bolt":
+            # cameras confuse a bolt leaning on the block's -y face with a standing one: near the face, lean it
+            fx = self.s.fixture
+            c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+            dx, dy = ps.pos[0] - fx.x, ps.pos[1] - fx.y
+            lx, ly = c * dx + sn * dy, -sn * dx + c * dy
+            if fx.block_x[0] - 0.01 < lx < fx.block_x[1] + 0.01 and -fx.half_footprint[1] - 0.06 < ly < -fx.half_footprint[1]:
+                return "tilted"
+        return cls
 
     def trust_own_placement(self, goal) -> bool:
         """With a camera source: after a completed placement, believe the hand's estimate of where the part was
@@ -808,10 +874,26 @@ class Teacher:
         step, pp, Rp = self.placed[goal.part]
         cur = self.s.parts.get(goal.part)
         if cur is not None and cur.stamp > step + 2 and cur.confidence >= 0.5:
-            return False                       # fresh look: seat_ok already judged it
+            # fresh look: believe it only if it puts the part clearly away from its seat (fell, bounced out)
+            seat = self.s.seats.get(goal.seat) if goal.seat else None
+            if seat is None:
+                return False
+            d = float(np.linalg.norm(cur.pos[:2] - seat.xy))
+            cls = cur.cls()
+            if cls in ("lying", "on_edge") or d > 0.03:
+                return False                 # the look shows it fell over or out
+            if d < 0.008 and cls in ("standing", "tilted", "flat"):
+                return True                  # the look shows it at the seat (the strict test is too tight for it)
         saved = self.s.parts.get(goal.part)
         if saved is None:
             return False
+        seat = self.s.seats.get(goal.seat) if goal.seat else None
+        if seat is not None and seat.kind == HOLE and saved.shape == "bolt":
+            # let go vertical with its tip inside the bore: it drops onto its seat
+            k = saved.kit
+            tip = pp + k.tip_x * Rp[:, 0]
+            return (float(Rp[2, 0]) > math.cos(math.radians(10)) and float(tip[2]) < seat.top_z - 0.005
+                    and float(np.linalg.norm(tip[:2] - seat.xy)) < seat.radius)
         from dataclasses import replace as _replace
         self.s.parts[goal.part] = _replace(saved, pos=pp, R=Rp)
         try:
