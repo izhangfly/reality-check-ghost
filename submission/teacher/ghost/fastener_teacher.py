@@ -40,6 +40,12 @@ from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
 from .fastener_safety import contact_excess, govern, path_safe, violation
 from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
 
+# Pad gap (m) read right after the lift, per (kit, grasp kind): truth runs, engine 60b22ac, v3 stand-ins x seeds
+# 1200-1201 (n = 1-14 grasps each, spread <= 0.6 mm). kit_check compares the reading with these.
+GRIP_READ = {("bolt_m16x50", "body"): 0.0027, ("bolt_m24x70", "body"): 0.0138, ("bolt_m30x100", "body"): 0.0202,
+             ("bolt_m16x50", "head"): 0.01425, ("bolt_m24x70", "head"): 0.0315, ("nut_m16", "body"): 0.0087,
+             ("nut_m24", "body"): 0.0254, ("nut_m30", "body"): 0.0362, ("nut_m36", "body"): 0.0457,
+             ("washer_m33", "body"): 0.0494}
 DOWN = np.array([0.0, 0.0, -1.0])
 UP = np.array([0.0, 0.0, 1.0])
 
@@ -82,7 +88,7 @@ class TeacherConfig:
     seat_phantoms: bool = False # ... non-goal tracks first seen inside a seat after the teacher filled it are dropped
     kit_check: bool = False     # ... size identity from the grip at lift: a part whose grip width reads another kit
                                 # than its goal wants is put back and the goal re-opened (size misread -> wrong part)
-    grip_offset: float = 0.010  # the pad gap reads this much under the true width while squeezing (grasped())
+    grip_offset: float = 0.010  # kits not in GRIP_READ: the pad gap reads this much under the width (0.0135 <= 27 mm)
     tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
                                     # grasp), or "side" (side grasp, turned head-up in the air)
     push_nut_depth: float = 0.004   # on-edge nut: pad tips this far below its top edge while pushing
@@ -1487,18 +1493,24 @@ class Teacher:
         found = self.s.parts[name].stamp > step + 2
         self.trace.events.append(f"{self.step}: {name} confirm look {'found it' if found else 'stale (not found)'}")
 
+    def _grip_read(self, kid: str, head: bool) -> float:
+        k = KIT[kid]
+        kind = "head" if head and k.shape == "bolt" else "body"
+        if (kid, kind) in GRIP_READ:
+            return GRIP_READ[(kid, kind)]
+        w = k.across_flats * 2 / math.sqrt(3) if kind == "head" else k.width
+        return w - (0.0135 if w <= 0.027 else self.cfg.grip_offset)
+
     def _grip_kit(self, name: str) -> tuple[str, float] | None:
-        """Kit of this part's shape the closed pads fit best (gap + grip_offset vs each kit's grasp width), and the
-        residual (m). None when no other kit of this shape exists."""
+        """Kit of this part's shape whose expected pad reading (GRIP_READ) is nearest the gap now, and the residual."""
         cur = self.s.parts[name].kit
         head = getattr(self, "grasp_kind", "") == "head"
-        meas = float(self.r.gap()) + self.cfg.grip_offset
+        gap = float(self.r.gap())
         best = None
         for kid, k in KIT.items():
             if k.shape != cur.shape:
                 continue
-            w = k.across_flats * 2 / math.sqrt(3) if (head and k.shape == "bolt") else k.width
-            r = abs(meas - w)
+            r = abs(gap - self._grip_read(kid, head))
             if best is None or r < best[1]:
                 best = (kid, r)
         return best
@@ -1523,8 +1535,9 @@ class Teacher:
         if gk is None or self.inhand_reliable:          # truth sources: logged only (grip_offset calibration)
             return True
         kid, res = gk
-        w = lambda k: KIT[k].width                                              # noqa: E731
-        decisive = res < 0.4 * abs(w(kid) - w(want)) and abs(w(kid) - w(want)) >= 0.005
+        head = getattr(self, "grasp_kind", "") == "head"
+        sep = abs(self._grip_read(kid, head) - self._grip_read(want, head))
+        decisive = res < 0.4 * sep and sep >= 0.004
         if kid == want or not decisive:
             if kid == want and self.s.parts[name].kit_id != want:
                 self._kit0[name] = want          # lock_kit then relabels the track (a lone M30 nut read as M24)
