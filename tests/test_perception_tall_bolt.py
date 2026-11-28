@@ -119,3 +119,34 @@ def test_leaning_from_tilt(monkeypatch):
     assert est._lean_from_tilt(part(pos, R), fix).cls() == FS.TILTED
     assert est._lean_from_tilt(part(pos, est._rot("bolt", np.array([0.0, 0.0, -1.0]))), fix).cls() == FS.STANDING
     assert est._lean_from_tilt(part(pos + 0.05 * n_w, R), fix).cls() == FS.STANDING
+
+
+def test_carve_out_washer_onto_bolt(monkeypatch):
+    """RC_TALL_BOLT_CARVE: a plan that drops a washer onto a bolt re-runs step 0 with the old bolt reconstruction
+    (the detector sees _TALL_OFF during that call and it is cleared after); other plans keep the fix."""
+    import types
+    import ghost.perception as GP
+    est = GP.Estimator()
+    seen = []
+    raw = {"fixture_position": [0.60, -0.02, 0.0], "fixture_yaw": -math.pi / 2, "parts": [
+        {"kind": "washer_m33", "shape": "washer", "pose": "lying", "position": [0.5, -0.3, 0.0025], "axis": [0, 0, 1],
+         "confidence": 0.9, "views": ["left", "right"]},
+        {"kind": "bolt_m30x100", "shape": "bolt", "pose": "standing", "position": [0.8, -0.4, 0.06],
+         "axis": [0, 0, -1], "axis_head_to_tip": [0, 0, 1], "confidence": 0.9, "views": ["left", "right"]}]}
+
+    def fake_scene(obs):
+        seen.append(bool(getattr(est.D, "_TALL_OFF", False)))
+        return raw
+    monkeypatch.setattr(est.V, "estimate_scene", fake_scene)
+    monkeypatch.setenv("RC_TALL_BOLT_FIX", "1")
+    monkeypatch.setenv("RC_TALL_BOLT_CARVE", "1")
+    on_goal = types.SimpleNamespace(goals=[types.SimpleNamespace(part=0, dest="on:1")], ordered=False, notes=[])
+    monkeypatch.setattr(est.PL, "plan", lambda *a, **k: on_goal)
+    est.update({"instruction": "Put the washer on the bolt.", "step": 0}, 0)
+    assert seen == [False, True] and est._tall_off and not est.D._TALL_OFF
+    tray_goal = types.SimpleNamespace(goals=[types.SimpleNamespace(part=1, dest="tray")], ordered=False, notes=[])
+    monkeypatch.setattr(est.PL, "plan", lambda *a, **k: tray_goal)
+    seen.clear()
+    est.state = None
+    est.update({"instruction": "Put the bolt in the tray.", "step": 0}, 0)
+    assert seen == [False] and not est._tall_off

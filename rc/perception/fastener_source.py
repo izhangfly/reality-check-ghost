@@ -117,6 +117,14 @@ LEAN_MODEL_TOL_M = 0.015
 
 def tall_bolt_fix() -> bool:
     return os.environ.get("RC_TALL_BOLT_FIX", "0") != "0"
+
+
+def tall_bolt_carve() -> bool:
+    """Carve-out (with RC_TALL_BOLT_FIX): an episode whose plan drops a washer ONTO a bolt keeps the old bolt
+    reconstruction. The fix turns a far-corner standing M30 read 'lying' 13 cm off at conf 0.01 into a confident
+    'standing' one 3-15 mm off; enough to grasp it, not to drop an M33 washer over its shank (hl1 washer_on_bolt
+    -5.0 [-10.5, +0.1], n=33, while every other slice gained)."""
+    return os.environ.get("RC_TALL_BOLT_CARVE", "0") != "0"
 # Size re-measurement in the wrist look. Lying-bolt length (M30 measured 118.0 vs 118.7 mm) and, since 28 Nov
 # afternoon, flat-nut across-flats from the outline with the calibration below. Uncalibrated (reading compared with
 # the raw AF) it moved correctly-sized M30 nuts to hex_m24. Keypoint spacing echoes the detector's belief: unused.
@@ -184,6 +192,7 @@ class Estimator:
         new_episode = self.state is None or step == 0 or step < getattr(self.state, "step", 0)
         if new_episode:
             self._size_votes = {}
+            self._tall_off = False
             self._edge_axis = {}
             self._open_claim = None
             self._full(obs, step, first=True)
@@ -710,8 +719,18 @@ class Estimator:
                 n_new += 1
         return out
 
+    def _tall(self) -> bool:
+        return tall_bolt_fix() and not getattr(self, "_tall_off", False)
+
     def _full(self, obs: dict, step: int, first: bool) -> None:
-        raw = self.V.estimate_scene(obs)
+        tall_off = getattr(self, "_tall_off", False)
+        if tall_off:
+            setattr(self.D, "_TALL_OFF", True)      # the detector's bolt reconstruction takes the old path too
+        try:
+            raw = self.V.estimate_scene(obs)
+        finally:
+            if tall_off:
+                setattr(self.D, "_TALL_OFF", False)
         self.last_full = step
         fx, fy, _ = raw.get("fixture_position", [0.66, 0.15, 0.0])
         fyaw = float(raw.get("fixture_yaw", 0.0))
@@ -724,7 +743,7 @@ class Estimator:
         parts = [p for p in (self._part(r, f"n{i}", step) for i, r in enumerate(self._drop_single_view(raw.get("parts", []))))
                  if p is not None]
         parts = self._clean(parts)
-        if tall_bolt_fix():
+        if self._tall():
             parts = [self._lean_from_tilt(p, fix) for p in parts]
         parts = [self._snap_lean(p, fix) for p in parts]
         if not first:
@@ -737,6 +756,12 @@ class Estimator:
         if first:
             named = {f"p{i}": replace(p, name=f"p{i}") for i, p in enumerate(parts)}
             goals, ordered = self._plan(obs, named, seats)
+            if self._tall() and tall_bolt_carve() and any(
+                    g.on in named and g.part in named and named[g.on].shape == "bolt" and named[g.part].shape == "washer"
+                    for g in goals):
+                self._tall_off = True
+                self.log.append({"step": step, "kind": "tall_carve_out", "goals": [(g.part, g.seat, g.on) for g in goals]})
+                return self._full(obs, step, first=True)
             self.state = self.FS.FastenerState(step, str(obs.get("task_id") or ""), named, seats, fix, goals, ordered)
         else:
             named = self._match(parts, self.state.parts)
