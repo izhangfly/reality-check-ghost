@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import zlib
 import sys
 from pathlib import Path
 
@@ -33,7 +34,7 @@ DEFAULT_OUT = ROOT / "configs" / "fastener_coverage_v1"
 SZ = {k: k[0] + k.split("_m", 1)[1].split("x")[0] for k in gs.KIT}   # bolt_m16x50 -> b16, nut_m24 -> n24
 POSE = {"lying": "ly", "standing": "st", "leaning": "le", "on_edge": "oe", "mixed": "mx"}
 GOAL = {"tray": "tray", "tray_standing": "stand", "bore": "bore", "hex": "hex", "washer_over": "over",
-        "through": "thru", "on_bolt": "onb", "sort": "sort", "ordered3": "ord3"}
+        "through": "thru", "on_bolt": "onb", "sort": "sort", "ordered3": "ord3", "tray_multi": "traym"}
 POSE_NAME = {v: k for k, v in POSE.items()}
 GOAL_NAME = {v: k for k, v in GOAL.items()}
 
@@ -46,7 +47,7 @@ def tid_of(goal: str, pose: str, size: str, variant: str = "") -> str:
 
 
 def _with_decoy(sc: gs.Scene, kit: str, pose: str) -> None:
-    for d in gs.other_sizes(kit, random.Random(hash(kit) & 0xFFFF), 1):
+    for d in gs.other_sizes(kit, random.Random(zlib.crc32(kit.encode())), 1):
         sc.add(d, {pose: 1} if pose in gs.START[gs.KIT[d][0]] else {"lying": 1})
 
 
@@ -148,6 +149,23 @@ def cells() -> list[tuple[str, callable]]:
             sc.goals.append({"part": n, "seat": gs.HEX_OF.get(n, "tray")})
             sc.kind.append("hex" if n in gs.HEX_OF else "tray")
             sc.ordered = True
+        C.append((tid, build))
+    # several parts to the tray (they must not land on each other): fixed sets, start poses mixed
+    TRAYN = [
+        (("bolt_m24x70", "lying"), ("nut_m30", "lying")),
+        (("bolt_m30x100", "lying"), ("bolt_m16x50", "standing")),
+        (("bolt_m16x50", "leaning"), ("nut_m24", "on_edge"), ("washer_m33", "lying")),
+        (("nut_m12", "lying"), ("washer_m20", "lying"), ("nut_m36", "on_edge")),
+    ]
+    for i, items in enumerate(TRAYN):
+        tid = tid_of("tray_multi", "mixed", f"set{i}")
+
+        def build(sc, items=items, i=i):
+            for kit, pose in items:
+                sc.add(kit, {pose: 1})
+                sc.goals.append({"part": kit, "seat": "tray"})
+                sc.kind.append("tray")
+            sc.ordered = i % 2 == 1
         C.append((tid, build))
     return C
 
