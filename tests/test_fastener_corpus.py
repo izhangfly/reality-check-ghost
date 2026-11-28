@@ -78,11 +78,16 @@ def test_teacher_log_reporting_and_resume_status(tmp_path):
         for seed in batch["seeds"]:
             result = "OK" if seed % 2 == 0 else "FAIL"
             lines.append(f"[1/96] {task} seed {seed}: {result} 0.0 pts 10 steps {{}} ")
+    first_task = batch["tasks"][0]
+    first_seed = batch["seeds"][0]
+    lines[0] = (f"[1/96] {first_task} seed {first_seed}: FAIL 0.0 pts 0 steps {{}} "
+                "RuntimeError: simulated recorder failure")
     log.write_text("\n".join(lines))
-    reported, successes, failures = corpus.reported_expected(batch)
+    reported, successes, failures, errors = corpus.reported_expected(batch)
     assert reported == batch["episodes"]
     assert successes + failures == reported
     assert failures > 0
+    assert errors == 1
 
 
 def test_generate_dry_run_needs_no_engine(tmp_path):

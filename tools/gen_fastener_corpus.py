@@ -256,26 +256,30 @@ def existing_expected(batch: dict[str, Any], episodes_root: Path) -> tuple[int, 
     return existing, len(paths)
 
 
-def parse_teacher_log(log_path: Path) -> dict[tuple[str, int], bool]:
-    """(task, seed) -> success from teacher_fastener's progress lines."""
-    out: dict[tuple[str, int], bool] = {}
+def parse_teacher_log(log_path: Path) -> dict[tuple[str, int], dict[str, bool]]:
+    """(task, seed) -> success/error flags from teacher_fastener's progress lines."""
+    out: dict[tuple[str, int], dict[str, bool]] = {}
     if not log_path.exists():
         return out
     pattern = re.compile(r"^\[\d+/\d+\]\s+(\S+)\s+seed\s+(\d+):\s+(OK|FAIL)\b")
     for line in log_path.read_text(errors="replace").splitlines():
         match = pattern.match(line)
         if match:
-            out[(match.group(1), int(match.group(2)))] = match.group(3) == "OK"
+            # teacher_fastener._job reports exceptions with an empty start_state plus an error message;
+            # ordinary task failures still report the episode's nonempty start_state.
+            error = bool(re.search(r"\bsteps\s+\{\}\s+\S", line))
+            out[(match.group(1), int(match.group(2)))] = {"success": match.group(3) == "OK", "error": error}
     return out
 
 
-def reported_expected(batch: dict[str, Any]) -> tuple[int, int, int]:
-    """Expected episodes reported by the batch log: total reported, successes, failures."""
+def reported_expected(batch: dict[str, Any]) -> tuple[int, int, int, int]:
+    """Expected episodes reported by the batch log: total, successes, failures, errors."""
     results = parse_teacher_log(Path(batch["log"]))
     expected = {(task, seed) for task in batch["tasks"] for seed in batch["seeds"]}
     relevant = {key: value for key, value in results.items() if key in expected}
-    successes = sum(1 for value in relevant.values() if value)
-    return len(relevant), successes, len(relevant) - successes
+    successes = sum(1 for value in relevant.values() if value["success"])
+    errors = sum(1 for value in relevant.values() if value["error"])
+    return len(relevant), successes, len(relevant) - successes, errors
 
 
 def batch_lookup(plan: dict[str, Any]) -> dict[tuple[str, int], dict[str, Any]]:
@@ -448,15 +452,16 @@ def generate(args: argparse.Namespace) -> int:
     t0 = time.time()
     for batch in selected:
         before, expected = existing_expected(batch, episodes_root)
-        reported_before, log_success_before, log_fail_before = reported_expected(batch)
+        reported_before, log_success_before, log_fail_before, log_errors_before = reported_expected(batch)
         entry: dict[str, Any] = {"id": batch["id"], "expected_episodes": expected,
                                  "archives_before": before, "reported_before": reported_before,
                                  "reported_successes_before": log_success_before,
                                  "reported_failures_before": log_fail_before,
+                                 "reported_errors_before": log_errors_before,
                                  "command": batch["command"], "log": batch["log"]}
         print(f"[corpus] {batch['id']}: {before}/{expected} archives present; "
               f"{reported_before}/{expected} reported in log", flush=True)
-        if reported_before == expected and not args.force:
+        if reported_before == expected and log_errors_before == 0 and not args.force:
             entry.update(status="skipped_reported_complete", archives_after=before,
                          reported_after=reported_before, reported_failures_after=log_fail_before,
                          missing_archives_after=expected - before, returncode=0)
@@ -468,10 +473,11 @@ def generate(args: argparse.Namespace) -> int:
             start = time.time()
             code = stream_command(batch["command"], Path(batch["log"]), env)
             after, _ = existing_expected(batch, episodes_root)
-            reported_after, log_success_after, log_fail_after = reported_expected(batch)
-            entry.update(status="reported_complete" if reported_after == expected else "partial",
+            reported_after, log_success_after, log_fail_after, log_errors_after = reported_expected(batch)
+            entry.update(status="reported_complete" if reported_after == expected and log_errors_after == 0 else "partial",
                          returncode=code, archives_after=after, reported_after=reported_after,
                          reported_successes_after=log_success_after, reported_failures_after=log_fail_after,
+                         reported_errors_after=log_errors_after,
                          missing_archives_after=expected - after,
                          seconds=round(time.time() - start, 1))
             print(f"[corpus] {batch['id']}: {after}/{expected} archives, "
