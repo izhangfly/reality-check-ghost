@@ -195,7 +195,6 @@ def cross_check(goals: list, ordered: bool, parts: dict, seats: dict, gv: dict, 
     gp, gs = gv["parts"], gv["seats"]
     out = [replace(g) for g in goals]
     used = {g.part for g in out} | {g.on for g in out if g.on}
-    touched: set[str] = set()                                   # parts whose goal the goal views changed
 
     # 1. a goal on a part the goal views show unmoved -> the one moved part of that shape no goal uses
     if "swap" in RULES:
@@ -214,10 +213,15 @@ def cross_check(goals: list, ordered: bool, parts: dict, seats: dict, gv: dict, 
                 for g2 in out:
                     if g2.on == g.part:
                         g2.on = cands[0]
+                # a goal whose seat gives no size (tray, on a part): the planner chose the old part by its label,
+                # usually the size the instruction asked for, so the part swapped in takes that label (hl1 tr099:
+                # "Stand the M16 bolt ..." swapped onto the real M16 bolt, read as M24, went 103 -> 0)
+                if g.seat not in SEAT_KIT and parts[cands[0]].kit_id != parts[g.part].kit_id:
+                    kits[cands[0]] = parts[g.part].kit_id
+                    notes.append(f"kit {cands[0]}: {parts[cands[0]].kit_id} -> {parts[g.part].kit_id} (the planner's pick)")
                 used.discard(g.part)
                 used.add(cands[0])
                 g.part = cands[0]
-                touched.add(cands[0])
     # 2. a goal on a hex/bore seat the goal views show empty -> the one filled seat of that kind no goal uses
     if "seat" in RULES:
         targeted = {g.seat for g in out if g.seat}
@@ -233,11 +237,10 @@ def cross_check(goals: list, ordered: bool, parts: dict, seats: dict, gv: dict, 
                 targeted.discard(g.seat)
                 targeted.add(cands[0])
                 g.seat = cands[0]
-                touched.add(g.part)
-    # 3. a nut/bolt going to a hex/bore seat the goal views show filled takes that seat's size when the part was
-    #    swapped in by (1) or moved there by (2), or when it is a nut (a nut only seats in its own pocket), or when
-    #    it is a bolt read bigger than its bore (it could not go in). A bolt read smaller than its bore keeps its
-    #    size: tasks put an M24 bolt in the M30 hole on purpose (hl1 tr019: 89 -> 0 when resized).
+    # 3. a nut going to a hex pocket the goal views show filled takes that pocket's size (a nut only seats in its
+    #    own pocket); a bolt going to a filled bore takes the bore's size only when read bigger than the bore (it
+    #    could not go in). A bolt read smaller keeps its size: tasks put an M24 bolt in the M30 hole on purpose
+    #    (hl1 tr019: 7 of 7 such upsizes went from success to 0 on the A/Bs, none helped).
     if "kit" in RULES:
         for g in out:
             want = SEAT_KIT.get(g.seat)
@@ -246,8 +249,7 @@ def cross_check(goals: list, ordered: bool, parts: dict, seats: dict, gv: dict, 
                 continue
             if not gs.get(g.seat, {}).get("filled") or gp.get(g.part, {}).get("still"):
                 continue                                 # an unmoved part is not what fills the seat (undetected goal part)
-            bigger = p.kit.diameter > FS.KIT[want].diameter + 1e-6
-            if not (g.part in touched or p.shape == "nut" or bigger):
+            if p.shape == "bolt" and p.kit.diameter <= FS.KIT[want].diameter + 1e-6:
                 continue
             kits[g.part] = want
             notes.append(f"kit {g.part}: {p.kit_id} -> {want} (fills {g.seat} in goal)")
