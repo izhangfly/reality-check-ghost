@@ -23,7 +23,8 @@ STEP_LIMIT = np.array([0.10472, 0.10472, 0.15708, 0.15708, 0.15708, 0.15708])
 STEP_SAFE = 0.92 * STEP_LIMIT
 JOINT_LO = np.array([-6.28319, -6.28319, -2.7925268, -6.28319, -6.28319, -6.28319])
 JOINT_HI = -JOINT_LO
-TABLE_Z = 0.0
+# Table height comes from the teacher's fastener_geom.TABLE_Z (read at call time), so one constant moves the table for
+# the real-cell engine (observations in the robot base frame, table at z = -0.187).
 
 # Fixture solid boxes in the fixture frame (metres): (x0, x1, y0, y1, z0, z1). fixture_v3.json: block x[-26, 125]
 # y[-115, 115] top 115 mm; tray inner x[-121, -26] y[-111, 111], walls 4 mm to z 22, floor 4 mm.
@@ -43,6 +44,14 @@ def calib() -> dict:
     if _CALIB is None:
         _CALIB = json.loads((Path(__file__).resolve().parent / "calib.json").read_text())
     return _CALIB
+
+
+def _table_z() -> float:
+    try:
+        from . import fastener_geom
+        return float(fastener_geom.TABLE_Z)
+    except ImportError:
+        return 0.0
 
 
 def exp_rot(v: np.ndarray) -> np.ndarray:
@@ -172,14 +181,14 @@ class NumpyArm:
         sph = self.robot_spheres(q, gap)
         out = []
         if table:
-            pen = (TABLE_Z + margin) - (sph[:, 2] - sph[:, 3])
+            pen = (_table_z() + margin) - (sph[:, 2] - sph[:, 3])
             if float(pen.max()) > 0:
                 out.append(("table", float(pen.max())))
         if fixture_xyyaw is not None:
             for i, (o, c, s, (x0, x1, y0, y1, z0, z1)) in enumerate(_boxes_world(fixture_xyyaw)):
                 d = sph[:, :2] - o
                 lx, ly = c * d[:, 0] + s * d[:, 1], -s * d[:, 0] + c * d[:, 1]
-                z = sph[:, 2]
+                z = sph[:, 2] - _table_z()
                 # distance from sphere centre to the box (0 inside)
                 dx = np.maximum(np.maximum(x0 - lx, lx - x1), 0.0)
                 dy = np.maximum(np.maximum(y0 - ly, ly - y1), 0.0)
