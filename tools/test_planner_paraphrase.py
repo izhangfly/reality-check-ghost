@@ -110,6 +110,15 @@ CASES = [
      [P("bolt_m16x50", 0.62, -0.15), P("nut_m24", 0.66, -0.37), P("nut_m30", 0.93, -0.2)], [(0, "bore_m16"), (1, "hex_m24"), (2, "hex_m30")]),
     ("Put the brass nut in the pocket that matches its size and leave the other nut where it is.",
      [P("nut_m30", 0.93, -0.2, "brass"), P("nut_m30", 0.62, -0.15, "nylon")], [(0, "hex_m30")]),
+    # batch 5: seats named by their own dimension (v4 stand-in triage, 28 Nov)
+    ("Lay the 33 mm washer flat over the 28 mm hole.", [P("washer_m33", .7, -.2)], [(0, "bore_m24")]),
+    ("Lay the M20 washer flat over the 20 mm hole.", [P("washer_m20", .7, -.2)], [(0, "bore_m16")]),
+    ("Put the M33 washer over the 28 mm hole and push the M24 bolt through the washer into the hole.",
+     [P("washer_m33", .7, -.2), P("bolt_m24x70", .8, -.3, pose="lying")], [(0, "over:bore_m24"), (1, "through:bore_m24:0")]),
+    ("Place the washer over the 35 mm opening.", [P("washer_m33", .7, -.2)], [(0, "bore_m30")]),
+    ("Seat the nut in the 51 mm hex pocket.", NUTS3, [(1, "hex_m30")]),
+    ("Put the M20 washer in the tray and the 16 mm bolt in the M16 hole.", [P("washer_m20", .7, -.2), P("bolt_m16x50", .8, -.3)],
+     [(0, "tray"), (1, "bore_m16")]),
     ("Seat the M24 nut in its hex pocket.", [P("nut_m30", 0.70, -0.10), P("nut_m24", 0.80, -0.20), P("nut_m36", 0.90, -0.30)], [(1, "hex_m24")]),
 ]
 
