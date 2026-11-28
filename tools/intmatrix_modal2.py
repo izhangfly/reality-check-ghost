@@ -62,7 +62,7 @@ image = (
           "MUJOCO_GL": "egl" if GPU else "osmesa", "PYOPENGL_PLATFORM": "egl" if GPU else "osmesa",
           "YOLO_OFFLINE": "1", "RC_TIME_SCALE": repr(ACT_SCALE), "RC_ENGINE_PUBLISHED_FROM": ENGINE_SHA})
     .add_local_dir(str(ENGINE), "/engine", ignore=[".git", "**/__pycache__"], copy=True)
-    .add_local_dir(str(IM / "suite2"), "/suite", copy=True)
+    .add_local_dir(os.environ.get("IM_SUITE_DIR", str(IM / "suite2")), "/suite", copy=True)
 )
 for w in sorted({_by[a]["weights"] for a in ARMS}):
     image = image.add_local_dir(ARMS_CFG["weights"][w], f"/weights/{w}", ignore=["**/*.mp4"], copy=True)
@@ -112,14 +112,68 @@ def _worker(arm: str, weights: str, cfg: str, job: list, q, env: dict | None = N
         sys.path.insert(0, f"/pkgs/{pkg}")
         m._init("perception", "", True, "official", False, cfg)
         from tools.fastener_pack import register_pack
-        register_pack("/suite/hl1")
+        _pack = "/suite/" + os.environ.get("IM_PACK", "hl1")
+        register_pack(_pack)
         from rc_engine.tasks import variation
-        variation.load_eval_profile("/suite/hl1")
+        variation.load_eval_profile(_pack)
         import policy.teacher as pt
         assert pt.__file__.startswith(f"/pkgs/{pkg}/"), pt.__file__
         cell = m._W["cell"]
         cell._get(task).profile = profile
+        # size identity (mis-size check): est kit vs the nearest true part's kit at every descend/close phase, and
+        # which parts moved (a non-goal part of a goal's shape that moved = the wrong size was handled)
+        import numpy as _np
+        _kits: list = []
+
+        def _pe(cell_, teacher, phase, step):
+            if ":" not in phase or phase.split(":")[0] not in ("descend", "close"):
+                return None
+            name = phase.split(":", 1)[1]
+            st = getattr(teacher, "s", None)
+            pp = st.parts.get(name) if st is not None else None
+            if pp is None:
+                return None
+            try:
+                pos = _np.asarray(teacher.pose(name)[0], float)
+            except Exception:  # noqa: BLE001
+                pos = _np.asarray(pp.pos, float)
+            e = cell_.env
+            best = min(((n, _np.asarray(e.part_pose(n)[0], float)) for n in e.part_body),
+                       key=lambda t: float(_np.linalg.norm(t[1][:2] - pos[:2])))
+            _kits.append({"step": step, "phase": phase.split(":")[0], "track": name, "est_kit": pp.kit_id,
+                          "true_part": best[0], "true_kit": e._parts[best[0]].part.part_id,
+                          "xy_mm": round(1000 * float(_np.linalg.norm(best[1][:2] - pos[:2])), 1)})
+            return None
+        m._phase_error = _pe
+        m._W["phase_errors"] = True
+        _orig_reset = cell.reset
+        _start: dict = {}
+
+        def _reset(*a, **k):
+            o = _orig_reset(*a, **k)
+            _start.update({n: _np.asarray(cell.env.part_pose(n)[0], float) for n in cell.env.part_body})
+            return o
+        cell.reset = _reset
         r = m.run_one((task, seed, False))
+        cell.reset = _orig_reset
+        try:
+            e = cell.env
+            goal_parts = {g.part for g in e.task.goals}
+            kit = {n: e._parts[n].part.part_id for n in e.part_body}
+            shape = lambda k: k.split("_")[0]  # noqa: E731
+            goal_shapes = {shape(kit[g]) for g in goal_parts}
+            moved = []
+            for n, p0 in _start.items():
+                d = float(_np.linalg.norm(_np.asarray(e.part_pose(n)[0], float)[:2] - p0[:2]))
+                if d > 0.03:
+                    moved.append({"part": n, "kit": kit[n], "goal": n in goal_parts, "move_mm": round(1000 * d)})
+            r["moved"] = moved
+            r["goal_kits"] = {g: kit[g] for g in goal_parts}
+            r["wrong_size_moved"] = [x for x in moved if not x["goal"] and shape(x["kit"]) in goal_shapes]
+            r["kit_checks"] = _kits
+            r["kit_mismatch"] = [x for x in _kits if x["est_kit"] != x["true_kit"] and x["xy_mm"] < 20]
+        except Exception as exc:  # noqa: BLE001
+            r["size_err"] = repr(exc)[:200]
         r.setdefault("profile_played", getattr(getattr(cell.env, "episode", None), "profile", None))  # run_one reads it at reset
         ps = r.get("protective_stop") or getattr(cell.env, "protective_stop", None)
         r["protective_stop"] = dict(ps) if ps else None

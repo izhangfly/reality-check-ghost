@@ -116,6 +116,19 @@
    },
    "parent": "S8SH",
    "note": "SUB9 bdd9413 = + #146 onedge_abort"
+  },
+  {
+   "name": "S95",
+   "base": "cacb762",
+   "merge": [],
+   "weights": "k2b16",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": "S9",
+   "note": "SUB9.5 cacb762 = sub9 + onedge_reacquire ON + servo_guard ON"
   }
  ]
 }

@@ -1,0 +1,1483 @@
+{
+ "suite": "integration_mis_size_b4",
+ "issue": 58,
+ "sources": {
+  "b4s": {
+   "ref": "acb3f84",
+   "path": "configs/sweep/b4_standins"
+  }
+ },
+ "seeds": "s6_01 61001 + s6_07 61061 (Tejas's sweep cells), + 4 fresh seeds per task 2400+r*54+i; all on the pack's profiles/eval.json (sweep 'wide')",
+ "tasks": [
+  {
+   "task": "s6_00_tray_bolt_m16x50",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_01_tray_bolt_m24x70",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_02_tray_bolt_m30x100",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_03_tray_nut_m12",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_04_tray_nut_m16",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_05_tray_nut_m20",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_06_tray_nut_m24",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_07_tray_nut_m30",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_08_tray_nut_m36",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_09_tray_washer_m12",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_10_tray_washer_m16",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_11_tray_washer_m20",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_12_tray_washer_m33",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_13_bore_bolt_m16x50",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_14_bore_bolt_m24x70",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_15_bore_bolt_m30x100",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_16_hex_nut_m24",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_17_hex_nut_m30",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_18_hex_nut_m36",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_19_over_washer_m33_bore_m16",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_20_over_washer_m33_bore_m24",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_21_over_washer_m33_bore_m30",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_22_over_washer_m20_bore_m16",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_23_through_bolt_m16x50_washer",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_24_through_bolt_m24x70_washer",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_25_through_bolt_m30x100_washe",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_26_onbolt_washer_m16_bolt_m16",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_27_onbolt_washer_m20_bolt_m16",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_28_onbolt_washer_m33_bolt_m30",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_29_stand_bolt_m16x50",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_30_stand_bolt_m30x100",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_31_sort_bolts",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_32_sort_nuts",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_33_size_bolt",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_34_size_nut",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_35_size_nut",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_36_size_washer",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_37_multi2_0",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_38_multi2_1",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_39_multi2_2",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_40_multi2_3",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_41_multi2_4",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_42_multi2_5",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_43_multi2_6",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_44_multi2o_0",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_45_multi2o_1",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_46_multi2o_2",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_47_multi2o_3",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_48_multi2o_4",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_49_multi3_0",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_50_multi3_1",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_51_multi3_2",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_52_multi3o_0",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_53_multi3o_1",
+   "pack": "b4s",
+   "n_goals": 0,
+   "band": "sweep b4_standins",
+   "weight": 1.0
+  }
+ ],
+ "jobs": [
+  [
+   "s6_01_tray_bolt_m24x70",
+   61001,
+   "eval"
+  ],
+  [
+   "s6_07_tray_nut_m30",
+   61061,
+   "eval"
+  ],
+  [
+   "s6_00_tray_bolt_m16x50",
+   2400,
+   "eval"
+  ],
+  [
+   "s6_01_tray_bolt_m24x70",
+   2401,
+   "eval"
+  ],
+  [
+   "s6_02_tray_bolt_m30x100",
+   2402,
+   "eval"
+  ],
+  [
+   "s6_03_tray_nut_m12",
+   2403,
+   "eval"
+  ],
+  [
+   "s6_04_tray_nut_m16",
+   2404,
+   "eval"
+  ],
+  [
+   "s6_05_tray_nut_m20",
+   2405,
+   "eval"
+  ],
+  [
+   "s6_06_tray_nut_m24",
+   2406,
+   "eval"
+  ],
+  [
+   "s6_07_tray_nut_m30",
+   2407,
+   "eval"
+  ],
+  [
+   "s6_08_tray_nut_m36",
+   2408,
+   "eval"
+  ],
+  [
+   "s6_09_tray_washer_m12",
+   2409,
+   "eval"
+  ],
+  [
+   "s6_10_tray_washer_m16",
+   2410,
+   "eval"
+  ],
+  [
+   "s6_11_tray_washer_m20",
+   2411,
+   "eval"
+  ],
+  [
+   "s6_12_tray_washer_m33",
+   2412,
+   "eval"
+  ],
+  [
+   "s6_13_bore_bolt_m16x50",
+   2413,
+   "eval"
+  ],
+  [
+   "s6_14_bore_bolt_m24x70",
+   2414,
+   "eval"
+  ],
+  [
+   "s6_15_bore_bolt_m30x100",
+   2415,
+   "eval"
+  ],
+  [
+   "s6_16_hex_nut_m24",
+   2416,
+   "eval"
+  ],
+  [
+   "s6_17_hex_nut_m30",
+   2417,
+   "eval"
+  ],
+  [
+   "s6_18_hex_nut_m36",
+   2418,
+   "eval"
+  ],
+  [
+   "s6_19_over_washer_m33_bore_m16",
+   2419,
+   "eval"
+  ],
+  [
+   "s6_20_over_washer_m33_bore_m24",
+   2420,
+   "eval"
+  ],
+  [
+   "s6_21_over_washer_m33_bore_m30",
+   2421,
+   "eval"
+  ],
+  [
+   "s6_22_over_washer_m20_bore_m16",
+   2422,
+   "eval"
+  ],
+  [
+   "s6_23_through_bolt_m16x50_washer",
+   2423,
+   "eval"
+  ],
+  [
+   "s6_24_through_bolt_m24x70_washer",
+   2424,
+   "eval"
+  ],
+  [
+   "s6_25_through_bolt_m30x100_washe",
+   2425,
+   "eval"
+  ],
+  [
+   "s6_26_onbolt_washer_m16_bolt_m16",
+   2426,
+   "eval"
+  ],
+  [
+   "s6_27_onbolt_washer_m20_bolt_m16",
+   2427,
+   "eval"
+  ],
+  [
+   "s6_28_onbolt_washer_m33_bolt_m30",
+   2428,
+   "eval"
+  ],
+  [
+   "s6_29_stand_bolt_m16x50",
+   2429,
+   "eval"
+  ],
+  [
+   "s6_30_stand_bolt_m30x100",
+   2430,
+   "eval"
+  ],
+  [
+   "s6_31_sort_bolts",
+   2431,
+   "eval"
+  ],
+  [
+   "s6_32_sort_nuts",
+   2432,
+   "eval"
+  ],
+  [
+   "s6_33_size_bolt",
+   2433,
+   "eval"
+  ],
+  [
+   "s6_34_size_nut",
+   2434,
+   "eval"
+  ],
+  [
+   "s6_35_size_nut",
+   2435,
+   "eval"
+  ],
+  [
+   "s6_36_size_washer",
+   2436,
+   "eval"
+  ],
+  [
+   "s6_37_multi2_0",
+   2437,
+   "eval"
+  ],
+  [
+   "s6_38_multi2_1",
+   2438,
+   "eval"
+  ],
+  [
+   "s6_39_multi2_2",
+   2439,
+   "eval"
+  ],
+  [
+   "s6_40_multi2_3",
+   2440,
+   "eval"
+  ],
+  [
+   "s6_41_multi2_4",
+   2441,
+   "eval"
+  ],
+  [
+   "s6_42_multi2_5",
+   2442,
+   "eval"
+  ],
+  [
+   "s6_43_multi2_6",
+   2443,
+   "eval"
+  ],
+  [
+   "s6_44_multi2o_0",
+   2444,
+   "eval"
+  ],
+  [
+   "s6_45_multi2o_1",
+   2445,
+   "eval"
+  ],
+  [
+   "s6_46_multi2o_2",
+   2446,
+   "eval"
+  ],
+  [
+   "s6_47_multi2o_3",
+   2447,
+   "eval"
+  ],
+  [
+   "s6_48_multi2o_4",
+   2448,
+   "eval"
+  ],
+  [
+   "s6_49_multi3_0",
+   2449,
+   "eval"
+  ],
+  [
+   "s6_50_multi3_1",
+   2450,
+   "eval"
+  ],
+  [
+   "s6_51_multi3_2",
+   2451,
+   "eval"
+  ],
+  [
+   "s6_52_multi3o_0",
+   2452,
+   "eval"
+  ],
+  [
+   "s6_53_multi3o_1",
+   2453,
+   "eval"
+  ],
+  [
+   "s6_00_tray_bolt_m16x50",
+   2454,
+   "eval"
+  ],
+  [
+   "s6_01_tray_bolt_m24x70",
+   2455,
+   "eval"
+  ],
+  [
+   "s6_02_tray_bolt_m30x100",
+   2456,
+   "eval"
+  ],
+  [
+   "s6_03_tray_nut_m12",
+   2457,
+   "eval"
+  ],
+  [
+   "s6_04_tray_nut_m16",
+   2458,
+   "eval"
+  ],
+  [
+   "s6_05_tray_nut_m20",
+   2459,
+   "eval"
+  ],
+  [
+   "s6_06_tray_nut_m24",
+   2460,
+   "eval"
+  ],
+  [
+   "s6_07_tray_nut_m30",
+   2461,
+   "eval"
+  ],
+  [
+   "s6_08_tray_nut_m36",
+   2462,
+   "eval"
+  ],
+  [
+   "s6_09_tray_washer_m12",
+   2463,
+   "eval"
+  ],
+  [
+   "s6_10_tray_washer_m16",
+   2464,
+   "eval"
+  ],
+  [
+   "s6_11_tray_washer_m20",
+   2465,
+   "eval"
+  ],
+  [
+   "s6_12_tray_washer_m33",
+   2466,
+   "eval"
+  ],
+  [
+   "s6_13_bore_bolt_m16x50",
+   2467,
+   "eval"
+  ],
+  [
+   "s6_14_bore_bolt_m24x70",
+   2468,
+   "eval"
+  ],
+  [
+   "s6_15_bore_bolt_m30x100",
+   2469,
+   "eval"
+  ],
+  [
+   "s6_16_hex_nut_m24",
+   2470,
+   "eval"
+  ],
+  [
+   "s6_17_hex_nut_m30",
+   2471,
+   "eval"
+  ],
+  [
+   "s6_18_hex_nut_m36",
+   2472,
+   "eval"
+  ],
+  [
+   "s6_19_over_washer_m33_bore_m16",
+   2473,
+   "eval"
+  ],
+  [
+   "s6_20_over_washer_m33_bore_m24",
+   2474,
+   "eval"
+  ],
+  [
+   "s6_21_over_washer_m33_bore_m30",
+   2475,
+   "eval"
+  ],
+  [
+   "s6_22_over_washer_m20_bore_m16",
+   2476,
+   "eval"
+  ],
+  [
+   "s6_23_through_bolt_m16x50_washer",
+   2477,
+   "eval"
+  ],
+  [
+   "s6_24_through_bolt_m24x70_washer",
+   2478,
+   "eval"
+  ],
+  [
+   "s6_25_through_bolt_m30x100_washe",
+   2479,
+   "eval"
+  ],
+  [
+   "s6_26_onbolt_washer_m16_bolt_m16",
+   2480,
+   "eval"
+  ],
+  [
+   "s6_27_onbolt_washer_m20_bolt_m16",
+   2481,
+   "eval"
+  ],
+  [
+   "s6_28_onbolt_washer_m33_bolt_m30",
+   2482,
+   "eval"
+  ],
+  [
+   "s6_29_stand_bolt_m16x50",
+   2483,
+   "eval"
+  ],
+  [
+   "s6_30_stand_bolt_m30x100",
+   2484,
+   "eval"
+  ],
+  [
+   "s6_31_sort_bolts",
+   2485,
+   "eval"
+  ],
+  [
+   "s6_32_sort_nuts",
+   2486,
+   "eval"
+  ],
+  [
+   "s6_33_size_bolt",
+   2487,
+   "eval"
+  ],
+  [
+   "s6_34_size_nut",
+   2488,
+   "eval"
+  ],
+  [
+   "s6_35_size_nut",
+   2489,
+   "eval"
+  ],
+  [
+   "s6_36_size_washer",
+   2490,
+   "eval"
+  ],
+  [
+   "s6_37_multi2_0",
+   2491,
+   "eval"
+  ],
+  [
+   "s6_38_multi2_1",
+   2492,
+   "eval"
+  ],
+  [
+   "s6_39_multi2_2",
+   2493,
+   "eval"
+  ],
+  [
+   "s6_40_multi2_3",
+   2494,
+   "eval"
+  ],
+  [
+   "s6_41_multi2_4",
+   2495,
+   "eval"
+  ],
+  [
+   "s6_42_multi2_5",
+   2496,
+   "eval"
+  ],
+  [
+   "s6_43_multi2_6",
+   2497,
+   "eval"
+  ],
+  [
+   "s6_44_multi2o_0",
+   2498,
+   "eval"
+  ],
+  [
+   "s6_45_multi2o_1",
+   2499,
+   "eval"
+  ],
+  [
+   "s6_46_multi2o_2",
+   2500,
+   "eval"
+  ],
+  [
+   "s6_47_multi2o_3",
+   2501,
+   "eval"
+  ],
+  [
+   "s6_48_multi2o_4",
+   2502,
+   "eval"
+  ],
+  [
+   "s6_49_multi3_0",
+   2503,
+   "eval"
+  ],
+  [
+   "s6_50_multi3_1",
+   2504,
+   "eval"
+  ],
+  [
+   "s6_51_multi3_2",
+   2505,
+   "eval"
+  ],
+  [
+   "s6_52_multi3o_0",
+   2506,
+   "eval"
+  ],
+  [
+   "s6_53_multi3o_1",
+   2507,
+   "eval"
+  ],
+  [
+   "s6_00_tray_bolt_m16x50",
+   2508,
+   "eval"
+  ],
+  [
+   "s6_01_tray_bolt_m24x70",
+   2509,
+   "eval"
+  ],
+  [
+   "s6_02_tray_bolt_m30x100",
+   2510,
+   "eval"
+  ],
+  [
+   "s6_03_tray_nut_m12",
+   2511,
+   "eval"
+  ],
+  [
+   "s6_04_tray_nut_m16",
+   2512,
+   "eval"
+  ],
+  [
+   "s6_05_tray_nut_m20",
+   2513,
+   "eval"
+  ],
+  [
+   "s6_06_tray_nut_m24",
+   2514,
+   "eval"
+  ],
+  [
+   "s6_07_tray_nut_m30",
+   2515,
+   "eval"
+  ],
+  [
+   "s6_08_tray_nut_m36",
+   2516,
+   "eval"
+  ],
+  [
+   "s6_09_tray_washer_m12",
+   2517,
+   "eval"
+  ],
+  [
+   "s6_10_tray_washer_m16",
+   2518,
+   "eval"
+  ],
+  [
+   "s6_11_tray_washer_m20",
+   2519,
+   "eval"
+  ],
+  [
+   "s6_12_tray_washer_m33",
+   2520,
+   "eval"
+  ],
+  [
+   "s6_13_bore_bolt_m16x50",
+   2521,
+   "eval"
+  ],
+  [
+   "s6_14_bore_bolt_m24x70",
+   2522,
+   "eval"
+  ],
+  [
+   "s6_15_bore_bolt_m30x100",
+   2523,
+   "eval"
+  ],
+  [
+   "s6_16_hex_nut_m24",
+   2524,
+   "eval"
+  ],
+  [
+   "s6_17_hex_nut_m30",
+   2525,
+   "eval"
+  ],
+  [
+   "s6_18_hex_nut_m36",
+   2526,
+   "eval"
+  ],
+  [
+   "s6_19_over_washer_m33_bore_m16",
+   2527,
+   "eval"
+  ],
+  [
+   "s6_20_over_washer_m33_bore_m24",
+   2528,
+   "eval"
+  ],
+  [
+   "s6_21_over_washer_m33_bore_m30",
+   2529,
+   "eval"
+  ],
+  [
+   "s6_22_over_washer_m20_bore_m16",
+   2530,
+   "eval"
+  ],
+  [
+   "s6_23_through_bolt_m16x50_washer",
+   2531,
+   "eval"
+  ],
+  [
+   "s6_24_through_bolt_m24x70_washer",
+   2532,
+   "eval"
+  ],
+  [
+   "s6_25_through_bolt_m30x100_washe",
+   2533,
+   "eval"
+  ],
+  [
+   "s6_26_onbolt_washer_m16_bolt_m16",
+   2534,
+   "eval"
+  ],
+  [
+   "s6_27_onbolt_washer_m20_bolt_m16",
+   2535,
+   "eval"
+  ],
+  [
+   "s6_28_onbolt_washer_m33_bolt_m30",
+   2536,
+   "eval"
+  ],
+  [
+   "s6_29_stand_bolt_m16x50",
+   2537,
+   "eval"
+  ],
+  [
+   "s6_30_stand_bolt_m30x100",
+   2538,
+   "eval"
+  ],
+  [
+   "s6_31_sort_bolts",
+   2539,
+   "eval"
+  ],
+  [
+   "s6_32_sort_nuts",
+   2540,
+   "eval"
+  ],
+  [
+   "s6_33_size_bolt",
+   2541,
+   "eval"
+  ],
+  [
+   "s6_34_size_nut",
+   2542,
+   "eval"
+  ],
+  [
+   "s6_35_size_nut",
+   2543,
+   "eval"
+  ],
+  [
+   "s6_36_size_washer",
+   2544,
+   "eval"
+  ],
+  [
+   "s6_37_multi2_0",
+   2545,
+   "eval"
+  ],
+  [
+   "s6_38_multi2_1",
+   2546,
+   "eval"
+  ],
+  [
+   "s6_39_multi2_2",
+   2547,
+   "eval"
+  ],
+  [
+   "s6_40_multi2_3",
+   2548,
+   "eval"
+  ],
+  [
+   "s6_41_multi2_4",
+   2549,
+   "eval"
+  ],
+  [
+   "s6_42_multi2_5",
+   2550,
+   "eval"
+  ],
+  [
+   "s6_43_multi2_6",
+   2551,
+   "eval"
+  ],
+  [
+   "s6_44_multi2o_0",
+   2552,
+   "eval"
+  ],
+  [
+   "s6_45_multi2o_1",
+   2553,
+   "eval"
+  ],
+  [
+   "s6_46_multi2o_2",
+   2554,
+   "eval"
+  ],
+  [
+   "s6_47_multi2o_3",
+   2555,
+   "eval"
+  ],
+  [
+   "s6_48_multi2o_4",
+   2556,
+   "eval"
+  ],
+  [
+   "s6_49_multi3_0",
+   2557,
+   "eval"
+  ],
+  [
+   "s6_50_multi3_1",
+   2558,
+   "eval"
+  ],
+  [
+   "s6_51_multi3_2",
+   2559,
+   "eval"
+  ],
+  [
+   "s6_52_multi3o_0",
+   2560,
+   "eval"
+  ],
+  [
+   "s6_53_multi3o_1",
+   2561,
+   "eval"
+  ],
+  [
+   "s6_00_tray_bolt_m16x50",
+   2562,
+   "eval"
+  ],
+  [
+   "s6_01_tray_bolt_m24x70",
+   2563,
+   "eval"
+  ],
+  [
+   "s6_02_tray_bolt_m30x100",
+   2564,
+   "eval"
+  ],
+  [
+   "s6_03_tray_nut_m12",
+   2565,
+   "eval"
+  ],
+  [
+   "s6_04_tray_nut_m16",
+   2566,
+   "eval"
+  ],
+  [
+   "s6_05_tray_nut_m20",
+   2567,
+   "eval"
+  ],
+  [
+   "s6_06_tray_nut_m24",
+   2568,
+   "eval"
+  ],
+  [
+   "s6_07_tray_nut_m30",
+   2569,
+   "eval"
+  ],
+  [
+   "s6_08_tray_nut_m36",
+   2570,
+   "eval"
+  ],
+  [
+   "s6_09_tray_washer_m12",
+   2571,
+   "eval"
+  ],
+  [
+   "s6_10_tray_washer_m16",
+   2572,
+   "eval"
+  ],
+  [
+   "s6_11_tray_washer_m20",
+   2573,
+   "eval"
+  ],
+  [
+   "s6_12_tray_washer_m33",
+   2574,
+   "eval"
+  ],
+  [
+   "s6_13_bore_bolt_m16x50",
+   2575,
+   "eval"
+  ],
+  [
+   "s6_14_bore_bolt_m24x70",
+   2576,
+   "eval"
+  ],
+  [
+   "s6_15_bore_bolt_m30x100",
+   2577,
+   "eval"
+  ],
+  [
+   "s6_16_hex_nut_m24",
+   2578,
+   "eval"
+  ],
+  [
+   "s6_17_hex_nut_m30",
+   2579,
+   "eval"
+  ],
+  [
+   "s6_18_hex_nut_m36",
+   2580,
+   "eval"
+  ],
+  [
+   "s6_19_over_washer_m33_bore_m16",
+   2581,
+   "eval"
+  ],
+  [
+   "s6_20_over_washer_m33_bore_m24",
+   2582,
+   "eval"
+  ],
+  [
+   "s6_21_over_washer_m33_bore_m30",
+   2583,
+   "eval"
+  ],
+  [
+   "s6_22_over_washer_m20_bore_m16",
+   2584,
+   "eval"
+  ],
+  [
+   "s6_23_through_bolt_m16x50_washer",
+   2585,
+   "eval"
+  ],
+  [
+   "s6_24_through_bolt_m24x70_washer",
+   2586,
+   "eval"
+  ],
+  [
+   "s6_25_through_bolt_m30x100_washe",
+   2587,
+   "eval"
+  ],
+  [
+   "s6_26_onbolt_washer_m16_bolt_m16",
+   2588,
+   "eval"
+  ],
+  [
+   "s6_27_onbolt_washer_m20_bolt_m16",
+   2589,
+   "eval"
+  ],
+  [
+   "s6_28_onbolt_washer_m33_bolt_m30",
+   2590,
+   "eval"
+  ],
+  [
+   "s6_29_stand_bolt_m16x50",
+   2591,
+   "eval"
+  ],
+  [
+   "s6_30_stand_bolt_m30x100",
+   2592,
+   "eval"
+  ],
+  [
+   "s6_31_sort_bolts",
+   2593,
+   "eval"
+  ],
+  [
+   "s6_32_sort_nuts",
+   2594,
+   "eval"
+  ],
+  [
+   "s6_33_size_bolt",
+   2595,
+   "eval"
+  ],
+  [
+   "s6_34_size_nut",
+   2596,
+   "eval"
+  ],
+  [
+   "s6_35_size_nut",
+   2597,
+   "eval"
+  ],
+  [
+   "s6_36_size_washer",
+   2598,
+   "eval"
+  ],
+  [
+   "s6_37_multi2_0",
+   2599,
+   "eval"
+  ],
+  [
+   "s6_38_multi2_1",
+   2600,
+   "eval"
+  ],
+  [
+   "s6_39_multi2_2",
+   2601,
+   "eval"
+  ],
+  [
+   "s6_40_multi2_3",
+   2602,
+   "eval"
+  ],
+  [
+   "s6_41_multi2_4",
+   2603,
+   "eval"
+  ],
+  [
+   "s6_42_multi2_5",
+   2604,
+   "eval"
+  ],
+  [
+   "s6_43_multi2_6",
+   2605,
+   "eval"
+  ],
+  [
+   "s6_44_multi2o_0",
+   2606,
+   "eval"
+  ],
+  [
+   "s6_45_multi2o_1",
+   2607,
+   "eval"
+  ],
+  [
+   "s6_46_multi2o_2",
+   2608,
+   "eval"
+  ],
+  [
+   "s6_47_multi2o_3",
+   2609,
+   "eval"
+  ],
+  [
+   "s6_48_multi2o_4",
+   2610,
+   "eval"
+  ],
+  [
+   "s6_49_multi3_0",
+   2611,
+   "eval"
+  ],
+  [
+   "s6_50_multi3_1",
+   2612,
+   "eval"
+  ],
+  [
+   "s6_51_multi3_2",
+   2613,
+   "eval"
+  ],
+  [
+   "s6_52_multi3o_0",
+   2614,
+   "eval"
+  ],
+  [
+   "s6_53_multi3o_1",
+   2615,
+   "eval"
+  ]
+ ]
+}
