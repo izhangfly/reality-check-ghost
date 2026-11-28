@@ -100,3 +100,21 @@ Top modes now (pts lost / ep, 513 eps):
 | on-edge nut read as flat | 10 | 1.8 | |
 | false done ("placed (own estimate)") | 7 | 1.2 | small washers |
 | order violated | 6 | 0.9 | ordered tasks with washers, goal 2 before goal 1 |
+
+## Batch 3 (28 Nov, ~22:30), build-sub8 6f606e7 + det_alex_v1, packed L40S
+
+`random-sweep-sub8` @d4e5991, 651 episodes in 7.5 min (about $3 on Tejas's Modal): 513 fresh random scenes (packs `b3_*`, a distinct seed per
+task) plus a re-run (`--repro`) of every episode that FAILED in batch 2 (138). 0 crashes, 1 protective stop (the same b2_025_pose s42115), 4 /act > 3 s.
+
+| slice | eps | ok | mean pts |
+|---|---|---|---|
+| fresh: stand-ins, wide | 216 | 180 (83%) | 77.2 |
+| fresh: G2 stress | 135 | 78 (58%) | 52.9 |
+| fresh: eval-like | 162 | 127 (78%) | 72.9 |
+| **fresh total** | 513 | 385 (75%) | **69.4** (sub7b batch 2: 67.7, different scenes) |
+| batch-2 failures re-run on sub8 | 138 | 21 (15%) | 15.0 (was 3.5) |
+
+On-edge goal nut: 83/119 (70%). Top modes on fresh scenes (pts/ep): grasp-miss loop 7.3 (40 eps; 31 are washers, and in 20 of
+the 31 flat-washer cases the step-0 position error is <= 8 mm, so it is the pickup, not perception: thin washer not lifted, then
+'estimate suspect at the same spot' x35), goal part never seen 5.8 (far-edge stress axes), missed at step 0 1.7, mis-sized 1.6,
+mis-located > 6 cm 1.5, washer position precision 1.5, on-edge nut read flat 1.3, order violated 0.9, decoy placed 0.8.
