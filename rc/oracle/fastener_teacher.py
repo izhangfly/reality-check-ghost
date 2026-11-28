@@ -115,10 +115,10 @@ class TeacherConfig:
     # repeats it to step 1200). laydown_cap > 0: after that many lay-downs of one part, place_hole first tries (a) a
     # release up to laydown_lift_max higher when the down-pose check fails, (b) a bore-rim search out to rim_wide_cam;
     # if the bolt still has to be laid down, the other goals go first (the part is retried once per later round).
-    laydown_cap: int = 0        # 0 = off (unbounded lay-downs, the previous behaviour)
+    laydown_cap: int = 2        # 0 = off (unbounded lay-downs, the previous behaviour); sub4-build: on (2)
     laydown_lift_max: float = 0.016
     rim_wide_cam: float = 0.006
-    through_top_from_seat: bool = False   # bolt through a washer over a hole: the washer's top from the seat (block
+    through_top_from_seat: bool = True    # sub4-build: on. bolt through a washer over a hole: the washer's top from the seat (block
                                           # top + thickness), not its camera z (a table-height z -> no insert pose)
     lean_deg: float = 33.0      # camera sources: a 'standing' bolt next to a block face leans this far on it
     lean_face_reach: float = 0.045  # ... centre at most this far out from the face
