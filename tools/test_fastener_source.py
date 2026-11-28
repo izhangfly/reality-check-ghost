@@ -154,7 +154,7 @@ def main() -> None:
             stf = est.state
             got_f = sorted((pmap.get(g.part, "?" + g.part), g.seat, pmap.get(g.on, g.on) if g.on else "") for g in stf.goals)
             goal_ok_final += want == got_f
-            print(f"{task} s{seed}: goals {'OK' if want == got else 'WRONG'} {got if want != got else ''} | final {'OK' if want == got_f else 'WRONG'} | "
+            print(f"{task} s{seed}: goals {'OK' if want == got else 'WRONG'} {got if want != got else ''} | final {'OK' if want == got_f else 'WRONG ' + str(got_f)} | "
                   + "; ".join(f"{r['part']}:{r['kit_est']} {r['err0_mm']}mm" + (f"->{r['err_relook_mm']}mm" if 'err_relook_mm' in r else "")
                               + (f" cos {r.get('axis_cos0')}" if 'axis_cos0' in r else "") + (f" yaw {r.get('yaw60_err0_deg')}" if 'yaw60_err0_deg' in r else "")
                               for r in rows if r["task"] == task and r["seed"] == seed and r["is_goal"]), flush=True)

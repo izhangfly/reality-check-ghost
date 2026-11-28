@@ -458,6 +458,25 @@ def estimate_crop_features(
     return pts
 
 
+def material_features(fg_pixels: np.ndarray | None) -> dict[str, float]:
+    """Colour statistics of a part's foreground pixels, for ranking parts against each other in one scene (they
+    share the lighting): median and 95th-percentile luminance, luminance spread, red-blue and green-blue
+    differences, red/blue ratio and saturation. Empty dict without pixels."""
+    if fg_pixels is None or len(fg_pixels) == 0:
+        return {}
+    px = np.asarray(fg_pixels, dtype=np.float64)
+    R, G, B = px[:, 0], px[:, 1], px[:, 2]
+    lum = 0.299 * R + 0.587 * G + 0.114 * B
+    mx, mn = px.max(axis=1), px.min(axis=1)
+    sat = (mx - mn) / np.maximum(mx, 1.0)
+    med = float(np.median(lum))
+    return {"med_lum": round(med, 2), "p95_lum": round(float(np.percentile(lum, 95)), 2),
+            "p10_lum": round(float(np.percentile(lum, 10)), 2), "std_lum": round(float(np.std(lum)), 2),
+            "rb_diff": round(float(np.mean(R) - np.mean(B)), 2), "gb_diff": round(float(np.mean(G) - np.mean(B)), 2),
+            "rb_ratio": round(float(np.mean(R) / max(float(np.mean(B)), 1.0)), 4), "sat": round(float(np.median(sat)), 4),
+            "n_px": int(len(px))}
+
+
 def classify_material_from_pixels(fg_pixels: np.ndarray | None) -> tuple[str, str, dict[str, float]]:
     """Classify SimReady fastener material (`brass`, `nylon`, `aluminium`, `stainless steel`) from RGB pixels.
 
@@ -1187,6 +1206,7 @@ def reconstruct_parts(
                     fg_chunks.append(px)
         fg_all = np.concatenate(fg_chunks, axis=0) if fg_chunks else None
         material, color_tag, mat_scores = classify_material_from_pixels(fg_all)
+        mat_feats = material_features(fg_all)
 
         mean_conf = float(np.mean([d.conf for d in cmap.values()]))
         max_conf = float(np.max([d.conf for d in cmap.values()]))
@@ -1207,6 +1227,7 @@ def reconstruct_parts(
                 "material": material,
                 "color": color_tag,
                 "material_scores": mat_scores,
+                "material_features": mat_feats,
                 "occluded": len(cmap) == 1,
                 "views": sorted(cmap.keys()),
                 "uv_by_view": uv_by_view,
@@ -1498,6 +1519,7 @@ def estimate_scene_from_detector(obs: dict[str, Any]) -> dict[str, Any] | None:
                 "color": str(p.get("color", "silver")),
                 "material": str(p.get("material", "aluminium")),
                 "material_scores": dict(p.get("material_scores") or {}),
+                "material_features": dict(p.get("material_features") or {}),
                 "pose": str(p.get("pose", "lying")),
                 "position": list(p["position"]),
                 "axis": list(p["axis"]),

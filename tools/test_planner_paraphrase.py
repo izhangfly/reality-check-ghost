@@ -19,8 +19,8 @@ SEATS = {"tray": (0.59, 0.15, 0.022), "bore_m16": (0.667, 0.154, 0.115), "bore_m
          "hex_m36": (0.737, 0.145, 0.115)}
 
 
-def P(kit, x, y, material=None):
-    return {"kit": kit, "shape": kit.split("_")[0], "pos": (x, y, 0.01), "material": material, "confidence": 0.9}
+def P(kit, x, y, material=None, pose="", z=0.01):
+    return {"kit": kit, "shape": kit.split("_")[0], "pos": (x, y, z), "material": material, "confidence": 0.9, "pose": pose}
 
 
 # scenes
@@ -29,6 +29,11 @@ NUTS3 = [P("nut_m24", 0.70, -0.10), P("nut_m30", 0.80, -0.20), P("nut_m36", 0.90
 WASHER_BOLT = [P("washer_m33", 0.70, -0.15), P("bolt_m30x100", 0.85, -0.25)]
 BOLT_TRAY = [P("bolt_m30x100", 0.70, -0.20, "stainless_steel"), P("nut_m16", 0.60, -0.30)]
 TWO_NUTS_MAT = [P("nut_m30", 0.70, -0.10, "brass"), P("nut_m30", 0.85, -0.25, "nylon")]
+STAND = [P("bolt_m24x70", 0.62, -0.15, pose="lying"), P("nut_m12", 0.8, -0.3), P("nut_m16", 0.7, -0.35)]
+LYING_STANDING = [P("bolt_m24x70", 0.62, -0.15, pose="lying"), P("bolt_m24x70", 0.80, -0.25, pose="standing")]
+WASHER_2BOLTS = [P("washer_m33", 0.70, -0.15), P("bolt_m30x100", 0.85, -0.25, pose="lying"),
+                 P("bolt_m24x70", 0.62, -0.30, pose="standing")]
+WASHER_SEATED = [P("washer_m33", 0.668, 0.069, z=0.1175), P("bolt_m30x100", 0.85, -0.25, pose="lying")]
 TWO_BOLTS_POS = [P("bolt_m16x50", 0.70, 0.30), P("bolt_m16x50", 0.90, -0.30)]   # first nearer the tray (0.59, 0.15)
 
 CASES = [
@@ -73,6 +78,39 @@ CASES = [
     ("Place the smallest nut and the largest nut into their pockets.", NUTS3, [(0, "hex_m24"), (2, "hex_m36")]),
     ("Move the 30 mm nut to its matching hex pocket.", NUTS3, [(1, "hex_m30")]),
     ("Seat the middle-sized nut in its pocket.", NUTS3, [(1, "hex_m30")]),
+    # batch 3 (organiser v3-merge skills: washer on a standing bolt, washer->bore + bolt through it, decoy nuts)
+    ("Stand the bolt on its head in the tray.", STAND, [(0, "tray", "standing")]),
+    ("Put the bolt in the tray standing on its head.", STAND, [(0, "tray", "standing")]),
+    ("Place the bolt upright in the tray.", STAND, [(0, "tray", "standing")]),
+    ("Put the bolt in the tray.", STAND, [(0, "tray", "")]),
+    ("Put the standing bolt in the tray.", LYING_STANDING, [(1, "tray", "")]),
+    ("Move the lying bolt to the tray.", LYING_STANDING, [(0, "tray", "")]),
+    ("Put the washer onto the bolt.", WASHER_2BOLTS, [(0, "on:2")]),
+    ("Put the washer on the standing bolt.", WASHER_2BOLTS, [(0, "on:2")]),
+    ("Put the bolt through the washer into the largest hole.", WASHER_BOLT, [(0, "over:bore_m30"), (1, "through:bore_m30:0")]),
+    ("Insert the bolt into the M30 hole through a washer.", WASHER_BOLT, [(0, "over:bore_m30"), (1, "through:bore_m30:0")]),
+    ("Put the washer over the M30 hole and the bolt in the M30 hole.", WASHER_BOLT, [(0, "over:bore_m30"), (1, "through:bore_m30:0")]),
+    ("Insert the bolt into the M30 hole, then lay the washer over the M30 hole.", WASHER_BOLT, [(0, "over:bore_m30"), (1, "through:bore_m30:0")]),
+    ("Insert the bolt into the largest hole.", WASHER_SEATED, [(1, "through:bore_m30:0")]),
+    ("Insert the bolt through the washer that is already on the fixture.", WASHER_SEATED, [(1, "through:bore_m30:0")]),
+    ("Put all three nuts in their matching hex pockets.", NUTS3 + [dict(P("nut_m30", 0.75, -0.12), confidence=0.4)],
+     [(0, "hex_m24"), (1, "hex_m30"), (2, "hex_m36")]),
+    ("Seat each nut in the hex pocket that matches its size.", NUTS3 + [dict(P("nut_m30", 0.75, -0.12), confidence=0.4)],
+     [(0, "hex_m24"), (1, "hex_m30"), (2, "hex_m36")]),
+    # batch 4: wording of the cov2_* stand-ins
+    ("Put the nut in its pocket first; after that, put the bolt in its hole.", [P("nut_m36", 0.93, -0.2), P("bolt_m24x70", 0.62, -0.15)],
+     [(0, "hex_m36"), (1, "bore_m24")]),
+    ("Put the small nut in the tray and the big nut in its hex pocket.", [P("nut_m30", 0.93, -0.2), P("nut_m16", 0.62, -0.15)],
+     [(1, "tray"), (0, "hex_m30")]),
+    ("Put the middle-sized bolt in the hole that matches its size.",
+     [P("bolt_m24x70", 0.62, -0.15), P("bolt_m16x50", 0.66, -0.37), P("bolt_m30x100", 0.9, -0.36)], [(0, "bore_m24")]),
+    ("Sort the bolts into the holes that fit them.",
+     [P("bolt_m24x70", 0.62, -0.15), P("bolt_m16x50", 0.66, -0.37), P("bolt_m30x100", 0.9, -0.36)], [(0, "bore_m24"), (1, "bore_m16"), (2, "bore_m30")]),
+    ("Sort the parts: the bolt into its hole, each nut into the pocket that fits it.",
+     [P("bolt_m16x50", 0.62, -0.15), P("nut_m24", 0.66, -0.37), P("nut_m30", 0.93, -0.2)], [(0, "bore_m16"), (1, "hex_m24"), (2, "hex_m30")]),
+    ("Put the brass nut in the pocket that matches its size and leave the other nut where it is.",
+     [P("nut_m30", 0.93, -0.2, "brass"), P("nut_m30", 0.62, -0.15, "nylon")], [(0, "hex_m30")]),
+    ("Seat the M24 nut in its hex pocket.", [P("nut_m30", 0.70, -0.10), P("nut_m24", 0.80, -0.20), P("nut_m36", 0.90, -0.30)], [(1, "hex_m24")]),
 ]
 
 
@@ -88,7 +126,9 @@ def main() -> None:
     ok = 0
     for instr, parts, want in CASES:
         p = plan(instr, parts, SEATS)
-        got = [(g.part, norm(g.dest)) for g in p.goals]
+        exact = any(":" in w[1] or len(w) > 2 for w in want)       # exact dests (and poses) where the case gives them
+        got = [(g.part, g.dest, g.pose) if len(want[0]) > 2 else (g.part, g.dest) for g in p.goals] if exact \
+            else [(g.part, norm(g.dest)) for g in p.goals]
         good = got == want if p.ordered or len(want) > 1 and any(w in instr.lower() for w in ("then", "first", "before", "after")) \
             else sorted(got) == sorted(want)
         ok += good

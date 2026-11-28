@@ -73,10 +73,15 @@ WRIST_BIAS_M = {"nut": (0.0039, 0.0024), "washer": (0.0038, 0.0)}
 TIP_OVER_DEG = {"bolt_m16x50": 26.66, "bolt_m24x70": 28.21, "bolt_m30x100": 25.99}
 LEAN_EXTRA_DEG, LEAN_GAP, BLOCK_Y0 = 5.5, 0.0005, -0.115
 LYING_BOLT_ALONG_BIAS = 0.045
-# Size re-measurement in the wrist look. Only the lying-bolt length is trustworthy (M30 measured 118.0 vs 118.7 mm).
-# Nut across-flats from keypoint spacing echoes the detector's belief, and from the outline it reads ~20% small with
-# too much scatter: enabled, it moved correctly-sized M30 nuts to hex_m24 on the public task (28 Nov, 08:50). Off.
-MEASURE_NUT_SIZE = False
+# Size re-measurement in the wrist look. Lying-bolt length (M30 measured 118.0 vs 118.7 mm) and, since 28 Nov
+# afternoon, flat-nut across-flats from the outline with the calibration below. Uncalibrated (reading compared with
+# the raw AF) it moved correctly-sized M30 nuts to hex_m24. Keypoint spacing echoes the detector's belief: unused.
+# The detector's own class in the wrist view is NOT a size measurement: the wrist height varies, so apparent size
+# doesn't fix the class (v12 called M30 nuts M24 in 18/29 close-ups; the organiser model's 29/30 is a public-task prior).
+MEASURE_NUT_SIZE = True
+# the outline edge reads small and not quite proportionally (tools/diag_nut_size.py, 136 wrist looks at 0.14/0.22 m,
+# true centre: M24 0.914, M30 0.880, M36 0.875 of the across-flats, sd ~6%): reading = gain * AF + offset
+NUT_AF_GAIN, NUT_AF_OFFSET = 0.80, 0.0040
 MEASURE_WASHER_SIZE = False   # fraction of a lying bolt's full length its wrist estimate sits toward the head
 
 
@@ -100,6 +105,7 @@ class Estimator:
         self.pending: list[tuple[str, str, int]] = []
         self.held: str | None = None
         self._last_wrist = None
+        self._size_votes: dict[str, str] = {}   # part -> kit the last wrist measurement favoured (resize needs two)
         self.followup: tuple[str, int] | None = None
         self.followup_steps = 8
         self.stale_steps = 20
@@ -116,6 +122,7 @@ class Estimator:
     def update(self, obs: dict[str, Any], step: int):
         new_episode = self.state is None or step == 0 or step < getattr(self.state, "step", 0)
         if new_episode:
+            self._size_votes = {}
             self._full(obs, step, first=True)
         elif self.pending:
             ev, part, _ = self.pending.pop(0)
@@ -126,13 +133,13 @@ class Estimator:
                 if not self._wrist_relook(obs, step, part):
                     self._full(obs, step, first=False)          # the part moved (a missed grasp knocks it): find it
                     self._wrist_relook(obs, step, part)
+                # second look a few steps into the descent: the arm has re-aimed on the first correction, so the
+                # part sits nearer the image centre and larger in it
+                self.followup = (part, step + self.followup_steps)
             elif ev == "verify":
                 self._full(obs, step, first=False)              # re-classify (a seated bolt now stands in its hole)
                 if part in self.state.parts and part != self.held:
                     self._wrist_relook(obs, step, part)
-                # second look a few steps into the descent: the arm has re-aimed on the first correction, so the
-                # part sits nearer the image centre and larger in it
-                self.followup = (part, step + self.followup_steps)
             elif ev == "released":
                 self.last_full = -10**9          # tripods again next update: the part's pose class may have changed
                 self._full(obs, step, first=False)
@@ -184,7 +191,7 @@ class Estimator:
         x = np.cross(y, a)
         return np.column_stack([a, y, np.cross(a, y)]) if shape == "bolt" else np.column_stack([x, y, a])
 
-    def _measure_kit(self, cur, cls, pts) -> str | None:
+    def _measure_kit(self, cur, cls, pts, det=None, wh=None) -> str | None:
         """Kit size from keypoint spacing in the wrist view (centre-to-flat = AF/2 for nuts, centre-to-rim = OD/2
         for washers, head-to-tip = full length for lying bolts). Returns a different kit only when the measurement
         clearly favours it (closer by a margin), else None."""
@@ -198,7 +205,7 @@ class Estimator:
                 return None
             for kid, k in FS.KIT.items():
                 if k.shape == "nut":
-                    dims[kid] = k.across_flats
+                    dims[kid] = NUT_AF_GAIN * k.across_flats + NUT_AF_OFFSET
         elif MEASURE_WASHER_SIZE and cur.shape == "washer" and cls in (FS.FLAT, "") and pts[0] is not None:
             rs = [float(np.linalg.norm(pts[k][:2] - pts[0][:2])) for k in (1, 2) if pts[k] is not None]
             if not rs:
@@ -208,6 +215,10 @@ class Estimator:
                 if k.shape == cur.shape:
                     dims[kid] = k.across_flats if k.shape == "nut" else k.outer_diameter
         elif cur.shape == "bolt" and cls == FS.LYING and pts[1] is not None and pts[2] is not None:
+            if det is not None and wh is not None:
+                x0, y0, x1, y1 = det.xyxy
+                if x0 < 4 or y0 < 4 or x1 > wh[0] - 4 or y1 > wh[1] - 4:
+                    return None          # cut by the image edge (close follow-up looks at a 119 mm bolt): reads short
             meas = float(np.linalg.norm(pts[1] - pts[2]))
             for kid, k in FS.KIT.items():
                 if k.shape == "bolt":
@@ -221,7 +232,12 @@ class Estimator:
             return None
         e_cur, e_best = abs(dims[cur.kit_id] - meas), abs(dims[best] - meas)
         if e_cur > 1.6 * e_best + 0.003:
-            return best
+            # two looks in a row must agree before a part changes size (one bad look flipped M30 bolts to M24)
+            if self._size_votes.get(cur.name) == best:
+                return best
+            self._size_votes[cur.name] = best
+            return None
+        self._size_votes.pop(cur.name, None)
         return None
 
     @staticmethod
@@ -369,6 +385,25 @@ class Estimator:
         pos, R = self._lean_pose(p.kit, u, fixture)
         return replace(p, pos=pos, R=R, pose_class=self.FS.TILTED)
 
+    def _drop_single_view(self, raws: list) -> list:
+        """A part seen by one camera only, within 7 cm of a more confident part of the same shape seen by two or more,
+        is the same part read badly (public seed 5: the far wrist view called the M30 nut an on-edge M24, 3.8 cm
+        off, and the planner picked it over the three-camera M30 that the height check had down-weighted)."""
+        multi = [r for r in raws if len(r.get("views") or []) >= 2]
+        out = []
+        for r in raws:
+            if len(r.get("views") or []) == 1 and r.get("position") is not None:
+                xy = np.asarray(r["position"], float)[:2]
+                twin = next((m for m in multi if m.get("shape") == r.get("shape") and m.get("position") is not None
+                             and float(np.linalg.norm(np.asarray(m["position"], float)[:2] - xy)) < 0.07
+                             and float(m.get("confidence", 0)) > float(r.get("confidence", 0))), None)
+                if twin is not None:
+                    self.log.append({"kind": "dedup_single_view", "kind_est": r.get("kind"), "twin": twin.get("kind"),
+                                     "pos": [round(float(v), 3) for v in r["position"]]})
+                    continue
+            out.append(r)
+        return out
+
     def _clean(self, parts: list) -> list:
         """Down-weight parts whose height is implausible for their pose (a bad triangulation was picked as 'the nut'),
         and merge same-kit detections closer than 4 cm (one bolt reported as lying and as standing), keeping the
@@ -453,7 +488,8 @@ class Estimator:
             fix, seats = self._fixture(float(fx), float(fy), fyaw)
         else:
             fix, seats = self.state.fixture, self.state.seats
-        parts = [p for p in (self._part(r, f"n{i}", step) for i, r in enumerate(raw.get("parts", []))) if p is not None]
+        parts = [p for p in (self._part(r, f"n{i}", step) for i, r in enumerate(self._drop_single_view(raw.get("parts", []))))
+                 if p is not None]
         parts = self._clean(parts)
         parts = [self._snap_lean(p, fix) for p in parts]
         if not first:
@@ -480,7 +516,8 @@ class Estimator:
         FS = self.FS
         names = list(parts)
         plist = [{"kit": parts[n].kit_id, "shape": parts[n].shape, "pos": tuple(parts[n].pos),
-                  "material": parts[n].material or None, "confidence": parts[n].confidence} for n in names]
+                  "material": parts[n].material or None, "confidence": parts[n].confidence, "pose": parts[n].cls()}
+                 for n in names]
         sxyz = {k: (s.xy[0], s.xy[1], s.top_z) for k, s in seats.items()}
         p = self.PL.plan(str(obs.get("instruction") or ""), plist, sxyz)
         goals = []
@@ -493,7 +530,7 @@ class Estimator:
                 _, seat, w = g.dest.split(":")
                 goals.append(FS.GoalState(names[g.part], seat, names[int(w)]))
             else:
-                goals.append(FS.GoalState(names[g.part], g.dest))
+                goals.append(FS.GoalState(names[g.part], g.dest, pose=getattr(g, "pose", "")))
         self.log.append({"step": 0, "kind": "plan", "goals": [(g.part, g.seat, g.on) for g in goals], "notes": p.notes})
         return goals, bool(p.ordered)
 
@@ -628,7 +665,7 @@ class Estimator:
             if np.linalg.norm(right) > 1e-6 and np.linalg.norm(up) > 1e-6:
                 pos = pos + bias[0] * right / np.linalg.norm(right) + bias[1] * up / np.linalg.norm(up)
         parts = dict(self.state.parts)
-        new_kit = self._measure_kit(cur, cls, pts) or cur.kit_id
+        new_kit = self._measure_kit(cur, cls, pts, d, (w, h)) or cur.kit_id
         parts[name] = replace(cur, pos=pos, R=R, kit_id=new_kit, stamp=step, confidence=max(cur.confidence, float(d.conf)))
         goals = self.state.goals
         if new_kit != cur.kit_id:
@@ -640,7 +677,8 @@ class Estimator:
             self.log.append({"step": step, "kind": "resized", "part": name, "from": cur.kit_id, "to": new_kit,
                              "goals": [(g.part, g.seat) for g in goals]})
         self.state = replace(self.state, parts=parts, goals=goals)
-        self.log.append({"step": step, "kind": "relook", "part": name, "moved_m": round(float(np.linalg.norm(pos[:2] - cur.pos[:2])), 4)})
+        self.log.append({"step": step, "kind": "relook", "part": name, "moved_m": round(float(np.linalg.norm(pos[:2] - cur.pos[:2])), 4),
+                         "wrist_cls": d.class_name, "wrist_conf": round(float(d.conf), 3), "kit": cur.kit_id})
         return True
 
 
