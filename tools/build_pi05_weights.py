@@ -197,7 +197,8 @@ def write_root_config(out: Path, dtype: str, chunk_len: int, action_mode: str, o
         "backend": "pi05",
         "checkpoint": "policy",
         "observation": observation,
-        "perception": {"backend": "none"},
+        "text": "raw",
+        "perception": {"backend": "color"},
         "chunk": {"mode": "fixed", "fixed_len": chunk_len, "min_len": 1, "max_len": 16, "overlap": "none"},
         "model": {
             "camera_map": camera_map,

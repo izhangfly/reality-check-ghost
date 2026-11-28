@@ -60,6 +60,7 @@ def test_build_pi05_weights_layout_and_rewrites(tmp_path):
     root_cfg = json.loads((out / "config.json").read_text())
     assert root_cfg["backend"] == "pi05"
     assert root_cfg["checkpoint"] == "policy"
+    assert root_cfg["text"] == "raw"
     assert root_cfg["model"]["tokenizer"] == "tokenizer"
     assert root_cfg["model"]["dtype"] == "bfloat16"
     assert root_cfg["chunk"]["fixed_len"] == 16
