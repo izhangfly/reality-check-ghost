@@ -197,6 +197,19 @@ class SimRobot:
     def gap(self) -> float:
         return self.view.gap_for_obs(self.gripper_obs())
 
+    def _pad_mid(self) -> np.ndarray:
+        """Midpoint of the two pad centres in the site frame (live), like the judge robot's calib.json corners."""
+        d = self.env.data
+        R = d.site_xmat[self.view.site].reshape(3, 3)
+        p = d.site_xpos[self.view.site]
+        return R.T @ (0.5 * (d.geom_xpos[self.view.pads[0]] + d.geom_xpos[self.view.pads[1]]) - p)
+
+    def pad_mid_y(self, gap: float) -> float:
+        return float(self._pad_mid()[1])
+
+    def pad_mid_x(self, gap: float) -> float:
+        return float(self._pad_mid()[0])
+
     def grip_for_gap(self, gap: float) -> float:
         return self.view.grip_for_gap(gap)
 

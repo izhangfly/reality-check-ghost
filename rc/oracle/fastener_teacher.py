@@ -30,12 +30,13 @@ from __future__ import annotations
 import math
 import time
 from dataclasses import dataclass, field
+from dataclasses import replace as _dc_replace
 from typing import Any, Callable, Iterator
 
 import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
-from .fastener_state import HOLE, POCKET, TRAY, FastenerState, Hint, StateSource
+from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
 UP = np.array([0.0, 0.0, 1.0])
@@ -69,12 +70,29 @@ class TeacherConfig:
     align_tol_hole: float = 0.0004    # in-hand servo over a hole: stop within this (m)
     align_tol_pocket: float = 0.0004  # ... over a pocket
     align_steps_pocket: int = 20
+    flat_align_steps: int = 10        # washer over a hole: servo steps at the release height
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait
     tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
                                     # grasp), or "side" (side grasp, turned head-up in the air)
     push_nut_depth: float = 0.004   # on-edge nut: pad tips this far below its top edge while pushing
     push_nut_fwd: float = 0.02      # push this far past the nut's centre plane (+ half its thickness)
-    stand_grasp_frac: float = 0.45  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
+    stand_grasp_frac: float = 0.45
+    relook_push: bool = True    # camera sources: wrist re-look at a part before pushing it over (a far estimate)
+    relook_h: float = 0.14      # site height above the part for that look (m)
+    centre_nut: int = 2         # camera sources, nut to a pocket: extra squeezes, wrist turned 60 deg each (each
+                                # halves the in-hand error along the pad width, which one squeeze leaves unknown)
+    centre_washer: int = 1      # washer over a hole / onto a bolt: one extra squeeze at 90 deg (exact)
+    centre_drag_nut: float = 0.00075    # in-hand offset the last squeeze leaves along the pads, per turn sign
+    centre_drag_washer: float = 0.00055
+    centre_open: float = 0.022          # pad gap over the part width while turning between squeezes
+    lock_kit: bool = True       # camera sources: a part keeps the kit size of its first confident reading
+    rim_tries_cam: int = 5      # camera sources: bore-rim offsets before laying the bolt down for a re-grasp
+    lean_deg: float = 33.0      # camera sources: a 'standing' bolt next to a block face leans this far on it
+    lean_face_reach: float = 0.045  # ... centre at most this far out from the face
+    revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
+    push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
+    head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
+    head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -99,7 +117,8 @@ class Teacher:
         self.rng = rng or np.random.default_rng(0)
         self.arm = robot.arm
         self.q = robot.q_cmd()
-        self.s: FastenerState = source.observe(0)
+        self._kit0: dict[str, str] = {}
+        self.s: FastenerState = self._observe(0)
         self.grip = 1.0
         self.step = 0
         self.trace = Trace()
@@ -110,6 +129,12 @@ class Teacher:
         self._noise_vec = np.zeros(6)
         self.placed: dict[str, tuple[int, np.ndarray, np.ndarray]] = {}
         self.pushed: dict[str, tuple[np.ndarray, np.ndarray]] = {}   # part -> (pose before the push, predicted xy)
+        self.force_flat: set[str] = set()     # nuts read on edge after pushes that should have laid them flat
+        self._lying_ax: dict[str, np.ndarray] = {}    # bolt -> last horizontal head direction seen lying
+        self.head_missed: set[str] = set()      # bolts whose head grasp missed once: shank grasp from then on
+        self.pushes: dict[str, list[str]] = {}  # part -> reported state before each push
+        self.miss_spots: dict[str, list[np.ndarray]] = {}   # part -> estimated xy at each missed grasp
+        self.suspect: dict[str, np.ndarray] = {}            # part -> xy where its estimate is not trusted
 
     # ================================================================ low level
     @property
@@ -137,7 +162,25 @@ class Teacher:
         yield np.asarray(dq, float), float(grip)
         self.q = self.r.q_cmd()      # the commanded target after the (clamped, scaled) step
         self.step += 1
-        self.s = self.src.observe(self.step)
+        self.s = self._observe(self.step)
+
+    def _observe(self, step: int) -> FastenerState:
+        """The source's state; with a camera source each part keeps the kit size of its first confident reading
+        (seed 107: a pushed M30 nut re-read as an M36 mid-episode, so every grasp of it was judged missed)."""
+        s = self.src.observe(step)
+        if s is None or not self.cfg.lock_kit or bool(getattr(self.src, "inhand_reliable", False)):
+            return s
+        parts = None
+        for n, p in s.parts.items():
+            k0 = self._kit0.get(n)
+            if k0 is None:
+                if p.confidence >= 0.5:
+                    self._kit0[n] = p.kit_id
+            elif k0 != p.kit_id and KIT[k0].shape == p.shape:
+                if parts is None:
+                    parts = dict(s.parts)
+                parts[n] = _dc_replace(p, kit_id=k0)
+        return _dc_replace(s, parts=parts) if parts is not None else s
 
     def hold(self, n: int, grip: float | None = None) -> Iterator[Action]:
         g = self.grip if grip is None else grip
@@ -211,6 +254,20 @@ class Teacher:
             tp = tp.copy()
             mid = getattr(self.r, "pad_mid_y", None)       # the squeeze centres the part between the pads
             tp[1] = float(mid(self.r.gap())) if mid is not None else 0.0
+            if getattr(self, "_centred", False) and sp.shape != "bolt":
+                midx = getattr(self.r, "pad_mid_x", None)    # centring squeezes: centred along the pads too
+                tp[0] = float(midx(self.r.gap())) if midx is not None else 0.0
+                # the last close drags the part a little along the wrist's turn (sim: 0.75 mm nut, 0.55 washer)
+                tp[0] += getattr(self, "_centre_sgn", 0.0) * (self.cfg.centre_drag_nut if sp.shape == "nut"
+                                                               else self.cfg.centre_drag_washer)
+            if sp.shape == "bolt" and getattr(self, "_picked_state", "") == "lying" and abs(float(tR[2, 0])) > 0.7 \
+                    and name in self._lying_ax:
+                # aimed-at estimate was upright (flicker): a top-down lying grasp holds the axis along the pads
+                pp = np.array([pp[0], pp[1], self.s.table_z + sp.kit.lying_radius])
+                tp = Rs.T @ (pp - ps)
+                tp[1] = float(mid(self.r.gap())) if mid is not None else 0.0
+                tR = frame(x=Rs.T @ self._lying_ax[name], z=np.array([0.0, 0.0, 1.0]))
+                self.trace.events.append(f"{self.step}: {name} hand frame from the lying axis (estimate upright)")
             if sp.shape == "bolt":
                 a = tR[:, 0].copy()
                 a[1] = 0.0                                 # axis lies in the pad plane
@@ -392,6 +449,39 @@ class Teacher:
         self._set_phase(f"close:{name}")
         yield from self.gripper(0.0, max_steps=30)
         yield from self.hold(2, 0.0)
+        self._centred = False
+        n_sq, step_deg = getattr(self, "_centre_plan", (0, 0.0))
+        self._centre_plan = (0, 0.0)
+        if n_sq and not self.inhand_reliable and self.grasped(name):
+            yield from self.centre_squeeze(name, g_open, n_sq, step_deg)
+
+    def centre_squeeze(self, name: str, g_open: float, n: int, step_deg: float) -> Iterator[Action]:
+        """A flat part squeezed between the pads is centred across them (site y) but not along the pad width (site
+        x): that offset is the look's error. Open, turn the wrist about the site z, squeeze again: a 90 deg turn
+        centres a round part exactly, a nut is turned 60 deg (flats onto the pads again) and each squeeze halves
+        the residual. The part stays on the table throughout."""
+        self._set_phase(f"centre:{name}")
+        p, R = self.site_cmd()
+        best = None
+        for sgn in (1.0, -1.0):          # the turn that keeps the last wrist joint furthest from its limits
+            R_end = R @ rot_z(sgn * math.radians(step_deg) * n)
+            m = self._wrist_margin(R_end, p)
+            if best is None or m > best[0]:
+                best = (m, sgn)
+        sgn = best[1]
+        self._centre_sgn = sgn
+        g_turn = self.r.grip_for_gap(self.s.parts[name].kit.width + self.cfg.centre_open)
+        for i in range(n):
+            yield from self.gripper(g_turn, max_steps=8)
+            R = R @ rot_z(sgn * math.radians(step_deg))
+            yield from self.move((p, R), self.cfg.v_near, w=self.cfg.w_fast, grip=g_turn, tol_p=0.001, tol_r=0.01,
+                                 max_steps=60)
+            yield from self.gripper(0.0, max_steps=30)
+            yield from self.hold(2, 0.0)
+            if not self.grasped(name):
+                return
+        self._centred = True
+        self.trace.events.append(f"{self.step}: {name} centred by {n} squeeze(s)")
 
     def go_high(self, grip: float, p_next: np.ndarray | None = None, R_next: np.ndarray | None = None
                 ) -> Iterator[Action]:
@@ -415,9 +505,18 @@ class Teacher:
     def grasped(self, name: str) -> bool:
         """Holding from proprio only: the fingers stopped near the part's width (not closed on nothing)."""
         k = self.s.parts[name].kit
-        w = k.across_flats * 2 / math.sqrt(3) if getattr(self, "grasp_kind", "") == "head" else k.width
+        head = getattr(self, "grasp_kind", "") == "head"
+        w = k.across_flats * 2 / math.sqrt(3) if head else k.width
         gap = self.r.gap()       # reads ~10 mm under the true width while squeezing (linkage compliance)
-        return max(0.002, w - 0.016) < gap < w + 0.008
+        if max(0.002, w - 0.016) < gap < w + 0.008:
+            return True
+        if head and self.cfg.head_catch_shank and k.shape == "bolt" and max(0.002, k.diameter - 0.016) < gap < k.diameter + 0.008:
+            # aimed at the head, closed on the shank next to it (the estimate was off along the axis): still held,
+            # as a shank grasp from here on
+            self.grasp_kind = ""
+            self.trace.events.append(f"{self.step}: {name} head grasp caught the shank")
+            return True
+        return False
 
     def pose(self, name: str) -> tuple[np.ndarray, np.ndarray]:
         """Part pose: from the state, except a held part (unless the source is reliable in the hand), which is
@@ -433,12 +532,26 @@ class Teacher:
             elif cls == "on_edge":
                 rest = self.s.table_z + 0.5 * ps.kit.across_flats
             pos = ps.pos
+            if name in self.force_flat and ps.shape == "nut":
+                if cls == "flat":
+                    self.force_flat.discard(name)
+                else:     # seed 120: pushed flat, still read on edge (9 mm high): aim at it lying flat there
+                    ax = ps.R[:, 2].copy()
+                    ax[2] = 0.0
+                    x = ax / np.linalg.norm(ax) if float(np.linalg.norm(ax)) > 0.3 else np.array([1.0, 0.0, 0.0])
+                    return np.array([pos[0], pos[1], self.s.table_z + 0.5 * ps.kit.thickness]), frame(z=UP, x=x)
             if name in self.pushed and cls == "flat":
                 before, pred = self.pushed[name]
                 if float(np.linalg.norm(pos[:2] - before[:2])) < 0.01:   # estimate still at the pre-push spot
                     pos = np.array([pred[0], pred[1], pos[2]])
             if rest is not None and abs(float(pos[2]) - rest) < 0.03 and float(pos[2]) < self.s.table_z + 0.06:
                 return np.array([pos[0], pos[1], rest]), ps.R
+            if cls == "standing" and ps.shape == "bolt" and self.cfg.lean_deg > 0:
+                nrm = self._lean_face(ps)
+                if nrm is not None:     # read as standing next to a block face: it leans on it, head out and down
+                    th = math.radians(self.cfg.lean_deg)
+                    a = -math.cos(th) * UP + math.sin(th) * nrm
+                    return ps.pos, frame(x=a, y=np.cross(UP, nrm))
         return ps.pos, ps.R
 
     def _wrist_margin(self, R_target: np.ndarray, p_target: np.ndarray | None = None) -> float:
@@ -493,11 +606,22 @@ class Teacher:
         cfg = self.cfg
         width = g.across_flats if on_head else g.diameter
 
+        lax = self._lying_ax
+
         def pose():
             p, R = self.pose(name)
             a = R[:, 0].copy()
             a[2] = 0
-            a /= np.linalg.norm(a)
+            if float(np.linalg.norm(a)) < 0.6:
+                # the estimate flipped to upright (cameras flicker lying <-> standing on a bolt that was pushed):
+                # keep the last lying axis and the lying height rather than aim along a vertical axis
+                ax = lax.get(name, np.array([1.0, 0.0, 0.0]))
+                p = np.array([p[0], p[1], self.s.table_z + g.lying_radius])
+                R = frame(x=ax, z=UP)
+                a = ax.copy()
+            else:
+                a /= np.linalg.norm(a)
+                lax[name] = a.copy() if float(R[0, 0] * a[0] + R[1, 0] * a[1]) > 0 else -a
             # pad centre ~ 40% of the way from the bearing face to the tip (toward the head: COM is there)
             s = g.under_head_x - 0.45 * g.length
             if near_tip:            # to stand it on its head later: hand high above the head
@@ -638,9 +762,31 @@ class Teacher:
                 best, best_cost = d, cost
         return best
 
-    def push_over_nut(self, name: str) -> Iterator[Action]:
+    def relook(self, name: str, force: bool = False) -> Iterator[Action]:
+        """Camera sources: bring the wrist camera above the part's estimate and hint HOVER, so the source re-looks
+        at it from close before a skill that has no grasp hover of its own (a push)."""
+        if self.inhand_reliable or not (self.cfg.relook_push or force) or name not in self.s.parts:
+            return
+        self._set_phase(f"relook:{name}")
+        p, _R = self.pose(name)
+        k = self.s.parts[name].kit
+        _p, Rn = self.site_cmd()
+        Rs = self._topdown_R(Rn[:, 1])
+        # the pad tips stay well above the part's top (an open hand over a standing bolt would close around it)
+        top = float(p[2]) + (0.5 * (k.length + k.head_height) if k.shape == "bolt" else 0.5 * max(k.width, k.thickness))
+        reach = self.r.reach_for_gap(max(0.0, self.r.gap())) + float(self.r.pad_half[1])
+        above = np.array([p[0], p[1], max(float(p[2]) + self.cfg.relook_h, top + reach + 0.05)])
+        yield from self.go_high(self.grip, above, Rs)
+        yield from self.move((above, Rs), self.cfg.v_fast, tol_p=0.006, tol_r=0.05, max_steps=80)
+        self.src.hint(Hint.HOVER, name, self.step)
+        yield from self.hold(max(self.cfg.look_steps, 12))
+
+    def push_over_nut(self, name: str, fallback: bool = False) -> Iterator[Action]:
         """A nut on one of its side flats: push its top edge along its axis so it falls onto a face."""
         g = self.s.parts[name].kit
+        yield from self.relook(name)
+        if not fallback and self.s.parts[name].cls() == "flat" and name not in self.pushed:
+            return                       # the close look shows it flat already: the next attempt grasps it
         p, R = self.pose(name)
         ax = R[:, 2].copy()
         ax[2] = 0
@@ -659,7 +805,10 @@ class Teacher:
     def push_over_bolt(self, name: str) -> Iterator[Action]:
         """A bolt standing on its head: push the top of the shank so it falls over (then grasp it lying)."""
         g = self.s.parts[name].kit
+        yield from self.relook(name)
         b = self.s.parts[name]
+        if b.cls() == "lying":
+            return                       # the close look shows it lying already: the next attempt grasps it
         tip = b.point(g.tip_x)
         d = self._free_dir(name, 0.5 * (g.length + g.head_height))
         yield from self._push(name, tip, d, float(tip[2]) - 0.012, 0.5 * g.diameter + 0.03, 0.5 * g.diameter + 0.035)
@@ -806,6 +955,12 @@ class Teacher:
             return
         if ch is None:
             ch = self.orient_part(np.array([1.0, 0, 0]), [UP], horiz, pre, n_roll=36)
+        if ch is None and not self.inhand_reliable:
+            # with a camera source this means the hand frame is wrong (a bad aimed-at estimate): put it down and
+            # grasp it again from a fresh look instead of forcing an unreachable insert
+            self.trace.events.append(f"{self.step}: no IK for hole insert, laying it down")
+            yield from self.lay_down(name)
+            return
         if ch is None:
             self.trace.events.append(f"{self.step}: no IK for hole insert, unchecked")
             ch = self.orient_part(np.array([1.0, 0, 0]), [UP], horiz, pre, check_ik=False)
@@ -848,6 +1003,11 @@ class Teacher:
             if tip_z < top - (0.003 if self.inhand_reliable else 0.02):
                 break
             self.trace.events.append(f"{self.step}: {name} stalled on the bore rim, offset {k + 1}")
+            if not self.inhand_reliable and k + 1 >= self.cfg.rim_tries_cam:
+                # the hand frame is off by more than the search covers: lay it down, re-grasp from a fresh look
+                yield from self.lift(0.04, v=self.cfg.v_fine)
+                yield from self.lay_down(name)
+                return
             p_now, R_now = self.site_cmd()
             live_z = float(self.r.site_live()[0][2])
             yield from self.move((np.array([p_now[0], p_now[1], live_z + 0.003]), R_now), self.cfg.v_fine, grip=0.0,
@@ -992,6 +1152,9 @@ class Teacher:
                 return self.site_for_part(self._corrected(cc), Rp)
 
             yield from self.move(tgt, self.cfg.v_fine, grip=0.0, tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=120)
+            # the live wrist lags / sags behind the command at the bottom: servo the measured part onto the centre
+            yield from self.align_part_xy(name, xy(), c[2], Rp, steps=self.cfg.flat_align_steps,
+                                          tol=self.cfg.align_tol_hole)
         else:
             # over a shank (2 mm play): watch for a stall on the shank tip, then back up and try offsets around it
             tries = [(0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0015, 0.003)
@@ -1070,15 +1233,32 @@ class Teacher:
     def state_of(self, name: str) -> str:
         ps = self.s.parts[name]
         cls = ps.cls()
-        if cls == "standing" and not self.inhand_reliable and ps.shape == "bolt":
-            # cameras confuse a bolt leaning on the block's -y face with a standing one: near the face, lean it
-            fx = self.s.fixture
-            c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
-            dx, dy = ps.pos[0] - fx.x, ps.pos[1] - fx.y
-            lx, ly = c * dx + sn * dy, -sn * dx + c * dy
-            if fx.block_x[0] - 0.01 < lx < fx.block_x[1] + 0.01 and -fx.half_footprint[1] - 0.06 < ly < -fx.half_footprint[1]:
-                return "tilted"
+        if cls == "standing" and not self.inhand_reliable and ps.shape == "bolt" and self._lean_face(ps) is not None:
+            # cameras read a bolt leaning on a face of the raised block (head on the table, tip against the face)
+            # as standing: treat it as leaning (side grasp; pose() gives it the lean)
+            return "tilted"
         return cls
+
+    def _lean_face(self, ps) -> np.ndarray | None:
+        """Outward (world, horizontal) normal of the raised block's face a 'standing' bolt estimate sits just
+        outside of, or None. f864e36 spawns the M16 leaning ~33 deg on the block's +x face (centre ~23 mm out);
+        the old engine leaned it on the -y face. Not the -x side (tray walls there)."""
+        fx = self.s.fixture
+        c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+        dx, dy = ps.pos[0] - fx.x, ps.pos[1] - fx.y
+        lx, ly = c * dx + sn * dy, -sn * dx + c * dy
+        hy = fx.half_footprint[1]
+        reach = self.cfg.lean_face_reach
+        n = None
+        if fx.block_x[1] < lx < fx.block_x[1] + reach and abs(ly) < hy - 0.005:
+            n = (1.0, 0.0)
+        elif fx.block_x[0] - 0.01 < lx < fx.block_x[1] + 0.01 and -hy - reach < ly < -hy:
+            n = (0.0, -1.0)
+        elif fx.block_x[0] - 0.01 < lx < fx.block_x[1] + 0.01 and hy < ly < hy + reach:
+            n = (0.0, 1.0)
+        if n is None:
+            return None
+        return np.array([c * n[0] - sn * n[1], sn * n[0] + c * n[1], 0.0])
 
     def verify_look(self, name: str, seat) -> Iterator[Action]:
         """Point the wrist camera down at the seat from ~22 cm above it and tell the source (Hint.VERIFY), so a
@@ -1098,6 +1278,13 @@ class Teacher:
             return False
         step, pp, Rp = self.placed[goal.part]
         cur = self.s.parts.get(goal.part)
+        seat0 = self.s.seats.get(goal.seat) if goal.seat else None
+        if seat0 is not None and self._released_at_seat(goal, pp) and (
+                self._seat_seen_filled(goal, seat0, step) or (cur is not None and float(
+                    np.linalg.norm(cur.pos[:2] - seat0.xy)) > (0.15 if cur.shape == "bolt" else 0.06))):
+            # the hand let it go at the seat and the look sees a part of this size there, or the contrary estimate
+            # is further than a dropped part can go (a phantom / re-assigned detection): it is placed
+            return True
         if cur is not None and cur.stamp > step + 2 and cur.confidence >= 0.5:
             # fresh look: believe it only if it puts the part clearly away from its seat (fell, bounced out)
             seat = self.s.seats.get(goal.seat) if goal.seat else None
@@ -1125,6 +1312,31 @@ class Teacher:
             return self.seat_ok(goal)
         finally:
             self.s.parts[goal.part] = saved
+
+    def _released_at_seat(self, goal, pp: np.ndarray) -> bool:
+        """The hand let the part go over its seat: centre within the seat's clearance (+2 mm), below its top + 4 cm."""
+        seat = self.s.seats.get(goal.seat) if goal.seat else None
+        if seat is None or goal.part not in self.s.parts:
+            return False
+        k = self.s.parts[goal.part].kit
+        if seat.kind == TRAY:
+            u, v = seat.local(pp[:2])
+            return abs(u) <= seat.half[0] and abs(v) <= seat.half[1]
+        ref = pp
+        if k.shape == "bolt":
+            ref = pp + k.tip_x * self.placed[goal.part][2][:, 0]      # the tip is what goes in
+        clear = max(seat.radius - 0.5 * k.diameter, 0.5 * (seat.across_flats - k.across_flats), 0.0) + 0.002
+        return float(np.linalg.norm(ref[:2] - seat.xy)) < max(clear, 0.004) and float(pp[2]) < seat.top_z + 0.04
+
+    def _seat_seen_filled(self, goal, seat, since: int) -> bool:
+        """A look newer than the release reports some part of this part's shape and size at the seat."""
+        k = self.s.parts[goal.part].kit
+        for n, p in self.s.parts.items():
+            if p.shape != k.shape or abs(p.kit.width - k.width) > 0.004 or p.stamp <= since:
+                continue
+            if float(np.linalg.norm(p.pos[:2] - seat.xy)) < 0.008:
+                return True
+        return False
 
     def seat_ok(self, goal) -> bool:
         """The teacher's own (deliberately loose) seat test on the state, for retry decisions: a perception
@@ -1179,6 +1391,9 @@ class Teacher:
         name = goal.part
         seat = self.s.seats[goal.seat] if goal.seat else None
         g = self.s.parts[name].kit
+        if name in self.suspect and name in self.s.parts and getattr(self, "_round", 0) < 1 and \
+                float(np.linalg.norm(self.pose(name)[0][:2] - self.suspect[name])) < 0.01:
+            return                                     # still reported where grasps found nothing: later
         for attempt in range(self.cfg.max_attempts):
             self.trace.attempts[name] = attempt + 1
             if self.seat_ok(goal):
@@ -1191,12 +1406,24 @@ class Teacher:
             st = self.state_of(name)
             self._picked_state = st
             self.trace.events.append(f"{self.step}: {name} attempt {attempt + 1} state {st}")
+            hist = self.pushes.setdefault(name, [])
+            stuck = len(hist) >= self.cfg.push_max_unchanged and all(h == st for h in hist[-self.cfg.push_max_unchanged:])
+            if stuck and not self.inhand_reliable:
+                # pushed twice and still reported the same: the push misses it, or the reading is wrong (a lying
+                # bolt read as standing, a flat nut as on edge). Grasp it as if it were down.
+                self.trace.events.append(f"{self.step}: {name} still '{st}' after {len(hist)} pushes: grasp it as is")
+                st = "flat" if g.shape == "nut" else "lying"
+                self._picked_state = st
+                if g.shape == "nut":
+                    self.force_flat.add(name)      # pose() then aims at a flat nut, not the on-edge reading
             if g.shape == "nut" and st == "on_edge":
+                hist.append(st)
                 yield from self.push_over_nut(name)
                 continue
             tilted_push = 0 if (self.cfg.tilted_to_hole == "push" and seat is not None and seat.kind == HOLE) else 2
             if (g.shape == "bolt" and st == "standing" and seat is not None and seat.kind == HOLE) or \
                     (g.shape == "bolt" and st == "tilted" and attempt >= tilted_push):
+                hist.append(st)
                 yield from self.push_over_bolt(name)
                 continue
             # -------- grasp
@@ -1205,7 +1432,8 @@ class Teacher:
                     # by the head (let go nearer the seat) unless the bolt is long: a long bolt held at its head
                     # pivots in the pads when it is turned upright
                     on_head = (self.cfg.head_grasp and seat is not None and seat.kind == HOLE
-                               and g.length <= self.cfg.head_grasp_max_len + 1e-6)
+                               and g.length <= self.cfg.head_grasp_max_len + 1e-6
+                               and not (self.cfg.head_miss_fallback and name in self.head_missed))
                     if on_head:
                         self.grasp_kind = "head"
                     yield from self.pick_lying_bolt(name, near_tip=(goal.pose == "standing"), on_head=on_head)
@@ -1216,17 +1444,39 @@ class Teacher:
                     yield from self.pick_side_bolt(name)
             elif g.shape == "nut":
                 tip = (seat.top_z - seat.floor_z + 0.003) if seat is not None and seat.kind == POCKET else 0.004
+                if seat is not None and seat.kind == POCKET:
+                    self._centre_plan = (self.cfg.centre_nut, 60.0)
                 yield from self.pick_flat_nut(name, tip)
             else:
+                if seat is None or seat.kind == HOLE:
+                    self._centre_plan = (self.cfg.centre_washer, 90.0)
                 yield from self.pick_washer(name)
             if not self.grasped(name):
                 self.trace.events.append(f"{self.step}: {name} grasp missed")
+                if self.grasp_kind == "head":
+                    self.head_missed.add(name)
+                aimed = getattr(self, "_grasp_est", None)
+                spot = np.array(aimed[1][:2] if aimed is not None and aimed[0] == name else self.pose(name)[0][:2])
+                spots = self.miss_spots.setdefault(name, [])
+                spots.append(spot)
+                if not self.inhand_reliable and len(spots) >= 2 and float(np.linalg.norm(spots[-1] - spots[-2])) < 0.01:
+                    # two misses at the same estimated spot: the estimate is suspect. Look again (a stale state gets
+                    # a full refresh with the wrist look); if it still says the same spot, try the other goals first
+                    yield from self.gripper(self.preshape(g.width), max_steps=10)
+                    yield from self.lift(0.08)
+                    yield from self.relook(name, force=True)
+                    now = self.pose(name)[0][:2]
+                    if float(np.linalg.norm(now - spot)) < 0.01:
+                        self.suspect[name] = spot.copy()
+                        self.trace.events.append(f"{self.step}: {name} estimate suspect at the same spot, next goal")
+                        return
+                    continue
                 if g.shape == "nut" and not self.inhand_reliable and name not in self.pushed:
                     # cameras confuse a nut on edge with a flat one: a push at on-edge height tips it if so, and
                     # passes above it if it really is flat
                     yield from self.gripper(self.preshape(g.width), max_steps=10)
                     yield from self.lift(0.08)
-                    yield from self.push_over_nut(name)
+                    yield from self.push_over_nut(name, fallback=True)
                     continue
                 yield from self.gripper(self.preshape(g.width), max_steps=10)
                 yield from self.lift(0.08)
@@ -1263,6 +1513,14 @@ class Teacher:
             if self.seat_ok(goal):
                 return
 
+    def _goal_done(self, goal) -> bool:
+        part = self.alias.get(goal.part, goal.part) if hasattr(self, "alias") else goal.part
+        g2 = goal if part == goal.part else type(goal)(**{**goal.__dict__, "part": part})
+        try:
+            return self.seat_ok(g2) or self.trust_own_placement(g2)
+        except (KeyError, ValueError):
+            return False
+
     def order_goals(self) -> list:
         goals = list(self.s.goals)
         if self.s.ordered:
@@ -1279,16 +1537,27 @@ class Teacher:
         return sorted(goals, key=key)
 
     def actions(self) -> Iterator[Action]:
-        for goal in self.order_goals():
-            for _try in range(2):
-                try:
-                    yield from self.do_goal(goal)
-                    break
-                except (ValueError, FloatingPointError, np.linalg.LinAlgError, KeyError) as exc:
-                    # a bad estimate (NaN pose, a part that vanished from the state): drop the hand frame, re-look
-                    self.trace.events.append(f"{self.step}: {goal.part} skill error {type(exc).__name__}: {exc}")
-                    self.held, self.T_sp = None, None
-                    yield from self.hold(5)
+        goals = self.order_goals()
+        self._round = 0
+        while True:
+            step0 = self.step
+            for goal in goals:
+                if self._round and self._goal_done(goal):
+                    continue
+                for _try in range(2):
+                    try:
+                        yield from self.do_goal(goal)
+                        break
+                    except (ValueError, FloatingPointError, np.linalg.LinAlgError, KeyError) as exc:
+                        # a bad estimate (NaN pose, a part that vanished from the state): drop the hand frame, re-look
+                        self.trace.events.append(f"{self.step}: {goal.part} skill error {type(exc).__name__}: {exc}")
+                        self.held, self.T_sp = None, None
+                        yield from self.hold(5)
+            self._round += 1
+            unmet = [g for g in goals if not self._goal_done(g)]
+            if not self.cfg.revisit_goals or not unmet or self.step == step0 or self._round > 6:
+                break
+            self.trace.events.append(f"{self.step}: round {self._round + 1} for {[g.part for g in unmet]}")
         # park clear of the parts and wait for the hold
         self._set_phase("done")
         p, R = self.site_cmd()
