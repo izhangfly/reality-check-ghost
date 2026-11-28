@@ -95,6 +95,9 @@ class TeacherConfig:
     # miss_rescan: after two misses at the same spot, or a miss after a push, go to the start pose (arm out of the
     # tripods' views) and ask for a full re-detection (all cameras) before retrying from the fresh estimate
     miss_rescan: bool = False
+    # miss_ladder (m, 0 = off): after a missed grasp, a wrist re-look from this height above the estimate (wider view
+    # than the 5 cm grasp hover), at most 2 in a row; the third miss in a row gets the full re-detection (rescan)
+    miss_ladder: float = 0.0
     # track_reset: after every release and missed grasp, tell perception the part's track is stale (hint
     # "track_reset": full re-detection on its next update) and have it mark release-point tracks that no detection
     # made (hint "strict_claims", confidence 0.3), so seen_since_release() can tell a look from a guess
@@ -218,6 +221,7 @@ class Teacher:
         self._looked: dict[str, int] = {}                   # part -> release step of its last confirm look
         self._missed_after: dict[str, int] = {}             # part -> release step a later grasp at it missed after
         self._pushed_at: dict[str, int] = {}                # part -> step of its last push (miss_rescan)
+        self._miss_run: dict[str, int] = {}                 # part -> misses in a row (miss_ladder)
         self._names_before: dict[str, set] = {}             # part -> track names when its last grasp started
         if self.cfg.track_reset and not self.inhand_reliable:
             self.src.hint("strict_claims", "", 0)   # perception: mark tracks put at a release point (not detections)
@@ -1038,7 +1042,7 @@ class Teacher:
                 best, best_cost = d, cost
         return best
 
-    def relook(self, name: str, force: bool = False) -> Iterator[Action]:
+    def relook(self, name: str, force: bool = False, h: float | None = None) -> Iterator[Action]:
         """Camera sources: bring the wrist camera above the part's estimate and hint HOVER, so the source re-looks
         at it from close before a skill that has no grasp hover of its own (a push)."""
         if self.inhand_reliable or not (self.cfg.relook_push or force) or name not in self.s.parts:
@@ -1051,7 +1055,7 @@ class Teacher:
         # the pad tips stay well above the part's top (an open hand over a standing bolt would close around it)
         top = float(p[2]) + (0.5 * (k.length + k.head_height) if k.shape == "bolt" else 0.5 * max(k.width, k.thickness))
         reach = self.r.reach_for_gap(max(0.0, self.r.gap())) + float(self.r.pad_half[1])
-        above = np.array([p[0], p[1], max(float(p[2]) + self.cfg.relook_h, top + reach + 0.05)])
+        above = np.array([p[0], p[1], max(float(p[2]) + (self.cfg.relook_h if h is None else h), top + reach + 0.05)])
         yield from self.go_high(self.grip, above, Rs)
         yield from self.move((above, Rs), self.cfg.v_fast, tol_p=0.006, tol_r=0.05, max_steps=80)
         self.src.hint(Hint.HOVER, name, self.step)
@@ -2030,6 +2034,18 @@ class Teacher:
                         self.trace.events.append(f"{self.step}: {name} estimate suspect at the same spot, next goal")
                         return
                     continue
+                run = self._miss_run[name] = self._miss_run.get(name, 0) + 1
+                if self.cfg.miss_ladder > 0 and not self.inhand_reliable and not (g.shape == "nut" and name not in self.pushed):
+                    yield from self.gripper(self.preshape(g.width), max_steps=10)
+                    yield from self.lift(0.08)
+                    if run <= 2:
+                        yield from self.relook(name, force=True, h=self.cfg.miss_ladder)
+                    else:
+                        self._miss_run[name] = 0
+                        yield from self.rescan(name)
+                    self.trace.events.append(f"{self.step}: {name} miss {run} in a row: "
+                                             f"{'re-look from %.2f m' % self.cfg.miss_ladder if run <= 2 else 'rescan'}")
+                    continue
                 if not self.inhand_reliable and same:
                     # two misses at the same estimated spot: the estimate is suspect. Look again (a stale state gets
                     # a full refresh with the wrist look); if it still says the same spot, try the other goals first
@@ -2089,6 +2105,7 @@ class Teacher:
                 self.trace.events.append(f"{self.step}: {name} dropped on lift")
                 yield from self.hold(8)
                 continue
+            self._miss_run[name] = 0
             # -------- place
             try:
                 yield from self._place(goal, name, g, seat)
