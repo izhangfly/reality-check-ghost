@@ -154,6 +154,16 @@ class TeacherConfig:
     probe_reach_extra: float = 0.004  # probe travel beyond the nominal clearance (m)
     probe_lift: float = 0.001   # part lifted this far while probing (m)
     probe_debug: bool = False   # log every probe's (command, live) travel in the trace
+    # issue #127 (placement precision, camera census on sub6): the probe finds the seat centre in LIVE wrist
+    # coordinates (the contacts), but then moves the COMMAND by that offset; the joint servo holds the live wrist
+    # ~0.6 mm off its command at rest (gravity + the held part's contact), so the part is let go ~0.6-0.9 mm off the
+    # centre the walls gave (truth path too). live_servo_*: after the probe's move, servo the live wrist onto the
+    # probed centre (live0 + d) before letting go. Bore = bolts in holes, pocket = nuts in hex pockets.
+    live_servo_bore: bool = False
+    live_servo_pocket: bool = False
+    live_servo_tol: float = 0.00015   # stop within this of the probed centre (m, xy)
+    live_servo_steps: int = 8         # at most this many control steps
+    live_servo_gain: float = 0.8
     bore_probe: bool = True     # (sub4 candidate) camera sources: centre a bolt in its bore by touch before letting go
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
@@ -1377,7 +1387,8 @@ class Teacher:
             # the bore's xy is the camera fixture estimate: centre the shank in the bore by touch, and learn the
             # fixture's offset from it for the seats that come later
             reach = max(seat.radius - 0.5 * g.diameter, 0.0) + self.cfg.probe_reach_extra
-            yield from self.probe_centre(name, [np.array([1.0, 0.0]), np.array([0.0, 1.0])], reach)
+            yield from self.probe_centre(name, [np.array([1.0, 0.0]), np.array([0.0, 1.0])], reach,
+                                         live_servo=self.cfg.live_servo_bore)
             if self._probe_moved is not None:
                 self.learn_fixture_offset(name, seat)
         else:
@@ -1626,7 +1637,7 @@ class Teacher:
             n1 = seat.flat_normal_yaw
             axes = [np.array([math.cos(n1), math.sin(n1)]), np.array([math.cos(n1 + math.pi / 3), math.sin(n1 + math.pi / 3)])]
             reach = 0.5 * max(seat.across_flats - g.across_flats, 0.0) + self.cfg.probe_reach_extra
-            yield from self.probe_centre(name, axes, reach)
+            yield from self.probe_centre(name, axes, reach, live_servo=self.cfg.live_servo_pocket)
         elif seated:
             yield from self.align_part_xy(name, c[:2], c[2], Rq, steps=4)
         yield from self.release(g.across_flats, back=np.array([0, 0, 0.07]), n_wait=self.cfg.release_wait)
@@ -1675,7 +1686,8 @@ class Teacher:
             self.trace.events.append(f"{self.step}: probe dir {np.round(n[:2], 2).tolist()} log {log}")
         yield from self.move((cmd0, R0), cfg.v_fine, grip=0.0, tol_p=0.0003, tol_r=0.01, max_steps=12)
 
-    def probe_centre(self, name: str, axes: list[np.ndarray], reach: float) -> Iterator[Action]:
+    def probe_centre(self, name: str, axes: list[np.ndarray], reach: float, live_servo: bool = False
+                     ) -> Iterator[Action]:
         """Centre the held part in the seat it is down in, by touch: along each of two axes a_k slide it both ways
         to the walls; the midpoint of the two contacts is where it is centred along a_k (exact for a round bore,
         and for a hex pocket when a_k are flat normals; the contact lag cancels). The displacement d solving
@@ -1712,6 +1724,27 @@ class Teacher:
         tgt = cmd0 + np.array([d[0], d[1], -cfg.probe_lift])
         yield from self.move((tgt, R0), cfg.v_fine, grip=0.0, tol_p=0.0003, tol_r=0.01, max_steps=15)
         yield from self.hold(2, 0.0)
+        if live_servo:
+            yield from self.servo_live_xy(live0[:2] + d, tgt, R0, name)
+
+    def servo_live_xy(self, live_xy: np.ndarray, cmd: np.ndarray, R: np.ndarray, name: str = "") -> Iterator[Action]:
+        """Hold the command's height and rotation, and shift its xy until the LIVE wrist is within live_servo_tol of
+        `live_xy` (proprio only; the servo's steady offset is what is cancelled). At most live_servo_steps steps."""
+        cfg = self.cfg
+        cmd = np.asarray(cmd, float).copy()
+        e0 = None
+        for i in range(cfg.live_servo_steps):
+            e = np.asarray(live_xy, float) - self.r.site_live()[0][:2]
+            if e0 is None:
+                e0 = e.copy()
+            if float(np.linalg.norm(e)) < cfg.live_servo_tol:
+                break
+            cmd[:2] += cfg.live_servo_gain * np.clip(e, -0.002, 0.002)
+            dq, _ep, _er = self.arm.step_toward(self.q, cmd, R, cfg.v_fine, 0.5)
+            yield from self._emit(dq, 0.0)
+        e = np.asarray(live_xy, float) - self.r.site_live()[0][:2]
+        self.trace.events.append(f"{self.step}: {name} live servo {np.round(1000 * (e0 if e0 is not None else e), 2).tolist()}"
+                                 f" -> {np.round(1000 * e, 2).tolist()} mm")
 
     def learn_fixture_offset(self, name: str, seat) -> None:
         """After a bolt was centred in its bore by touch: the bore's true centre is the held bolt's axis (the pads
