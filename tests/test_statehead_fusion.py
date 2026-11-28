@@ -101,3 +101,14 @@ def test_axis_ghost_dropped():
              "axis_head_to_tip": [0.0, 1.0, 0.0]}
     out = D._statehead_drop_axis_ghosts([strong, ghost, other])
     assert strong in out and other in out and ghost not in out
+
+
+def test_standing_bolt_single_views_use_tip_plane():
+    dims = D._part_dims("bolt_m30x100", "bolt")
+    origin = np.array([0.85, -0.3, dims["head_local_x"] + 0.5 * dims["head_height"]])
+    a = np.array([0.0, 0.0, -1.0])
+    head, tip = origin + dims["head_local_x"] * a, origin + dims["tip_x"] * a
+    d = _det("left", [0.02, 0.95, 0.02, 0.01], head, tip, name="bolt_m30x100")
+    pos, axis, hint, info = D._statehead_bolt("bolt_m30x100", dims, {"left": d}, CAMS, origin + [0.12, 0, 0.05], a,
+                                              "lying")
+    assert hint == "standing" and info["plane"] and np.linalg.norm(pos - origin) < 1e-6
