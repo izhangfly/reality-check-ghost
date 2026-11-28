@@ -140,6 +140,30 @@ class TeacherConfig:
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     head_catch_shank: bool = True     # a head grasp that closed on the shank is kept (as a shank grasp)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
+    # issue #68, structural speed (flags default off). transit_adaptive: each free-space transit (go_high) and carry
+    # (carry_to) rises only as high as the scene under its path needs (part and fixture tops along the corridor + the
+    # hand's / held part's hang + transit_clear, at least transit_min above the table, never above transit_z)
+    transit_adaptive: bool = False
+    transit_min: float = 0.10
+    transit_clear: float = 0.04
+    # carry_blend: carry_to goes from the lift pose to above the target in ONE joint move when that line is clear
+    # (table, fixture, parts under it), instead of rise -> joint move -> cartesian mid -> descend: the joint move is
+    # bound by the 0.05 rad/step wrist turn anyway, so the rise and the descent ride along for free
+    carry_blend: bool = False
+    # verify_skip (camera sources): no separate verify look (move 22 cm above the seat + verify_steps hold) when the
+    # hand let the part go at its seat (_released_at_seat); the release's tripod refresh still updates the state,
+    # and the post-release hold is 2 steps instead of 6. A release off the seat is verified as before.
+    verify_skip: bool = False
+    # centre_overlap (camera sources, centring squeezes): turn the wrist as soon as the pads clear the part while
+    # they open, and start closing centre_close_lead steps before the 60/90 deg turn ends (the turn alone is ~23
+    # steps at 0.05 rad/step), instead of open -> wait -> turn -> close -> wait in sequence
+    centre_overlap: bool = False
+    centre_close_lead: int = 3
+    # look_tray_steps > 0 (camera sources): the hover look before grasping a part whose goal seat is the tray lasts
+    # this many steps instead of 12. The first wrist re-look lands one step after the hover hint and moves the
+    # estimate a median 4 mm; the follow-up look 8 steps later moves it a median 1.1 mm (p90 2.8 mm: step budget,
+    # issue #68), which matters for the hand frame of hole / pocket placements but not inside the tray
+    look_tray_steps: int = 0
     # real-arm safety box (contestants/SAFETY.md, fastener_safety.py): every step is governed before it is sent
     safety: bool = True         # off: the behaviour before the safety box (protective stops on the new engine)
     flange_vmax: float = 0.50   # m/s predicted flange speed cap (the engine stops at 0.6; servo tracks within ~3 %)
@@ -673,6 +697,8 @@ class Teacher:
         yield from self.move(hover_pose, cfg.v_fast, grip=g_open, tol_p=0.004, tol_r=0.03)
         self.src.hint(Hint.HOVER, name, self.step)
         look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
+        if cfg.look_tray_steps > 0 and not self.inhand_reliable and getattr(self, "_goal_seat_kind", None) == TRAY:
+            look = cfg.look_tray_steps
         if look:            # a camera source re-looks (twice) from here: track its estimate while hovering
             yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
         self._set_phase(f"descend:{name}")
@@ -711,13 +737,31 @@ class Teacher:
         sgn = best[1]
         self._centre_sgn = sgn
         g_turn = self.r.grip_for_gap(self.s.parts[name].kit.width + self.cfg.centre_open)
+        width = self.s.parts[name].kit.width
         for i in range(n):
-            yield from self.gripper(g_turn, max_steps=20)
             R = R @ rot_z(sgn * math.radians(step_deg))
-            yield from self.move((p, R), self.cfg.v_near, w=self.cfg.w_fast, grip=g_turn, tol_p=0.001, tol_r=0.01,
-                                 max_steps=60)
-            yield from self.gripper(0.0, max_steps=30)
-            yield from self.hold(2, 0.0)
+            if self.cfg.centre_overlap:
+                for _k in range(20):             # open until the pads clear the part (not until they stop)
+                    yield from self._emit(np.zeros(6), g_turn)
+                    if self.r.gap() > width + 0.004:
+                        break
+                lead = self.cfg.centre_close_lead * float(np.min(STEP_SAFE))
+                g = g_turn
+                for _k in range(60):             # turn; close for the last few steps of the turn
+                    dq, ep, er = self.arm.step_toward(self.q, p, R, self.cfg.v_near, self.cfg.w_fast)
+                    if ep < 0.001 and er < 0.01:
+                        break
+                    if er < lead:
+                        g = 0.0
+                    yield from self._emit(dq, g)
+                yield from self.gripper(0.0, max_steps=30)
+                yield from self.hold(1, 0.0)
+            else:
+                yield from self.gripper(g_turn, max_steps=20)
+                yield from self.move((p, R), self.cfg.v_near, w=self.cfg.w_fast, grip=g_turn, tol_p=0.001,
+                                     tol_r=0.01, max_steps=60)
+                yield from self.gripper(0.0, max_steps=30)
+                yield from self.hold(2, 0.0)
             if not self.grasped(name):
                 return
         self._centred = True
@@ -729,13 +773,99 @@ class Teacher:
         cfg = self.cfg
         p, R = self.site_cmd()
         far = p_next is not None and float(np.linalg.norm(p_next[:2] - p[:2])) > 0.08
-        if far and p[2] < self.transit_z - 0.02:
-            yield from self.move((np.array([p[0], p[1], self.transit_z]), R), cfg.v_fast, grip=grip,
+        hz = self.transit_z
+        if far and cfg.transit_adaptive:
+            hang = max(self._hang(p, R), self._hang(p_next, R_next if R_next is not None else R))
+            hz = self._transit_height(p_next, hang)
+        if far and p[2] < hz - 0.02:
+            yield from self.move((np.array([p[0], p[1], hz]), R), cfg.v_fast, grip=grip,
                                  tol_p=0.02, tol_r=0.2)
         if p_next is not None and far:
-            z = max(self.transit_z, float(p_next[2]))
+            z = max(hz, float(p_next[2]))
             yield from self.move((np.array([p_next[0], p_next[1], z]), R_next), cfg.v_fast, grip=grip,
                                  tol_p=0.02, tol_r=0.15)
+
+    def _hang(self, ps: np.ndarray, Rs: np.ndarray) -> float:
+        """How far the lowest point of the hand (pad tips, empty) or of the held part reaches below the site."""
+        reach = max(self.r.reach_for_gap(0.0), self.r.reach_for_gap(max(self.r.gap(), 0.0))) + float(self.r.pad_half[1])
+        hang = reach if float(Rs[2, 2]) < -0.7 else 0.08      # site not pointing down: a side grasp, be generous
+        if self.held is not None and self.T_sp is not None and self.held in self.s.parts:
+            k = self.s.parts[self.held].kit
+            pp, Rp = self.part_from_site(ps, Rs)
+            if k.shape == "bolt":
+                low = min(float((pp + x * Rp[:, 0])[2]) for x in (k.tip_x, k.head_x)) - 0.5 * k.across_flats
+            else:
+                low = float(pp[2]) - 0.5 * k.width
+            hang = max(hang, float(ps[2]) - low)
+        return hang
+
+    def _transit_height(self, p_to: np.ndarray, hang: float) -> float:
+        """transit_adaptive: the site height for a transit from the commanded pose to above p_to (xy): the tops of
+        the parts (not held) and of the fixture within the corridor + hang + transit_clear; at least transit_min
+        above the table and never above the fixed transit height."""
+        cfg = self.cfg
+        fixed = self.transit_z
+        if not cfg.transit_adaptive:
+            return fixed
+        tz = self.s.table_z
+        p0 = self.site_cmd()[0][:2]
+        p1 = np.asarray(p_to, float)[:2]
+        n = max(2, int(float(np.linalg.norm(p1 - p0)) / 0.01) + 1)
+        line = [p0 + t * (p1 - p0) for t in np.linspace(0.0, 1.0, n)]
+        need = tz + cfg.transit_min
+        corridor = 0.07
+        for name, part in self.s.parts.items():
+            if name == self.held:
+                continue
+            k = part.kit
+            if k.shape == "bolt":
+                top = max(float(part.point(k.tip_x)[2]), float(part.point(k.head_x)[2])) + 0.5 * k.across_flats
+            else:
+                top = float(part.pos[2]) + 0.5 * k.width
+            xy = np.asarray(part.pos[:2], float)
+            if min(float(np.linalg.norm(xy - q)) for q in line) < corridor + 0.5 * k.width:
+                need = max(need, top + hang + cfg.transit_clear)
+        fx = self.s.fixture
+        c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+        trays = [st.top_z for st in self.s.seats.values() if st.kind == TRAY]
+        wall = max(trays) if trays else fx.block_top_z
+        for q in line:          # over the raised block: its top; elsewhere on the footprint: the tray walls
+            dx, dy = q[0] - fx.x, q[1] - fx.y
+            lx, ly = c * dx + sn * dy, -sn * dx + c * dy
+            if abs(lx) < fx.half_footprint[0] + corridor and abs(ly) < fx.half_footprint[1] + corridor:
+                top = fx.block_top_z if fx.block_x[0] - corridor < lx < fx.block_x[1] + corridor else wall
+                need = max(need, top + hang + cfg.transit_clear)
+        return min(fixed, need)
+
+    def _part_tops(self) -> list[tuple[np.ndarray, float, float]]:
+        """(xy, top z, radius) of every part not in the hand."""
+        out = []
+        for name, part in self.s.parts.items():
+            if name == self.held:
+                continue
+            k = part.kit
+            if k.shape == "bolt":
+                top = max(float(part.point(k.tip_x)[2]), float(part.point(k.head_x)[2])) + 0.5 * k.across_flats
+                rad = 0.5 * max(k.length, k.across_flats)
+            else:
+                top, rad = float(part.pos[2]) + 0.5 * k.width, 0.5 * k.width
+            out.append((np.asarray(part.pos[:2], float), top, rad))
+        return out
+
+    def _parts_clear_along(self, q0: np.ndarray, q1: np.ndarray, n: int = 14, clear: float = 0.025) -> bool:
+        """The hand's pad tips and the held part stay `clear` above every other part they pass over, at n poses on
+        the straight joint line q0 -> q1 (the robot collision model knows the table and the fixture, not the parts)."""
+        tops = self._part_tops()
+        if not tops:
+            return True
+        for t in np.linspace(0.0, 1.0, n + 2)[1:-1]:
+            q = q0 + t * (q1 - q0)
+            ps, Rs = self.arm.fk(q)
+            low = float(ps[2]) - self._hang(ps, Rs)
+            for xy, top, rad in tops:
+                if float(np.linalg.norm(ps[:2] - xy)) < rad + 0.06 and low < top + clear:
+                    return False
+        return True
 
     def lift(self, dz: float = 0.10, v: float | None = None, back: np.ndarray | None = None) -> Iterator[Action]:
         p, R = self.site_cmd()
@@ -1116,13 +1246,39 @@ class Teacher:
         ps, _ = self.site_for_part(p_part, Rp)
         above = ps + np.array([0, 0, approach_up])
         p, R = self.site_cmd()
-        if p[2] < self.transit_z - 0.02:
-            yield from self.move((np.array([p[0], p[1], self.transit_z]), R), cfg.v_near, grip=0.0, tol_p=0.01,
+        gentle = getattr(self, "grasp_kind", "") == "coaxial"     # a long bolt held at its tip swings
+        if cfg.carry_blend and not gentle:
+            seed = self.plan_q if getattr(self, "plan_q", None) is not None else self.q
+            q_ab, ok_ab = self.arm.solve(seed, above, Rs, iters=200)
+            if ok_ab and self._box_ok(q_ab) and self.joint_path_clear(self.q, q_ab, n=14) \
+                    and self._parts_clear_along(self.q, q_ab):
+                heavy = self.held is not None and self.s.parts[self.held].shape == "bolt"
+                self.trace.events.append(f"{self.step}: carry blended (one joint move to above the target)")
+                yield from self.move_joint(q_ab, frac=self.cfg.carry_frac_bolt if heavy else self.cfg.carry_frac,
+                                           grip=0.0)
+                yield from self.move((above, Rs), cfg.v_near, grip=0.0, tol_p=0.003, tol_r=0.02)
+                self.measure_hold(self.held)
+                return
+        hz = self.transit_z
+        if cfg.transit_adaptive:
+            hz = self._transit_height(above, max(self._hang(p, R), self._hang(above, Rs)))
+        blended = False
+        if cfg.carry_blend and not gentle and p[2] < hz - 0.02:
+            # no separate vertical rise: one joint move from the lift pose to the transit pose above the target, when
+            # that line is clear (it is bound by the wrist turn anyway)
+            seed = self.plan_q if getattr(self, "plan_q", None) is not None else self.q
+            mid0 = np.array([above[0], above[1], max(hz, above[2])])
+            q_m0, ok_m0 = self.arm.solve(seed, mid0, Rs, iters=200)
+            blended = bool(ok_m0 and self._box_ok(q_m0) and self.joint_path_clear(self.q, q_m0, n=14)
+                           and self._parts_clear_along(self.q, q_m0))
+            if blended:
+                self.trace.events.append(f"{self.step}: carry blended (rise folded into the joint move)")
+        if p[2] < hz - 0.02 and not blended:
+            yield from self.move((np.array([p[0], p[1], hz]), R), cfg.v_near, grip=0.0, tol_p=0.01,
                                  tol_r=0.3)
-        mid = np.array([above[0], above[1], max(self.transit_z, above[2])])
+        mid = np.array([above[0], above[1], max(hz, above[2])])
         seed = self.plan_q if getattr(self, "plan_q", None) is not None else self.q
         q_mid, ok = self.arm.solve(seed, mid, Rs, iters=200)
-        gentle = getattr(self, "grasp_kind", "") == "coaxial"     # a long bolt held at its tip swings
         heavy_bolt = self.held is not None and self.s.parts[self.held].shape == "bolt"
         small = self.held is not None and self._small(self.held)
         if ok and not self.joint_path_clear(self.q, q_mid):
@@ -1862,6 +2018,7 @@ class Teacher:
                 yield from self.push_over_bolt(name)
                 continue
             # -------- grasp
+            self._goal_seat_kind = seat.kind if seat is not None else None
             if g.shape == "bolt":
                 if st == "lying":
                     # by the head (let go nearer the seat) unless the bolt is long: a long bolt held at its head
@@ -1963,9 +2120,13 @@ class Teacher:
                 yield from self.gripper(self.preshape(g.width), max_steps=10)
                 yield from self.relook(name, force=True)
                 continue
-            yield from self.hold(6)
+            skip = (self.cfg.verify_skip and not self.inhand_reliable and seat is not None and name in self.placed
+                    and self._released_at_seat(goal, self.placed[name][1]))
+            yield from self.hold(2 if skip else 6)
             yield from self.lift(0.05)
-            if not self.inhand_reliable and seat is not None and self.cfg.verify_steps:
+            if skip:
+                self.trace.events.append(f"{self.step}: {name} released at its seat, verify look skipped")
+            elif not self.inhand_reliable and seat is not None and self.cfg.verify_steps:
                 yield from self.verify_look(name, seat)
             if self.seat_ok(goal):
                 return
