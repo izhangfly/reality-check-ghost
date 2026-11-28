@@ -856,7 +856,7 @@ class Teacher:
     def lying_rest_pose(self, kit, p: np.ndarray, axis: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Resting pose of a lying bolt at the estimate's xy and horizontal heading: the shank end and the head's
         bearing edge both touch the table, so the axis rises toward the head by atan((af/2 - d/2) / length) and the
-        body origin sits at d/2 cos + |tip_x| sin above the table. Truth (engine 60b22ac, settled): M16 4.56 deg /
+        body origin sits at d/2 cos + |tip_x| sin above the table. Truth (practice engine, settled): M16 4.56 deg /
         10.29 mm, M24 4.88 / 15.51, M30 4.57 / 19.60; this model: 4.57 / 10.36, 4.90 / 15.57, 4.57 / 19.68."""
         a = np.array([float(axis[0]), float(axis[1]), 0.0])
         n = float(np.linalg.norm(a))
