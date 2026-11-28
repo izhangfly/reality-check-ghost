@@ -185,6 +185,10 @@ class TeacherConfig:
     bore_probe: bool = True     # (sub4 candidate) camera sources: centre a bolt in its bore by touch before letting go
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
+    probe_gate: float = 0.0     # (flag, default off; m, e.g. 0.005) camera sources: a bolt whose bore probe finds no wall,
+                                # or a bore centre further than this from the camera's, is not in its bore (64+16 b&n
+                                # reps: every seated bolt probed <= 2.8 mm; the two beside the bore: no wall, 11.2 mm):
+                                # not let go there and counted as placed, but laid down and grasped again from a fresh look
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     # grasp-miss loops (hc-loop; camera sources; all off = the previous behaviour)
@@ -1582,6 +1586,21 @@ class Teacher:
             reach = max(seat.radius - 0.5 * g.diameter, 0.0) + self.cfg.probe_reach_extra
             self._probe_seat = seat.seat_id
             yield from self.probe_centre(name, [np.array([1.0, 0.0]), np.array([0.0, 1.0])], reach)
+            if self.cfg.probe_gate > 0 and not self.out_of_time():
+                why = "no wall" if self._probe_moved is None else ""
+                if not why:
+                    pp_, Rp_ = self.pose(name)
+                    ax_ = 0.5 * (pp_[:2] + (pp_ + g.tip_x * Rp_[:, 0])[:2])
+                    off_ = float(np.linalg.norm(ax_ - (np.asarray(seat.xy, float) - self._fix_corr)))
+                    if off_ > self.cfg.probe_gate:
+                        why = f"bore centre {1000 * off_:.1f} mm from the camera's"
+                if why:
+                    self.trace.events.append(f"{self.step}: {name} probe gate ({why}): not in {seat.seat_id}, "
+                                             f"laid down for a re-grasp")
+                    self._probed_at.pop(name, None)
+                    yield from self.lift(0.06, v=self.cfg.v_fine)
+                    yield from self.lay_down(name)
+                    return
             if self._probe_moved is not None:
                 self.learn_fixture_offset(name, seat)
         else:
