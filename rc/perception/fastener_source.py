@@ -67,6 +67,7 @@ SEAT_SPEC = {
 BLOCK_TOP_Z, BLOCK_X, HALF_FOOTPRINT = 0.115, (-0.026, 0.125), (0.125, 0.115)
 # (camera-right, camera-up) correction in metres added to wrist re-look positions, per shape (see _wrist_relook)
 WRIST_BIAS_M = {"nut": (0.0039, 0.0024), "washer": (0.0038, 0.0)}
+LYING_BOLT_ALONG_BIAS = 0.045   # fraction of a lying bolt's full length its wrist estimate sits toward the head
 
 
 def _decode(img) -> np.ndarray | None:
@@ -178,6 +179,34 @@ class Estimator:
         return FS.PartState(name, kit, pos, R, cls, float(raw.get("confidence", 0.5)), step,
                             str(raw.get("material") or ""))
 
+    def _clean(self, parts: list) -> list:
+        """Down-weight parts whose height is implausible for their pose (a bad triangulation was picked as 'the nut'),
+        and merge same-kit detections closer than 4 cm (one bolt reported as lying and as standing), keeping the
+        more confident."""
+        z0 = self.state.table_z if self.state is not None else 0.0
+        FS = self.FS
+        scored = []
+        for p in parts:
+            k, c = p.kit, p.cls()
+            if p.shape == "bolt":
+                zexp = k.lying_radius if c == FS.LYING else 0.5 * (k.length + k.head_height) * (0.6 if c == FS.TILTED else 1.0)
+            elif p.shape == "nut":
+                zexp = 0.5 * k.across_flats if c == FS.ON_EDGE else 0.5 * k.thickness
+            else:
+                zexp = 0.5 * k.thickness
+            dz = abs(float(p.pos[2]) - (z0 + zexp))
+            # implausible heights (a bad triangulation) lose confidence instead of being deleted: real parts with a
+            # poor z estimate stay, but lose to a plausible twin when the planner picks "the nut"
+            scored.append(replace(p, confidence=float(p.confidence) * math.exp(-max(0.0, dz - 0.01) / 0.015)))
+        parts = scored
+        keep: list = []
+        for p in sorted(parts, key=lambda q: -q.confidence):
+            if any(q.kit_id == p.kit_id and float(np.linalg.norm(q.pos[:2] - p.pos[:2])) < 0.04 for q in keep):
+                self.log.append({"kind": "dedup", "kit": p.kit_id, "pos": [round(float(v), 3) for v in p.pos]})
+                continue
+            keep.append(p)
+        return keep
+
     def _match(self, parts: list, old: dict) -> dict:
         """Give new estimates the names of old parts of the same kit (stable names across looks).
 
@@ -217,6 +246,7 @@ class Estimator:
         else:
             fix, seats = self.state.fixture, self.state.seats
         parts = [p for p in (self._part(r, f"n{i}", step) for i, r in enumerate(raw.get("parts", []))) if p is not None]
+        parts = self._clean(parts)
         if not first:
             ee = np.asarray((obs.get("proprio") or {}).get("ee_pos") or [9, 9, 9], float) + self._base_world()
             parts = [p for p in parts if float(np.linalg.norm(p.pos - ee)) > 0.07 and p.pos[2] < 0.15]
@@ -323,7 +353,11 @@ class Estimator:
                 a = np.array([H[0] - T[0], H[1] - T[1], 0.0])
                 a /= np.linalg.norm(a)
                 R = FS.rotation_from_axis("bolt", a)
-                origin = T + (-kit.tip_x) * a                          # tip sits at body x = tip_x
+                # anchor on the midpoint of head-top and tip (body x = -head_height/4): end keypoints drift inward
+                # by similar amounts, so the midpoint cancels it (tip-anchored was +8.3 mm toward the head)
+                origin = 0.5 * (H + T) + 0.25 * kit.head_height * a
+                # residual measured bias: ~4.5% of the full length toward the head (pooled seeds 20-59)
+                origin = origin - LYING_BOLT_ALONG_BIAS * (kit.length + kit.head_height) * a
                 pos = np.array([origin[0], origin[1], cur.pos[2]])
             elif pts[0] is not None:
                 k0 = -0.75 * kit.head_height                            # shank_axis_centre in body x
