@@ -47,3 +47,44 @@ def test_though_is_not_through():
     parts = [_p("bolt_m30x100", 0.7, -0.2), _p("washer_m33", 0.85, -0.3)]
     p = plan("Insert the bolt into its hole, even though the washer is upside down.", parts, SEATS)
     assert [(g.part, g.dest) for g in p.goals] == [(0, "bore_m30")]
+
+
+def _goals(text, parts):
+    return [(g.part, g.dest) for g in plan(text, parts, SEATS).goals]
+
+
+def test_clutter_does_not_shift_size_rank():
+    """Review on #40 (a): M12/M16 clutter nuts must not make the M24 'the middle-sized nut'."""
+    parts = [_p("nut_m12", 0.9, -0.4), _p("nut_m16", 0.95, -0.3), _p("nut_m24", 0.7, -0.2), _p("nut_m30", 0.8, -0.25),
+             _p("nut_m36", 0.6, -0.3)]
+    assert _goals("Put the middle-sized nut in its hex pocket.", parts) == [(3, "hex_m30")]
+
+
+def test_subordinate_clause_gets_no_goal():
+    """Review on #40 (b): 'Even though the nut is on its edge, ...' describes; it must not get a shared pocket goal."""
+    parts = [_p("nut_m30", 0.7, -0.2, "on_edge"), _p("nut_m24", 0.85, -0.3)]
+    assert _goals("Even though the nut is on its edge, seat the M30 nut in its hex pocket.", parts) == [(0, "hex_m30")]
+
+
+def test_hole_named_by_its_diameter():
+    """v4 stand-ins: bores are 20 / 28 / 35 mm wide (engine seat table), so 'the 28 mm hole' is bore_m24."""
+    w = [_p("washer_m33", 0.7, -0.2)]
+    assert _goals("Lay the 33 mm washer flat over the 28 mm hole.", w) == [(0, "over:bore_m24")]
+    assert _goals("Place the M33 washer over the 20 mm hole.", w) == [(0, "over:bore_m16")]
+    assert _goals("Place the M33 washer over the 35 mm hole.", w) == [(0, "over:bore_m30")]
+    assert _goals("Place the M33 washer over the M24 hole.", w) == [(0, "over:bore_m24")]
+
+
+def test_position_ref_on_a_small_part():
+    """'the nut nearer the tray' ranks every nut by distance, small ones included (v4_44)."""
+    parts = [_p("nut_m16", 0.62, -0.05), _p("nut_m36", 0.9, -0.4)]
+    assert _goals("First set the nut nearer the tray down in the tray, then seat the 36 mm nut in its hex pocket.",
+                  parts) == [(0, "tray"), (1, "hex_m36")]
+
+
+def test_v4_standins_floor():
+    """Tejas's v4 stand-ins (tools/gen_standins.py seeds 0-13 + the committed pack), every phrasing x 2 scenes."""
+    from test_planner_stress import load_cases
+    cases = load_cases(ROOT / "configs" / "planner_stress" / "v4_standins.jsonl.gz")
+    ok = sum(judge(c, plan)[0] for c in cases)
+    assert ok / len(cases) >= 0.99, f"{ok}/{len(cases)}"

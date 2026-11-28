@@ -94,6 +94,9 @@ def _fix_typo(m: re.Match) -> str:
 
 
 _SEATN = r"(?:hole|bore|pocket|hex pocket)"
+_BORE_W = {"20": "m16", "28": "m24", "35": "m30"}            # bore diameters (rc_engine SEATS)
+_HEX_W = {"41": "m24", "51": "m30", "60": "m36"}             # hex pocket across flats
+_WASHER_OD = {"24": "m12", "30": "m16", "37": "m20", "60": "m33"}   # washer outer diameters (no M24/M30/M37/M60 washer)
 
 
 def _normalize(text: str) -> str:
@@ -107,6 +110,15 @@ def _normalize(text: str) -> str:
     t = re.sub(r"[a-z]+", _fix_typo, t)
     for w, d in _NUM_WORDS.items():
         t = re.sub(rf"\b{w}(?=[\s-]*(?:mm|millimet))", d, t)
+    # a seat named by its real width (engine seat table, the same in every pack since 8eda78f): bores 20 / 28 /
+    # 35 mm, hex pockets 41 / 51 / 60 mm across flats ("the 20 mm hole" = bore_m16, as in the public task notes);
+    # a washer by its outer diameter. The two number sets never overlap with the M sizes they map to.
+    t = re.sub(r"\b(20|28|35)\s*-?\s*(?:mm|millimet(?:re|er)s?)((?:\s+(?:wide|diameter|round|vertical))*\s+"
+               r"(?:hole|bore|opening)s?\b)", lambda m: _BORE_W[m.group(1)] + m.group(2), t)
+    t = re.sub(r"\b(41|51|60)\s*-?\s*(?:mm|millimet(?:re|er)s?)((?:\s+(?:wide|across|flats|hex|hexagonal|hex-shaped))*"
+               r"\s+(?:pocket|recess|cavity|slot|socket)s?\b)", lambda m: _HEX_W[m.group(1)] + m.group(2), t)
+    t = re.sub(r"\b(24|30|37|60)\s*-?\s*(?:mm|millimet(?:re|er)s?)((?:\s+(?:wide|diameter|round|flat|outer))*\s+washers?\b)",
+               lambda m: _WASHER_OD[m.group(1)] + m.group(2), t)
     t = re.sub(r"\b(\d{2})\s*-?\s*(?:mm|millimet(?:re|er)s?)\b", r"m\1", t)
     t = re.sub(r"\bm[\s-](\d{2})\b", r"m\1", t)
     t = re.sub(r"\b(m\d{2})\s*x\s*(\d{2,3})\b", r"\1x\2", t)
@@ -117,6 +129,9 @@ def _normalize(text: str) -> str:
                r"hex pocket\1", t)
     t = re.sub(r"\bnut (pocket|recess|cavity|slot)\b", "hex pocket", t)
     t = re.sub(r"\bsecond[- ](?:largest|biggest|smallest)\b", "middle", t)
+    t = re.sub(r"\b(bolt|nut|washer)\s+of\s+(?:the\s+)?(?:middle|medium|intermediate)\s+(?:length|size)\b", r"middle \1", t)
+    t = re.sub(r"\b(bolt|nut|washer)\s+of\s+(?:the\s+)?(smallest|largest|greatest|shortest|longest)\s+(?:length|size)\b",
+               lambda m: {"greatest": "largest"}.get(m.group(2), m.group(2)) + " " + m.group(1), t)
     t = re.sub(r"\b(?:medium|middle|mid)(?:[- ]sized?)\b", "middle", t)
     # seat named by its part: "the (round) hole for the m16 bolt" -> "the m16 hole"; "the m16 bolt's hole"
     t = re.sub(r"\b((?:(?:vertical|round)\s+)?(?:hole|bore|hex pocket|pocket))\s+(?:meant\s+|made\s+)?for\s+(?:the|an?)\s+"
@@ -140,6 +155,10 @@ _AVOID = [
     re.compile(r"(?:^|[.;:!]\s*)(the\s[^.;:]*?)\s+(?:is a decoy|is a distractor|is not needed|is not used|isn't needed|"
                r"stays where it is|stays put|remains where it is|should stay|must stay|stays on the table)"),
 ]
+
+
+# A subordinate clause describes, it doesn't instruct: "Even though the nut is on its edge, seat the M30 nut ..."
+_ASIDE = re.compile(r"\b(?:even though|though|although|while|whereas|because|since|even if|unless|now that)\b[^,.;:]*")
 
 
 def _avoid_spans(t: str) -> list[tuple[int, int]]:
@@ -187,6 +206,7 @@ class _Mention:
     goal_pose: str = ""                  # pose asked for at the destination: "stand the bolt on its head in the tray"
     count: int | None = None             # "both bolts" = 2, "all three nuts" = 3
     avoid: bool = False                  # named in a decoy tail ("leave the M24 bolt where it is"): no goal
+    aside: bool = False                  # in a subordinate clause ("even though the nut is on its edge"): no goal
 
 
 def _size(kit: str) -> int:
@@ -273,6 +293,8 @@ def _parse_mentions(text: str) -> list[_Mention]:
     spans = _avoid_spans(t)
     for mt in out:
         mt.avoid = any(a <= mt.start < b for a, b in spans)
+        if any(a <= mt.start < b for a, b in (m.span() for m in _ASIDE.finditer(t))):
+            mt.avoid = mt.aside = True           # no goal, no shared destination, and no part reserved
     # drop mentions that are destinations of a stacking relation ("onto the bolt"): handled in _attach_destinations
     return out
 
@@ -356,7 +378,7 @@ def _candidates(parts: list[dict], m: _Mention, used: set[int]) -> list[int]:
     if m.size is not None:
         exact = [i for i in idx if _size(parts[i].get("kit", "")) == m.size]
         idx = exact or idx
-    elif m.kind in ("nut", "washer") and m.rel_size is None:
+    elif m.kind in ("nut", "washer") and m.rel_size is None and not (m.near or m.far):
         main = [i for i in idx if _size(parts[i].get("kit", "")) > CLUTTER_MAX]
         idx = main or idx
     if m.material:
@@ -381,6 +403,11 @@ def _pick(parts: list[dict], idx: list[int], m: _Mention, seats: dict) -> int | 
         # and the medium bolt in its hole" the medium bolt is the middle of all three
         every = _candidates(parts, m, set())
         sizes = sorted({_size(parts[i].get("kit", "")) for i in every} | {_size(parts[i].get("kit", "")) for i in idx})
+        main = [z for z in sizes if z > CLUTTER_MAX]
+        if m.kind != "bolt" and m.rel_size == "mid" and len(main) >= 3:
+            # M12-M20 clutter doesn't shift "the middle-sized nut" (review #40). Only for "middle": clutter never
+            # shares a named part's kind (RULES), so "the smallest of the three nuts" may well be the M12 itself
+            sizes = main
         if m.rel_size == "mid":
             target = sizes[len(sizes) // 2]
         else:
@@ -434,7 +461,7 @@ def plan(instruction: str, parts: list[dict], seats: dict) -> Plan:
     chosen: list[tuple[_Mention, int]] = []
     # decoy tails first: the part they name is never a goal part ("the other bolt" names whatever is left over)
     for m in raw:
-        if m.avoid and not m.other:
+        if m.avoid and not m.other and not m.aside:
             specific = m.size is not None or m.rel_size or m.near or m.far or m.pose
             if not specific and any(x.kind == m.kind and not x.avoid for x in raw):
                 continue                         # "leave the bolt on the left": a reference we can't resolve
