@@ -49,6 +49,9 @@ class TeacherConfig:
     w_fast: float = 2.5         # rad/s free-space rotation
     v_near: float = 0.20        # approach speed within a few cm
     v_fine: float = 0.06        # final descent / insertion
+    carry_frac: float = 0.55    # joint-space carry speed, fraction of the per-step limits
+    carry_frac_bolt: float = 0.45   # same with a bolt in the hand (heavy brass bolts slip)
+    release_wait: int = 6       # steps holding still after opening, before backing off
     transit_z: float = 0.30     # site height above the table for carrying parts over the scene
     hover: float = 0.07         # pre-grasp height above the grasp pose
     pad_table_clear: float = 0.003   # pad tips this far above the table when grasping
@@ -152,7 +155,9 @@ class Teacher:
             if ep < tol_p and er < tol_r:
                 if settle is None:
                     return
-                if float(np.max(np.abs(self.r.joint_pos() - self.q))) < settle:
+                qerr = float(np.max(np.abs(self.r.joint_pos() - self.q)))
+                still = float(np.max(np.abs(self.r.joint_vel()))) < 0.01
+                if qerr < settle or (still and qerr < 5 * settle):   # settled, or stopped against contact/sag
                     return
             if stop is not None and stop():
                 return
@@ -599,7 +604,7 @@ class Teacher:
         gentle = getattr(self, "grasp_kind", "") == "coaxial"     # a long bolt held at its tip swings
         heavy_bolt = self.held is not None and self.s.parts[self.held].shape == "bolt"
         if ok:
-            yield from self.move_joint(q_mid, frac=0.3 if gentle else (0.45 if heavy_bolt else 0.55), grip=0.0)
+            yield from self.move_joint(q_mid, frac=0.3 if gentle else (self.cfg.carry_frac_bolt if heavy_bolt else self.cfg.carry_frac), grip=0.0)
         yield from self.move((mid, Rs), cfg.v_near if gentle else cfg.v_fast, w=cfg.w_fast, grip=0.0, tol_p=0.005,
                              tol_r=0.03, max_steps=150)
         if gentle:
@@ -716,7 +721,7 @@ class Teacher:
                                  tol_p=0.001, tol_r=0.02, max_steps=20)
         yield from self.align_part_xy(name, c_xy, tgt[2], Rp, steps=4)
         yield from self.release(g.across_flats if self.grasp_kind == "head" else g.diameter, back=-0.06 * Rs[:, 2],
-                                n_wait=8)
+                                n_wait=self.cfg.release_wait + 2)
 
     def descend_watch(self, target: Callable[[], tuple[np.ndarray, np.ndarray]], v: float,
                       max_steps: int = 120) -> Iterator[Action]:
@@ -812,7 +817,7 @@ class Teacher:
             return self.site_for_part(self._corrected(cc), Rp)
 
         yield from self.move(tgt, self.cfg.v_fine, grip=0.0, tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=120)
-        yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=6)
+        yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait)
 
     def place_pocket(self, name: str, seat) -> Iterator[Action]:
         g = self.s.parts[name].kit
@@ -856,7 +861,7 @@ class Teacher:
             self.trace.events.append(f"{self.step}: {name} stalled on the pocket at yaw offset {off:+.0f}")
         if seated:
             yield from self.align_part_xy(name, c[:2], c[2], Rq, steps=4)
-        yield from self.release(g.across_flats, back=np.array([0, 0, 0.07]), n_wait=6)
+        yield from self.release(g.across_flats, back=np.array([0, 0, 0.07]), n_wait=self.cfg.release_wait)
 
     # ================================================================ goal logic
     def state_of(self, name: str) -> str:
@@ -1072,6 +1077,7 @@ class RobotIO:
       arm                    ArmBase: fk(q) -> (p, R) of the gripperframe site, jac(), step_toward(), solve()
       q_cmd()                commanded joint target after the last step (HOME_Q + every applied delta)
       joint_pos()            live joints (proprio joint_pos)
+      joint_vel()            live joint velocities (proprio joint_vel)
       site_live()            live site pose (proprio ee_pos, ee_quat as a 3x3)
       gap()                  pad inner gap (m) from the proprio gripper reading
       grip_for_gap(gap)      gripper command 0..1 for a free pad gap
