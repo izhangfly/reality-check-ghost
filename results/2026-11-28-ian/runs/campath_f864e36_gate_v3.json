@@ -1,0 +1,815 @@
+{
+ "summary": {
+  "bolt_and_nut_to_fixture": {
+   "n": 12,
+   "success": 10,
+   "mean_points": 64.9,
+   "mean_steps_success": 782.9,
+   "mean_quality_success": 0.616,
+   "errors": 0
+  },
+  "bolt_to_tray": {
+   "n": 12,
+   "success": 12,
+   "mean_points": 107.63,
+   "mean_steps_success": 128.8,
+   "mean_quality_success": 1.0,
+   "errors": 0
+  }
+ },
+ "episodes": [
+  {
+   "task": "bolt_to_tray",
+   "seed": 101,
+   "nudge": true,
+   "success": true,
+   "points": 110.706,
+   "quality": 1.0,
+   "steps": 101,
+   "act_ms_mean": 24.34,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 14.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 100,
+   "nudge": true,
+   "success": true,
+   "points": 106.52,
+   "quality": 1.0,
+   "steps": 135,
+   "act_ms_mean": 12.12,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0363
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 15.1,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state standing",
+    "54: carry path blocked, turning 0.24 m higher"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 103,
+   "nudge": true,
+   "success": true,
+   "points": 110.423,
+   "quality": 1.0,
+   "steps": 103,
+   "act_ms_mean": 18.22,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 8.3,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 102,
+   "nudge": true,
+   "success": true,
+   "points": 101.364,
+   "quality": 1.0,
+   "steps": 193,
+   "act_ms_mean": 12.75,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0363
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 12.8,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p2 attempt 1 state tilted"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 105,
+   "nudge": true,
+   "success": true,
+   "points": 111.289,
+   "quality": 1.0,
+   "steps": 97,
+   "act_ms_mean": 14.68,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 7.3,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 104,
+   "nudge": true,
+   "success": true,
+   "points": 101.819,
+   "quality": 1.0,
+   "steps": 187,
+   "act_ms_mean": 12.6,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0363
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 13.1,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p1 attempt 1 state tilted",
+    "102: carry path blocked, turning 0.08 m higher"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 107,
+   "nudge": true,
+   "success": true,
+   "points": 110.706,
+   "quality": 1.0,
+   "steps": 101,
+   "act_ms_mean": 21.22,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 7.7,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p1 attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 106,
+   "nudge": true,
+   "success": true,
+   "points": 106.52,
+   "quality": 1.0,
+   "steps": 135,
+   "act_ms_mean": 17.46,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 9.6,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 109,
+   "nudge": true,
+   "success": true,
+   "points": 111.141,
+   "quality": 1.0,
+   "steps": 98,
+   "act_ms_mean": 15.1,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 7.0,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 108,
+   "nudge": true,
+   "success": true,
+   "points": 106.414,
+   "quality": 1.0,
+   "steps": 136,
+   "act_ms_mean": 16.31,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 10.3,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 110,
+   "nudge": true,
+   "success": true,
+   "points": 104.527,
+   "quality": 1.0,
+   "steps": 155,
+   "act_ms_mean": 14.23,
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 10.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state lying"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_to_tray",
+   "seed": 111,
+   "nudge": true,
+   "success": true,
+   "points": 110.146,
+   "quality": 1.0,
+   "steps": 105,
+   "act_ms_mean": 20.91,
+   "goals": [
+    {
+     "part": "washer",
+     "seat": "tray",
+     "met": true,
+     "distance": 0.0
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 9.0,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state flat"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 101,
+   "nudge": true,
+   "success": true,
+   "points": 76.629,
+   "quality": 0.5205262550608702,
+   "steps": 702,
+   "act_ms_mean": 22.09,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.001
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0018
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 59.4,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "366: p0 grasp missed",
+    "379: p0 attempt 4 state lying",
+    "519: p0 grasp missed",
+    "529: p0 placed (own estimate; perception stale)",
+    "529: p1 attempt 1 state flat",
+    "642: p1 centred by 2 squeeze(s)"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 100,
+   "nudge": true,
+   "success": true,
+   "points": 79.773,
+   "quality": 1.0,
+   "steps": 862,
+   "act_ms_mean": 22.15,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0003
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0005
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 70.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "181: p2 attempt 2 state lying",
+    "396: p2 attempt 3 state lying",
+    "546: p2 grasp missed",
+    "555: p2 placed (own estimate; perception stale)",
+    "555: p1 attempt 1 state flat",
+    "687: p1 centred by 2 squeeze(s)"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 102,
+   "nudge": true,
+   "success": true,
+   "points": 74.765,
+   "quality": 0.3940504031907226,
+   "steps": 734,
+   "act_ms_mean": 18.77,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0007
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0025
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 53.0,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "234: carry path blocked, turning 0.08 m higher",
+    "401: p0 attempt 3 state lying",
+    "549: p0 grasp missed",
+    "558: p0 placed (own estimate; perception stale)",
+    "558: p1 attempt 1 state flat",
+    "673: p1 centred by 2 squeeze(s)"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 104,
+   "nudge": true,
+   "success": true,
+   "points": 84.819,
+   "quality": 0.7144535491689907,
+   "steps": 403,
+   "act_ms_mean": 19.29,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0006
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0016
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 32.8,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "0: p0 attempt 1 state lying",
+    "60: carry path blocked, turning 0.08 m higher",
+    "233: p0 placed (own estimate; perception stale)",
+    "233: p1 attempt 1 state flat",
+    "346: p1 centred by 2 squeeze(s)"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 103,
+   "nudge": true,
+   "success": false,
+   "points": 7.5,
+   "quality": 0.0,
+   "steps": 1200,
+   "act_ms_mean": 22.86,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0009
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": false,
+     "distance": 0.2126
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 91.2,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "1022: p1 grasp missed",
+    "1051: p1 estimate suspect at the same spot, next goal",
+    "1051: round 7 for ['p1']",
+    "1051: p1 attempt 1 state flat",
+    "1083: p1 grasp missed",
+    "1112: p1 estimate suspect at the same spot, next goal"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 106,
+   "nudge": true,
+   "success": true,
+   "points": 76.742,
+   "quality": 0.6816846641520274,
+   "steps": 855,
+   "act_ms_mean": 13.26,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0005
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0017
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 51.1,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "397: p0 head grasp caught the shank",
+    "397: p0 hand frame from the lying axis (estimate upright)",
+    "407: carry path blocked, turning 0.16 m higher",
+    "614: p0 placed (own estimate; perception stale)",
+    "614: p1 attempt 1 state flat",
+    "728: p1 centred by 2 squeeze(s)"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 105,
+   "nudge": true,
+   "success": false,
+   "points": 0.005,
+   "quality": 0.0,
+   "steps": 1200,
+   "act_ms_mean": 24.3,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": false,
+     "distance": 0.3066
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": false,
+     "distance": 0.2019
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 87.1,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "1004: p1 placed (own estimate; perception stale)",
+    "1004: round 2 for ['p0']",
+    "1004: p0 attempt 1 state lying",
+    "1080: p0 laid down for a re-grasp",
+    "1143: p0 attempt 2 state lying",
+    "1195: p0 laid down for a re-grasp"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 107,
+   "nudge": true,
+   "success": true,
+   "points": 76.886,
+   "quality": 0.639949938092037,
+   "steps": 805,
+   "act_ms_mean": 15.95,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0008
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0018
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 48.4,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "406: p0 attempt 3 state lying",
+    "554: p0 grasp missed",
+    "563: p0 placed (own estimate; perception stale)",
+    "563: p1 attempt 1 state on_edge",
+    "642: p1 attempt 2 state flat",
+    "748: p1 centred by 2 squeeze(s)"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 108,
+   "nudge": true,
+   "success": true,
+   "points": 76.757,
+   "quality": 0.5471043298017227,
+   "steps": 721,
+   "act_ms_mean": 10.3,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0009
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0004
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 43.0,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "235: p1 attempt 1 state on_edge",
+    "330: p1 attempt 2 state on_edge",
+    "384: p1 attempt 3 state flat",
+    "425: p1 grasp missed",
+    "441: p1 attempt 4 state flat",
+    "540: p1 centred by 2 squeeze(s)"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 110,
+   "nudge": true,
+   "success": true,
+   "points": 76.669,
+   "quality": 0.5262276005356339,
+   "steps": 705,
+   "act_ms_mean": 13.93,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.001
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0006
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 43.6,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "280: p0 stalled on the bore rim, offset 3",
+    "351: p0 attempt 4 state lying",
+    "523: p0 grasp missed",
+    "533: p0 placed (own estimate; perception stale)",
+    "533: p1 attempt 1 state flat",
+    "648: p1 centred by 2 squeeze(s)"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 109,
+   "nudge": true,
+   "success": true,
+   "points": 73.481,
+   "quality": 0.6186892805672126,
+   "steps": 1149,
+   "act_ms_mean": 17.68,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.0009
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0002
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 75.9,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "645: p0 attempt 5 state lying",
+    "786: p0 grasp missed",
+    "812: p0 attempt 6 state lying",
+    "956: p0 grasp missed",
+    "982: p1 attempt 1 state flat",
+    "1094: p1 centred by 2 squeeze(s)"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  },
+  {
+   "task": "bolt_and_nut_to_fixture",
+   "seed": 111,
+   "nudge": true,
+   "success": true,
+   "points": 74.747,
+   "quality": 0.5125086134954501,
+   "steps": 893,
+   "act_ms_mean": 11.74,
+   "goals": [
+    {
+     "part": "small_bolt",
+     "seat": "bore_m16",
+     "met": true,
+     "distance": 0.001
+    },
+    {
+     "part": "nut",
+     "seat": "hex_m30",
+     "met": true,
+     "distance": 0.0005
+    }
+   ],
+   "policy_errors": 0,
+   "wall_s": 51.3,
+   "plan_notes": [],
+   "planned": [],
+   "events": [
+    "614: p1 attempt 3 state flat",
+    "655: p1 grasp missed",
+    "671: p1 attempt 4 state flat",
+    "702: p1 grasp missed",
+    "731: p1 attempt 5 state flat",
+    "832: p1 centred by 2 squeeze(s)"
+   ],
+   "phase_errors": [],
+   "instruction": ""
+  }
+ ],
+ "args": {
+  "state": "perception",
+  "tasks": "bolt_to_tray,bolt_and_nut_to_fixture",
+  "pack": "",
+  "seeds": "100-111",
+  "nudge": "on",
+  "workers": 2,
+  "limits": "official",
+  "phase_errors": false,
+  "cfg": "",
+  "out": "/Volumes/YES/rc/runs/fastener/campath_f864e36_gate_v3.json"
+ }
+}
