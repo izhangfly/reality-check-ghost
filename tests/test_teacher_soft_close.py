@@ -7,7 +7,7 @@ from rc.oracle import fastener_teacher as ft
 
 def test_defaults():
     c = ft.TeacherConfig()
-    assert c.soft_close_depth == 0.008 and c.soft_final_depth == 0.0 and c.soft_final_centre is False
+    assert c.soft_close_depth == 0.008 and c.soft_final_depth == 0.002 and c.soft_final_centre is False   # sub12 build: soft_final_depth on (#167)
 
 
 def test_regrip_after_the_touch_check_before_the_hand_frame():

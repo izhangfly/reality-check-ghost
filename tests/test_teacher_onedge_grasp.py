@@ -21,10 +21,10 @@ def _teacher(**cfg):
 
 def test_flag_default_off():
     c = TeacherConfig()
-    assert c.onedge_grasp is False
+    assert c.onedge_grasp is True          # sub12 build: on (#175)
     assert c.onedge_grasp_max_af >= KIT["nut_m20"].across_flats > KIT["nut_m16"].across_flats
     assert c.onedge_grasp_max_af < KIT["nut_m24"].across_flats
-    assert not _teacher()._onedge_grasp_ok("p1", KIT["nut_m12"], types.SimpleNamespace(kind=TRAY), "on_edge")
+    assert _teacher()._onedge_grasp_ok("p1", KIT["nut_m12"], types.SimpleNamespace(kind=TRAY), "on_edge")   # on in the sub12 build
 
 
 def test_only_small_on_edge_nuts_to_the_tray():
