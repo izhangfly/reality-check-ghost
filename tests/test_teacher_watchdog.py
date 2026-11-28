@@ -65,3 +65,18 @@ def test_watchdog_off_is_unchanged():
     a = run_episode(cell, "bolt_to_tray", 103, nudge=True)
     b = run_episode(cell, "bolt_to_tray", 103, nudge=True, cfg=TeacherConfig(watchdog=False))
     assert a["success"] == b["success"] and a["steps"] == b["steps"] and math.isclose(a["score"], b["score"])
+
+
+def test_force_override_is_instance_local():
+    """A forced re-place reads its own seat test as False until cleared; other goals and other teachers unaffected."""
+    from types import SimpleNamespace
+
+    from rc.oracle.fastener_teacher import Teacher
+    t, u = Teacher.__new__(Teacher), Teacher.__new__(Teacher)
+    for x in (t, u):
+        x.s = SimpleNamespace(parts={})
+    t._wd_force = "a"
+    assert t._wd_force == "a" and "seat_ok" in t.__dict__ and "seat_ok" not in u.__dict__
+    assert t.seat_ok(SimpleNamespace(part="a")) is False
+    t._wd_force = None
+    assert t._wd_force is None and "seat_ok" not in t.__dict__

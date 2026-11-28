@@ -1551,7 +1551,7 @@ class Teacher:
         """The teacher's own (deliberately loose) seat test on the state, for retry decisions: a perception
         estimate is noisy near the engine's tolerances, so this asks "is it in the seat" rather than "is it
         within the pass band"."""
-        if goal.part not in self.s.parts or getattr(self, "_wd_force", None) == goal.part:
+        if goal.part not in self.s.parts:
             return False
         ps = self.s.parts[goal.part]
         k = ps.kit
@@ -1792,10 +1792,24 @@ class Teacher:
     def _left(self) -> int:
         return self.cfg.wd_step_limit - self.step
 
+    @property
+    def _wd_force(self) -> str | None:
+        return self.__dict__.get("_wd_force_part")
+
+    @_wd_force.setter
+    def _wd_force(self, part: str | None) -> None:
+        """Force a re-place of `part`: its seat test reads False (an instance-level override of seat_ok, so the
+        skills need no hook) until it is grasped."""
+        self.__dict__["_wd_force_part"] = part
+        if part is None:
+            self.__dict__.pop("seat_ok", None)
+        else:
+            self.seat_ok = lambda goal: goal.part != part and Teacher.seat_ok(self, goal)
+
     def _goal_budgeted(self, goal, budget: int) -> Iterator[Action]:
         """do_goal on a soft step budget: once spent, stop at the next attempt boundary (nothing in the hand, no
         motion of the new attempt sent yet), so the next goal gets its turn; the goal is revisited later."""
-        if budget <= 0 and getattr(self, "_wd_force", None) is None:
+        if budget <= 0 and self._wd_force is None:
             yield from self.do_goal(goal)
             return
         start, n_ev = self.step, len(self.trace.events)
@@ -1808,12 +1822,12 @@ class Teacher:
                         any(" attempt " in e for e in new):
                     self.trace.events.append(f"{self.step}: wd {goal.part} budget {budget} spent, next goal")
                     return
-                if self.held == goal.part and getattr(self, "_wd_force", None) == goal.part:
+                if self.held == goal.part and self._wd_force == goal.part:
                     self._wd_force = None          # forced re-place: grasped, the seat test counts again
                 yield a
         finally:
             gen.close()
-            if getattr(self, "_wd_force", None) == goal.part:
+            if self._wd_force == goal.part:
                 self._wd_force = None
 
     def _wd_seat(self, goal):
@@ -1928,7 +1942,7 @@ class Teacher:
                         self.head_missed.add(name)
                     else:
                         self.head_missed.discard(name)
-                if getattr(self, "_wd_force", None) is not None and self._wd_force != name:
+                if self._wd_force is not None and self._wd_force != name:
                     self._wd_force = None
                 try:
                     yield from self._goal_budgeted(g, cfg.wd_goal_budget)
