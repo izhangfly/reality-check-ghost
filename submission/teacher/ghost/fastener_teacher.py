@@ -128,11 +128,14 @@ class TeacherConfig:
     #     kits' own readings (>1 mm off any), a flat decoy reads its own to ~0.2 mm. Such a first read now puts it back, pushes it at on-edge height along the pad axis (tips it if on edge, passes over a flat
     #     one) and grasps again; only a second disagreeing read rules it out.
     #  2. under a soft close every part at least as big as the target reads the target, so a bigger decoy passed
-    #     (M33 for the M20 washer, M20 for the M16): the right part reads target +0.24..+0.58 mm, a bigger one
-    #     +0.80..+1.44 mm (pads squeezed further past first contact). Over touch_soft_big: the next bigger kit.
+    #     (M20 for the M16 washer: 'decoy washer_m20 in tray'): the right part reads target +0.24..+0.58 mm on true
+    #     state (up to +0.93 on camera re-grasps), the M20 under the M16 target +1.32..+1.44 (pads squeezed further
+    #     past first contact). Over touch_soft_big: the next bigger kit. (M33 under the M20 target, +0.80..+1.00,
+    #     overlaps the right part's camera range: not caught.)
     #  3. a reject with no other candidate on a one-goal task keeps the part (skipping scores 0 there anyway).
     touch_v2: bool = False
-    touch_soft_big: float = 0.0007   # soft-close reading above the soft target that means a bigger part (m)
+    touch_soft_big: float = 0.0011   # soft-close reading above the soft target that means a bigger part (m; camera
+                                     # re-grasps of the right M20 washer read up to +0.93 mm, so not 0.7)
     touch_exact: float = 0.001       # a first disagreeing read this close to another kit's own reading is that kit
                                      # (a flat decoy reads its table value to ~0.2 mm): no re-grasp, reject at once
     touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
