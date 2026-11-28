@@ -3,6 +3,31 @@
 Branch `B-fastener-teacher`. Owner: Tejas (@tng4480), written by Tejas's Claude overnight 28 Nov.
 The teacher line is now the main submission controller (Ian, board 01:44): perception fills the same state.
 
+## Round 3, 28 Nov afternoon (Tejas's Claude, teacher): robustness, touch, stress, real data
+- **#14 (in main via #16): robustness to perception error.**
+  - Wrist re-look before every push.
+  - Centring squeezes: a nut going to a pocket gets 2 extra squeezes at 60 deg, a washer going over a hole or
+    onto a bolt gets 1 at 90 deg. The in-hand frame along the pads is then exact to ~0.1 mm.
+  - Washer servo at the release height.
+  - Head-grasp fallback to a shank grasp.
+  - Noisy truth, pack v3 (26 tasks x seeds 0-11): x1 286 -> 305/312, x1.5 264 -> 299, x2 241 -> 279.
+- **#17: size check by touch, plus the real-arm gripper fix.**
+  - `TOUCH_GAP` holds the engine's gap readings per kit.
+  - A part whose reading clearly belongs to another kit is put back, the source gets `Hint.SIZE`, and the goal
+    goes to the swapped part. Label-swap tests: every decoy case goes from 0/6 to 6/6.
+  - The organisers' real dataset shows the real 2F-140 reads ~0.05 lower on the same part, which made main judge
+    every real grasp a miss. Camera sweep: main 0/8 -> #17 8/8.
+  - `grip_selftest` tells the engine's gripper from the real one; the touch guard rejects parts on the engine only.
+  - Write-up: `notes/REAL_DATA_CHECK.md`.
+- **#20: perturbation layer and scene stress.** `rc/robust/fastener_perturb.py`, wired in as `--perturb` and
+  `--stress` on `tools/eval_teacher_submission.py`. Per-axis camera-path table: `notes/STRESS_SWEEP.md`.
+- **Open:**
+  - The M12 nut and M20 washer slip in the engine's grip; slower carries make it worse. The small-part tasks
+    have moved to the hidden-standins thread.
+  - Goal-goal size swaps recover only partly: sort_three_bolts M16<->M24 2/6.
+  - joint_bias: the teacher assumes the arm reaches the tracked command.
+  - The new engine a4979fc adds an always-on safety box (Alex's governor PR).
+
 ## Event engine f864e36 (28 Nov, Tejas's Claude; PRs #9 -> #10 -> #12, stacked)
 `RC_ENGINE=$RC_STORE/org/reality-check-practice-f864e36/engine` (tool assembly clocked 7pi/8 about tool0:
 `fastener_geom.TOOL_MOUNT_YAW`, `RC_TOOL_MOUNT_YAW=0` for the GitHub pack 8eda78f). Truth, judged-like package path:
