@@ -94,6 +94,26 @@ MEASURE_NUT_SIZE = True
 # true centre: M24 0.914, M30 0.880, M36 0.875 of the across-flats, sd ~6%): reading = gain * AF + offset
 NUT_AF_GAIN, NUT_AF_OFFSET = 0.80, 0.0040
 MEASURE_WASHER_SIZE = False   # fraction of a lying bolt's full length its wrist estimate sits toward the head
+# KitNet v1 (kitnet.py next to this file, learned): kit size from a METRIC-RECTIFIED wrist crop at every hover and
+# follow-up re-look. Off by default: RC_KITNET=1 turns it on when $RC_WEIGHTS_DIR/perception/kitnet.pt exists. A part
+# changes size only when KitNet and the outline measurement agree, or KitNet says p > KITNET_P on two looks in a row;
+# KitNet reading the current size vetoes an outline resize. A confirmed resize is published in state.extra
+# ("kit_revised", so the teacher's kit lock accepts it) and, when another part of the same shape carries the new size
+# and none carries the old one, the two parts were read swapped at step 0: their goals are swapped ("goal_epoch").
+USE_KITNET = os.environ.get("RC_KITNET", "0").strip().lower() in ("1", "true", "yes", "on")
+KITNET_P = 0.9
+
+
+def _kitnet():
+    """The kitnet module (vendored: ghost/perception/kitnet.py; dev: rc/perception/kitnet.py), or None."""
+    try:
+        from . import kitnet as KN  # type: ignore
+    except ImportError:
+        try:
+            from rc.perception import kitnet as KN  # type: ignore
+        except ImportError:
+            return None
+    return KN
 
 
 def _decode(img) -> np.ndarray | None:
@@ -117,6 +137,10 @@ class Estimator:
         self.held: str | None = None
         self._last_wrist = None
         self._size_votes: dict[str, str] = {}   # part -> kit the last wrist measurement favoured (resize needs two)
+        self._geo_best: str | None = None       # kit the last outline measurement clearly favoured (or None)
+        self._kn_votes: dict[str, str | None] = {}   # part -> kit KitNet gave with p > KITNET_P on the last look
+        self.kit_revised: dict[str, str] = {}   # part -> size confirmed by KitNet re-looks (published in state.extra)
+        self.goal_epoch = 0                     # bumped whenever goals are re-bound between parts
         self.followup: tuple[str, int] | None = None
         self.followup_steps = 8
         self.stale_steps = 20
@@ -134,6 +158,7 @@ class Estimator:
         new_episode = self.state is None or step == 0 or step < getattr(self.state, "step", 0)
         if new_episode:
             self._size_votes = {}
+            self._kn_votes, self.kit_revised, self.goal_epoch = {}, {}, 0
             self._full(obs, step, first=True)
         elif self.pending:
             ev, part, _ = self.pending.pop(0)
@@ -207,6 +232,7 @@ class Estimator:
         for washers, head-to-tip = full length for lying bolts). Returns a different kit only when the measurement
         clearly favours it (closer by a margin), else None."""
         FS = self.FS
+        self._geo_best = None
         dims: dict[str, float] = {}
         if MEASURE_NUT_SIZE and cur.shape == "nut" and cls in (FS.FLAT, "") and pts[0] is not None and self._last_wrist is not None:
             # keypoint spacing follows the size the detector believes, so read the outline instead
@@ -243,6 +269,7 @@ class Estimator:
             return None
         e_cur, e_best = abs(dims[cur.kit_id] - meas), abs(dims[best] - meas)
         if e_cur > 1.6 * e_best + 0.003:
+            self._geo_best = best
             # two looks in a row must agree before a part changes size (one bad look flipped M30 bolts to M24)
             if self._size_votes.get(cur.name) == best:
                 return best
@@ -554,6 +581,55 @@ class Estimator:
         self.log.append({"step": 0, "kind": "plan", "goals": [(g.part, g.seat, g.on) for g in goals], "notes": p.notes})
         return goals, bool(p.ordered)
 
+    def _kitnet_kit(self, img, cam, cur, pos, step: int) -> str | None:
+        """KitNet's verdict on a re-looked part: the kit to use (the current one = keep / veto an outline resize),
+        or None when KitNet has no opinion (no weights, crop off the image, nothing centred in the crop)."""
+        KN = _kitnet()
+        net = KN.load() if KN is not None else None
+        if net is None:
+            return None
+        z0 = self.state.table_z
+        if cur.pos[2] - z0 > 0.03 and any(s.kind != "tray" and float(np.linalg.norm(np.asarray(s.xy, float) - pos[:2])) < 0.03
+                                          for s in (self.state.seats or {}).values()):
+            return None                      # seated (a verify look): the table-top model does not apply
+        zpl = z0
+        try:
+            crop, sc, ok = KN.rectify(img, cam.project, np.asarray(cam.pos, float),
+                                      np.array([pos[0], pos[1], cur.pos[2]]), zpl)
+            if ok < 0.45:
+                return None
+            pr = net.kit_probs(crop, sc)
+        except Exception as exc:  # noqa: BLE001
+            self.log.append({"step": step, "kind": "kitnet_error", "part": cur.name, "error": repr(exc)})
+            return None
+        k, p = KN.best_of_shape(pr, cur.shape)
+        name, prev = cur.name, self._kn_votes.get(cur.name)
+        self.log.append({"step": step, "kind": "kitnet", "part": name, "cur": cur.kit_id, "top": k, "p": round(p, 3),
+                         "p_cur": round(pr["kits"].get(cur.kit_id, 0.0), 3), "none": round(pr["none"], 3),
+                         "geo": self._geo_best, "xy": [round(float(pos[0]), 4), round(float(pos[1]), 4)]})
+        if pr["none"] > 0.5:
+            return None
+        if k == cur.kit_id:
+            self._kn_votes.pop(name, None)
+            return cur.kit_id
+        self._kn_votes[name] = k if p > KITNET_P else None
+        if (self._geo_best == k and p >= 0.5) or (p > KITNET_P and prev == k):
+            self.kit_revised[name] = k
+            self._size_votes.pop(name, None)
+            return k
+        return cur.kit_id
+
+    def _swap_partner(self, name: str, cur, new_kit: str) -> str | None:
+        """The part that was read as `new_kit` when `name` (now measured as new_kit) was read as cur.kit_id: the only
+        other part of that shape labelled new_kit, not itself confirmed by KitNet, with no part left labelled with
+        cur's old size."""
+        others = {n: p for n, p in self.state.parts.items() if n != name and n != self.held}
+        cands = [n for n, p in others.items() if p.shape == cur.shape and p.kit_id == new_kit
+                 and self.kit_revised.get(n) != new_kit]
+        if len(cands) != 1 or any(p.kit_id == cur.kit_id for p in others.values()):
+            return None
+        return cands[0]
+
     def _wrist_relook(self, obs: dict, step: int, name: str) -> bool:
         """Re-measure one part from the wrist camera alone. The detector's 2D keypoints are cast as rays from the
         wrist camera (pose from the joint readings) onto the plane each keypoint must lie in for the part's current
@@ -686,17 +762,41 @@ class Estimator:
                 pos = pos + bias[0] * right / np.linalg.norm(right) + bias[1] * up / np.linalg.norm(up)
         parts = dict(self.state.parts)
         new_kit = self._measure_kit(cur, cls, pts, d, (w, h)) or cur.kit_id
+        swap = None
+        if USE_KITNET:
+            kn = self._kitnet_kit(img, cam, cur, pos, step)
+            if kn is not None:
+                new_kit = kn
+                swap = self._swap_partner(name, cur, kn) if kn != cur.kit_id else None
         parts[name] = replace(cur, pos=pos, R=R, kit_id=new_kit, stamp=step, confidence=max(cur.confidence, float(d.conf)))
         goals = self.state.goals
-        if new_kit != cur.kit_id:
+        if swap is not None:
+            # read swapped at step 0 (e.g. the goal M24 nut and an M30 decoy): exchange sizes and goals
+            parts[swap] = replace(parts[swap], kit_id=cur.kit_id)
+            self.kit_revised[swap] = cur.kit_id
+            m = {name: swap, swap: name}
+            goals = [replace(g, part=m.get(g.part, g.part), on=(m.get(g.on, g.on) if g.on else g.on)) for g in goals]
+            self.goal_epoch += 1
+            self.log.append({"step": step, "kind": "kit_swap", "part": name, "with": swap, "to": new_kit,
+                             "xy_with": [round(float(v), 4) for v in parts[swap].pos[:2]],
+                             "goals": [(g.part, g.seat, g.on) for g in goals]})
+        elif new_kit != cur.kit_id:
             # a "matching" seat follows the measured size: bolt -> bore_mNN, nut -> hex_mNN
             size = new_kit.split("_m")[1].split("x")[0]
             prefix = {"bolt": "bore_m", "nut": "hex_m"}.get(cur.shape)
             goals = [replace(g, seat=f"{prefix}{size}") if (g.part == name and prefix and g.seat.startswith(prefix)
                                                             and f"{prefix}{size}" in self.state.seats) else g for g in goals]
             self.log.append({"step": step, "kind": "resized", "part": name, "from": cur.kit_id, "to": new_kit,
-                             "goals": [(g.part, g.seat) for g in goals]})
+                             "goals": [(g.part, g.seat) for g in goals],
+                             "xy": [round(float(pos[0]), 4), round(float(pos[1]), 4)]})
+            if USE_KITNET and [g.seat for g in goals] != [g.seat for g in self.state.goals]:
+                self.goal_epoch += 1                       # the teacher re-reads its goals (seat follows the size)
         self.state = replace(self.state, parts=parts, goals=goals)
+        if USE_KITNET:
+            ex = self.state.extra if isinstance(self.state.extra, dict) else {}
+            ex["kit_revised"] = dict(self.kit_revised)
+            ex["goal_epoch"] = self.goal_epoch
+            self.state = replace(self.state, extra=ex)
         self.log.append({"step": step, "kind": "relook", "part": name, "moved_m": round(float(np.linalg.norm(pos[:2] - cur.pos[:2])), 4),
                          "wrist_cls": d.class_name, "wrist_conf": round(float(d.conf), 3), "kit": cur.kit_id})
         return True
