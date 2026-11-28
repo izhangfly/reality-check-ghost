@@ -114,11 +114,11 @@ class TeacherConfig:
     # M12 nut / M12 / M16 washer grasp was then 'put back' as a bigger kit and the goal skipped (0 pts on camera).
     touch_soft_model: bool = True    # under a soft close expect max(soft target + touch_soft_offset, TOUCH_GAP)
     touch_soft_offset: float = 0.0005   # reading above the soft target gap (sim: +0.38..+0.57 mm)
-    soft_hold_check: bool = False    # engine gripper, soft-closed small part: held = the reading stops above the soft
+    soft_hold_check: bool = True     # engine gripper, soft-closed small part: held = the reading stops above the soft
                                      # target (sim: held +0.38..+0.57 mm, empty +0.00 exactly); the full-close band
                                      # passes an empty soft close as held, so misses and carry drops went unseen
     soft_hold_min: float = 0.00015   # reading above the soft target that counts as a part between the pads (m)
-    descend_z_comp: float = 0.0      # thin washers / small nuts: if the live site settles above the grasp pose (far
+    descend_z_comp: float = 0.002      # thin washers / small nuts: if the live site settles above the grasp pose (far
                                      # reach: the extended arm sags ~1.1 mm, so the pads close over a 2.5 mm washer
                                      # and pin it instead of catching the rim), command it lower by the lag, up to
                                      # this much (m; 0 = off)
