@@ -1,0 +1,18 @@
+Copyright 2026 w3joe
+
+Licensed under the Apache License, Version 2.0 (see LICENSE), except where a file says otherwise.
+
+Third-party code
+----------------
+* rc_sdk/ and scripts/ (selftest.py, make_example_weights.py, sample_obs/): copied unchanged from the Reality Check
+  contest starter (`starter/` of the participant bundle). They are not used by the judged image, which ships its own rc_sdk.
+* vlm_local/ and serve.py: written for this project (no vendored third-party source).
+
+The model weights are NOT in this repository. They are in the Hugging Face repo w3joe/rc-qwen-visionik-policy, which holds
+Qwen3-VL-8B-Instruct (Qwen Team, Alibaba Cloud; Apache License 2.0), unmodified; see that repo's LICENSE, NOTICE.md and qwen3_vl_8b/LICENSE.
+
+GHOST changes (izhangfly, 28 Nov 2026)
+--------------------------------------
+This folder starts from w3joe/rc-qwen-visionik-policy (Apache-2.0, commit 36fbff1). Changes: kit and fixture tables
+regenerated from the contestant pack engine (742e99b: M24x70 / M30x100 bolts, M33 washer, 115 mm block, deeper bores and
+pockets, fixture origin 0.66, 0.15) and the fixes listed in git history.
