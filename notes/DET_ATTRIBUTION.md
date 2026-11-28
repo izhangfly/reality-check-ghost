@@ -166,6 +166,18 @@ tray, same container, 200 of 216 pairs:
 | HLS / P2 (jl-score) | 168 / 32 | 61.4 / 60.5 | 72.8 / 70.8 | dHLS **+11.4, 90 % [+6.3, +17.5]**; dP2 **+10.4, 90 % [+3.3, +18.8]** |
 
 Protective stops 0 / 0. With P1 = 106.3 (unchanged by the detector), projected total 66.9 -> 76.7 (+9.8).
+At all 216 pairs: dHLS +10.6, 90 % [+3.7, +17.6] (n=184); dP2 +10.4, 90 % [+3.3, +18.8].
+
+**det_alex_v2s vs det_alex_v1 on the sub6 teacher** (d69c030, same plan, same container, 200 of 216 pairs):
+jl1 eval +1.8 [-9.3, +12.9] (n=38), jl1 public -3.1 [-8.0, +1.8] (n=130), public b&n 27/32 -> 24/32,
+-7.6 [-16.8, +1.7]; jl-score dHLS +1.9, 90 % [-1.2, +5.2], dP2 **-7.6, 90 % [-16.1, -0.6]**: REJECT v2s, keep v1.
+(The extra size-hard / seated data and oversampling bought offline size accuracy but cost b&n on the camera path.)
+For reference, sub6 + det_alex_v1 on this plan: HLS 76.8, P2 69.9.
+
+A third round on eval-like renders (cap-profile scenes on the generated v4 training packs, 52.9k images, volume
+`alex-det:/team-det/data/hard_cap` on jellyfishbound) was rendered and then cancelled before training, by the
+strategic audit (no broad 2D box retraining; a learned state + head/tip keypoint head on detector crops is the next
+lever). The renders are available to that work.
 
 ## 5b. det_alex_v1 and the narrow follow-up
 
