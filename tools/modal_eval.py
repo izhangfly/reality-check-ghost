@@ -132,6 +132,10 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
     for r in stops:
         by[r["protective_stop"]["limit"]] = by.get(r["protective_stop"]["limit"], 0) + 1
     print(f"PROTECTIVE STOPS {len(stops)}/{len(rows)} {by}")
+    lim = {"tcp_force_n": 150.0, "momentum_kg_m_s": 25.0, "power_w": 300.0}     # real UR12e (sim: measured only)
+    pk = {k: [float((r.get("safety_peaks") or {}).get(k, 0.0)) for r in rows] for k in lim}
+    print("SAFETY PEAKS max " + ", ".join(f"{k} {max(v or [0]):.1f} (over {sum(x > lim[k] for x in v)})" for k, v in pk.items())
+          + f"; /act max {max([r.get('act_ms_max', 0) or 0 for r in rows] or [0]):.0f} ms")
     print(f"TOTAL {sum(v['success'] for v in summ.values())}/{len(rows)} of {len(jobs)} in {time.time() - t0:.0f}s")
     path = Path(out or STORE / "runs" / "fastener" / f"modal_{state}_{int(time.time())}.json")
     path.parent.mkdir(parents=True, exist_ok=True)

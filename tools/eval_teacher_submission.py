@@ -218,6 +218,7 @@ def run_one(job: tuple) -> dict:
                 "points": round(float(info.get("score", 0.0)), 3), "quality": info.get("quality"),
                 "quality_limit": info.get("quality_limit"), "measures": measures, "seat_err_mm": seat_err,
                 "act_ms_max": round(1000 * act_max, 1), "act_s_total": round(act_s, 2),
+                "safety_peaks": {k: round(float(v), 2) for k, v in (getattr(cell.env, "safety_peaks", None) or {}).items()},
                 "steps": step, "act_ms_mean": round(1000 * act_s / max(step, 1), 2), "goals": goals,
                 "policy_errors": pol.errors, "wall_s": round(time.time() - t0, 1), "plan_notes": pol.plan_notes,
                 "planned": [(g.part, g.seat, g.on) for g in (pol._goals or [])],
