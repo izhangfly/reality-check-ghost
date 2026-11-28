@@ -121,6 +121,9 @@ class TeacherConfig:
     touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
                                      # size match) instead of skipping the goal. Off: a decoy in a seat zeroes the
                                      # whole rep, a skipped goal loses only that goal
+    ordered_retry: bool = False      # (#78) ordered tasks: a blocking goal whose part touch or a suspect estimate
+                                     # ruled out is retried next round with those verdicts cleared (and a touch
+                                     # reject with no other candidate kept on that retry), not parked on
     grip_selftest: bool = True  # camera sources: close once in the air during the first transit (empty reading,
                                 # closing time -> sim or real gripper)
     lock_kit: bool = True       # camera sources: a part keeps the kit size of its first confident reading
@@ -408,6 +411,32 @@ class Teacher:
         if best == want:
             self.touch_kit[name] = want
         return None
+
+    def _ordered_unblock(self, goal) -> bool:
+        """(ordered_retry) Clear what makes do_goal return at once for this goal (touch ruled its part out, a
+        suspect estimate, a substitute alias), so the next round tries it again. True if anything was cleared."""
+        want = self.want_kit.get(goal.part) or (self.s.parts[goal.part].kit_id if goal.part in self.s.parts else "")
+        if not want:
+            return False
+        shape = KIT[want].shape
+        cleared = False
+        for n in list(self.touch_kit):
+            if self.touch_kit[n] != want and n in self.s.parts and self.s.parts[n].shape == shape:
+                del self.touch_kit[n]
+                cleared = True
+        for n in (goal.part, self.alias.get(goal.part)):
+            if n is not None and n in self.suspect:
+                del self.suspect[n]
+                cleared = True
+        if goal.part in self.alias:
+            del self.alias[goal.part]
+            cleared = True
+        if cleared:
+            # this goal blocks every later one: on the retry a touch reject with no other candidate keeps the part
+            # (the rep scores ~0 parked anyway; a decoy in the seat costs the same)
+            self._ordered_keep = getattr(self, "_ordered_keep", set()) | {want}
+            self.trace.events.append(f"{self.step}: ordered: {goal.part} verdicts cleared for a retry")
+        return cleared
 
     def substitute(self, goal_part: str, wrong: str, want: str, measured: str) -> str | None:
         """Another part to try for a goal whose aimed-at part measured as `measured` instead of `want`: first the
@@ -2129,7 +2158,7 @@ class Teacher:
                 # the wrong part (a size misread: an M24 for the M30): never seat it. Put it back down, tell the
                 # source, and go for the part that really is the goal's size
                 sub = self.substitute(goal.part, name, want, wrong)
-                if sub is None and self.cfg.touch_keep_only:
+                if sub is None and (self.cfg.touch_keep_only or want in getattr(self, "_ordered_keep", ())):
                     # the only candidate left for this kit: the best size match there is, so seat it (risk: if it is
                     # a decoy, a decoy in a seat zeroes the rep; hence off by default)
                     self.trace.events.append(f"{self.step}: {name} touch reads {wrong} ({self.r.gap() * 1000:.1f} mm), "
@@ -2380,7 +2409,7 @@ class Teacher:
         self._goals_at_start = bool(goals)     # the judge-time wrapper restarts a controller that began with none
         self._round = 0
         while True:
-            step0 = self.step
+            step0, retry = self.step, False
             for goal in goals:
                 if self._round and self._goal_done(goal):
                     continue
@@ -2403,10 +2432,14 @@ class Teacher:
                     # an ordered task latches failure if a later goal lands first: come back to this one (next
                     # round) rather than skip ahead
                     self.trace.events.append(f"{self.step}: ordered: {goal.part} not done, not skipping ahead")
+                    if self.cfg.ordered_retry and self._ordered_unblock(goal):
+                        retry = True
                     break
             self._round += 1
             unmet = [g for g in goals if not self._goal_done(g)]
-            more = self.cfg.revisit_goals and self.step != step0 and self._round <= 6
+            # a round goes on if it made progress, or ordered_retry (#115) cleared what blocked an ordered goal; past
+            # 6 rounds, or with nothing left to clear, the ladder takes over while steps remain
+            more = self.cfg.revisit_goals and (self.step != step0 or retry) and self._round <= 6
             if unmet and not more and self.cfg.ladder and self._ep_left() > self.cfg.ladder_min_left:
                 yield from self._ladder_step(unmet)     # never park with goals unmet and steps left
                 more = True
