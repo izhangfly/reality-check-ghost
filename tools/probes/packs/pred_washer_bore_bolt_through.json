@@ -1,0 +1,3 @@
+{"goals": [{"part": "washer", "seat": "bore_m30"},
+           {"part": "bolt",   "seat": "bore_m30", "on": "washer"}],
+ "ordered": true}
