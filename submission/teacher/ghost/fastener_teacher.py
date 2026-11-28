@@ -173,6 +173,15 @@ class TeacherConfig:
     tray_spread: bool = True             # several parts to the tray: each goes clear of those already in it
     tray_side_stand: bool = True         # a side-held bolt with no lying tray pose goes in standing on its head
     tray_side_drop: float = 0.05         # ... let go with its head at most this far above the tray floor (m)
+    suspect_switch: bool = False      # (hc-m30) camera sources: a goal part whose estimate is 'suspect' (two empty
+                                      # closes at a spot the re-look confirms: a phantom detection) hands the goal to
+                                      # another track with the same size label instead of returning to the phantom
+                                      # every round (s1_043 / s1_014: real M30 = a second, low-confidence track).
+                                      # Recommended True
+    touch_dup_radius: float = 0.0     # (hc-m30) after a touch reject, a part estimated within this of the touched
+                                      # spot is a duplicate track of the same physical part: it is ruled out too and
+                                      # never tried as the substitute (s1_043: the M24 re-tried as 'p6' to step 1200).
+                                      # 0 = off; recommended 0.05 (m)
     head_miss_fallback: bool = True   # after a missed head grasp, grasp that bolt by the shank (wider band)  # lying bolt to stand in the tray: pad centre this far from tip to bearing face
     # real-arm safety box (contestants/SAFETY.md, fastener_safety.py): every step is governed before it is sent
     safety: bool = True         # off: the behaviour before the safety box (protective stops on the new engine)
@@ -388,11 +397,14 @@ class Teacher:
     def substitute(self, goal_part: str, wrong: str, want: str, measured: str) -> str | None:
         """Another part to try for a goal whose aimed-at part measured as `measured` instead of `want`: first the
         part labelled `measured` (two labels swapped), then any other part labelled `want`, then the same-shape
-        part nearest in size; never one touch already ruled out or one already in a seat."""
+        part nearest in size; never one touch already ruled out or one already in a seat. With `touch_dup_radius`, never a part estimated
+        where the touched one is (another track of the same physical part)."""
         shape = KIT[want].shape
         cands = []
         for n, p in self.s.parts.items():
             if n == wrong or p.shape != shape or n == goal_part and n == wrong:
+                continue
+            if n in getattr(self, "_touch_dups", ()):
                 continue
             tk = self.touch_kit.get(n)
             if tk is not None and tk != want:
@@ -403,6 +415,40 @@ class Teacher:
             size = abs(KIT[p.kit_id].width - KIT[want].width)
             cands.append((rank, size, n))
         return min(cands)[2] if cands else None
+
+    def _suspect_substitute(self, name: str, want: str, spot: np.ndarray) -> str | None:
+        """Another track for a goal whose part `name` is a suspected phantom (grasped air twice at `spot`, the re-look
+        still reports it there): a part with the goal's size label, not ruled out by touch, not placed, not itself
+        suspect and not at the phantom's spot. The most confident one first."""
+        cands = []
+        for n, p in self.s.parts.items():
+            if n == name or p.kit_id != want or n in self.placed or n in self.suspect:
+                continue
+            if n in getattr(self, "_touch_dups", ()) or self.touch_kit.get(n, want) != want:
+                continue
+            if float(np.linalg.norm(np.asarray(p.pos[:2], float) - spot)) < 0.03:
+                continue
+            cands.append((-float(p.confidence), n))
+        return min(cands)[1] if cands else None
+
+    def _mark_touch_dups(self, name: str, wrong: str) -> None:
+        """Touch just read `name` as `wrong`. The part between the pads is at the live site and at the aimed-at
+        estimate: any other same-shape track estimated within `touch_dup_radius` of either is the same physical part
+        seen twice (cameras split a standing / leaning bolt into two detections with different size labels). Rule
+        those out as well, so the substitute is a different part."""
+        spots = [np.asarray(self.r.site_live()[0][:2], float), np.asarray(self.pose(name)[0][:2], float)]
+        ge = getattr(self, "_grasp_est", None)
+        if ge is not None and ge[0] == name:
+            spots.append(np.asarray(ge[1][:2], float))
+        shape = self.s.parts[name].shape
+        dups = self.__dict__.setdefault("_touch_dups", set())
+        for n, p in self.s.parts.items():
+            if n == name or p.shape != shape or n in self.placed:
+                continue
+            if min(float(np.linalg.norm(np.asarray(p.pos[:2], float) - sp)) for sp in spots) < self.cfg.touch_dup_radius:
+                dups.add(n)
+                self.touch_kit[n] = wrong
+                self.trace.events.append(f"{self.step}: {n} is where {name} was touched (same part): ruled out too")
 
     def _observe(self, step: int) -> FastenerState:
         """The source's state; with a camera source each part keeps the kit size of its first confident reading
@@ -2142,6 +2188,13 @@ class Teacher:
                     if float(np.linalg.norm(now - spot)) < 0.01:
                         self.suspect[name] = spot.copy()
                         self.trace.events.append(f"{self.step}: {name} estimate suspect at the same spot, next goal")
+                        if self.cfg.suspect_switch and depth < 2:
+                            sub = self._suspect_substitute(name, want, spot)
+                            if sub is not None:
+                                self.trace.events.append(f"{self.step}: trying {sub} as the {want} ({name} looks like a phantom)")
+                                orig = next((gp for gp, a in self.alias.items() if a == name), goal.part)
+                                self.alias[orig] = sub
+                                yield from self.do_goal(_replace(goal, part=sub), want=want, depth=depth + 1)
                         return
                     continue
                 if g.shape == "nut" and not self.inhand_reliable and name not in self.pushed:
@@ -2167,6 +2220,8 @@ class Teacher:
                     wrong = None
             if wrong is not None:
                 self.touch_kit[name] = wrong
+                if self.cfg.touch_dup_radius > 0 and not self.inhand_reliable:
+                    self._mark_touch_dups(name, wrong)
                 self.trace.events.append(f"{self.step}: {name} touch reads {wrong} "
                                          f"({self.r.gap() * 1000:.1f} mm), not {want}: put back")
                 self.src.hint(Hint.SIZE, name, self.step)
