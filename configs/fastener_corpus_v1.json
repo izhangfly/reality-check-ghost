@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "name": "fastener_corpus_v1",
+  "engine": "f864e36",
+  "label_action_source": "teacher",
+  "notes": [
+    "Event-engine teacher corpus: two public tasks plus the 26-task stand-in hidden pack.",
+    "The stand-in task ids are pinned in this recipe. If configs/fastener_tasks_v3 gains more tasks, make a v2 recipe instead of changing v1's episode balance.",
+    "Seeds are shared across tasks within each group x variant batch. This intentionally pairs nuisance draws across tasks and keeps teacher_fastener record batches efficient.",
+    "DART noise is applied only to free-space motion by the teacher; the clean expert action is the intended training label once import_episodes supports --action-source teacher."
+  ],
+  "variants": [
+    {
+      "name": "clean",
+      "noise_std": 0.0,
+      "noise_prob": 0.0,
+      "seed_base": 10000,
+      "step_factor": 1.0
+    },
+    {
+      "name": "dart_mild",
+      "noise_std": 0.005,
+      "noise_prob": 0.02,
+      "seed_base": 20000,
+      "step_factor": 1.08
+    },
+    {
+      "name": "dart_strong",
+      "noise_std": 0.01,
+      "noise_prob": 0.03,
+      "seed_base": 30000,
+      "step_factor": 1.15
+    }
+  ],
+  "groups": [
+    {
+      "name": "public",
+      "tasks": [
+        "bolt_to_tray",
+        "bolt_and_nut_to_fixture"
+      ],
+      "pack": "",
+      "seed_offset": 0,
+      "episodes_per_task": {
+        "clean": 48,
+        "dart_mild": 32,
+        "dart_strong": 16
+      }
+    },
+    {
+      "name": "standin_hidden",
+      "tasks": [
+        "cov2_clutter_to_tray",
+        "cov2_decoy_bolt_m24",
+        "cov2_decoy_nut_m30",
+        "cov2_nut_then_bolt_ordered",
+        "cov2_sort_bolt_two_nuts",
+        "cov2_sort_three_bolts",
+        "cov2_stand_m16_tray",
+        "cov2_stand_m30_tray",
+        "cov2_through_washer_m24",
+        "cov_bolt_m16_hole",
+        "cov_bolt_m16_tray",
+        "cov_bolt_m24_hole",
+        "cov_bolt_m30_hole",
+        "cov_bolt_nut_washer",
+        "cov_bolt_standing_tray",
+        "cov_bolt_through_washer",
+        "cov_nut_m24_pocket",
+        "cov_nut_m30_pocket",
+        "cov_nut_m36_pocket",
+        "cov_nut_tray",
+        "cov_three_nuts",
+        "cov_two_bolts_ordered",
+        "cov_washer_on_bolt",
+        "cov_washer_over_bore_m16",
+        "cov_washer_over_bore_m30",
+        "cov_washer_tray"
+      ],
+      "pack": "configs/fastener_tasks_v3",
+      "seed_offset": 1000,
+      "episodes_per_task": {
+        "clean": 16,
+        "dart_mild": 12,
+        "dart_strong": 8
+      }
+    }
+  ],
+  "storage_model": {
+    "mean_steps": {
+      "bolt_to_tray": 120,
+      "bolt_and_nut_to_fixture": 398,
+      "standin_default": 362
+    },
+    "raw_tar_bytes_per_frame_all_cameras": [
+      140000,
+      170000
+    ],
+    "lerobot_bytes_per_frame_all_cameras": [
+      6000,
+      15000
+    ],
+    "assumption": "Mean successful-episode steps from the 28 Nov teacher truth runs; DART variants are scaled by variant step_factor. Raw bytes/frame range is calibrated by 28 Nov schema-v3 smoke tars at about 149 KB/frame. Decimal GB."
+  }
+}

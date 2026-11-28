@@ -1,7 +1,8 @@
 """Record teacher episodes as tar archives in the public demo layout (`w3joe/rc-public-sim-episodes`):
 
     images/{wrist,left,right}/NNNN.jpg   640x360 RGB, one per observation (T+1, step 0 = reset)
-    goal.jpg                             640x480 finished scene
+    goal.jpg                             640x480 finished scene (legacy single-goal engines)
+    goal/{wrist,left,right}.jpg          640x360 finished-scene views (schema-v3 engines)
     state.npy  (T+1, 20) float32         joint_pos[6] joint_vel[6] gripper ee_pos[3] ee_quat_wxyz[4]
     action.npy (T, 7) float32            applied joint_delta[6] (after the engine's clamp/scale) + gripper
     action_teacher.npy (T, 7)            the teacher's intended action before injected noise (DART labels)
@@ -58,6 +59,7 @@ class TarRecorder:
         self.instruction = obs.instruction
         goal = obs.goal_images.get("goal")
         self.goal = _jpg(goal, 92) if goal is not None else None
+        self.goal_views = {c: _jpg(obs.goal_images[c], 92) for c in CAMS if obs.goal_images.get(c) is not None}
         self._prev_target = cell.joint_command()
 
     def add(self, dq, grip, res, phase: str, dq_clean=None) -> None:
@@ -77,8 +79,10 @@ class TarRecorder:
             return
         d = self.out / self.task
         d.mkdir(parents=True, exist_ok=True)
+        goal_schema = "three_view" if self.goal_views else ("single" if self.goal is not None else "none")
         meta = {"task": self.task, "seed": self.seed, "success": result["success"], "score": result["score"],
                 "quality": result["quality"], "steps": len(self.actions), "instruction": self.instruction,
+                "goal_schema": goal_schema, "goal_views": sorted(self.goal_views),
                 "source": TEACHER_VERSION, "repo_commit": _git_sha(),
                 "engine": os.environ.get("RC_ENGINE", ""), "start_state": result.get("start_state"),
                 "materials": result.get("materials"), "clutter": result.get("clutter"),
@@ -101,6 +105,8 @@ class TarRecorder:
                     put(f"images/{c}/{t:04d}.jpg", jb)
             if self.goal is not None:
                 put("goal.jpg", self.goal)
+            for cam, jpeg in self.goal_views.items():
+                put(f"goal/{cam}.jpg", jpeg)
             put("state.npy", npy(np.stack(self.states)))
             put("action.npy", npy(np.stack(self.actions)))
             put("action_teacher.npy", npy(np.stack(self.teacher_actions)))
