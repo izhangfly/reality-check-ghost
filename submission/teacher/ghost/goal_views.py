@@ -1,4 +1,4 @@
-"""Goal views -> cross-check of the planner's goals at step 0 (flag RC_GOAL_VIEWS=1, default off).
+"""Goal views -> cross-check of the planner's goals at step 0 (flag RC_GOAL_VIEWS, on since sub6; =0 turns it off).
 
 The request's `goal` holds the finished scene from the same three cameras (wrist/left/right). The engine renders it
 from this episode's own start (same fixture pose, clutter, lighting, camera jitter) with every goal part seated and the
@@ -28,7 +28,7 @@ from typing import Any
 
 import numpy as np
 
-ENABLED = os.environ.get("RC_GOAL_VIEWS", "0") == "1"
+ENABLED = os.environ.get("RC_GOAL_VIEWS", "1") == "1"   # on since sub6
 # Which rules act (eval A/B): veto/swap, seat retarget, kit fix, fallback goals.
 RULES = set((os.environ.get("RC_GOAL_VIEWS_RULES") or "swap,seat,kit,fallback").split(","))
 

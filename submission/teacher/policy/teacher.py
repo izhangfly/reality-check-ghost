@@ -38,7 +38,7 @@ DEBUG = os.environ.get("RC_TEACHER_DEBUG") == "1"
 # last state); past EP_HOLD_S the policy only holds still, so the episode can never run out of /act budget.
 EP_LEAN_S = float(os.environ.get("RC_TEACHER_LEAN_S", "35"))
 EP_HOLD_S = float(os.environ.get("RC_TEACHER_HOLD_S", "50"))
-GOAL_VIEWS = os.environ.get("RC_GOAL_VIEWS", "0") == "1"     # ghost/goal_views.py cross-check (default off)
+GOAL_VIEWS = os.environ.get("RC_GOAL_VIEWS", "1") == "1"     # ghost/goal_views.py cross-check (on since sub6; RC_GOAL_VIEWS=0 turns it off)
 
 
 def weights_dir() -> Path:
