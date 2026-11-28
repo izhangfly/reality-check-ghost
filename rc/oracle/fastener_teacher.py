@@ -107,6 +107,15 @@ class TeacherConfig:
     touch_check: bool = True    # size check by touch: the closed pad gap must match the goal part's size (sim
                                 # platform only; on the real gripper it logs, see grip_selftest)
     touch_tol: float = 0.0035   # |gap - expected| beyond this, and nearer another kit's reading: wrong part
+    # issue #77: TOUCH_GAP is measured at a FULL close, but small parts (M12 nut, M12/M16/M20 washers) are closed
+    # soft (#43): the pads stop at the commanded gap, so the reading is the soft target, not the kit's squeeze gap
+    # (sim, correct part: M12 nut 12.4 mm vs table -0.2; M12 washer 16.5 vs 4.1; M16 washer 22.5 vs 13.5). Every
+    # M12 nut / M12 / M16 washer grasp was then 'put back' as a bigger kit and the goal skipped (0 pts on camera).
+    touch_soft_model: bool = True    # under a soft close expect max(soft target + touch_soft_offset, TOUCH_GAP)
+    touch_soft_offset: float = 0.0005   # reading above the soft target gap (sim: +0.38..+0.57 mm)
+    touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
+                                     # size match) instead of skipping the goal. Off: a decoy in a seat zeroes the
+                                     # whole rep, a skipped goal loses only that goal
     grip_selftest: bool = True  # camera sources: close once in the air during the first transit (empty reading,
                                 # closing time -> sim or real gripper)
     lock_kit: bool = True       # camera sources: a part keeps the kit size of its first confident reading
@@ -204,6 +213,7 @@ class Teacher:
         self.s: FastenerState = self._observe(0)
         self.grip = 1.0
         self._soft_close: float | None = None
+        self._soft_gap: float | None = None
         self.step = 0
         self.trace = Trace()
         self.phase = "start"
@@ -338,11 +348,21 @@ class Teacher:
         self.platform = "real" if (r0 < 0.045 or dur >= 12) else "sim"
         self.trace.events.append(f"{self.step}: gripper self-test: closed reading {r0:.3f}, {dur} steps -> {self.platform}")
 
+    def touch_expected_now(self, kit_id: str, kind: str) -> float:
+        """`touch_expected` for the close just made: under a soft close (small parts, #43) the pads stop at the
+        commanded gap unless the part holds them wider, so every kit squeezing under that target reads the target."""
+        base = self.touch_expected(kit_id, kind)
+        soft = getattr(self, "_soft_gap", None)
+        if self.cfg.touch_soft_model and soft is not None and getattr(self, "_soft_close", None) is not None:
+            return max(soft + self.cfg.touch_soft_offset, base)
+        return base
+
     def touch_classify(self, name: str, gap: float) -> tuple[str, float, float]:
         """(best kit of this part's shape for the gap, its residual, the current label's residual); sim gaps."""
         cur = self.s.parts[name].kit_id
         kind = getattr(self, "grasp_kind", "") if KIT[cur].shape == "bolt" else ""
-        res = {kid: abs(gap - self.touch_expected(kid, kind)) for kid, k in KIT.items() if k.shape == KIT[cur].shape}
+        res = {kid: abs(gap - self.touch_expected_now(kid, kind)) for kid, k in KIT.items()
+               if k.shape == KIT[cur].shape}
         best = min(res, key=res.get)
         return best, res[best], res[cur]
 
@@ -355,8 +375,8 @@ class Teacher:
         if not self.cfg.touch_check or self.platform != "sim":
             return None
         best, r_best, _ = self.touch_classify(name, gap)
-        r_want = abs(gap - self.touch_expected(want, kind if KIT[want].shape == "bolt" else ""))
-        if self.touch_expected(want, kind) < 0.0015 and gap < 0.0015:
+        r_want = abs(gap - self.touch_expected_now(want, kind if KIT[want].shape == "bolt" else ""))
+        if self.touch_expected_now(want, kind) < 0.0015 and gap < 0.0015:
             return None                  # too small to tell from an empty close (M12 nut)
         if best != want and r_want > self.cfg.touch_tol and r_best < r_want - 0.002:
             return best
@@ -707,10 +727,11 @@ class Teacher:
         yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
         self._set_phase(f"close:{name}")
         k = self.s.parts[name].kit
-        self._soft_close = (self.r.grip_for_gap(max(0.0, width - cfg.soft_close_depth))
-                            if cfg.soft_close_depth > 0 and k.shape == "washer" and k.thickness < 0.004 else
-                            self.r.grip_for_gap(max(0.0, width - cfg.soft_close_nut))
-                            if cfg.soft_close_nut > 0 and k.shape == "nut" and k.across_flats < 0.02 else None)
+        self._soft_gap = (max(0.0, width - cfg.soft_close_depth)
+                          if cfg.soft_close_depth > 0 and k.shape == "washer" and k.thickness < 0.004 else
+                          max(0.0, width - cfg.soft_close_nut)
+                          if cfg.soft_close_nut > 0 and k.shape == "nut" and k.across_flats < 0.02 else None)
+        self._soft_close = self.r.grip_for_gap(self._soft_gap) if self._soft_gap is not None else None
         yield from self.gripper(0.0, max_steps=30)
         yield from self.hold(2, 0.0)
         self._centred = False
@@ -2012,6 +2033,14 @@ class Teacher:
             if wrong is not None:
                 # the wrong part (a size misread: an M24 for the M30): never seat it. Put it back down, tell the
                 # source, and go for the part that really is the goal's size
+                sub = self.substitute(goal.part, name, want, wrong)
+                if sub is None and self.cfg.touch_keep_only:
+                    # the only candidate left for this kit: the best size match there is, so seat it (risk: if it is
+                    # a decoy, a decoy in a seat zeroes the rep; hence off by default)
+                    self.trace.events.append(f"{self.step}: {name} touch reads {wrong} ({self.r.gap() * 1000:.1f} mm), "
+                                             f"not {want}, but no other {want} candidate: keeping it")
+                    wrong = None
+            if wrong is not None:
                 self.touch_kit[name] = wrong
                 self.trace.events.append(f"{self.step}: {name} touch reads {wrong} "
                                          f"({self.r.gap() * 1000:.1f} mm), not {want}: put back")
@@ -2021,7 +2050,6 @@ class Teacher:
                     tell(name, wrong, float(self.r.gap()), self.step)
                 yield from self.gripper(self.preshape(g.width), max_steps=16)
                 yield from self.lift(0.08)
-                sub = self.substitute(goal.part, name, want, wrong)
                 if sub is None:
                     self.trace.events.append(f"{self.step}: no other {want} candidate, goal skipped")
                     return
