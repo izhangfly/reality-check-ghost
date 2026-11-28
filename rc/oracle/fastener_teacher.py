@@ -875,13 +875,24 @@ class Teacher:
         if cur is not None and cur.stamp > step + 2 and cur.confidence >= 0.5:
             # fresh look: believe it only if it puts the part clearly away from its seat (fell, bounced out)
             seat = self.s.seats.get(goal.seat) if goal.seat else None
-            # a bolt let go with its tip deep in its bore cannot come out: keep believing the hand for holes
-            deep_in_hole = seat is not None and seat.kind == HOLE and cur.shape == "bolt"
-            if not deep_in_hole and (seat is None or float(np.linalg.norm(cur.pos[:2] - seat.xy)) > 0.03):
+            if seat is None:
                 return False
+            d = float(np.linalg.norm(cur.pos[:2] - seat.xy))
+            cls = cur.cls()
+            if cls in ("lying", "on_edge") or d > 0.03:
+                return False                 # the look shows it fell over or out
+            if d < 0.008 and cls in ("standing", "tilted", "flat"):
+                return True                  # the look shows it at the seat (the strict test is too tight for it)
         saved = self.s.parts.get(goal.part)
         if saved is None:
             return False
+        seat = self.s.seats.get(goal.seat) if goal.seat else None
+        if seat is not None and seat.kind == HOLE and saved.shape == "bolt":
+            # let go vertical with its tip inside the bore: it drops onto its seat
+            k = saved.kit
+            tip = pp + k.tip_x * Rp[:, 0]
+            return (float(Rp[2, 0]) > math.cos(math.radians(10)) and float(tip[2]) < seat.top_z - 0.005
+                    and float(np.linalg.norm(tip[:2] - seat.xy)) < seat.radius)
         from dataclasses import replace as _replace
         self.s.parts[goal.part] = _replace(saved, pos=pp, R=Rp)
         try:
