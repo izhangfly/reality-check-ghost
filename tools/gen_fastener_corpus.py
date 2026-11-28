@@ -487,11 +487,14 @@ def generate(args: argparse.Namespace) -> int:
     run_summary["finished_utc"] = utc_now()
     archive_count = len(list(episodes_root.glob("*/*.tar")))
     run_summary["archive_count"] = archive_count
+    incomplete = any(entry.get("status") == "partial" or entry.get("returncode") not in (None, 0)
+                     for entry in run_summary["batches"])
+    run_summary["complete"] = not incomplete
     out = root / "generation_summary.json"
     out.write_text(json.dumps(run_summary, indent=2) + "\n")
     audit_path = write_audit(plan, root)
     print(f"[corpus] wrote {out}; archives present: {archive_count}; audit: {audit_path}")
-    return 0
+    return 1 if incomplete else 0
 
 
 def main(argv: list[str] | None = None) -> int:

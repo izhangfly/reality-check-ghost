@@ -100,6 +100,17 @@ def test_generate_dry_run_needs_no_engine(tmp_path):
     assert (tmp_path / "corpus_plan.json").exists()
 
 
+def test_generate_returns_nonzero_for_failed_teacher_batch(tmp_path, monkeypatch):
+    monkeypatch.setattr(corpus, "engine_for_generate", lambda args: "/tmp/engine")
+    monkeypatch.setattr(corpus, "stream_command", lambda cmd, log_path, env: 2)
+    rc = corpus.main(["generate", "--root", str(tmp_path), "--engine", "/tmp/engine",
+                      "--only", "public__clean"])
+    assert rc == 1
+    summary = json.loads((tmp_path / "generation_summary.json").read_text())
+    assert summary["complete"] is False
+    assert summary["batches"][0]["returncode"] == 2
+
+
 def test_audit_reports_actual_balance_and_storage(tmp_path):
     plan = corpus.build_plan(CONFIG, tmp_path)
     archive = tmp_path / "episodes" / "bolt_to_tray" / "10000.tar"
