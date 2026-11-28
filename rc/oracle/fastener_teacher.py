@@ -60,6 +60,7 @@ class TeacherConfig:
     max_attempts: int = 6
     head_grasp: bool = True     # lying bolt to a hole: grasp the hex head (release closer to the seat)
     look_steps: int = 0
+    comply_gain: float = 0.5    # insertion descents follow sideways deflection of the wrist (0 = off)
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait         # hold this many steps at the pre-grasp hover (a perception source re-looks)
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
@@ -733,11 +734,21 @@ class Teacher:
                       max_steps: int = 120) -> Iterator[Action]:
         """Drive the command to `target`; afterwards `self.last_descend` is True if the live site followed (within
         the sag it had before the descent + 2 mm), False if it stalled (contact). Proprio only."""
-        sag0 = float(self.r.site_live()[0][2]) - float(self.site_cmd()[0][2])
+        live0, cmd0 = self.r.site_live()[0], self.site_cmd()[0]
+        sag0 = float(live0[2]) - float(cmd0[2])
+        bias_xy = (live0 - cmd0)[:2]
+        comply = np.zeros(3)
         reached_at = None
         self.last_descend = False
         for i in range(max_steps):
             ps_t, Rs_t = target()
+            if self.cfg.comply_gain > 0:
+                # a chamfer pushing the part toward the seat axis shows as the live wrist drifting sideways from the
+                # command: follow it (admittance), so the chamfer can guide the part in
+                dev = (self.r.site_live()[0] - self.site_cmd()[0])[:2] - bias_xy
+                if float(np.linalg.norm(dev)) > 0.0007:
+                    comply[:2] = np.clip(comply[:2] + self.cfg.comply_gain * dev, -0.006, 0.006)
+                ps_t = ps_t + comply
             dq, ep, er = self.arm.step_toward(self.q, ps_t, Rs_t, v, 0.5)
             yield from self._emit(dq, 0.0)
             lag = float(self.r.site_live()[0][2]) - float(self.site_cmd()[0][2])
