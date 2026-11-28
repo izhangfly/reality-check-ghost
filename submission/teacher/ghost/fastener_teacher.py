@@ -738,6 +738,10 @@ class Teacher:
             body_axis = np.array([0, 0, 1.0])
         centre = np.array([seat.xy[0], seat.xy[1], z])
         ch = self.orient_part(body_axis, axis_opts, zpref, centre, n_roll=36)
+        if ch is None and g.shape == "bolt" and getattr(self, "_picked_state", "") == "tilted":
+            # side-held (it was leaning): lay it down clear of the fixture, the next attempt grasps it lying
+            yield from self.lay_down(name)
+            return
         if ch is None:
             self.trace.events.append(f"{self.step}: no collision-free tray pose, unchecked")
             ch = self.orient_part(body_axis, axis_opts, zpref, centre, check_ik=False)
@@ -1170,6 +1174,7 @@ class Teacher:
             self._xy_corr = np.zeros(3)
             self.grasp_kind = ""
             st = self.state_of(name)
+            self._picked_state = st
             self.trace.events.append(f"{self.step}: {name} attempt {attempt + 1} state {st}")
             if g.shape == "nut" and st == "on_edge":
                 yield from self.push_over_nut(name)
