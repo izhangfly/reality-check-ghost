@@ -206,9 +206,10 @@ def load(paths) -> list[dict]:
     for p in paths:
         d = json.loads(Path(p).read_text())
         args = d.get("args") or {}
-        prof = "eval_profile" if "evalprof" in (args.get("pack") or p) else "wide"
         for r in d["episodes"]:
-            r["_pack"], r["_profile"], r["_src"] = args.get("pack", ""), prof, Path(p).name
+            pack = r.get("pack") or args.get("pack", "")      # sweep_packed rows carry their own pack
+            r["_pack"], r["_src"] = pack, Path(p).name
+            r["_profile"] = "eval_profile" if "evalprof" in (pack or p) else (r.get("profile") or "wide")
             rows.append(r)
     return rows
 
