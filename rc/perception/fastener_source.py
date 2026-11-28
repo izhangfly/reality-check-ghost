@@ -568,6 +568,21 @@ class Estimator:
         pos, R = self._lean_pose(p.kit, u, fixture)
         return replace(p, pos=pos, R=R, pose_class=self.FS.TILTED)
 
+    def _sh_lean_guard(self, r: dict, fix) -> dict:
+        """statehead (RC_STATEHEAD) turned a classical bolt reading into 'leaning': keep that only where the engine's
+        lean model applies (against the block's lean face). Anywhere else (a bolt mid-topple after a push, a bolt
+        propped on another part) the classical reading stays: the teacher's skills handle a transient tilted read
+        worse than the classical standing / lying one (A/B smoke, tr138)."""
+        sh = r.get("sh") or {}
+        if r.get("shape") != "bolt" or r.get("pose") != "leaning" or sh.get("c_pose") in (None, "leaning"):
+            return r
+        p = self._part(r, "tmp", 0)
+        if p is None or fix is None or self._snap_lean(p, fix) is not p:
+            return r
+        self.log.append({"kind": "sh_lean_reverted", "to": sh.get("c_pose")})
+        return dict(r, position=sh["c_pos"], axis=sh["c_axis_t2h"], axis_head_to_tip=sh["c_axis_h2t"],
+                    yaw=sh["c_yaw"], pose=sh["c_pose"], sh=None)
+
     def _drop_single_view(self, raws: list) -> list:
         """A part seen by one camera only, within 7 cm of a more confident part of the same shape seen by two or more,
         is the same part read badly (public seed 5: the far wrist view called the M30 nut an on-edge M24, 3.8 cm
@@ -671,8 +686,8 @@ class Estimator:
             fix, seats = self._fixture(float(fx), float(fy), fyaw)
         else:
             fix, seats = self.state.fixture, self.state.seats
-        parts = [p for p in (self._part(r, f"n{i}", step) for i, r in enumerate(self._drop_single_view(raw.get("parts", []))))
-                 if p is not None]
+        raws = [self._sh_lean_guard(r, fix) for r in self._drop_single_view(raw.get("parts", []))]
+        parts = [p for p in (self._part(r, f"n{i}", step) for i, r in enumerate(raws)) if p is not None]
         parts = self._clean(parts)
         parts = [self._snap_lean(p, fix) for p in parts]
         if not first:

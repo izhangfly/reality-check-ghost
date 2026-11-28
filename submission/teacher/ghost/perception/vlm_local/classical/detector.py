@@ -1123,6 +1123,10 @@ def _statehead_bolt(cls_name: str, dims: dict, cmap: dict[str, Detection2D], cam
         cls = "lying" if abs(az) < math.sin(math.radians(20)) else (
             "standing" if az < -math.cos(math.radians(10)) else ("head_up" if az > 0 else "leaning"))
         info["cls_from_axis"] = cls
+    if cls == "head_up":
+        # a bolt seated in its bore (or in the hand): the teacher's verify / done logic is built on the classical
+        # reading of seated bolts; reporting them as tilted makes it re-grasp a seated bolt (A/B smoke, jl1_f5)
+        return None
     p, a = (new_pos, new_axis) if new_axis is not None else (np.asarray(pos, float).copy(), np.asarray(axis, float))
     if cls == "standing":
         if new_axis is not None:
@@ -1425,12 +1429,15 @@ def reconstruct_parts(
             axis_h2t = axis_t2h
         sh_info = None
         if _sh_on() and kind in ("bolt", "nut"):
+            c_keep = {"c_pos": [float(v) for v in pos], "c_axis_t2h": [float(v) for v in axis_t2h],
+                      "c_axis_h2t": [float(v) for v in axis_h2t], "c_yaw": float(yaw), "c_pose": pose_hint}
             try:
                 if kind == "bolt":
                     r_sh = _statehead_bolt(cls_name, dims, cmap, cams, pos, axis_t2h, pose_hint)
                     if r_sh is not None:
                         _sh_count(f"bolt_{pose_hint}->{r_sh[2]}")
                         pos, axis_t2h, pose_hint, sh_info = r_sh
+                        sh_info.update(c_keep)
                         axis_t2h = np.asarray(axis_t2h, float) / max(1e-9, float(np.linalg.norm(axis_t2h)))
                         axis_h2t = -axis_t2h
                         yaw = wrap_angle(math.atan2(float(axis_t2h[1]), float(axis_t2h[0]))) \
