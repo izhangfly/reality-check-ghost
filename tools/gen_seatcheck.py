@@ -406,7 +406,7 @@ TRAIN_GPU = os.environ.get("RC_SC_TRAIN_GPU", "H100,A100-80GB,L40S,A10G").split(
 
 @app.function(image=train_image, gpu=TRAIN_GPU, cpu=8.0, memory=65536, timeout=3 * 3600, volumes={"/vol": VOL})
 def train_remote(name: str, out: str, epochs: int, batch: int, lr: float, width: int, deg_p: float,
-                 seed: int = 0, kinds: str = "") -> dict:
+                 seed: int = 0, kinds: str = "", train_splits: str = "train") -> dict:
     import numpy as np
     import torch
     import torch.nn.functional as F
@@ -429,7 +429,9 @@ def train_remote(name: str, out: str, epochs: int, batch: int, lr: float, width:
     X = torch.from_numpy(imgs).to(dev).permute(0, 3, 1, 2).contiguous()     # uint8 on the GPU (~5 GB at 50k)
     Y = torch.from_numpy(y_all).to(dev)
     Kh = F.one_hot(torch.from_numpy(k_all).to(dev), len(KINDS)).float()
-    tr_idx = torch.from_numpy(np.where(split == "train")[0]).to(dev)
+    # train_splits "train" = the validated recipe; "train,val_family,val_seed" = the deployment model on all data
+    # (its val numbers are then training numbers: cite the held-out run of the same recipe)
+    tr_idx = torch.from_numpy(np.where(np.isin(split, train_splits.split(",")))[0]).to(dev)
     mean = torch.tensor(MEAN, device=dev).view(1, 3, 1, 1)
     std = torch.tensor(STD, device=dev).view(1, 3, 1, 1)
     net = build_net(width=width).to(dev).to(memory_format=torch.channels_last)
@@ -490,7 +492,7 @@ def train_remote(name: str, out: str, epochs: int, batch: int, lr: float, width:
     torch.save(sd, dst / "seatcheck.pt")
     meta = {"name": out, "data": f"alex-det:/team-det/data/{name}", "classes": ["seated", "near_miss", "empty"],
             "kinds": list(KINDS), "input_px": 128, "store_px": 192, "width": width, "epochs": epochs,
-            "batch": batch, "lr": lr, "deg_p": deg_p, "kinds_trained": kinds.split(",") if kinds else list(KINDS), "n_train": int(len(tr_idx)), "class_weight": cw.tolist(),
+            "batch": batch, "lr": lr, "deg_p": deg_p, "kinds_trained": kinds.split(",") if kinds else list(KINDS), "train_splits": train_splits, "n_train": int(len(tr_idx)), "class_weight": cw.tolist(),
             "thresholds": {"accept": 0.9, "retry": 0.1}, "seconds": round(time.time() - t0), "history": hist}
     (dst / "seatcheck.json").write_text(json.dumps(meta, indent=1))
     (dst / "val_report.json").write_text(json.dumps(rep, indent=1))
@@ -506,7 +508,8 @@ def train(name: str = "seatcheck_v1", out: str = "seatcheck_v1", epochs: int = 1
     if variants:
         vs = json.loads(Path(variants).read_text())
         args = [(v.get("name", name), v["out"], v.get("epochs", epochs), v.get("batch", batch), v.get("lr", lr),
-                 v.get("width", width), v.get("deg_p", deg_p), v.get("seed", 0), v.get("kinds", kinds)) for v in vs]
+                 v.get("width", width), v.get("deg_p", deg_p), v.get("seed", 0), v.get("kinds", kinds),
+                 v.get("train_splits", "train")) for v in vs]
         for r in train_remote.starmap(args, order_outputs=False, return_exceptions=True):
             print(json.dumps(r if not isinstance(r, Exception) else repr(r), indent=1, default=str), flush=True)
         return
