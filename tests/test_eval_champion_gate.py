@@ -66,6 +66,7 @@ def test_end_class():
 
 
 def _rep(rows, **kw):
+    kw.setdefault("score", {"total": 90.0})
     return {"rows": rows, "errors": [], "selfcheck": {"rc": 0}, "engine_tasks": ["a", "b"], **kw}
 
 
@@ -88,6 +89,51 @@ def test_evaluate_replica_go_and_no_go():
     slow = [dict(r, act={"total_s": 40.0}) for r in ok]
     ev = G.evaluate_replica(_rep(slow), reps_expected=4, min_success=0.5, act_budget_s=60)
     assert ev["ok"] and ev["warnings"]
+
+
+@pytest.mark.parametrize("row", [
+    {"completed": True, "success": True},
+    {"completed": True, "score": None},
+    {"completed": True, "score": float("nan")},
+    {"completed": True, "score": float("inf")},
+    {"completed": True, "score": True},
+    {"completed": True, "score": "90"},
+])
+def test_completed_episode_requires_finite_engine_score(row):
+    ev = G.evaluate_replica(_rep([{"task": "a", "seed": 7, **row}]),
+                            reps_expected=1, min_success=0.0, act_budget_s=60)
+    assert not ev["ok"]
+    assert any("a seed 7" in reason and "engine score" in reason for reason in ev["reasons"])
+    assert ev["summary"]["per_task"]["a"]["mean_score"] is None
+
+
+@pytest.mark.parametrize(("aggregate", "message"), [
+    ({"score": {"total": 90.0}, "agg_failure": "episode scores incomplete"}, "episode scores incomplete"),
+    ({"score": {"error": "ValueError: engine scorer crashed"}}, "ValueError: engine scorer crashed"),
+    ({"score": None}, "no finite total"),
+    ({"score": {}}, "no finite total"),
+    ({"score": {"total": None}}, "no finite total"),
+    ({"score": {"total": float("nan")}}, "no finite total"),
+    ({"score": {"total": float("-inf")}}, "no finite total"),
+    ({"score": {"total": True}}, "no finite total"),
+])
+def test_replica_requires_official_aggregate(aggregate, message):
+    plan = G.build_plan(["a"], 1, 7, 0, [], 0)
+    row = {"task": "a", "seed": 7, "profile": "public", "completed": True, "success": True, "score": 90.0}
+    rep = {"slices": {"public/a": _rep([row], **aggregate)}}
+    ev = G.evaluate_slices(rep, plan, min_success=0.5, act_budget_s=60)
+    assert not ev["ok"]
+    assert any("official runner aggregate" in reason and message in reason for reason in ev["reasons"])
+
+
+@pytest.mark.parametrize("score", [0, 7.5])
+def test_score_guard_preserves_finite_scores_and_unscored_team_failures(score):
+    rows = [{"task": "a", "seed": 7, "completed": True, "score": score, "end_reason": "step_limit"},
+            {"task": "a", "seed": 8, "completed": False, "score": None, "failure_code": "policy_timeout"}]
+    ev = G.evaluate_replica(_rep(rows, score={"total": score / 2}),
+                            reps_expected=2, min_success=0.0, act_budget_s=60)
+    assert ev["reasons"] == ["a seed 8: error:policy_timeout"]
+    assert ev["summary"]["per_task"]["a"]["mean_score"] == score / 2
 
 
 def test_scan_text():
@@ -153,11 +199,11 @@ def test_evaluate_slices():
     rep = {"slices": {
         "public/a": {"rows": [_row("a", 0, "public"), _row("a", 1, "public"), _row("a", 2, "public"),
                               _row("a", 3, "eval", ok=False, score=10.0, steps=1200)], "errors": [],
-                     "selfcheck": {"rc": 0}, "gpu": PRO},
+                     "score": {"total": 90.0}, "selfcheck": {"rc": 0}, "gpu": PRO},
         "standins/s": {"rows": [_row("s", 0, "public"), _row("s", 1, "public", ok=False, score=0.0,
                                                              end_reason="protective_stop",
                                                              protective_stop={"limit": "joint:J3"})],
-                       "errors": [], "selfcheck": {"rc": 0}, "gpu": PRO}}}
+                       "errors": [], "score": {"total": 90.0}, "selfcheck": {"rc": 0}, "gpu": PRO}}}
     ev = G.evaluate_slices(rep, plan, min_success=0.5, act_budget_s=60, eval_drop_warn=20)
     assert ev["summary"]["public"]["task_mean"] == 90.0 and ev["summary"]["eval-like"]["n"] == 1
     assert any("eval-like" in w for w in ev["warnings"])
@@ -170,9 +216,9 @@ def test_evaluate_slices():
 def test_non_judged_gpu_is_flagged_per_row():
     plan = G.build_plan(["a", "b"], 2, 0, 0, [], 0)
     rep = {"slices": {"public/a": {"rows": [_row("a", 0, "public"), _row("a", 1, "public")], "errors": [],
-                                   "selfcheck": {"rc": 0}, "gpu": PRO},
+                                   "score": {"total": 90.0}, "selfcheck": {"rc": 0}, "gpu": PRO},
                       "public/b": {"rows": [_row("b", 0, "public"), _row("b", 1, "public")], "errors": [],
-                                   "selfcheck": {"rc": 0}, "gpu": "NVIDIA L40S"}}}
+                                   "score": {"total": 90.0}, "selfcheck": {"rc": 0}, "gpu": "NVIDIA L40S"}}}
     ev = G.evaluate_slices(rep, plan, min_success=0.5, act_budget_s=60)
     assert ev["ok"]  # the rows themselves pass; the verdict is forced in main()
     assert ev["non_judged_gpu"] == {"public/b": "NVIDIA L40S"}
@@ -238,7 +284,7 @@ def test_merged_score_uses_runner_aggregate(monkeypatch):
 def test_replica_matches_each_planned_episode(change):
     plan = G.build_plan(["a"], 2, 19, 2, [], 0)
     rows = [_row("a", 19, "public"), _row("a", 20, "eval")]
-    rep = {"slices": {"public/a": {"rows": rows, "errors": [], "selfcheck": {"rc": 0}, "gpu": PRO}}}
+    rep = {"slices": {"public/a": {"rows": rows, "errors": [], "score": {"total": 90.0}, "selfcheck": {"rc": 0}, "gpu": PRO}}}
     assert G.evaluate_slices(rep, plan, min_success=0.5, act_budget_s=90)["ok"]
     if change == "duplicate":
         rows[1] = rows[0].copy()
@@ -255,3 +301,12 @@ def test_replica_matches_each_planned_episode(change):
     result = G.evaluate_slices(rep, plan, min_success=0.5, act_budget_s=90)
     assert not result["ok"]
     assert any("unplanned" in reason or "missing planned" in reason for reason in result["reasons"])
+
+@pytest.mark.parametrize("broken", [{"total": None, "n": 1}, {"total": 42.0, "n": 0},
+                                    {"total": 42.0, "n": 1, "failure": "infra failure"},
+                                    {"error": "scorer failed"}])
+def test_merged_aggregate_requires_score_and_full_group(broken):
+    plan = G.build_plan(["a"], 1, 7, 0, [], 0)
+    valid = {"total": 0.0, "n": 1}
+    assert not G.check_merged_score({"public": valid, "all": valid}, plan)
+    assert G.check_merged_score({"public": valid, "all": broken}, plan)
