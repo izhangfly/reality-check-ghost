@@ -470,6 +470,13 @@ class TeacherConfig:
     soft_final_open: float = 0.003   # ... pad gap over the OD the pads open to before the re-close (m)
     soft_close_nut: float = 0.006     # nuts under 20 mm across (M12): the same partial close; a full close
                                       # squeezes the M12 nut out of the pads (sim: gap reads 0, 0/6 grasps)
+    # ring_pinch (RC_RING_PINCH=1, default OFF = bit-identical): a fully closed washer whose pad gap reads no more
+    # than its ring wall ((OD - bore) / 2) + ring_pinch_tol has one pad down its bore, the pads hold one wall. Its
+    # centre is then ~(OD + bore) / 4 off the pad midpoint and the touch check reads it as a smaller washer. Once
+    # per part: open, lift, look again, pick again. Soft-closed thin washers are not checked (a wall pinch reaches
+    # their soft target and already counts as a miss).
+    ring_pinch: bool = field(default_factory=lambda: os.environ.get("RC_RING_PINCH", "0").strip() == "1")
+    ring_pinch_tol: float = 0.002
     thin_washer_lift: float = 0.0068  # how far a thin washer rides up the pads when they close (in-hand frame)
     carry_frac_small: float = 0.45  # carry speed for thin washers (< 4 mm) and nuts under 20 mm across: a light
                                     # part pinched on its edge is flung out of the pads at full speed
@@ -1868,6 +1875,25 @@ class Teacher:
         empty = self.empty_reading if self.platform == "real" else SIM_EMPTY_READING
         if soft or self._reading() <= empty + 0.02:
             self.src.hint("empty_washer_close", name, self.step)
+
+    def ring_pinched(self, name: str) -> bool:
+        """`ring_pinch`: after a close that counts as held, the pads hold this washer by one ring wall."""
+        if not self.cfg.ring_pinch or self.platform != "sim" or name not in self.s.parts:
+            return False
+        k = self.s.parts[name].kit
+        if k.shape != WASHER or k.hole <= 0 or getattr(self, "_soft_close", None) is not None:
+            return False
+        seen = self.__dict__.setdefault("_ring_pinched", set())
+        if name in seen:
+            return False
+        gap = float(self.r.gap())
+        wall = 0.5 * (float(k.outer_diameter) - float(k.hole))
+        if gap > wall + self.cfg.ring_pinch_tol or gap > 0.5 * self.touch_expected(k.kit_id, ""):
+            return False
+        seen.add(name)
+        self.trace.events.append(f"{self.step}: {name} held by its ring wall ({1000 * gap:.1f} mm gap, wall "
+                                 f"{1000 * wall:.1f} mm): put back, look again")
+        return True
 
     def grasped(self, name: str) -> bool:
         """Holding from proprio only, in gripper-reading units so it holds on the engine and on the real 2F-140: the
@@ -4090,6 +4116,11 @@ class Teacher:
                     continue
                 yield from self.gripper(self.preshape(g.width), max_steps=16)
                 yield from self.lift(0.08)
+                continue
+            if self.ring_pinched(name):
+                yield from self.gripper(self.preshape(g.width), max_steps=16)
+                yield from self.lift(0.08)
+                yield from self.relook(name, force=True)
                 continue
             wrong = self.touch_mismatch(name, want)
             if self._oe_now == name:
