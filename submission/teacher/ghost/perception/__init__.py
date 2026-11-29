@@ -240,6 +240,10 @@ class Estimator:
         self.log: list[dict] = []
         self._rest_free: set = set()     # id(pos) of lying bolts lowered by RC_LYING_REST (tripod xy off along the ray)
         self._approached: dict[str, int] = {}   # part -> HOVER hints this episode (RC_MATCH_GUARD)
+        self._ordinal_uncertain: list[dict] = []  # interior-ordinal goals with < 3 seen sizes (#220)
+        self._step0_obs: dict | None = None       # step-0 obs cached only when ordinal_uncertain is non-empty
+        self._step0_cams: dict = {}               # calibrated side cameras from step 0 (#220)
+        self._gv_cache = None                     # goal_views step-0 cache (managed by ghost.goal_views)
 
     # ----------------------------------------------------------------- public
     def hint(self, event: str, part: str, step: int) -> None:
@@ -269,6 +273,10 @@ class Estimator:
             self._edge_axis = {}
             self._expect = {}
             self._open_claim = None
+            self._ordinal_uncertain = []
+            self._step0_obs = None
+            self._step0_cams = {}
+            self._gv_cache = None
             self._full(obs, step, first=True)
         elif self.pending:
             ev, part, _ = self.pending.pop(0)
@@ -287,6 +295,13 @@ class Estimator:
                 # every camera, then plan the instruction again on the parts known now
                 self._full(obs, step, first=False)
                 self._replan_missing(step)
+            elif ev == "ordinal_prep":
+                # #220 (RC_ORDINAL_SURVEY): lazily extract unmatched single-view 2D ray targets from step 0
+                self._prep_ordinal_spots(step)
+            elif ev == "replan_ordinal":
+                # #220 (RC_ORDINAL_SURVEY): wrist survey look finished -> update parts and rebind uncertain ordinal goal
+                self._full(obs, step, first=False)
+                self._replan_ordinal(step)
             elif ev in ("verify", "verify_sc"):
                 self._full(obs, step, first=False)              # re-classify (a seated bolt now stands in its hole)
                 if part in self.state.parts and part != self.held:
@@ -370,7 +385,12 @@ class Estimator:
                  for k, s in st.seats.items()}
         fx = st.fixture
         fixture = replace(fx, x=fx.x - b[0], y=fx.y - b[1], block_top_z=fx.block_top_z - b[2])
-        return replace(st, parts=parts, seats=seats, fixture=fixture, table_z=st.table_z - b[2])
+        extra = st.extra
+        if extra and extra.get("ordinal_spots") and np.any(bxy):
+            spots = [{**s, "xy": [float(s["xy"][0]) - float(bxy[0]), float(s["xy"][1]) - float(bxy[1])]}
+                     for s in extra["ordinal_spots"]]
+            extra = {**extra, "ordinal_spots": spots}
+        return replace(st, parts=parts, seats=seats, fixture=fixture, table_z=st.table_z - b[2], extra=extra)
 
     def _rot(self, shape: str, axis, yaw: float = 0.0) -> np.ndarray:
         """FS.rotation_from_axis, never NaN: for a nut whose axis lies along +-x with yaw 0 the helper's in-plane
@@ -893,6 +913,10 @@ class Estimator:
             self.state.extra["order_cue"] = getattr(self, "_order_cue", "")   # teacher soft_then (#80)
             self.state.extra["plan_missing"] = int(getattr(self, "_plan_missing", 0))   # teacher ordered_look_first
             self.state.extra["plan_missing_kinds"] = list(getattr(self, "_plan_missing_kinds", []))
+            self.state.extra["ordinal_uncertain"] = [dict(u) for u in getattr(self, "_ordinal_uncertain", [])]
+            if self._ordinal_uncertain:
+                self._step0_obs = obs
+                self._step0_cams = dict(raw.get("cameras") or {})
         else:
             named = self._match(parts, self.state.parts)
             keep = dict(self.state.parts)
@@ -933,6 +957,13 @@ class Estimator:
         kinds = [m.group(1) for m in (re.match(r"no (nut|bolt|washer) for '", n) for n in p.notes) if m]
         self._plan_missing, self._plan_missing_kinds = len(kinds), kinds
         self._plan_instr = str(obs.get("instruction") or "")
+        self._ordinal_uncertain = [
+            {**u, "part": names[u["part"]],
+             "seat": next((g.seat for g in goals if g.part == names[u["part"]]), ""),
+             "on": next((g.on for g in goals if g.part == names[u["part"]]), "")}
+            for u in (getattr(p, "ordinal_uncertain", None) or [])
+            if 0 <= int(u.get("part", -1)) < len(names)
+        ]
         return goals, bool(p.ordered)
 
     def _replan_missing(self, step: int) -> None:
@@ -958,6 +989,173 @@ class Estimator:
         else:
             self._plan_missing, self._plan_missing_kinds = miss0, kinds0
             self.log.append({"step": step, "kind": "replan_none", "missing": [miss0, miss1]})
+
+    def _prep_ordinal_spots(self, step: int) -> None:
+        """Extract unmatched single-view 2D detection ray targets (conf >= 0.20, projected onto table_z + 0.003)
+        for underdetermined interior-ordinal goals (#220). Called lazily on `ordinal_prep` hint so flag-off pays 0."""
+        st = self.state
+        if st is None:
+            return
+        unc = list((st.extra or {}).get("ordinal_uncertain") or [])
+        kinds = {u.get("kind") for u in unc if not u.get("gv_confirmed") and u.get("kind")}
+        obs0 = getattr(self, "_step0_obs", None)
+        if not kinds or obs0 is None:
+            self.state = replace(st, extra={**(st.extra or {}), "ordinal_spots": []})
+            return
+        det = None
+        try:
+            det = self.D.get_detector()
+        except Exception:  # noqa: BLE001
+            det = None
+        if det is None:
+            self.state = replace(st, extra={**(st.extra or {}), "ordinal_spots": []})
+            return
+        raw_imgs = obs0.get("images") or {}
+        imgs = {v: _decode(raw_imgs.get(v)) for v in ("left", "right", "wrist")}
+        try:
+            cams = dict(self.D.build_nominal_cameras(obs0, imgs) or {})
+        except Exception:  # noqa: BLE001
+            cams = {}
+        cams.update({k: v for k, v in (getattr(self, "_step0_cams", None) or {}).items() if v is not None})
+        if "wrist" not in cams and imgs.get("wrist") is not None:
+            try:
+                h, w = imgs["wrist"].shape[:2]
+                cams["wrist"] = self.D.make_wrist_camera(proprio=obs0.get("proprio") or {}, width=w, height=h)
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            dets_2d = det.predict_views(imgs) or {}
+        except Exception as exc:  # noqa: BLE001
+            self.log.append({"step": step, "kind": "ordinal_prep_error", "error": repr(exc)})
+            self.state = replace(st, extra={**(st.extra or {}), "ordinal_spots": []})
+            return
+        z_plane = float(st.table_z) + 0.003
+        cands: list[dict] = []
+        for vname in ("left", "right", "wrist"):
+            cam = cams.get(vname)
+            if cam is None:
+                continue
+            proj_2d = []
+            for p in st.parts.values():
+                if p.shape in kinds:
+                    try:
+                        pu, pv, pd = cam.project(np.asarray(p.pos, float)[None, :])
+                        if float(pd[0]) > 0.05:
+                            proj_2d.append((p.shape, float(pu[0]), float(pv[0]), np.asarray(p.pos[:2], float)))
+                    except Exception:  # noqa: BLE001
+                        pass
+            for d in dets_2d.get(vname, []):
+                if d.kind not in kinds or float(d.conf) < 0.20:
+                    continue
+                try:
+                    ua, va = d.anchor_uv(cam.width, cam.height)
+                except Exception:  # noqa: BLE001
+                    continue
+                if any(sh == d.kind and math.hypot(ua - pu, va - pv) < 30.0 for sh, pu, pv, _ in proj_2d):
+                    continue
+                pt = cam.intersect_z(ua, va, z_plane)
+                if pt is None or not np.all(np.isfinite(pt)):
+                    continue
+                if not (0.20 <= float(pt[0]) <= 1.20 and -0.75 <= float(pt[1]) <= 0.55):
+                    continue
+                if any(sh == d.kind and float(np.linalg.norm(pt[:2] - pxy)) < 0.08 for sh, _, _, pxy in proj_2d):
+                    continue
+                cands.append({
+                    "xy": [round(float(pt[0]), 4), round(float(pt[1]), 4)],
+                    "kind": str(d.kind),
+                    "conf": round(float(d.conf), 3),
+                    "view": vname,
+                    "class_name": str(d.class_name),
+                })
+        cands.sort(key=lambda c: (-c["conf"], c["view"]))
+        deduped: list[dict] = []
+        for c in cands:
+            cxy = np.asarray(c["xy"], float)
+            if any(prev["kind"] == c["kind"] and float(np.linalg.norm(np.asarray(prev["xy"], float) - cxy)) < 0.08
+                   for prev in deduped):
+                continue
+            deduped.append(c)
+        self.state = replace(st, extra={**(st.extra or {}), "ordinal_spots": deduped})
+        self.log.append({"step": step, "kind": "ordinal_prep", "n_spots": len(deduped), "spots": deduped})
+
+    def _recheck_goal_views(self, step: int) -> None:
+        """Re-apply cached step-0 goal-view checks onto newly discovered parts after an ordinal survey look."""
+        if getattr(self, "_gv_cache", None) is None:
+            return
+        try:
+            from ghost import goal_views as GV  # type: ignore
+            GV.recheck(self, step=step)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _replan_ordinal(self, step: int) -> None:
+        """Re-plan after an ordinal wrist survey look (#220): update an unconfirmed interior-ordinal goal when a new
+        distinct size of that shape is discovered (keeping non-uncertain and goal-view-confirmed goals untouched),
+        then re-run goal-view confirmation on any newly added tracks."""
+        st = self.state
+        if st is None or not getattr(self, "_plan_instr", ""):
+            return
+        unc0 = list((st.extra or {}).get("ordinal_uncertain") or [])
+        active = [u for u in unc0 if not u.get("gv_confirmed")]
+        if not active:
+            return
+        old_cue = getattr(self, "_order_cue", "")
+        old_miss = int(getattr(self, "_plan_missing", 0))
+        old_mk = list(getattr(self, "_plan_missing_kinds", []))
+        old_unc = list(getattr(self, "_ordinal_uncertain", []))
+        parts = {k: v for k, v in st.parts.items() if k != self.held}
+        goals1, _ordered1 = self._plan({"instruction": self._plan_instr}, parts, st.seats)
+        unc1 = list(self._ordinal_uncertain)
+        self._order_cue, self._plan_missing, self._plan_missing_kinds = old_cue, old_miss, old_mk
+
+        def _sizes_of(kind: str) -> list[int]:
+            sz = set()
+            for p in parts.values():
+                if p.shape == kind:
+                    m = re.search(r"_m(\d+)", p.kit_id or "")
+                    if m:
+                        sz.add(int(m.group(1)))
+            return sorted(sz)
+
+        improved_kinds = {u["kind"] for u in active
+                          if len(_sizes_of(u["kind"])) > len(u.get("seen_sizes") or [])}
+        unc_by_part = {u["part"]: u for u in active}
+        confirmed_parts = {u["part"] for u in unc0 if u.get("gv_confirmed")}
+        if improved_kinds and goals1:
+            old_goals = list(st.goals)
+            if len(goals1) == len(old_goals):
+                merged = [
+                    gn if (go.part in unc_by_part and unc_by_part[go.part]["kind"] in improved_kinds
+                           and go.part not in confirmed_parts) else go
+                    for go, gn in zip(old_goals, goals1)
+                ]
+            else:
+                kept_parts = {go.part for go in old_goals if go.part not in unc_by_part or go.part in confirmed_parts}
+                merged = []
+                used_new = set(kept_parts)
+                for go in old_goals:
+                    if go.part in unc_by_part and unc_by_part[go.part]["kind"] in improved_kinds and go.part not in confirmed_parts:
+                        kind = unc_by_part[go.part]["kind"]
+                        cand = next((gn for gn in goals1
+                                     if gn.part in parts and parts[gn.part].shape == kind and gn.part not in used_new), None)
+                        if cand is not None:
+                            used_new.add(cand.part)
+                            merged.append(cand)
+                        else:
+                            merged.append(go)
+                    else:
+                        merged.append(go)
+            # Keep confirmed entries + unimproved active entries + any still-uncertain entries for improved kinds
+            new_unc = [u for u in unc0 if u.get("gv_confirmed") or u.get("kind") not in improved_kinds]
+            new_unc.extend(u for u in unc1 if u.get("kind") in improved_kinds)
+            self._ordinal_uncertain = new_unc
+            self.state = replace(st, goals=merged, extra={**(st.extra or {}), "ordinal_uncertain": new_unc})
+        else:
+            self._ordinal_uncertain = old_unc
+        self._recheck_goal_views(step)
+        rem = [u for u in ((self.state.extra or {}).get("ordinal_uncertain") or []) if not u.get("gv_confirmed")]
+        self.log.append({"step": step, "kind": "replan_ordinal", "improved": sorted(improved_kinds),
+                         "goals": [(g.part, g.seat, g.on) for g in self.state.goals], "uncertain": len(rem)})
 
     def _wrist_relook(self, obs: dict, step: int, name: str) -> bool:
         """Re-measure one part from the wrist camera alone. The detector's 2D keypoints are cast as rays from the
@@ -1238,6 +1436,13 @@ class CellPerceptionSource:
         if extra and extra.get("seat_filled"):          # seatcheck verdicts name the part too
             extra = {**extra, "seat_filled": {k: {**v, "part": m.get(v.get("part"), v.get("part"))}
                                               for k, v in extra["seat_filled"].items()}}
+        if extra and extra.get("ordinal_uncertain"):
+            extra = {**extra, "ordinal_uncertain": [
+                {**u, "part": m.get(u.get("part"), u.get("part"))} for u in extra["ordinal_uncertain"]
+            ]}
+        if extra and (extra.get("goal_views") or {}).get("parts"):
+            gv = extra["goal_views"]
+            extra = {**extra, "goal_views": {**gv, "parts": {m.get(k, k): v for k, v in gv["parts"].items()}}}
         return replace(st, parts=parts, goals=goals, extra=extra)
 
     def observe(self, step: int):

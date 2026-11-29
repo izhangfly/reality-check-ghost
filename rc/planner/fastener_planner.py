@@ -226,6 +226,7 @@ class Plan:
     ordered: bool = False
     notes: list[str] = field(default_factory=list)
     order_cue: str = ""     # ordered plans: "strong" or "weak" (order_cue()); metadata only, `ordered` is unchanged
+    ordinal_uncertain: list[dict] = field(default_factory=list)  # interior-ordinal goals with < 3 seen sizes (#220)
 
 
 @dataclass
@@ -297,6 +298,8 @@ def _parse_mentions(text: str, use_avoid: bool = True) -> list[_Mention]:
                 mt.rel_size = "small"
             elif adj in LARGE:
                 mt.rel_size = "large"
+            elif adj in MID:
+                mt.rel_size = "mid"
             elif adj in MATERIAL_WORDS:
                 mt.material = MATERIAL_WORDS[adj]
         for w in words:
@@ -449,6 +452,20 @@ def _pose(part: dict) -> str:
     return {"tilted": "leaning"}.get(p, p)
 
 
+def _ordinal_seen_sizes(parts: list[dict], cands: list[int], m: _Mention, seats: dict) -> list[int]:
+    """Distinct sizes of `m.kind` competing for a relative-size mention (matches `_pick`'s ranking set)."""
+    every = _candidates(parts, m, set())
+    if m.rel_size and m.dest in ("hole", "pocket") and not m.dest_size and not m.dest_rel:
+        pre = "bore_m" if m.dest == "hole" else "hex_m"
+        fit = [j for j in every if f"{pre}{_size(parts[j].get('kit', ''))}" in seats]
+        every = fit or every
+    sizes = sorted({_size(parts[j].get("kit", "")) for j in every} | {_size(parts[j].get("kit", "")) for j in cands})
+    main = [z for z in sizes if z > CLUTTER_MAX]
+    if m.kind != "bolt" and m.rel_size == "mid" and len(main) >= 3:
+        sizes = main
+    return sizes
+
+
 def _pick(parts: list[dict], idx: list[int], m: _Mention, seats: dict) -> int | None:
     if not idx:
         return None
@@ -599,6 +616,13 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
         if i is None:
             out.notes.append(f"no {m.kind} for '{m.text}'")
             continue
+        if m.rel_size == "mid" and m.size is None:
+            seen_sizes = _ordinal_seen_sizes(parts, cands, m, seats)
+            if len(seen_sizes) < 3:
+                out.ordinal_uncertain.append({
+                    "part": i, "kind": m.kind, "rel_size": "mid",
+                    "seen_sizes": list(seen_sizes), "mention": m.text,
+                })
         used.add(i)
         chosen.append((m, i))
         refs.append((m.start, m.kind, i))
@@ -670,6 +694,9 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
             out.goals.reverse()                  # "Before seating the nut, put the bolt in" -> bolt first
         elif re.search(r" after (?!that|this|which|it\b|wards)", low) and not lead.startswith("after "):
             out.goals.reverse()                  # "Seat the nut after inserting the bolt" -> bolt first
+    if out.ordinal_uncertain:
+        goal_parts = {g.part for g in out.goals}
+        out.ordinal_uncertain = [u for u in out.ordinal_uncertain if u["part"] in goal_parts]
     return out
 
 

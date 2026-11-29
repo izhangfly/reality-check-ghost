@@ -29,6 +29,7 @@ Engine specifics live in `fastener_engine.py`.
 from __future__ import annotations
 
 import math
+import os
 import time
 from dataclasses import dataclass, field
 from dataclasses import replace as _dc_replace
@@ -280,6 +281,14 @@ class TeacherConfig:
     ordered_look_unmoved: float = 0.02   # the part counts as unmoved within this of its step-0 xy (m)
     ordered_look_h: float = 0.22         # wrist height over the table for the survey looks (m)
     ordered_survey_max: int = 4          # at most this many wrist looks for a missing goal part, after the tripod look
+    # issue #220 (flag, default off; also enabled by RC_ORDINAL_SURVEY=1): when an instruction asks for an interior
+    # ordinal size (middle/medium/second-smallest/second-largest), fewer than 3 distinct sizes of that shape are
+    # tracked at step 0, and goal views did not positively confirm the bound goal track, run one bounded open-gripper
+    # wrist survey before descending on that goal (prioritizing unmatched single-view 2D detections >= 0.20, then
+    # open-table sectors away from tracked parts) and rebind if a new size is discovered.
+    ordinal_survey: bool = False
+    ordinal_survey_max: int = 4          # at most this many wrist looks for an underdetermined interior-ordinal goal
+    ordinal_look_h: float = 0.22         # wrist height over the table for ordinal survey looks (m)
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     # grasp-miss loops (hc-loop; camera sources; all off = the previous behaviour)
     miss_refutes_push_pred: bool = True   # sub7b-build: on. a grasp that missed while aimed at a pushed nut's predicted landing spot
@@ -3305,6 +3314,117 @@ class Teacher:
         self.src.hint("replan", "", self.step)
         yield from self.hold(max(self.cfg.look_steps, 5))
 
+    def _ordinal_survey_on(self) -> bool:
+        if self.cfg.ordinal_survey:
+            return True
+        return os.environ.get("RC_ORDINAL_SURVEY", "0").strip().lower() in ("1", "true", "yes")
+
+    def _ordinal_unconfirmed(self) -> list[dict]:
+        """Underdetermined interior-ordinal goals not positively confirmed by goal views (#220)."""
+        extra = getattr(self.s, "extra", None) or {}
+        unc = list(extra.get("ordinal_uncertain") or [])
+        if not unc:
+            return []
+        gv_parts = (extra.get("goal_views") or {}).get("parts") or {}
+        goal_parts = {g.part for g in (self.s.goals or [])}
+        out = []
+        for u in unc:
+            if u.get("gv_confirmed"):
+                continue
+            part = u.get("part")
+            if part and part not in goal_parts:
+                continue
+            gv_r = gv_parts.get(part) or {}
+            if gv_r.get("moved") or gv_r.get("changed"):
+                continue
+            out.append(u)
+        return out
+
+    def _ordinal_needs_survey(self) -> bool:
+        return bool(self._ordinal_survey_on() and self.cfg.ordinal_survey_max > 0
+                    and self._ordinal_unconfirmed() and self._ep_left() >= 600)
+
+    def _ordinal_clamp_xy(self, xy: np.ndarray) -> np.ndarray:
+        """Clamp a survey target into the safe reachable tabletop envelope (inside safety-box planes)."""
+        return np.array([float(np.clip(xy[0], 0.42, 0.86)), float(np.clip(xy[1], -0.48, 0.32))], float)
+
+    def _ordinal_survey_spots(self, kinds: set[str]) -> list[np.ndarray]:
+        """Prioritized survey spots: unmatched single-view 2D detections (conf >= 0.20) first, then bounded
+        open-table sectors sorted away from already-tracked parts of the target shape."""
+        extra = getattr(self.s, "extra", None) or {}
+        spots: list[np.ndarray] = []
+        for c in (extra.get("ordinal_spots") or []):
+            if c.get("kind") in kinds and isinstance(c.get("xy"), (list, tuple)) and len(c["xy"]) >= 2:
+                pt = self._ordinal_clamp_xy(np.asarray(c["xy"][:2], float))
+                if not any(float(np.linalg.norm(pt - prev)) < 0.10 for prev in spots):
+                    spots.append(pt)
+        fx = self.s.fixture
+        fx_x, fx_y = (float(fx.x), float(fx.y)) if fx is not None else (0.60, 0.01)
+        tracked = [np.asarray(p.pos[:2], float) for p in self.s.parts.values() if p.shape in kinds]
+        raw_grid = [
+            np.array([fx_x + 0.24, fx_y - 0.42]),
+            np.array([fx_x + 0.04, fx_y - 0.42]),
+            np.array([fx_x + 0.24, fx_y - 0.16]),
+            np.array([fx_x + 0.04, fx_y - 0.20]),
+            np.array([fx_x + 0.24, fx_y + 0.18]),
+            np.array([fx_x - 0.12, fx_y - 0.24]),
+        ]
+        grid = []
+        for g in raw_grid:
+            pt = self._ordinal_clamp_xy(g)
+            if fx is not None:
+                c0, s0 = math.cos(fx.yaw), math.sin(fx.yaw)
+                dx, dy = pt[0] - fx.x, pt[1] - fx.y
+                lx, ly = c0 * dx + s0 * dy, -s0 * dx + c0 * dy
+                if abs(lx) < fx.half_footprint[0] and abs(ly) < fx.half_footprint[1]:
+                    continue
+            dist = min((float(np.linalg.norm(pt - t)) for t in tracked), default=1.0)
+            grid.append((dist, pt))
+        grid.sort(key=lambda item: -item[0])
+        for _dist, pt in grid:
+            if not any(float(np.linalg.norm(pt - prev)) < 0.12 for prev in spots):
+                spots.append(pt)
+        return spots
+
+    def _ordinal_survey_look(self, xy: np.ndarray) -> Iterator[Action]:
+        """Open-gripper wrist look above (x, y) at ordinal_look_h, then `replan_ordinal`."""
+        self._set_phase("relook:ordinal")
+        self.grip = 1.0
+        _p, Rn = self.site_cmd()
+        Rs = self._topdown_R(Rn[:, 1])
+        above = np.array([float(xy[0]), float(xy[1]), self.s.table_z + self.cfg.ordinal_look_h])
+        yield from self.go_high(self.grip, above, Rs)
+        yield from self.move((above, Rs), self.cfg.v_fast, tol_p=0.01, tol_r=0.08, max_steps=80)
+        self.src.hint("replan_ordinal", "", self.step)
+        yield from self.hold(max(self.cfg.look_steps, 5))
+
+    def _resolve_ordinal_goals(self) -> Iterator[Action]:
+        """#220 (RC_ORDINAL_SURVEY): bounded open-gripper wrist survey before descending on an underdetermined
+        interior-ordinal goal that goal views did not positively confirm."""
+        extra = getattr(self.s, "extra", None) or {}
+        if "ordinal_spots" not in extra:
+            self.src.hint("ordinal_prep", "", self.step)
+            yield from self.hold(1)
+        unc = self._ordinal_unconfirmed()
+        if not unc:
+            return
+        kinds = {u["kind"] for u in unc if u.get("kind")}
+        spots = self._ordinal_survey_spots(kinds)
+        g0 = [(g.part, g.seat) for g in (self.s.goals or [])]
+        self.trace.events.append(
+            f"{self.step}: ordinal: unconfirmed {[(u.get('part'), u.get('kind'), u.get('seen_sizes')) for u in unc]}; "
+            f"surveying up to {min(len(spots), self.cfg.ordinal_survey_max)} spot(s)")
+        for k, spot in enumerate(spots[:max(0, self.cfg.ordinal_survey_max)]):
+            if not self._ordinal_unconfirmed() or self._ep_left() < 600:
+                break
+            yield from self._ordinal_survey_look(spot)
+            rem = self._ordinal_unconfirmed()
+            g1 = [(g.part, g.seat) for g in (self.s.goals or [])]
+            self.trace.events.append(
+                f"{self.step}: ordinal: wrist look {k + 1} at {np.round(spot, 3).tolist()}: "
+                f"goals {g0} -> {g1}, unconfirmed={len(rem)}")
+            g0 = g1
+
     def _look_first(self, goal) -> bool:
         """ordered_look_first: a soft order, a 2-goal task, this goal is unmet and its part is unseen (no estimate) or
         still where step 0 put it (never moved), and fewer than ordered_look_max holds so far for this goal."""
@@ -3392,6 +3512,10 @@ class Teacher:
             # an ordered instruction names a part the step-0 look did not find: the plan has fewer goals than the
             # instruction, and the goals that are left would go first. Look for it before any goal.
             yield from self._find_missing_goals()
+            self.want_kit = {g.part: self.s.parts[g.part].kit_id for g in self.s.goals if g.part in self.s.parts}
+        if self._ordinal_needs_survey() and not self.inhand_reliable:
+            # #220 (RC_ORDINAL_SURVEY): underdetermined interior-ordinal goal not positively confirmed by goal views
+            yield from self._resolve_ordinal_goals()
             self.want_kit = {g.part: self.s.parts[g.part].kit_id for g in self.s.goals if g.part in self.s.parts}
         goals = self.order_goals()
         self._pos0 = {n: np.array(p.pos, float) for n, p in self.s.parts.items()}   # step-0 estimates (ordered_look_first)

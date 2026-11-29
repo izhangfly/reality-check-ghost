@@ -132,9 +132,22 @@ def _cameras(est, obs: dict, imgs: dict) -> dict:
     return cams
 
 
-def parse(obs: dict[str, Any], est) -> dict | None:
-    """Read the goal views against the step-0 views. `est` is the perception Estimator right after its step-0 look
-    (state in its internal world frame). Returns a dict of readings, or None without goal views."""
+def _score_part(p, diffs: dict, cams: dict) -> dict:
+    """Goal-view change reading for one part track against the step-0 (diffs, cams)."""
+    per = {}
+    for v, dif in diffs.items():
+        if v in cams:
+            r = _disc_change(dif, cams[v], p.pos, _part_radius(p.kit))
+            if r is not None:
+                per[v] = r
+    moved, still = _moved(per)
+    changed = bool(per) and max(x["frac"] for x in per.values()) >= MOVED_FRAC
+    return {"views": per, "moved": moved, "changed": changed, "still": still, "kit": p.kit_id,
+            "shape": p.shape}
+
+
+def _parse_with_cache(obs: dict[str, Any], est) -> tuple[dict, dict, dict] | None:
+    """Read the goal views against the step-0 views, also returning `(diffs, cams)` for later re-checks."""
     goal = obs.get("goal")
     if not isinstance(goal, dict) or est is None or est.state is None:
         return None
@@ -150,18 +163,7 @@ def parse(obs: dict[str, Any], est) -> dict | None:
         return None
     cams = _cameras(est, obs, rgb0)
     st = est.state
-    parts = {}
-    for name, p in st.parts.items():
-        per = {}
-        for v, dif in diffs.items():
-            if v in cams:
-                r = _disc_change(dif, cams[v], p.pos, _part_radius(p.kit))
-                if r is not None:
-                    per[v] = r
-        moved, still = _moved(per)
-        changed = bool(per) and max(x["frac"] for x in per.values()) >= MOVED_FRAC
-        parts[name] = {"views": per, "moved": moved, "changed": changed, "still": still, "kit": p.kit_id,
-                       "shape": p.shape}
+    parts = {name: _score_part(p, diffs, cams) for name, p in st.parts.items()}
     seats = {}
     for sid, s in st.seats.items():
         if s.kind == "tray":
@@ -179,7 +181,15 @@ def parse(obs: dict[str, Any], est) -> dict | None:
         filled = bool(fr) and fr[0] >= SEAT_FRAC and (len(fr) < 2 or fr[1] >= 0.5 * SEAT_FRAC)
         empty = bool(fr) and fr[0] < STILL_FRAC
         seats[sid] = {"views": per, "filled": filled, "empty": empty}
-    return {"parts": parts, "seats": seats, "ms": round(1000 * (time.perf_counter() - t0), 1)}
+    gv = {"parts": parts, "seats": seats, "ms": round(1000 * (time.perf_counter() - t0), 1)}
+    return gv, diffs, cams
+
+
+def parse(obs: dict[str, Any], est) -> dict | None:
+    """Read the goal views against the step-0 views. `est` is the perception Estimator right after its step-0 look
+    (state in its internal world frame). Returns a dict of readings, or None without goal views."""
+    res = _parse_with_cache(obs, est)
+    return res[0] if res is not None else None
 
 
 def _seat_type(sid: str) -> str:
@@ -284,19 +294,51 @@ def cross_check(goals: list, ordered: bool, parts: dict, seats: dict, gv: dict, 
     return out, kits, notes
 
 
+def _annotate_extra(extra: dict, old_goals: list, new_goals: list, gv: dict) -> dict:
+    """Record compact goal-view readings in `state.extra` and track positive confirmation for uncertain ordinal goals."""
+    out = dict(extra or {})
+    out["goal_views"] = {
+        "parts": {n: {"moved": bool(x.get("moved")), "changed": bool(x.get("changed")), "still": bool(x.get("still"))}
+                  for n, x in (gv.get("parts") or {}).items()},
+        "seats": {sid: {"filled": bool(x.get("filled")), "empty": bool(x.get("empty"))}
+                  for sid, x in (gv.get("seats") or {}).items()},
+    }
+    unc = out.get("ordinal_uncertain")
+    if unc:
+        swap_map = {}
+        if len(old_goals) == len(new_goals):
+            for go, gn in zip(old_goals, new_goals):
+                if go.part != gn.part:
+                    swap_map[go.part] = gn.part
+        updated = []
+        gp = gv.get("parts") or {}
+        for u in unc:
+            part = swap_map.get(u.get("part"), u.get("part"))
+            r = gp.get(part) or {}
+            confirmed = bool(r.get("moved") or r.get("changed"))
+            updated.append({**u, "part": part, "gv_confirmed": confirmed, "gv_still": bool(r.get("still"))})
+        out["ordinal_uncertain"] = updated
+    return out
+
+
 def apply(obs: dict[str, Any], est) -> dict | None:
     """Parse the goal views and rewrite the estimator's step-0 goals/kits in place. Returns the readings + notes."""
     est.__dict__.pop("_measure_kit", None)
-    gv = parse(obs, est)
-    if gv is None:
+    est._gv_cache = None
+    parsed = _parse_with_cache(obs, est)
+    if parsed is None:
         return None
+    gv, diffs, cams = parsed
     st = est.state
-    goals, kits, notes = cross_check(list(st.goals or []), bool(st.ordered), st.parts, st.seats, gv, est.FS)
+    old_goals = list(st.goals or [])
+    goals, kits, notes = cross_check(old_goals, bool(st.ordered), st.parts, st.seats, gv, est.FS)
     parts = dict(st.parts)
     for n, k in kits.items():
         if n in parts and k in est.FS.KIT:
             parts[n] = replace(parts[n], kit_id=k)
-    est.state = replace(st, parts=parts, goals=goals)
+    extra = _annotate_extra(st.extra, old_goals, goals, gv)
+    est.state = replace(st, parts=parts, goals=goals, extra=extra)
+    est._gv_cache = (est.fixture_info, diffs, cams, gv)
     # the size a filled hex/bore seat gives is final: the wrist re-look's size measurement must not flip it back
     # (it also moves the goal to the "matching" seat when it resizes a part)
     locked = {g.part for g in goals if g.seat in SEAT_KIT and gv["seats"].get(g.seat, {}).get("filled")
@@ -315,3 +357,32 @@ def apply(obs: dict[str, Any], est) -> dict | None:
     est.log.append({"step": 0, "kind": "goal_views", "notes": notes, "ms": gv["ms"],
                     "goals": [(g.part, g.seat, g.on) for g in goals]})
     return gv
+
+
+def recheck(est, step: int = 0) -> dict | None:
+    """Re-run goal-view cross-check after a survey discovers new parts, using the cached step-0 diffs and cameras."""
+    cache = getattr(est, "_gv_cache", None)
+    st = getattr(est, "state", None)
+    if cache is None or st is None:
+        return None
+    ep_fix, diffs, cams, gv = cache
+    if est.fixture_info is not ep_fix:
+        return None
+    gp = dict(gv.get("parts") or {})
+    for name, p in st.parts.items():
+        if name not in gp:
+            gp[name] = _score_part(p, diffs, cams)
+    gv2 = {**gv, "parts": gp}
+    old_goals = list(st.goals or [])
+    goals, kits, notes = cross_check(old_goals, bool(st.ordered), st.parts, st.seats, gv2, est.FS)
+    parts = dict(st.parts)
+    for n, k in kits.items():
+        if n in parts and k in est.FS.KIT:
+            parts[n] = replace(parts[n], kit_id=k)
+    extra = _annotate_extra(st.extra, old_goals, goals, gv2)
+    est.state = replace(st, parts=parts, goals=goals, extra=extra)
+    est._gv_cache = (ep_fix, diffs, cams, gv2)
+    if notes or [(g.part, g.seat, g.on) for g in goals] != [(g.part, g.seat, g.on) for g in old_goals]:
+        est.log.append({"step": step, "kind": "goal_views_recheck", "notes": notes,
+                        "goals": [(g.part, g.seat, g.on) for g in goals]})
+    return gv2
