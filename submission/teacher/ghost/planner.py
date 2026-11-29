@@ -351,8 +351,37 @@ def _parse_mentions(text: str, use_avoid: bool = True) -> list[_Mention]:
     return out
 
 
+# audit #20 (RC_PLAN_LOCATIVE=1, default off = the old search): the destination was the first seat word anywhere in
+# the segment after the part, by priority tray > pocket > hole, so "the nut next to the tray into its pocket" went to
+# the tray and "the nut in its hole" to a bore (the teacher raises NotImplementedError on a nut to a bore). With the
+# flag: locative phrases ("near / next to / beside / closest to / by the X") are cut from the destination search
+# (only when a seat word is left), the seat word right after the goal preposition wins, and a nut's hole is its
+# pocket. Part selectors ("the bolt nearer the tray") are parsed in _parse_mentions and never reach this search.
+_LOCATIVE = re.compile(r"\b(?:(?:that|which)\s+(?:is|are|sits|lies)\s+)?(?:near(?:er|est)?(?:\s+to)?|next to|beside|"
+                       r"clos(?:e|er|est) to|by)\s+(?:the\s+|a\s+|an\s+)?(?:[\w'-]+\s+){0,2}?(?:tray|bin|box|"
+                       r"container|basket|dish|fixture|block|robot|arm|hex pocket|pocket|hole|bore|edge)s?\b")
+_SEAT_WORD = re.compile(r"\b(?:tray|bin|box|container|basket|dish)\b|\b(?:hex|pocket|hole|bore)")
+_GOAL_SEAT = re.compile(r"\b(?:into|in|inside|to|onto|over|within|at)\s+(?:[\w'-]+\s+){0,4}?"
+                        r"(?:(tray|bin|box|container|basket|dish)\b|(hex|pocket)|(hole|bore))")
+
+
+def _dest_window(seg: str) -> str:
+    """The segment with locative phrases cut, if a seat word is left; else the segment as it is."""
+    cut = _LOCATIVE.sub(" ", seg)
+    return cut if cut != seg and _SEAT_WORD.search(cut) else seg
+
+
+def _goal_seat_word(seg: str) -> str | None:
+    """'tray' / 'pocket' / 'hole' for the seat word right after the first goal preposition, else None."""
+    g = _GOAL_SEAT.search(seg)
+    if g is None:
+        return None
+    return "tray" if g.group(1) else "pocket" if g.group(2) else "hole"
+
+
 def _attach_destinations(text: str, mentions: list[_Mention]) -> list[_Mention]:
     t = " " + text.lower().replace(",", " , ").replace(".", " . ") + " "
+    locative = os.environ.get("RC_PLAN_LOCATIVE", "0") == "1"
     keep: list[_Mention] = []
     for i, m in enumerate(mentions):
         if m.avoid:
@@ -388,21 +417,29 @@ def _attach_destinations(text: str, mentions: list[_Mention]) -> list[_Mention]:
         nxt = mentions[i + 1].start if i + 1 < len(mentions) else len(t)
         seg = t[m.end:nxt]
         if m.dest is None:
-            ms = re.search(r"\b(m\d+)\s+" + _ADJ + r"(hole|bore|pocket|hex)", seg)
-            if re.search(r"\b(tray|bin|box|container|basket|dish)\b", seg):
+            dseg = _dest_window(seg) if locative else seg
+            ms = re.search(r"\b(m\d+)\s+" + _ADJ + r"(hole|bore|pocket|hex)", dseg)
+            word = _goal_seat_word(dseg) if locative else None
+            if word is not None:
+                m.dest = word
+                if m.dest == "hole" and m.kind == "washer" and re.search(r"\b(over|on|cover|above)\b", seg):
+                    m.dest = "over_hole"
+            elif re.search(r"\b(tray|bin|box|container|basket|dish)\b", dseg):
                 m.dest = "tray"
-            elif re.search(r"\b(hex|pocket)", seg):
+            elif re.search(r"\b(hex|pocket)", dseg):
                 m.dest = "pocket"
-            elif re.search(r"\b(hole|bore)", seg):
+            elif re.search(r"\b(hole|bore)", dseg):
                 m.dest = "over_hole" if m.kind == "washer" and re.search(r"\b(over|on|cover|above)\b", seg) else "hole"
-            elif re.search(r"\bnext to\b|\bbeside\b", seg):
+            elif re.search(r"\bnext to\b|\bbeside\b", dseg):
                 m.dest = "next_to"
+            if locative and m.kind == "nut" and m.dest == "hole":
+                m.dest = "pocket"                # a nut's "hole" is its hex pocket (a nut can't go into a bore)
             if ms:
                 m.dest_size = SIZE_OF.get(ms.group(1))
             lead = t[max(0, m.start - 30):m.start]
             if m.kind == "bolt" and m.dest == "tray" and (_GOAL_STANDING.search(seg) or re.search(r"\bstand\s+(?:\w+\s+){0,3}$", lead)):
                 m.goal_pose = "standing"
-            sup = re.search(r"\b(\w+)\s+" + _SEAT_ADJ + r"(?:hole|bore|hex pocket|pocket)", seg)
+            sup = re.search(r"\b(\w+)\s+" + _SEAT_ADJ + r"(?:hole|bore|hex pocket|pocket)", dseg)
             if sup and sup.group(1) in SMALL + LARGE + MID:
                 m.dest_rel = _rel_of(sup.group(1))
         keep.append(m)
