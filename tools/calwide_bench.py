@@ -28,7 +28,10 @@ def _init(pack: str) -> None:
         if p not in sys.path:
             sys.path.insert(0, p)
     import eval_teacher_submission as m
-    m._init("perception", pack, True, "official", False, "", "wide")
+    m._init("perception", pack, True, "official", False, "", None)
+    from rc_engine.tasks import variation
+    if variation.load_eval_profile(pack) is None:
+        raise SystemExit(f"{pack} needs profiles/eval.json")
     _W["m"], _W["cal"] = m, []
 
 

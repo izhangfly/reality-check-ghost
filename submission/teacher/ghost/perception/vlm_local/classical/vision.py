@@ -34,7 +34,10 @@ def _flag(name: str, default: str) -> bool:
     return os.environ.get(name, default) != "0"
 
 
-CAL_WIDE_MARGIN = float(os.environ.get("RC_CAL_WIDE_MARGIN", "0.02"))
+CAL_WIDE_MARGIN = float(os.environ.get("RC_CAL_WIDE_MARGIN", "0.3"))
+# RC_CAL_WIDE: the first calibration of each tripod in an episode picks public or wide; later refreshes rerun only
+# that search, so the camera (and every part triangulated through it) cannot switch between the two poses mid-episode
+_CAL_EPISODE: dict[str, Any] = {"id": None, "choice": {}}
 
 # ==============================================================================
 # Public Geometry & Nominal Camera Constants (from public participant engine)
@@ -814,13 +817,17 @@ def _calibrate_side_camera(
                 best_sc, best_dp, best_dr = sc, dp, dr
         return best_dp, best_dr, best_sc
 
-    best_dp, best_dr, best_sc = search(False)
     wide_info: dict[str, Any] = {}
+    if _flag("RC_CAL_WIDE", "0") and fixture_xyyaw is not None and cam_name in _CAL_EPISODE["choice"]:
+        best_dp, best_dr, best_sc = search(_CAL_EPISODE["choice"][cam_name])
+        wide_info = {"used": _CAL_EPISODE["choice"][cam_name], "sticky": True}
+    else:
+        best_dp, best_dr, best_sc = search(False)
     # RC_CAL_WIDE=1: also search the engine's full camera bounds (tripods up to +-5 cm per axis, a few degrees; the
     # public search stops at the +-4 cm clamp and its 2 cm / 2.2 deg prior, leaving table parts ~10 cm off under
     # eval-cap jitter) and keep that pose only when its edge fit, prior left out, beats the public search's by
     # CAL_WIDE_MARGIN
-    if _flag("RC_CAL_WIDE", "0"):
+    if _flag("RC_CAL_WIDE", "0") and not wide_info:
         w_dp, w_dr, _ = search(True)
         fit_n = float(eval_cam_batch(best_dp[None], best_dr[None], grad_fine, 2.5, w_prior=0.0)[0])
         fit_w = float(eval_cam_batch(w_dp[None], w_dr[None], grad_fine, 2.5, w_prior=0.0)[0])
@@ -829,6 +836,8 @@ def _calibrate_side_camera(
         if wide_info["used"]:
             best_dp, best_dr = w_dp, w_dr
             best_sc = float(eval_cam_batch(best_dp[None], best_dr[None], grad_fine, 2.5)[0])
+        if fixture_xyyaw is not None:
+            _CAL_EPISODE["choice"][cam_name] = wide_info["used"]
 
     cam = Camera(cam_name, nom_pos + best_dp, nom_mat @ _rodrigues_batch(best_dr[None])[0], SIDE_CAMERA_FOVY, W, H)
     info = {
@@ -2349,6 +2358,9 @@ def _estimate_scene_classical(obs: dict[str, Any], fixture_hint: dict[str, Any] 
     """The classical pipeline. `cameras_only`: stop after the fixture pose and the side-camera calibration (steps
     1-3) and return no parts; the hybrid path uses nothing else."""
 
+    ep = str(obs.get("episode_id") or "") if isinstance(obs, dict) else ""
+    if ep != _CAL_EPISODE["id"] or (isinstance(obs, dict) and obs.get("step") in (0, "0")):
+        _CAL_EPISODE.update(id=ep, choice={})
     raw_images = obs.get("images") or {}
     img_left = _decode_image(raw_images.get("left"))
     img_right = _decode_image(raw_images.get("right"))
