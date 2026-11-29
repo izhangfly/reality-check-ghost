@@ -802,6 +802,7 @@ class Teacher:
         # widening spiral of wrist looks) gives the new pose, or the goal is skipped. Also backs the hand off and
         # re-approaches from above when a travel move stalls on the fixture block.
         self.reacq_on = os.environ.get("RC_REACQUIRE", "0") == "1" and not self.inhand_reliable
+        self._rq_slid: set[str] = set()      # RC_REACQUIRE: washers slid off a confirmed miss spot once
         self.reacq_stats = {"events": 0, "found_wrist": 0, "found_scan": 0, "found_spiral": 0, "lost": 0,
                             "block_backoff": 0}
         self._base_look: dict[str, np.ndarray] = {}   # wob_tip_look: standing-bolt axis xy from the empty-hand look
@@ -3971,11 +3972,32 @@ class Teacher:
     def _reacq_done(self, name: str, old: np.ndarray, how: str) -> Iterator[Action]:
         new = np.array(self.pose(name)[0], float)
         self.suspect.pop(name, None)
-        self.trace.events.append(f"{self.step}: rq: {name} found by {how}: "
-                                 f"{1000 * float(np.linalg.norm(new[:2] - old[:2])):.0f} mm from the old spot, "
+        moved = float(np.linalg.norm(new[:2] - old[:2]))
+        self.trace.events.append(f"{self.step}: rq: {name} found by {how}: {1000 * moved:.0f} mm from the old spot, "
                                  f"{self.s.parts[name].cls()}")
+        ps = self.s.parts[name]
+        if moved < 0.006 and ps.shape == "washer" and name not in self._rq_slid:
+            # the fresh look confirms the washer where the grasp just closed on nothing: the pose is right and the
+            # grasp is not (a ring caught against the bolt or on its head). Do not grasp there again: slide it flat
+            # ~4 cm sideways (across the line to the nearest part, away from the scene) and look again
+            others = [(float(np.linalg.norm(o.pos[:2] - new[:2])), o.pos) for n, o in self.s.parts.items() if n != name]
+            dn, opos = min(others, key=lambda t: t[0]) if others else (1.0, new)
+            if dn < 0.09:
+                self._rq_slid.add(name)
+                k = ps.kit
+                u = (new[:2] - opos[:2]) / max(dn, 1e-6)
+                perp = np.array([-u[1], u[0], 0.0])
+                r = 0.5 * float(k.outer_diameter)
+                d = self._free_dir(name, r + 0.04, [perp, -perp])
+                z_tip = self.s.table_z + max(0.0015, 0.6 * float(k.thickness))
+                self.trace.events.append(f"{self.step}: rq: {name} confirmed at the missed spot, {1000 * dn:.0f} mm "
+                                         f"from a part: slide it {np.round(d[:2], 2).tolist()}")
+                yield from self._push(name, new, d, z_tip, r + 0.025, 0.03)
+                land = new + (0.03 + r) * d
+                self.__dict__.setdefault("_look_n", {}).pop((getattr(self, "_round", 0), self.alias.get(name, name)), None)
+                self.src.hint(f"radius:{0.12:.3f}", name, self.step)
+                yield from self.relook(name, force=True, at=np.array([land[0], land[1], float(new[2])]))
         return True
-        yield  # generator
 
     def rescan(self, name: str) -> Iterator[Action]:
         """Hook (from #103, 50-stale-track-sub4): back to the start pose (the step-0 views, arm out of the tripod
