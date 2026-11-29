@@ -37,7 +37,14 @@ So the table below may hold settings per id. It must not hold, and nobody should
   not; bounds `real_exact` 3e-6 rad and `real_near` 0.05 rad, both settable in the table). With no `real` entry the
   test is not even run. NOT yet checked against the engine's actual step-0 reading: before relying on it, confirm
   one `[ghost] task routes: start reading says simulator` line in a sim run.
-- Not routable: settings read from the environment at import (module-level `RC_*` constants, perception).
+- Optional `"env": {"default": {"RC_X": "1"}, "<task_id>": {"RC_Y": "0"}}` section: `RC_*` environment variables
+  set at the start of each episode of that task and put back at the start of the next episode. It reaches only code
+  that reads the variable AFTER the episode starts: `TeacherConfig` defaults (`RC_SPEED_*`, `RC_FAST_CONTACT`,
+  `RC_MG_*`, ...) and per-call reads. It does NOT reach module constants read once at import (in `policy/teacher.py`:
+  `RC_TEACHER_*`, `RC_GHOST_TRACE*`; and the import-time constants of `ghost/controller.py` and perception): for
+  those the variable changes but the behaviour does not. Check with `grep -n "os.environ" <file>`: a read at the
+  left margin is import-time. `RC_WEIGHTS_DIR`, `RC_TASK_ROUTES`, `RC_SCRATCH`, `RC_CELL` are refused. Prefer a
+  `routes` entry whenever the setting is a `TeacherConfig` field.
 
 How to fill it: (1) for each task id take the per-task column of the judged / matrix A/B for each candidate flag;
 (2) put a flag under an id only where its own A/B on that id is positive beyond noise, otherwise leave it out;

@@ -87,3 +87,15 @@ def test_real_layer_on_top_only_when_real():
     assert tr.cfg_for("bolt_to_tray", TeacherConfig, table, real=True).release_wait == 6
     assert tr.cfg_for("3", TeacherConfig, table) is None
     assert tr.cfg_for("3", TeacherConfig, table, real=True).release_wait == 6
+
+
+def test_env_section_set_and_put_back():
+    table = {"env": {"default": {"RC_A": 1}, "2": {"RC_B": True, "RC_A": "x", "PATH": "/bad", "RC_WEIGHTS_DIR": "/bad",
+                                                   "RC_C": {"no": 1}}}}
+    env = {"RC_A": "orig", "PATH": "/usr/bin"}
+    assert tr.apply_env("2", table, env) == {"RC_A": "x", "RC_B": "1"}
+    assert env == {"RC_A": "x", "RC_B": "1", "PATH": "/usr/bin"}
+    assert tr.apply_env("bolt_to_tray", table, env) == {"RC_A": "1"}       # the last episode's values are put back first
+    assert env == {"RC_A": "1", "PATH": "/usr/bin"}
+    assert tr.apply_env("bolt_to_tray", {}, env) == {}
+    assert env == {"RC_A": "orig", "PATH": "/usr/bin"}                      # no table: exactly as it started

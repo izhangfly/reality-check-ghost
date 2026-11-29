@@ -87,6 +87,15 @@ class TeacherPolicy(Policy):
         except Exception:  # noqa: BLE001
             return False
 
+    def _task_env(self, obs: dict[str, Any]) -> None:
+        """Task-routes `env` section: this task's RC_* variables for the episode (the last episode's are put back)."""
+        try:
+            from policy import task_routes
+            task_routes.load(weights_dir())
+            task_routes.apply_env(obs.get("task_id"))
+        except Exception:  # noqa: BLE001
+            pass
+
     def _task_cfg(self, obs: dict[str, Any]):
         """TeacherConfig for this task from the task-routes table; None (the default config) without a table."""
         try:
@@ -295,6 +304,7 @@ class TeacherPolicy(Policy):
         if ep != self._ep or step == 0:
             self._ep = ep
             self.view.reset(proprio)
+            self._task_env(obs)
             self._real = self._start_real(proprio)
             self.state = None
             self.ctrl = None

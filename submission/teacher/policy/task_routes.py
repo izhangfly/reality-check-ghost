@@ -135,3 +135,41 @@ def cfg_for(task_id: Any, config_cls, table: dict[str, Any] | None = None, real:
             except ValueError as exc:
                 print(f"[ghost] task routes: {k}={v!r} dropped ({exc})", flush=True)
     return dataclasses.replace(cfg, **good) if good else None
+
+
+_ENV_SAVED: dict[str, str | None] = {}
+_ENV_NEVER = {"RC_WEIGHTS_DIR", "RC_TASK_ROUTES", "RC_SCRATCH", "RC_CELL"}
+
+
+def env_for(task_id: Any, table: dict[str, Any] | None = None) -> dict[str, str]:
+    """The table's `"env": {"default": {...}, "<task_id>": {...}}` section for this task: RC_* variables only."""
+    tab = load() if table is None else table
+    sec = tab.get("env") if isinstance(tab.get("env"), dict) else {}
+    out: dict[str, str] = {}
+    for part in (sec.get("default"), sec.get(str(task_id if task_id is not None else ""))):
+        for k, v in (part.items() if isinstance(part, dict) else ()):
+            if not (isinstance(k, str) and k.startswith("RC_")) or k in _ENV_NEVER or isinstance(v, (dict, list)):
+                print(f"[ghost] task routes: env {k!r} dropped", flush=True)
+                continue
+            out[k] = ("1" if v else "0") if isinstance(v, bool) else str(v)
+    return out
+
+
+def apply_env(task_id: Any, table: dict[str, Any] | None = None, environ=None) -> dict[str, str]:
+    """Start of an episode: put back every variable the last episode's entry changed, then set this task's. Only
+    code that reads the variable after this call sees it (TeacherConfig defaults and per-call reads do; module
+    constants read at import do not). Returns what was set."""
+    env = os.environ if environ is None else environ
+    for k, old in list(_ENV_SAVED.items()):
+        if old is None:
+            env.pop(k, None)
+        else:
+            env[k] = old
+    _ENV_SAVED.clear()
+    want = env_for(task_id, table)
+    for k, v in want.items():
+        _ENV_SAVED[k] = env.get(k)
+        env[k] = v
+    if want:
+        print(f"[ghost] task routes: env for this episode: {sorted(want)}", flush=True)
+    return want
