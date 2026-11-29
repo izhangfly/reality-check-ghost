@@ -28,12 +28,17 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     ap.add_argument("--n-bn", type=int, default=160)
     ap.add_argument("--n-tray", type=int, default=80)
+    ap.add_argument("--rng-seed", type=int, default=9_900_000, help="batch id: a different value draws different seeds")
+    ap.add_argument("--exclude", default="", help="plan JSON(s) (comma list) whose seeds must not be reused")
     a = ap.parse_args()
-    rng = random.Random(9_900_000)
+    rng = random.Random(a.rng_seed)
+    used = set()
+    for pth in [x for x in a.exclude.split(",") if x]:
+        used |= {j[1] for j in json.loads(Path(pth).read_text())}
     ids = sorted(json.loads(p.read_text())["task_id"] for p in PACK.glob("*.json"))
     v4 = [t for t in ids if t.startswith(("p1_", "p2_"))]
     cov = [t for t in ids if t.startswith("cov")]
-    seeds = rng.sample(range(SEED_LO, SEED_HI), 4000)
+    seeds = [x for x in rng.sample(range(SEED_LO, SEED_HI), 6000) if x not in used][:4000]
     it = iter(seeds)
     jobs = []
 

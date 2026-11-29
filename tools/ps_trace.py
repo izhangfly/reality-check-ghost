@@ -10,6 +10,8 @@ SPEED (every step, compact ints)
   lagmm flange distance between FK(commanded target before the step) and FK(live joints), 0.01 mm
   vcm   commanded flange speed of this step, mm/s
   g     gripper command x 100
+  qmin  the engine's Q of the state at the start of each step, x1000 (min over every goal's toleranced measures);
+        qlab = index into qlab_names of the limiting measure. The judged Q = min of qmin over the last ~7 steps (the hold).
   hints (step, event, part) the teacher sent to perception (hover / verify / place_pre / released ...)
   events the teacher's full event log (loops: round N, re-open, stalled, grasp missed ...)
 
@@ -30,7 +32,7 @@ from collections import deque
 import numpy as np
 
 PRE = 16          # steps before a release kept as a trajectory window
-POST = 30         # ... and after
+POST = 40         # ... and after
 
 
 def _fk():
@@ -87,6 +89,14 @@ class PSTrace:
         self.active: list[dict] = []                 # releases still collecting their POST window
         self.err = None
         self.goals = list(getattr(env.task, "goals", []) or [])
+        self.qmin: list[int] = []            # per step (state at the start of the step): min engine measure quality x1000
+        self.qlab: list[int] = []            # ... and the id (into qlab_names) of the limiting measure
+        self.qlab_names: list[str] = []
+        try:
+            from rc_engine.score import measurement_quality
+            self._mq = measurement_quality
+        except Exception:  # noqa: BLE001
+            self._mq = None
 
     # ------------------------------------------------------------------ helpers
     def _pid(self, name: str) -> int:
@@ -137,6 +147,28 @@ class PSTrace:
                         "tol": round(float(m.tol), 5) if deg else round(1000 * float(m.tol), 3),
                         "unit": "rad" if deg else "mm", "q": round(float(measurement_quality(m.err, m.tol)), 3)})
         return out
+
+    def _qnow(self) -> tuple[float, str]:
+        """Engine Q of the state right now: min over every goal's toleranced measures (the judged Q is the minimum of
+        this over the samples of the success hold)."""
+        env = self.cell.env
+        best, lab = 1.0, ""
+        if self._mq is None:
+            return best, lab
+        for g in self.goals:
+            try:
+                ms = env.goal_measures(g)
+            except Exception:  # noqa: BLE001
+                continue
+            if ms is None:
+                if best > 0.0:
+                    best, lab = 0.0, f"{g.part} untoleranced"
+                continue
+            for m in ms:
+                q = self._mq(m.err, m.tol)
+                if q < best:
+                    best, lab = q, m.label
+        return best, lab
 
     def _site_cmd(self, q):
         r = self.fk(np.asarray(q, float))
@@ -271,6 +303,16 @@ class PSTrace:
         self.lagmm.append(int(round(lagmm * 100)))
         self.vcm.append(int(round(vcm)))
         self.g.append(int(round(float(a.gripper) * 100)))
+        try:
+            qm, ql = self._qnow()
+            if ql not in self.qlab_names:
+                self.qlab_names.append(ql)
+            self.qmin.append(int(round(qm * 1000)))
+            self.qlab.append(self.qlab_names.index(ql))
+        except Exception as exc:  # noqa: BLE001
+            self.err = f"qnow: {type(exc).__name__}: {exc}"
+            self.qmin.append(-1)
+            self.qlab.append(-1)
         if t is not None:
             if id(t) != self._tid:
                 self._tid, self._ne = id(t), 0
@@ -358,6 +400,6 @@ class PSTrace:
         for n, s in env.seats.items():
             seats[n] = getattr(s, "kind", None)
         return {"v": 1, "phase_names": self.names, "ph": self.ph, "dq": self.dq, "lag": self.lag, "lagmm": self.lagmm,
-                "vcm": self.vcm, "g": self.g, "hints": self.hints, "events": self.events, "perc": self.perc,
+                "vcm": self.vcm, "g": self.g, "qmin": self.qmin, "qlab": self.qlab, "qlab_names": self.qlab_names, "hints": self.hints, "events": self.events, "perc": self.perc,
                 "grasps": self.grasps, "releases": self.releases, "goal_final": finals, "seat_kinds": seats,
                 "base_mm": _mm(self.base), "error": self.err}

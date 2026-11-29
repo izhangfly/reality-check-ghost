@@ -156,6 +156,18 @@ def speed_row(r: dict) -> dict | None:
 
 
 # ------------------------------------------------------------------------------------------------ precision
+def hold_info(r: dict) -> dict | None:
+    ps = r.get("ps") or {}
+    q = ps.get("qmin")
+    if not q or len(q) < 6 or min(q[-5:]) < 0:
+        return None
+    tail = q[-5:]
+    i = int(np.argmin(tail))
+    j = len(q) - 5 + i
+    lab = ps["qlab_names"][ps["qlab"][j]] if ps["qlab"][j] >= 0 else None
+    return {"Q_end": q[-1] / 1000.0, "Q_min": tail[i] / 1000.0, "j": j, "label": lab}
+
+
 def last_release(ps: dict, part: str) -> dict | None:
     rels = [x for x in (ps.get("releases") or []) if x.get("true_part") == part and x.get("final")]
     return rels[-1] if rels else None
@@ -182,10 +194,12 @@ def components(rel: dict, perc: list) -> dict | None:
         P_f = np.array(rel["final"]["true_world_mm"][:2])
     except (KeyError, TypeError):
         return None
-    comp = {"seat_perception": S_est - S_true, "in_hand": P_tr - P_b, "tracking": P_b - P_c,
-            "aim_residual": P_c - S_est, "release": P_f - P_tr}
+    # seat_aim = where the controller really aimed the part (its belief at the commanded flange) vs the true seat: the
+    # seat estimate error AND the touch / probe / live-servo corrections the teacher adds on top of it (they cancel part
+    # of it), so the two are not separable; the raw seat estimate error is reported separately.
+    comp = {"seat_aim": P_c - S_true, "in_hand": P_tr - P_b, "tracking": P_b - P_c, "release": P_f - P_tr}
     total = P_f - S_true
-    return {"comp": comp, "total": total}
+    return {"comp": comp, "total": total, "seat_est_err": float(np.linalg.norm(S_est - S_true)), "at_release_err": float(np.linalg.norm(P_tr - S_true))}
 
 
 def placements(rows: list[dict]) -> list[dict]:
@@ -242,6 +256,7 @@ def placements(rows: list[dict]) -> list[dict]:
                 if c is not None:
                     tot = c["total"]
                     rec["recon_err_xy_mm"] = float(np.linalg.norm(tot))
+                    rec["pre_release_err_xy_mm"] = c["at_release_err"]
                     u = tot / (np.linalg.norm(tot) + 1e-9)
                     for k, v in c["comp"].items():
                         rec[f"c_{k}_norm"] = float(np.linalg.norm(v))
@@ -350,35 +365,66 @@ def main() -> None:
     rep.append(md_table(["part", "seat kind", "n(ok reps)", "mean Q", "Q<0.95", "med pos err mm", "tol mm", "med err/tol", "limiting measure (Q<1)"], body) + "\n")
     tables["precision_by_part_seat"] = body
 
-    # Q loss -> contest points by limiting measure
-    rows_by_ep = {(r["task"], r["seed"], r.get("profile")): r for r in cam}
-    qloss = defaultdict(float)
-    qn = defaultdict(int)
-    for p in ok:
-        if p["limit_q"] < 0.999 and p["steps"]:
-            r = rows_by_ep.get((p["task"], p["seed"], p["profile"]))
-            if not r or r.get("quality") is None:
-                continue
-            # attribute the episode's Q loss to the goal whose limiting q equals the episode's Q
-            if abs(p["limit_q"] - float(r["quality"])) > 0.01:
-                continue
-            loss = (1 - p["limit_q"]) * (5 + bonus(p["steps"]))
-            key = (p["group"], p["limit_what"], p["seat_kind"])
-            qloss[key] += loss
-            qn[key] += 1
+    # Q loss -> contest points. The judged Q is the minimum of the engine's measure quality over the 6 success-hold
+    # samples; qmin (per step, from ps_trace) reproduces it exactly (min of the last 5 samples + the final one).
     n_by_group = Counter(group_of(r["task"]) for r in cam)
-    body = [[k[0], k[1], k[2], qn[k], fmt(v / n_by_group[k[0]], 3), fmt(W[k[0]] * v / n_by_group[k[0]], 3)] for k, v in sorted(qloss.items(), key=lambda kv: -W[kv[0][0]] * kv[1] / n_by_group[kv[0][0]])]
-    rep.append("### Q loss by limiting measure (contest pts = group weight x mean pts lost per rep)\n\n" + md_table(
-        ["group", "limiting measure", "seat kind", "n reps", "pts lost/rep", "contest pts"], body[:25]) + "\n")
+    kit_of_label = lambda lab: lab.split(" ", 1)[0] if lab else None          # noqa: E731
+    seatkind_of = {}
+    for p in pl:
+        seatkind_of[(p["task"], p["seed"], p["profile"], p["kit"])] = p["seat_kind"]
+    qloss = defaultdict(lambda: [0, 0.0, 0.0])
+    for r in cam:
+        hi = hold_info(r)
+        if not hi or not r["success"] or float(r["quality"] or 0) > 0.999 or not r.get("steps"):
+            continue
+        Q = float(r["quality"])
+        B5 = 5 + bonus(r["steps"])
+        steady = max(0.0, 1 - max(hi["Q_end"], Q)) * B5
+        trans = max(0.0, (max(hi["Q_end"], Q) - Q)) * B5
+        lab = hi["label"] or "?"
+        part, _, what = lab.partition(" ")
+        sk = seatkind_of.get((r["task"], r["seed"], r.get("profile", "public"), part), "?")
+        k = (group_of(r["task"]), what, sk)
+        qloss[k][0] += 1
+        qloss[k][1] += steady
+        qloss[k][2] += trans
+    body = []
+    for k, (n_, st_, tr_) in sorted(qloss.items(), key=lambda kv: -W[kv[0][0]] * (kv[1][1] + kv[1][2]) / n_by_group[kv[0][0]]):
+        g = k[0]
+        body.append([g, k[1], k[2], n_, fmt(W[g] * st_ / n_by_group[g], 3), fmt(W[g] * tr_ / n_by_group[g], 3), fmt(W[g] * (st_ + tr_) / n_by_group[g], 3)])
+    rep.append("### Q loss by the engine's limiting measure (contest pts = group weight x mean pts lost per rep)\n\n"
+               "steady = loss if Q were the value at the end of the episode (the part's final pose); transient = extra loss because "
+               "an earlier sample of the 6-step success hold was worse (the part still settling, a pad dragging it...).\n\n" + md_table(
+        ["group", "limiting measure", "seat kind", "n reps", "steady", "transient", "contest pts"], body[:25]) + "\n")
     tables["qloss"] = body
-    tables["qloss_total_contest"] = sum(W[k[0]] * v / n_by_group[k[0]] for k, v in qloss.items())
+    tot_steady = sum(W[k[0]] * v[1] / n_by_group[k[0]] for k, v in qloss.items())
+    tot_trans = sum(W[k[0]] * v[2] / n_by_group[k[0]] for k, v in qloss.items())
+    tables["qloss_total_contest"] = tot_steady + tot_trans
+    rep.append(f"Total Q loss = **{tot_steady + tot_trans:.2f} contest pts** (steady {tot_steady:.2f}, transient within the hold {tot_trans:.2f}).\n")
+    # when does the worst hold sample happen, relative to the pads opening
+    tr_rows = []
+    for r in cam:
+        hi = hold_info(r)
+        ps = r.get("ps") or {}
+        if not hi or not r["success"] or float(r["quality"] or 0) > 0.999 or hi["Q_end"] - float(r["quality"]) < 0.05:
+            continue
+        rels = [x for x in ps.get("releases", []) if x.get("opened_step") is not None]
+        last = rels[-1] if rels else None
+        names = ps["phase_names"]
+        tr_rows.append((hi["j"] - (last["opened_step"] if last else hi["j"]), kind(names[ps["ph"][min(hi["j"], len(ps["ph"]) - 1)]]),
+                        hi["Q_end"] - float(r["quality"]), r["steps"] - hi["j"]))
+    if tr_rows:
+        rep.append(f"Transient cases: {len(tr_rows)}; worst sample is a median {np.median([t[0] for t in tr_rows]):.0f} steps after the pads opened "
+                   f"({np.median([t[3] for t in tr_rows]):.0f} steps before the episode end); phase at that sample: "
+                   + ", ".join(f"{a}:{b}" for a, b in Counter(t[1] for t in tr_rows).most_common(4)) +
+                   f"; mean Q gap end-vs-hold {np.mean([t[2] for t in tr_rows]):.2f}.\n")
 
     # components
     rep.append("## Error components at the release (position-limited placements, xy)\n")
-    rep.append("total = true part xy at the end - true seat xy = seat perception + in-hand + tracking + aim residual + release; "
+    rep.append("total = true part xy at the end - true seat xy = seat aim (seat estimate error + touch/probe corrections) + in-hand + tracking + release; "
                "'proj' = signed projection of each component on the total error direction (mm); "
                "'dQ' = Q gained if that component were zero (mean over reps with Q<0.999).\n")
-    comps = ["seat_perception", "in_hand", "tracking", "aim_residual", "release"]
+    comps = ["seat_aim", "in_hand", "tracking", "release"]
     sel = [p for p in ok if p.get("limit_what") == "position" and p.get("recon_err_xy_mm") is not None and p["limit_q"] < 0.999]
     allpos = [p for p in ok if p.get("limit_what") == "position" and p.get("recon_err_xy_mm") is not None]
     rep.append(f"{len(sel)} low-Q position cases of {len(allpos)} position-limited placements. "
@@ -402,14 +448,15 @@ def main() -> None:
         fam[(p["kit"], p["seat_kind"])].append(p)
     body = []
     for k, v in sorted(fam.items(), key=lambda kv: -len(kv[1])):
-        row = [k[0], k[1], len(v), fmt(np.mean([p["limit_q"] for p in v]), 2), fmt(np.mean([p["err_position"] / p["tol_position"] for p in v if p.get("tol_position")]), 2)]
+        row = [k[0], k[1], len(v), fmt(np.mean([p["limit_q"] for p in v]), 2), fmt(np.mean([p["err_position"] / p["tol_position"] for p in v if p.get("tol_position")]), 2),
+               fmt(np.median([p["pre_release_err_xy_mm"] for p in v]), 2), fmt(np.median([p["recon_err_xy_mm"] for p in v]), 2)]
         for c in comps:
             row.append(fmt(np.mean([p[f"c_{c}_proj"] for p in v]), 2))
         d = Counter(max(comps, key=lambda c: p.get(f"c_{c}_proj", 0.0)) for p in v)
         row.append(", ".join(f"{a}:{b}" for a, b in d.most_common(2)))
         body.append(row)
     rep.append("### by part x seat kind (mean projection per component, mm)\n\n" + md_table(
-        ["part", "seat kind", "n low-Q", "mean Q", "err/tol"] + comps + ["dominant"], body) + "\n")
+        ["part", "seat kind", "n low-Q", "mean Q", "err/tol", "err before release mm (med)", "final err mm (med)"] + comps + ["dominant"], body) + "\n")
     tables["components_by_part_seat"] = body
 
     # perception before grasp and in-hand
@@ -561,8 +608,6 @@ def main() -> None:
         gp = ep_pl.get(key, [])
         # --- precision counterfactuals: remove one position-error component
         for comp_ in comps:
-            if comp_ == "aim_residual":
-                continue
             qs = []
             for p in gp:
                 q_new = p["limit_q"] if p["limit_q"] is not None else 1.0
@@ -605,6 +650,114 @@ def main() -> None:
                "(stand-ins 0.75, b&n 0.125, tray 0.125). Failure rows are not included (see the family table).\n\n"
                + md_table(["fix (counterfactual)", "reps affected", "contest pts"], body) + "\n")
     tables["counterfactual"] = body
+
+    # ---------------- total loss accounting vs a perfect rep at the truth teacher's median steps (Alex's reference)
+    tform = defaultdict(list)
+    tfam = defaultdict(list)
+    for s_ in srows:
+        if s_["arm"] == "truth" and s_["success"]:
+            tform[s_["form"]].append(s_["steps"])
+            tfam[family_of(s_["task"])].append(s_["steps"])
+
+    def ref_steps(task):
+        v = tform.get(form_of(task)) or tfam.get(family_of(task))
+        return float(np.median(v)) if v else None
+    acc = defaultdict(lambda: defaultdict(float))
+    for r in cam:
+        g = group_of(r["task"])
+        rs = ref_steps(r["task"])
+        if rs is None:
+            continue
+        ref_pts = 70 + 5 + bonus(rs)
+        pts = float(r["points"])
+        if r["success"]:
+            Q = float(r.get("quality") or 0)
+            acc[g]["Q"] += (1 - Q) * (5 + bonus(r["steps"]))
+            acc[g]["speed"] += 10 * math.log2(r["steps"] / rs)
+        else:
+            acc[g]["fail"] += ref_pts - pts
+        acc[g]["n"] += 1
+    body = []
+    tot = defaultdict(float)
+    for g in ("standin", "bn", "tray"):
+        a_ = acc[g]
+        if not a_["n"]:
+            continue
+        row = [g, int(a_["n"])]
+        for k in ("fail", "Q", "speed"):
+            row.append(fmt(a_[k] / a_["n"], 2))
+            tot[k] += W[g] * a_[k] / a_["n"]
+        row.append(fmt((a_["fail"] + a_["Q"] + a_["speed"]) / a_["n"], 2))
+        body.append(row)
+    rep.append("## Loss vs a perfect rep at the truth teacher's median steps (per rep; contest pts below)\n\n" + md_table(
+        ["group", "n", "fail", "Q", "speed (vs truth steps)", "total"], body) + f"\n\ncontest pts lost: fail **{tot['fail']:.2f}**, Q **{tot['Q']:.2f}**, speed vs truth **{tot['speed']:.2f}** "
+        f"(speed can be negative: faster than the truth median). The truth teacher itself is the floor for speed here; "
+        f"all speed counterfactuals below are changes to the controller, not to perception.\n")
+    tables["loss_accounting"] = {k: v for k, v in tot.items()}
+
+    # ---------------- util histogram of moving steps by phase class
+    rep.append("### Commanded speed of moving steps (util = max(|dq|/0.05 rad, flange speed/0.5 m/s)), per completed camera rep\n")
+    hist = defaultdict(lambda: np.zeros(11))
+    ncam = sum(1 for r in cam if r["success"])
+    cls2 = {"approach": "approach", "descend": "descend", "close": "close", "lift": "lift", "carry": "carry", "lower": "place", "insert": "place",
+            "press": "place", "release": "release", "centre": "centre/probe/push", "probe": "centre/probe/push", "push": "centre/probe/push"}
+    for r in cam:
+        ps = r.get("ps") or {}
+        if not r["success"] or not ps.get("ph"):
+            continue
+        names = ps["phase_names"]
+        for i, pidx in enumerate(ps["ph"]):
+            c = cls2.get(kind(names[pidx]))
+            if c is None or ps["dq"][i] <= STILL_Q:
+                continue
+            util = max(ps["dq"][i] / 500.0, ps["vcm"][i] / 500.0)
+            hist[c][min(int(util * 10), 10)] += 1
+    body = [[c] + [fmt(x / ncam, 1) for x in h] + [fmt(h.sum() / ncam, 1)] for c, h in hist.items()]
+    rep.append(md_table(["phase"] + [f"{i/10:.1f}-{(i+1)/10:.1f}" for i in range(10)] + [">=1.0", "moving steps"], body) + "\n")
+    tables["util_hist"] = body
+
+    # ---------------- seat perception by profile; tracking: stall vs servo lag
+    bp = defaultdict(list)
+    for p in pl:
+        if p.get("seat_err_xy_mm") is not None and p["seat_kind"] in ("hole_vertical", "hex_pocket", "on_bolt"):
+            bp[(p["profile"], p["seat_kind"])].append(p["seat_err_xy_mm"])
+    if bp:
+        rep.append("### Seat estimate error at the release (the target the teacher aims at vs the true seat, xy mm)\n")
+        rep.append(md_table(["profile", "seat kind", "n", "median", "p90"], [[k[0], k[1], len(v), fmt(np.median(v), 2), fmt(np.percentile(v, 90), 2)] for k, v in sorted(bp.items())]) + "\n")
+    tl = [p for p in sel if p.get("lag_flange_mm") is not None]
+    if tl:
+        stall = [p for p in tl if p["lag_flange_mm"] > 8]
+        rep.append(f"### Tracking at the release: {len(stall)} of {len(tl)} low-Q position cases have the flange > 8 mm behind its command (a stall against contact or a still-moving arm), "
+                   f"the rest {len(tl) - len(stall)} have median lag {fmt(np.median([p['lag_flange_mm'] for p in tl if p['lag_flange_mm'] <= 8]), 2)} mm.\n")
+        sk = Counter((p["kit"], p["seat_kind"]) for p in stall)
+        rep.append("stalled by part/seat: " + ", ".join(f"{k[0]}/{k[1]}:{v}" for k, v in sk.most_common(6)) + "\n")
+
+    # ---------------- counterfactual per form (top contributors)
+    # (precision components only; sum over reps of the family)
+    fam_cf = defaultdict(lambda: defaultdict(float))
+    for r in cam:
+        if not r["success"] or r.get("quality") is None:
+            continue
+        key = (r["task"], r["seed"], r.get("profile", "public"))
+        g = group_of(r["task"])
+        Q, steps = float(r["quality"]), int(r["steps"])
+        gp = ep_pl.get(key, [])
+        for comp_ in comps:
+            qs = []
+            for p in gp:
+                q_new = p["limit_q"] if p["limit_q"] is not None else 1.0
+                if p.get("limit_what") == "position" and p.get(f"q_without_{comp_}") is not None:
+                    others = [p.get(k) for k in p if k.startswith("q_") and not k.startswith("q_without") and k != "q_position" and isinstance(p.get(k), (int, float))]
+                    q_new = min([p[f"q_without_{comp_}"]] + [o for o in others if o is not None])
+                qs.append(q_new)
+            if qs:
+                fam_cf[(g, family_of(r["task"]))][comp_] += W[g] * (max(Q, min(qs)) - Q) * (5 + bonus(steps)) / ng[g]
+    body = []
+    for k, v in sorted(fam_cf.items(), key=lambda kv: -sum(kv[1].values())):
+        body.append([k[0], k[1]] + [fmt(v[c], 3) for c in comps])
+    rep.append("### Precision counterfactual per family (contest pts if that component were zero)\n\n" + md_table(
+        ["group", "family"] + [c.replace("_", " ") for c in comps], body[:18]) + "\n")
+    tables["precision_cf_family"] = body
 
     # ---------------- by family: points lost vs truth and the score decomposition
     rep.append("## Score decomposition by family (camera)\n")
