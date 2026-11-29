@@ -436,7 +436,7 @@ class TeacherConfig:
     # on the table. On: a lay-down is not recorded in `placed`, do_goal skips the hold / verify look / seat check
     # after it (and undoes a seat offset this insertion learned, as _verify_seat's re-open did), and
     # _insert_stalled is reset at the start of every placement.
-    laydown_not_placed: bool = False
+    laydown_not_placed: bool = True  # sub19: on (audit #13 A/B +0.55 [-0.17,+1.68], rescues a b&n eval stall)
     # watchdog (issue #46): the engine ends a repetition HOLD_STEPS (6) steps after every goal is met, so a teacher
     # still being stepped some steps after it parked knows that some goal is NOT met. Instead of idling to the step
     # limit: wrist re-look at every goal's seat, re-open the goals the fresh look does not confirm (own placement no

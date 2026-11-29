@@ -129,8 +129,8 @@ def _run(t, goal):
     return sum(1 for _ in t.do_goal(goal))
 
 
-def test_default_off():
-    assert TeacherConfig().laydown_not_placed is False
+def test_default_on_sub19():
+    assert TeacherConfig().laydown_not_placed is True   # sub19: default on
 
 
 def test_flag_off_reproduces_false_placed():
