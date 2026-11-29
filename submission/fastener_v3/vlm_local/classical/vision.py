@@ -703,6 +703,15 @@ def _calib_wide2() -> bool:
     return os.environ.get("RC_CALIB_WIDE2", "0") != "0"  # sub16w: default on (+1.74 [+0.04,+3.80], #230)
 
 
+def _calib_gate_mode() -> str:
+    """RC_CALIB_GATE (default "1"): the WIDE2 fit only where the default fit shows a large tripod shift.
+    The default fit runs first; if its solution sits near the default bounds (|dpos| >= RC_CALIB_GATE_P on any axis or
+    |drot| >= RC_CALIB_GATE_R deg on any axis: the signature of a 3-5 cm shift explained by rotation), the WIDE2 fit
+    runs and is used instead. Small shifts (all public reps, most eval reps) keep the default fit bit-identically.
+    RC_CALIB_WIDE2=1 still forces WIDE2 everywhere; RC_CALIB_GATE=0 restores the plain default fit."""
+    return os.environ.get("RC_CALIB_GATE", "1")
+
+
 def _calibrate_side_camera(
     img: np.ndarray,
     cam_name: str,
@@ -710,11 +719,33 @@ def _calibrate_side_camera(
     robot_mask: np.ndarray | None,
     fixture_xyyaw: np.ndarray | None,
 ) -> tuple[Camera, dict[str, Any]]:
+    if _calib_wide2():
+        return _calibrate_side_camera_fit(img, cam_name, maps, robot_mask, fixture_xyyaw, True)
+    cam, info = _calibrate_side_camera_fit(img, cam_name, maps, robot_mask, fixture_xyyaw, False)
+    if _calib_gate_mode() == "0":
+        return cam, info
+    gp = float(os.environ.get("RC_CALIB_GATE_P", "0.025"))
+    gr = float(os.environ.get("RC_CALIB_GATE_R", "2.5"))
+    big = (max(abs(v) for v in info["dpos"]) >= gp) or (max(abs(v) for v in info["drot_deg"]) >= gr)
+    if not big:
+        return cam, info
+    cam2, info2 = _calibrate_side_camera_fit(img, cam_name, maps, robot_mask, fixture_xyyaw, True)
+    info2 = dict(info2, gated_from=info)
+    return cam2, info2
+
+
+def _calibrate_side_camera_fit(
+    img: np.ndarray,
+    cam_name: str,
+    maps: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
+    robot_mask: np.ndarray | None,
+    fixture_xyyaw: np.ndarray | None,
+    wide2: bool,
+) -> tuple[Camera, dict[str, Any]]:
     nom_pos, nom_mat = side_camera_pose(cam_name)
     H, W = img.shape[:2]
     f = 0.5 * H / math.tan(math.radians(SIDE_CAMERA_FOVY) * 0.5)
     cx, cy = 0.5 * W, 0.5 * H
-    wide2 = _calib_wide2()
     psig = float(os.environ.get("RC_CALIB_W2_PSIG", "0.05")) if wide2 else 0.020
     pmax = 0.065 if wide2 else 0.040
     rmax = math.radians(6.0 if wide2 else 4.5)
