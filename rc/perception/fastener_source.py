@@ -990,6 +990,9 @@ class Estimator:
                              **({"expected": [round(float(v), 4) for v in exp]} if exp is not None else {})})
             return False
         d, pts, anchor = best
+        wrist_kit, wrist_conf = d.class_name, float(d.conf)
+        support_enabled = os.environ.get("RC_WRIST_SUPPORT_FIT") == "1"
+        receipt_enabled = support_enabled or os.environ.get("RC_HOVER_LOOK_CORRECT") == "1"
         pos, R = cur.pos.copy(), cur.R.copy()
         fit, cls0 = None, cls
         if ONEDGE_FIX and cur.shape == "nut" and pts[0] is not None and cur.pos[2] < self.state.table_z + 0.05:
@@ -1077,6 +1080,18 @@ class Estimator:
                         yaw = math.atan2(v[1], v[0]) - (math.pi / 2 if k is pts[2] else 0.0)
                 if yaw is not None:
                     R = self._rot("nut", np.array([0.0, 0.0, 1.0]), yaw)
+        support_position = None
+        if support_enabled:
+            from .wrist_support import fit_support
+
+            support = fit_support(img, d, cam, self.state, cur, cls, R, self.V, held=self.held)
+            support_position = support.position
+            self.log.append({"step": step, "kind": "wrist_support_fit", "part": name, "kit": cur.kit_id,
+                             "pose": cls, "decision": support.decision, "before_z": float(cur.pos[2]),
+                             "after_z": float(support_position[2] if support_position is not None else pos[2]),
+                             "candidates": support.candidates})
+            if support_position is not None:
+                pos = support_position
         # Measured camera-frame bias of the detector's centre keypoint for flat nuts and washers (pack engine, wrist at
         # 0.14-0.22 m, random gripper yaw, tools/test_fastener_source.py --random-yaw): the estimate sits ~3.9 mm
         # toward image-left (and ~2.4 mm image-down for nuts). Undo it in the camera frame so it follows the gripper.
@@ -1088,10 +1103,20 @@ class Estimator:
             if np.linalg.norm(right) > 1e-6 and np.linalg.norm(up) > 1e-6:
                 pos = pos + bias[0] * right / np.linalg.norm(right) + bias[1] * up / np.linalg.norm(up)
         parts = dict(self.state.parts)
-        new_kit = self._measure_kit(cur, cls, pts, d, (w, h)) or cur.kit_id
+        receipt_valid = False
+        if receipt_enabled and name != self.held and wrist_kit == cur.kit_id and 0.80 <= wrist_conf <= 1.0:
+            required = (1, 2) if cur.shape == "bolt" else (0,)
+            receipt_valid = all(
+                pts[k] is not None and np.all(np.isfinite(pts[k]))
+                and 0.55 <= float(d.kpts_conf[k]) <= 1.0 and d.usable_kpt(k, w, h, 0.55)
+                for k in required
+            )
+        new_kit = cur.kit_id
+        if support_position is None:
+            new_kit = self._measure_kit(cur, cls, pts, d, (w, h)) or cur.kit_id
         if ONEDGE_FIX and cur.shape == "nut" and (cls == FS.ON_EDGE or fit is None or fit["edge_iou"] >= fit["flat_iou"]):
             new_kit = cur.kit_id          # the across-flats reading assumes a flat hexagon: not one that may be on edge
-        if float(np.linalg.norm(pos[:2] - cur.pos[:2])) < RELOOK_MOVE_GATE_M:
+        if support_position is None and float(np.linalg.norm(pos[:2] - cur.pos[:2])) < RELOOK_MOVE_GATE_M:
             pos = cur.pos.copy()          # agrees with the current estimate: keep the (better) multi-view position
         parts[name] = replace(cur, pos=pos, R=R, kit_id=new_kit, stamp=step, confidence=max(cur.confidence, float(d.conf)))
         if cls != cls0:
@@ -1109,10 +1134,13 @@ class Estimator:
                                                             and f"{prefix}{size}" in self.state.seats) else g for g in goals]
             self.log.append({"step": step, "kind": "resized", "part": name, "from": cur.kit_id, "to": new_kit,
                              "goals": [(g.part, g.seat) for g in goals]})
-        self.state = replace(self.state, parts=parts, goals=goals)
+        extra = self.state.extra
+        if receipt_valid and wrist_kit == new_kit:
+            extra = {**extra, "wrist_stamps": {**extra.get("wrist_stamps", {}), name: step}}
+        self.state = replace(self.state, parts=parts, goals=goals, extra=extra)
         self.log.append({"step": step, "kind": "relook", "part": name, "moved_m": round(float(np.linalg.norm(pos[:2] - cur.pos[:2])), 4),
                          "raw_xy": raw_xy, "kp0": pts[0] is not None, "cls": str(cls),
-                         "wrist_cls": d.class_name, "wrist_conf": round(float(d.conf), 3), "kit": cur.kit_id,
+                         "wrist_cls": wrist_kit, "wrist_conf": round(wrist_conf, 3), "kit": cur.kit_id,
                          **({"fit": {"edge_iou": round(fit["edge_iou"], 3), "flat_iou": round(fit["flat_iou"], 3),
                                      "axis": [round(float(v), 3) for v in fit["axis"]]}} if fit is not None else {})})
         return True
@@ -1165,6 +1193,8 @@ class CellPerceptionSource:
         if extra and extra.get("seat_filled"):          # seatcheck verdicts name the part too
             extra = {**extra, "seat_filled": {k: {**v, "part": m.get(v.get("part"), v.get("part"))}
                                               for k, v in extra["seat_filled"].items()}}
+        if extra and extra.get("wrist_stamps"):
+            extra = {**extra, "wrist_stamps": {m.get(k, k): step for k, step in extra["wrist_stamps"].items()}}
         return replace(st, parts=parts, goals=goals, extra=extra)
 
     def observe(self, step: int):
