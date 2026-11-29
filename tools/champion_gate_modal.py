@@ -3,7 +3,7 @@
 ONE Modal GPU container built FROM the pinned judged policy image (runtime/release.json of the pack:
 ghcr.io/lucasucal/rc-policy@<manifest digest>) that runs, exactly as a judged worker would:
   1. the OFFICIAL engine of the pack (`python -m rc_engine`, MUJOCO_GL=egl with the entrypoint's osmesa fallback),
-  2. the policy server `python -m rc_runtime --submission /submission` with the runner's judged env
+  2. the policy server `python -I -m rc_runtime --submission /submission` with the runner's judged env
      (rc_runner.launch.POLICY_ENV: HF_HUB_OFFLINE=1, RC_WEIGHTS_DIR=/weights, /scratch), uid 10001, read-only
      /submission (finalize_submission_tree) and /weights,
   3. the OFFICIAL runner loop (rc_runner.practice.startup_and_warmup, rc_runner.episode.run_episode with judged
@@ -221,8 +221,11 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
     base_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     pol_env = {**base_env, **dict(launch.POLICY_ENV)}
 
+    # Match the image ENTRYPOINT for both launches. Scratch contains importable cache
+    # directory names such as "triton" and must stay off the policy's Python path.
+    policy_cmd = [sys.executable, "-I", "-m", "rc_runtime", "--submission", str(sub)]
     t0 = time.time()
-    sc = subprocess.run([sys.executable, "-I", "-m", "rc_runtime", "--selfcheck", "--submission", str(sub)],
+    sc = subprocess.run([*policy_cmd, "--selfcheck"],
                         capture_output=True, text=True, env=pol_env, timeout=900, **run_as)
     out["selfcheck"] = {"rc": sc.returncode, "s": round(time.time() - t0, 1), "tail": (sc.stdout + sc.stderr)[-3000:]}
 
@@ -237,8 +240,7 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
                                 cwd=f"{R_PACK}/engine", env=eng_env, stdout=eng_log, stderr=subprocess.STDOUT)
     pol_log = open("/tmp/policy.log", "w")
     t_pol = time.monotonic()
-    policy_p = subprocess.Popen([sys.executable, "-m", "rc_runtime", "--submission", str(sub), "--port",
-                                 str(POLICY_PORT)], cwd="/scratch", env=pol_env, stdout=pol_log,
+    policy_p = subprocess.Popen([*policy_cmd, "--port", str(POLICY_PORT)], cwd="/scratch", env=pol_env, stdout=pol_log,
                                 stderr=subprocess.STDOUT, **run_as)
     mem = MemSampler(policy_p.pid, gpu_base)
     mem.start()
