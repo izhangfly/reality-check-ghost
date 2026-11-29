@@ -32,7 +32,7 @@ def test_skip_only_for_the_lost_nut():
 def test_perception_expect_hint_is_not_queued():
     from rc.perception.fastener_source import Estimator
     e = Estimator.__new__(Estimator)
-    e.pending, e.held, e._expect = [], None, {}
+    e.pending, e.held, e._expect, e._approached, e._rest_free = [], None, {}, {}, set()
     e.hint("expect:0.6123,-0.2500", "p3", 10)
     assert e.pending == [] and np.allclose(e._expect["p3"], [0.6123, -0.25])
     e.hint("expect:bad", "p4", 11)            # malformed: ignored
