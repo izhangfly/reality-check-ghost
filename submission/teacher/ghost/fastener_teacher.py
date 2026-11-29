@@ -166,6 +166,16 @@ class TeacherConfig:
                                      # re-grasps of the right M20 washer read up to +0.93 mm, so not 0.7)
     touch_exact: float = 0.001       # a first disagreeing read this close to another kit's own reading is that kit
                                      # (a flat decoy reads its table value to ~0.2 mm): no re-grasp, reject at once
+    # touch_bolt_retry (stand-in census 29 Nov + loss corpus: 17 bolt touch rejects, 9 fatal): a bolt's first disagreeing
+    # read is often the WANTED bolt on its other hold, not another bolt: an M16 closed on its head reads 14.2-14.3 mm
+    # = its head value (14.27) and 0.5 mm from an M24 shank (13.78), so it is put back as an M24 and the teacher chases
+    # a phantom or decoy to the step limit (eval-profile b&n M16 x2; M16 stand-in from a leaning start). Other rejects
+    # read between every bolt's own values (6.4, 9.2, 12.2, 28.5 mm): a bad hold. Such a first read (the wanted kit's
+    # other hold within touch_bolt_other_tol, or no bolt hold within touch_exact) now puts the bolt back, takes a close
+    # wrist re-look (re-detects and re-measures it) and grasps again; only a second disagreeing read rules it out.
+    # Sim gripper only (touch_mismatch). Default off until its camera A/B.
+    touch_bolt_retry: bool = False
+    touch_bolt_other_tol: float = 0.001
     # on-edge nut recovery (sweep b1: on-edge goal nuts ~45% of the points lost; 10/39 succeed). Camera sources only.
     # onedge_abort: the wrist look at the grasp hover re-classifies a nut that step 0 read FLAT as ON EDGE
     # (ONEDGE_FIX outline fit), but the flat-nut grasp carried on and closed on it: the pads roll the hex onto its
@@ -677,6 +687,18 @@ class Teacher:
         if k.across_flats - off + tol < gap < corners - off + 2 * tol:    # sim: M30 corners read ~1.6 mm wide
             return np.array([-c[1], c[0], 0.0])
         return None
+
+    def _touch_bolt_ambiguous(self, want: str) -> bool:
+        """`touch_bolt_retry`: the reading just taken on a bolt is the wanted kit's other hold (head vs shank) within
+        touch_bolt_other_tol, or no bolt kit's own reading on either hold within touch_exact (a bad hold)."""
+        if KIT[want].shape != "bolt":
+            return False
+        gap = float(self.r.gap())
+        other = "" if getattr(self, "grasp_kind", "") == "head" else "head"
+        if abs(gap - self.touch_expected(want, other)) < self.cfg.touch_bolt_other_tol:
+            return True
+        return all(abs(gap - self.touch_expected(kid, kind)) >= self.cfg.touch_exact
+                   for kid, k in KIT.items() if k.shape == "bolt" for kind in ("", "head"))
 
     def touch_other_hold(self, name: str, want: str) -> bool:
         """Bolt `want` read on the other hold (head for a shank grasp or shank for a head grasp) within touch_tol, and
@@ -2878,6 +2900,15 @@ class Teacher:
                     continue
             retry = self.__dict__.setdefault("_touch_retry", {})
             exact = wrong is not None and abs(float(self.r.gap()) - self.touch_expected_now(wrong, "")) < self.cfg.touch_exact
+            if wrong is not None and self.cfg.touch_bolt_retry and g.shape == "bolt" and name not in retry and \
+                    self._touch_bolt_ambiguous(want):
+                retry[name] = wrong
+                self.trace.events.append(f"{self.step}: {name} touch reads {wrong} ({self.r.gap() * 1000:.1f} mm), "
+                                         f"not {want}: other hold or a bad hold? re-look and grasp again")
+                yield from self.gripper(self.preshape(g.width), max_steps=10)
+                yield from self.lift(0.08)
+                yield from self.relook(name, force=True)
+                continue
             if wrong is not None and self.cfg.touch_v2 and g.shape == "nut" and name not in retry and not exact:
                 # a nut's first disagreeing read: it may be the right nut held on edge or tilted (read across its
                 # thickness or corners). Put it back, push it at on-edge height along the pad axis (that tips an
