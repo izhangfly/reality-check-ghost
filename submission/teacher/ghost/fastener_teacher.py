@@ -732,7 +732,7 @@ class TeacherConfig:
     fast_contact: bool = field(default_factory=lambda: os.environ.get("RC_FAST_CONTACT", "1").strip() == "1")
     # verify_yaw (RC_VERIFY_YAW=1, default OFF = bit-identical): the verify look's top-down pose may take any quarter
     # turn of the wrist (nearest the current one), not only the pad-closing axis +- 180 deg
-    verify_yaw: bool = field(default_factory=lambda: os.environ.get("RC_VERIFY_YAW", "0").strip() == "1")
+    verify_yaw: bool = os.environ.get("RC_VERIFY_YAW", "0").strip() == "1"
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
