@@ -11,9 +11,9 @@ from rc.oracle import fastener_teacher as ft
 from rc.oracle.fastener_teacher import GraspMemory
 
 
-def test_defaults_off():
+def test_defaults_lean():
     c = ft.TeacherConfig()
-    assert not c.grasp_memory and not c.gm_shadow
+    assert c.grasp_memory and not c.gm_shadow
 
 
 def test_memory_blocks_a_repeated_cell():
@@ -67,7 +67,7 @@ def test_escalation_order():
 def _teacher(on=True, shadow=False, reliable=False):
     t = object.__new__(ft.Teacher)
     t.cfg = ft.TeacherConfig(grasp_memory=on, gm_shadow=shadow)
-    t.src = SimpleNamespace(inhand_reliable=reliable)
+    t.src = SimpleNamespace(inhand_reliable=reliable, hint=lambda *a, **k: None)
     t.trace = SimpleNamespace(events=[])
     t.step = 0
     t.alias = {}

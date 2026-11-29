@@ -38,7 +38,7 @@ def _bolt_state(t, pos, R, stamp, cls):
 
 def _teacher(flag: bool, max_attempts: int = 2):
     t = Teacher.__new__(Teacher)
-    t.cfg = TeacherConfig(laydown_not_placed=flag, max_attempts=max_attempts, watchdog=False, seatcheck=False,
+    t.cfg = TeacherConfig(laydown_not_placed=flag, max_attempts=max_attempts, watchdog=False, seatcheck=False, grasp_memory=False,
                           safety=False, staged_release=False, verify_seat=True, verify_steps=20,
                           goal_step_cap=0, ladder=False, laydown_cap=2)
     t.src = _Src()
@@ -129,8 +129,8 @@ def _run(t, goal):
     return sum(1 for _ in t.do_goal(goal))
 
 
-def test_default_off():
-    assert TeacherConfig().laydown_not_placed is False
+def test_default_on_lean():
+    assert TeacherConfig().laydown_not_placed is True
 
 
 def test_flag_off_reproduces_false_placed():

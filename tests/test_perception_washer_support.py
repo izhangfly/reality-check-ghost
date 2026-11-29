@@ -76,7 +76,7 @@ def test_geometry_rejects_conflicting_evidence(case):
 def test_relook_requires_enabled_recent_unheld_miss(monkeypatch, flag, name, miss_step, invalidate, corrected):
     state, part, camera, det = scene()
     if flag is None:
-        monkeypatch.delenv('RC_WASHER_SUPPORT_PLANE', raising=False)
+        monkeypatch.setenv('RC_WASHER_SUPPORT_PLANE', '0')   # default is on in the lean build: None = explicit off
     else:
         monkeypatch.setenv('RC_WASHER_SUPPORT_PLANE', flag)
     monkeypatch.setenv('RC_WRIST_BIAS', 'legacy')

@@ -39,7 +39,7 @@ import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
 from .fastener_safety import contact_excess, govern, path_safe, servo_filter_step, snap_speed, violation
-from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
+from .fastener_state import HOLE, KIT, POCKET, TRAY, WASHER, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
 # Size by touch. Pad gap (m, from the gripper reading through the engine's free-motion calibration) while squeezing
@@ -450,7 +450,7 @@ class TeacherConfig:
     # on the table. On: a lay-down is not recorded in `placed`, do_goal skips the hold / verify look / seat check
     # after it (and undoes a seat offset this insertion learned, as _verify_seat's re-open did), and
     # _insert_stalled is reset at the start of every placement.
-    laydown_not_placed: bool = False
+    laydown_not_placed: bool = True  # lean: on (audit #13)
     # watchdog (issue #46): the engine ends a repetition HOLD_STEPS (6) steps after every goal is met, so a teacher
     # still being stepped some steps after it parked knows that some goal is NOT met. Instead of idling to the step
     # limit: wrist re-look at every goal's seat, re-open the goals the fresh look does not confirm (own placement no
@@ -486,7 +486,7 @@ class TeacherConfig:
     # (3) a different strategy: nudge the part and look again, or lay a standing bolt down / swap head and shank for
     # a lying one; then (1)-(3) again. A cell that failed is never executed again (a grasp that has no unblocked
     # variant left is not made); the memory is cleared when the goal is met. Nothing changes until the first miss.
-    grasp_memory: bool = False
+    grasp_memory: bool = True  # lean: on (PR #249, failure-gated)
     gm_shadow: bool = False         # measurement only: record the failed cells and count grasps that land in one,
                                     # change nothing (the base arm of an A/B, to count the repeats grasp_memory removes)
     gm_cell_xy: float = 0.01        # m, quantisation of the estimate xy
@@ -3205,7 +3205,7 @@ class Teacher:
                 yield from self.pick_washer(name)
             if not self.grasped(name):
                 self.trace.events.append(f"{self.step}: {name} grasp missed")
-                if g.shape == WASHER and os.environ.get("RC_WASHER_SUPPORT_PLANE") == "1":
+                if g.shape == WASHER and os.environ.get("RC_WASHER_SUPPORT_PLANE", "1") == "1":
                     self._report_empty_washer_close(name)
                 if name in self._reopened:
                     # verify_seat re-opened it on a look that put it off the seat, and nothing is there: that look
