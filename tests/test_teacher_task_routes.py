@@ -20,6 +20,7 @@ TABLE = {"default": {"release_wait": 3},
 
 def test_no_table_is_none(monkeypatch, tmp_path):
     monkeypatch.delenv("RC_TASK_ROUTES", raising=False)
+    monkeypatch.setattr(tr, "__file__", str(tmp_path / "task_routes.py"))    # the repo now ships a table
     assert tr.load(tmp_path, force=True) == {}
     assert tr.cfg_for("bolt_to_tray", TeacherConfig) is None
     assert tr.cfg_for(None, TeacherConfig, {}) is None
@@ -87,3 +88,17 @@ def test_real_layer_on_top_only_when_real():
     assert tr.cfg_for("bolt_to_tray", TeacherConfig, table, real=True).release_wait == 6
     assert tr.cfg_for("3", TeacherConfig, table) is None
     assert tr.cfg_for("3", TeacherConfig, table, real=True).release_wait == 6
+
+
+def test_shipped_table_only_touches_its_ids(monkeypatch, tmp_path):
+    monkeypatch.delenv("RC_TASK_ROUTES", raising=False)
+    tab = tr.load(tmp_path, force=True)
+    assert set(tab.get("routes", {})) <= {"1", "2", "3", "4"} and not tab.get("default")
+    base = TeacherConfig()
+    for tid in ("bolt_to_tray", "bolt_and_nut_to_fixture", "2", "3", "9", None):
+        assert tr.cfg_for(tid, TeacherConfig, tab) is None
+    for tid in ("1", "4"):
+        cfg = tr.cfg_for(tid, TeacherConfig, tab)
+        diff = {f for f in vars(base) if getattr(cfg, f) != getattr(base, f)}
+        assert diff == {"speed_w3", "fast_contact", "speed_probe_v", "wob_tip_look"}
+    tr.load(tmp_path / "none", force=True)
