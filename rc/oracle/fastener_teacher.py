@@ -732,6 +732,12 @@ class TeacherConfig:
     # verify_yaw (RC_VERIFY_YAW=1, default OFF = bit-identical): the verify look's top-down pose may take any quarter
     # turn of the wrist (nearest the current one), not only the pad-closing axis +- 180 deg
     verify_yaw: bool = os.environ.get("RC_VERIFY_YAW", "0").strip() == "1"
+    # push_stall (RC_PUSH_STALL=1, default OFF = bit-identical): a push's two contact moves (down to the start, the
+    # stroke) end once the governed command has been ~0 for push_stall_n steps (no_stall leaves push phases out;
+    # their 200-step caps ran a frozen push into the step limit)
+    push_stall: bool = os.environ.get("RC_PUSH_STALL", "0").strip() == "1"
+    push_stall_n: int = 8
+    push_stall_dq: float = 2e-4
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -2448,6 +2454,22 @@ class Teacher:
         d = self._free_dir(name, 0.5 * (g.length + g.head_height))
         yield from self._push(name, tip, d, float(tip[2]) - 0.012, 0.5 * g.diameter + 0.03, 0.5 * g.diameter + 0.035)
 
+    def _push_stall_stop(self, name: str) -> Callable[[], bool]:
+        """push_stall: a stop() for the push's contact moves: true once the governed joint command has been ~0
+        (largest |dq| under push_stall_dq) for push_stall_n steps in a row, i.e. the safety governor holds the
+        fingers against something (cov_bolt_nut_washer eval s2214003: push:p1 frozen 923-1200, step limit)."""
+        idle = [0]
+
+        def stop() -> bool:
+            sent = self._dq_sent[-1] if self.cfg.safety else self.last_clean
+            idle[0] = idle[0] + 1 if float(np.max(np.abs(sent))) < self.cfg.push_stall_dq else 0
+            if idle[0] >= self.cfg.push_stall_n:
+                self.trace.events.append(f"{self.step}: push_stall: {name} push held still "
+                                         f"{self.cfg.push_stall_n} steps: lift and move on")
+                return True
+            return False
+        return stop
+
     def _push(self, name: str, p: np.ndarray, d: np.ndarray, z_tip: float, back: float, fwd: float
               ) -> Iterator[Action]:
         self._set_phase(f"push:{name}")
@@ -2467,8 +2489,9 @@ class Teacher:
             yield from self.gripper(0.0, max_steps=20)      # real 2F-140 close: 13-16 steps, p90 19 (REAL_DATA_CHECK)
             yield from self.go_high(0.0, np.array([start[0], start[1], z_tip + reach + 0.06]), Rs)
             yield from self.move((np.array([start[0], start[1], z_tip + reach + 0.05]), Rs), self.cfg.v_fast, grip=0.0)
-        yield from self.move((np.array([start[0], start[1], z_tip + reach]), Rs), self.cfg.v_near, grip=0.0)
-        yield from self.move((np.array([end[0], end[1], z_tip + reach]), Rs), 0.10, grip=0.0)
+        stop = self._push_stall_stop(name) if self.cfg.push_stall else None
+        yield from self.move((np.array([start[0], start[1], z_tip + reach]), Rs), self.cfg.v_near, grip=0.0, stop=stop)
+        yield from self.move((np.array([end[0], end[1], z_tip + reach]), Rs), 0.10, grip=0.0, stop=stop)
         yield from self.lift(0.06 if self.cfg.push_quick else 0.08)
         yield from self.hold(4 if self.cfg.push_quick else 10)
 
