@@ -60,6 +60,9 @@ UP = np.array([0.0, 0.0, 1.0])
 Action = tuple[np.ndarray, float]
 
 
+QUICK_GRASP_PARTS = ("bolt_m24x70", "bolt_m30x100", "nut_m24", "nut_m30", "nut_m36")
+
+
 class Dropped(Exception):
     """The held part left the hand during a carry (the pads closed on nothing)."""
 
@@ -544,6 +547,20 @@ class TeacherConfig:
     wob_rel_unload: bool = False     # ... and pull the command back to the live wrist first (release_unload)
     wob_rel_pady: float = 0.0        # m: the descent over the shank shifts the site this far along -tool Y (sim pads
                                      # are asymmetric: a gripped part sits ~0.68 mm along tool +Y of the grasp pose)
+    # rr-team ports from FHL-08/reality_check_brain datagen/expert.py (their 95.66 scripted build), all default off:
+    # wob_tip_drop (RC_WOB_TIP_DROP, m, < 0 = off): let the washer go with its centre this far above the shank tip and
+    # let it slide down the shank (their _washer_onto_bolt, 0.008), instead of the v_fine descent over the shank.
+    wob_tip_drop: float = field(default_factory=lambda: float(os.environ.get("RC_WOB_TIP_DROP", "-1") or -1))
+    # wash_ring_close (RC_WASH_RING_CLOSE, m, 0 = off): washers 4 mm and thicker also close to (OD - this), not fully
+    # shut (theirs: 0.003, "a full close lets the pads ride up and over the rim"). Thin ones keep soft_close_depth.
+    wash_ring_close: float = field(default_factory=lambda: float(os.environ.get("RC_WASH_RING_CLOSE", "0") or 0))
+    # tray_no_settle (RC_TRAY_NO_SETTLE=1): no wait for the joints to settle at the bottom of a tray placement before
+    # the pads open (their RC_TRAY_PLACE_SETTLE=0, part of the tray fast set: 148.6 -> 128.4 steps on their side).
+    tray_no_settle: bool = field(default_factory=lambda: os.environ.get("RC_TRAY_NO_SETTLE", "0").strip() == "1")
+    # quick_grasp_settle (RC_QUICK_GRASP_SETTLE, steps, 0 = off): heavy parts (their QUICK_GRASP_PARTS: M24 / M30 bolts,
+    # M24+ nuts) wait at most this many steps for the joints to settle at the bottom of the grasp descent (their
+    # RC_TRAY_PICK_SETTLE=4 instead of 25; light parts keep the full wait: "knocked or dropped by a faster descent").
+    quick_grasp_settle: int = field(default_factory=lambda: int(os.environ.get("RC_QUICK_GRASP_SETTLE", "0") or 0))
     wob_low_release: bool = False   # washer onto a standing bolt, camera: aim the descent lower by the washer's in-hand
                                     # height bias (census 28 Nov: the held washer sits 7-10 mm above the in-hand model, so
                                     # it was let go 10-15 mm above the bearing face and landed cocked on the head); a
@@ -1533,7 +1550,13 @@ class Teacher:
             frozen = tgt()
             tgt = lambda: frozen  # noqa: E731
             self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
-        yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=cfg.descend_settle, max_steps=120)
+        if cfg.quick_grasp_settle > 0 and self.s.parts[name].kit_id in QUICK_GRASP_PARTS:
+            yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, max_steps=120)
+            yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=cfg.descend_settle,
+                                 max_steps=cfg.quick_grasp_settle)
+        else:
+            yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=cfg.descend_settle,
+                                 max_steps=120)
         if getattr(self, "_move_stalled", False):
             # no_stall descend arm: the wrist never got there — closing would be a blind miss at the wrong height.
             # Leave the pads open and return: grasped() is false, so the caller's miss path (re-look / re-aim) runs.
@@ -1544,6 +1567,8 @@ class Teacher:
         k = self.s.parts[name].kit
         self._soft_gap = (max(0.0, width - cfg.soft_close_depth)
                           if cfg.soft_close_depth > 0 and k.shape == "washer" and k.thickness < 0.004 else
+                          max(0.0, width - cfg.wash_ring_close)
+                          if cfg.wash_ring_close > 0 and k.shape == "washer" else
                           max(0.0, width - cfg.soft_close_nut)
                           if cfg.soft_close_nut > 0 and k.shape == "nut" and k.across_flats < 0.02 else None)
         self._soft_close = self.r.grip_for_gap(self._soft_gap) if self._soft_gap is not None else None
@@ -2682,7 +2707,7 @@ class Teacher:
                                      self.cfg.v_near, grip=0.0, tol_p=0.003, tol_r=0.02)
         self._set_phase(f"lower:{name}")
         yield from self.move(lambda: self.site_for_part(centre, Rp), self.cfg.v_near, grip=0.0, tol_p=0.002,
-                             tol_r=0.02, settle=0.01, max_steps=80)
+                             tol_r=0.02, settle=None if self.cfg.tray_no_settle else 0.01, max_steps=80)
         yield from self.release(g.width, back=-0.08 * Rs[:, 2])
 
     def place_hole(self, name: str, seat, on: str = "") -> Iterator[Action]:
@@ -3253,6 +3278,9 @@ class Teacher:
                 c[2] = float(tip[2]) - self.cfg.wob_rel_thread
         if self.cfg.wob_low_release and not self.inhand_reliable:
             c[2] -= self.cfg.wob_low_dz_thin if g.thickness < 0.004 else self.cfg.wob_low_dz_thick
+        if self.cfg.wob_tip_drop >= 0:
+            c[2] = float(tip[2]) + 0.5 * g.thickness + self.cfg.wob_tip_drop
+            pre_z = max(pre_z, float(c[2]) + 0.005)
 
         def axis_xy():
             bb = self.s.parts[base]
