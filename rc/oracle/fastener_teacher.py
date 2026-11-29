@@ -638,6 +638,30 @@ class TeacherConfig:
     noise_std: float = 0.0
     noise_prob: float = 0.0
     noise_burst: int = 6
+    # wrist3_short (default off): wrist joint 3 (q[5]) is the per-step limit on a long turn. A bolt is symmetric
+    # under 180 deg and a hex nut under 60 deg, so several grasp and place headings hold the part the same way.
+    # On: among those headings, take the one whose IK moves q[5] the least, and keep wrist3_margin (rad) to the
+    # joint limits. Off: the heading nearest the current wrist orientation (the previous cost).
+    wrist3_short: bool = True
+    wrist3_margin: float = 0.6
+    # relook_no_home (default off): a retry that still cannot see the part returns to the start pose (HOME) and
+    # looks with every camera. On: look from relook_no_home_h metres above the part and do not return home.
+    relook_no_home: bool = False
+    relook_no_home_h: float = 0.19
+
+
+def head_grasp_len_limit(cfg: TeacherConfig) -> float:
+    """Longest bolt (m) taken by the head. RC_M30_BORE_SHANK=1 (default off) keeps the 80 mm cap.
+
+    An M30x100 held by the head pivots in the pads while the carry turns it upright. v4_15, 5 cm,
+    seed 2214000: at the insert the hand frame was vertical and the bolt was 57 deg off it, the tip
+    105 mm from the bore. The release left it 167 mm away and the re-grasps missed out the episode.
+    """
+    if os.environ.get("RC_M30_BORE_SHANK", "1") == "1":
+        return float(cfg.head_grasp_max_len)
+    if cfg.head_grasp_long:
+        return float(cfg.head_grasp_long_len)
+    return float(cfg.head_grasp_max_len)
 
 
 @dataclass
@@ -1582,8 +1606,7 @@ class Teacher:
                 return
             seat = self.s.seats[goal.seat] if (goal is not None and goal.seat and goal.seat in self.s.seats) else None
             can_head = (self.cfg.head_grasp and self.cfg.head_miss_fallback and seat is not None and seat.kind == HOLE
-                        and k.length <= (self.cfg.head_grasp_long_len if self.cfg.head_grasp_long
-                                         else self.cfg.head_grasp_max_len) + 1e-6)
+                        and k.length <= head_grasp_len_limit(self.cfg) + 1e-6)
             swapped = self.__dict__.setdefault("_gm_swapped", set())
             if can_head and name not in swapped:
                 swapped.add(name)
@@ -1830,10 +1853,34 @@ class Teacher:
         q6 = float(q[5])
         return min(q6 - float(self.arm.lo[5]), float(self.arm.hi[5]) - q6)
 
+    def _wrist3_cost(self, q5: float, q_now: float) -> float:
+        """|Δq[5]| plus a penalty when the solved wrist joint is inside wrist3_margin of a limit."""
+        dq = abs(float(q5) - float(q_now))
+        m = min(float(q5) - float(self.arm.lo[5]), float(self.arm.hi[5]) - float(q5))
+        margin = float(self.cfg.wrist3_margin)
+        if m < margin:
+            dq += 2.0 * (margin - m) + (10.0 if m < 0.15 else 0.0)
+        return dq
+
+    def _topdown_wrist3(self, c: np.ndarray, n: int, p: np.ndarray | None) -> np.ndarray:
+        """Symmetry heading (180 deg bolt, 60 deg hex) with the least wrist-3 travel and the limit margin."""
+        q_now = float(self.q[5])
+        pt = self.site_cmd()[0] if p is None else p
+        best = None
+        for k in range(n):
+            a = k * 2 * math.pi / n
+            ck = np.array([math.cos(a) * c[0] - math.sin(a) * c[1], math.sin(a) * c[0] + math.cos(a) * c[1], 0.0])
+            R = frame(z=DOWN, y=ck)
+            q, ok = self.arm.solve(self.q, pt, R, iters=100)
+            cost = self._wrist3_cost(float(q[5]), q_now) if ok else 1e3
+            if best is None or cost < best[0]:
+                best = (cost, R)
+        return best[1]
+
     def _topdown_R(self, closing: np.ndarray, sym: float = math.pi, p: np.ndarray | None = None) -> np.ndarray:
         """Site rotation pointing down with pads closing along the horizontal `closing` (or any turn of it by a
         multiple of `sym`, the part's symmetry): the one nearest the current wrist roll that keeps the last
-        wrist joint clear of its limit."""
+        wrist joint clear of its limit. wrist3_short: the symmetry turn that moves wrist joint 3 the least."""
         c = np.array([closing[0], closing[1], 0.0])
         c /= np.linalg.norm(c)
         _p, Rn = self.site_cmd()
@@ -1849,6 +1896,10 @@ class Teacher:
                 ck = np.array([math.cos(a) * c[0] - math.sin(a) * c[1], math.sin(a) * c[0] + math.cos(a) * c[1], 0.0])
                 cands.append((-float(ck @ ref), ck))
             return frame(z=DOWN, y=min(cands, key=lambda t: t[0])[1])
+        if self.cfg.wrist3_short:
+            chosen = self._topdown_wrist3(c, n, p)
+            self._td_cache = {key: chosen[:, 1].copy()}
+            return chosen
         for k in range(n):
             a = k * 2 * math.pi / n
             ck = np.array([math.cos(a) * c[0] - math.sin(a) * c[1], math.sin(a) * c[0] + math.cos(a) * c[1], 0.0])
@@ -2306,6 +2357,18 @@ class Teacher:
         q1, ok = self.arm.solve(self.q, p, R)
         return not ok or path_safe(self.q, q1, 10, self.cfg.box_margin, self.cfg.joint_margin_deg)
 
+    def _head_carry_slow(self) -> bool:
+        """RC_HEAD_CARRY_SLOW (default off). An M30 held by the head slips out when a blocked carry rises 0.24 m:
+        the lift reading is a head hold (0.405) and the fingers are empty two steps later (cov_bolt_nut_washer
+        eval s2214000 and 5 cm s2214003, step ~145). Slowing that rise still drops it. The flag lays the bolt
+        down instead and the next attempt grasps the shank."""
+        if os.environ.get("RC_HEAD_CARRY_SLOW", "1") != "1":
+            return False
+        if getattr(self, "grasp_kind", "") != "head" or self.held not in getattr(self.s, "parts", {}):
+            return False
+        part = self.s.parts[self.held]
+        return part.shape == "bolt" and part.kit.length > self.cfg.head_grasp_max_len + 1e-9
+
     def carry_to(self, p_part: np.ndarray, Rp: np.ndarray, Rs: np.ndarray, approach_up: float) -> Iterator[Action]:
         """Lift, move in joint space to above the part's target (on the planned IK branch), come down to
         `approach_up` above it."""
@@ -2330,6 +2393,15 @@ class Teacher:
         mid = np.array([above[0], above[1], max(self.transit_z, above[2])])
         seed = self.plan_q if getattr(self, "plan_q", None) is not None else self.q
         q_mid, ok = self.arm.solve(seed, mid, Rs, iters=200)
+        if ok and not self.joint_path_clear(self.q, q_mid) and self._head_carry_slow():
+            # the high detour that clears the fixture swings an M30 out of a head grasp (reading 0.405 at the
+            # lift, empty two steps later). Put it down and come back by the shank, which does not lever out.
+            self.head_missed.add(self.held)
+            self.trace.events.append(f"{self.step}: {self.held} head carry would swing over the scene: "
+                                     f"lay down, re-grasp by the shank")
+            name = self.held
+            yield from self.lay_down(name)
+            raise Dropped(name)
         if ok and not self.joint_path_clear(self.q, q_mid):
             # the straight joint line sweeps the hand through the scene (a big turn near the fixture): turn higher up
             p, R = self.site_cmd()
@@ -2982,9 +3054,11 @@ class Teacher:
         Rp_now = self.pose(name)[1]
         flip = float(Rp_now[2, 2]) < 0
         yaw_now = math.atan2(Rp_now[1, 0], Rp_now[0, 0])
+        pre = np.array([c[0], c[1], pre_z if pre_z is not None else c[2] + 0.03])
+        if self.cfg.wrist3_short:
+            yaw_now = self._yaw_least_wrist3(yaw_now, pre, flip, math.pi / 3 if g.shape == "nut" else math.pi)
         Rp = rot_z(yaw_now) @ (np.diag([1.0, -1.0, -1.0]) if flip else np.eye(3))
         Rs = Rp @ self.T_sp[1].T
-        pre = np.array([c[0], c[1], pre_z if pre_z is not None else c[2] + 0.03])
         self._set_phase(f"carry:{name}")
         yield from self.carry_to(pre, Rp, Rs, approach_up=0.04)
         yield from self.move(lambda: self.site_for_part(pre, Rp), self.cfg.v_near, grip=0.0, tol_p=0.0015,
@@ -3082,6 +3156,8 @@ class Teacher:
         pre = c + np.array([0, 0, seat.top_z - seat.floor_z + 0.012])
         # nut axis up or down (as held), yaw onto the pocket flats
         flip = float(Rp_now[2, 2]) < 0
+        if self.cfg.wrist3_short:
+            yaw_t = self._yaw_least_wrist3(yaw_t, pre, flip, math.pi / 3)
         Rp = rot_z(yaw_t) @ (np.diag([1.0, -1.0, -1.0]) if flip else np.eye(3))
         Rs = Rp @ self.T_sp[1].T
         self._set_phase(f"carry:{name}")
@@ -3513,10 +3589,45 @@ class Teacher:
                     and err < fit + math.radians(3))
         return False
 
+    def _yaw_least_wrist3(self, yaw0: float, p_part: np.ndarray, flip: bool, step: float) -> float:
+        """Place yaw in {yaw0 + k*step}: the one that moves wrist joint 3 the least, margin kept."""
+        q_now = float(self.q[5])
+        n = max(1, int(round(2 * math.pi / step)))
+        best_yaw, best_cost = yaw0, 1e9
+        for k in range(n):
+            yaw = yaw0 + k * step
+            Rp = rot_z(yaw) @ (np.diag([1.0, -1.0, -1.0]) if flip else np.eye(3))
+            ps, Rs = self.site_for_part(p_part, Rp)
+            q, ok = self.arm.solve(self.q, ps, Rs, iters=80)
+            cost = self._wrist3_cost(float(q[5]), q_now) if ok else 1e3
+            if cost < best_cost:
+                best_yaw, best_cost = yaw, cost
+        return best_yaw
+
+    def _relook_above(self, name: str, height: float) -> Iterator[Action]:
+        """Wrist look `height` metres above the part. Does not return to the start pose."""
+        if name not in self.s.parts or self.inhand_reliable:
+            return
+        self._set_phase(f"relook:{name}")
+        p, _R = self.pose(name)
+        k = self.s.parts[name].kit
+        _p, Rn = self.site_cmd()
+        Rs = self._topdown_R(Rn[:, 1])
+        top = float(p[2]) + (0.5 * (k.length + k.head_height) if k.shape == "bolt" else 0.5 * max(k.width, k.thickness))
+        reach = self.r.reach_for_gap(max(0.0, self.r.gap())) + float(self.r.pad_half[1])
+        above = np.array([p[0], p[1], max(float(p[2]) + float(height), top + reach + 0.05)])
+        yield from self.go_high(self.grip, above, Rs)
+        yield from self.move((above, Rs), self.cfg.v_fast, tol_p=0.006, tol_r=0.05, max_steps=80)
+        self.src.hint(Hint.HOVER, name, self.step)
+        yield from self.hold(max(self.cfg.look_steps, 12))
+
     def rescan(self, name: str) -> Iterator[Action]:
         """Hook (from #103, 50-stale-track-sub4): back to the start pose (the step-0 views, arm out of the tripod
         images) and hint VERIFY there, so the source runs a full re-detection with every camera; ~30-60 steps of
-        motion, one full estimate."""
+        motion, one full estimate. relook_no_home: a wrist look above the part, no return to the start pose."""
+        if self.cfg.relook_no_home:
+            yield from self._relook_above(name, float(self.cfg.relook_no_home_h))
+            return
         self._set_phase(f"rescan:{name}")
         p, R = self.site_cmd()
         yield from self.move((np.array([p[0], p[1], max(float(p[2]), self.transit_z)]), R), self.cfg.v_near,
@@ -3634,8 +3745,7 @@ class Teacher:
                     # by the head (let go nearer the seat) unless the bolt is long: a long bolt held at its head
                     # pivots in the pads when it is turned upright
                     on_head = (self.cfg.head_grasp and seat is not None and seat.kind == HOLE
-                               and g.length <= (self.cfg.head_grasp_long_len if self.cfg.head_grasp_long
-                                                else self.cfg.head_grasp_max_len) + 1e-6
+                               and g.length <= head_grasp_len_limit(self.cfg) + 1e-6
                                and not (self.cfg.head_miss_fallback and name in self.head_missed))
                     if on_head:
                         self.grasp_kind = "head"
