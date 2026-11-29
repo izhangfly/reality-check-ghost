@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from rc.oracle import fastener_teacher as ft
+from rc.oracle.fastener_state import GoalState, PartState
 
 PART = "ring"
 
@@ -167,3 +168,89 @@ def test_grasp_path_preserves_legacy_or_skips_converged_motion(monkeypatch, enab
     assert [(phase, kwargs.get("max_steps")) for phase, kwargs in calls] == [
         ("approach:ring", None), ("approach:ring", 12), ("descend:ring", 120)]
     assert rig.hints == [(ft.Hint.HOVER, PART, 100)]
+
+
+@pytest.mark.parametrize(("second_kit", "relabel_on_descent"), [
+    ("washer_m33", False),
+    (None, False),
+    ("washer_m16", False),
+    ("washer_m16", True),
+])
+def test_washer_skill_rechecks_kit_after_extra_hover_look(monkeypatch, second_kit, relabel_on_descent):
+    monkeypatch.setattr(ft, "HOVER_LOOK_CORRECT", True)
+    rig = HoverRig([])
+    t = rig.teacher
+    t.platform, t.grip = "sim", 1.0
+    t.q[2] = t.cfg.hover
+    t.s.parts[PART] = PartState(PART, "washer_m16", np.zeros(3), np.eye(3), stamp=90)
+    t.s.seats, t.s.table_z = {}, 0.0
+    goal = GoalState(PART, "")
+    t.s.goals = [goal]
+    t.r.joint_pos = lambda: t.q
+    t.r.joint_vel = lambda: np.zeros(6)
+    t.go_high = lambda *args: ()
+    t._topdown_R = lambda *args, **kwargs: np.eye(3)
+    t._site_for_pad_tip = lambda p, *args: p
+    widths = []
+    t.preshape = lambda width: widths.append(width) or 1.0
+    t._reopened = {PART: object()}
+    t.alias, t.want_kit, t.touch_kit, t.suspect, t.pushes, t.miss_spots = {}, {}, {}, {}, {}, {}
+    t._seatcheck = lambda goal: PART in t.placed
+    t.state_of = lambda name: "flat"
+    t.touch_mismatch = lambda *args: None
+    t.centre_squeeze = lambda *args: ()
+    t.r.grip_for_gap = lambda gap: gap
+    t.r.gap = lambda: 0.023
+    t.measure_hold = lambda name: setattr(t, "held", name)
+    t.lift = lambda *args: ()
+    t._reading = lambda: 0.1
+    t.placed = {}
+    def place(goal, name, *args):
+        t.placed[name] = ()
+        return ()
+
+    t._place = place
+    t.gripper = lambda grip, **kwargs: t._emit(np.zeros(6), grip)
+    t.hold = ft.Teacher.hold.__get__(t)
+    grasp_checks = []
+    t.grasped = lambda name: grasp_checks.append(name) or True
+    scheduled = {}
+    observations = iter([(12, 0.010, "washer_m16"), (1, 0.026, second_kit)])
+
+    def hint(kind, name, step):
+        rig.hints.append((kind, name, step))
+        if kind == ft.Hint.HOVER:
+            delay, x, kit_id = next(observations)
+            scheduled[step + delay] = (x, kit_id)
+
+    def emit(dq, grip):
+        t.grip = grip
+        yield dq, grip
+        t.q += dq
+        t.step += 1
+        t.s.step = t.step
+        if relabel_on_descent and t.phase == "descend:ring":
+            t.s.parts[PART].kit_id = "washer_m33"
+        if t.step in scheduled:
+            x, kit_id = scheduled.pop(t.step)
+            t.s.parts = {PART: PartState(PART, kit_id, np.array([x, 0.0, 0.0]),
+                                         np.eye(3), stamp=t.step)} if kit_id is not None else {}
+            t.s.extra = {"wrist_stamps": {PART: t.step}}
+
+    t.src.hint, t._emit = hint, emit
+    actions = list(t.do_goal(goal))
+    assert widths == [ft.KIT["washer_m16"].width]
+    assert sum(kind == ft.Hint.HOVER for kind, _, _ in rig.hints) == 2
+    phases = [phase for _, phase in t.trace.phases]
+    if second_kit == "washer_m16" and not relabel_on_descent:
+        assert phases == ["approach:ring", "descend:ring", "close:ring", "lift:ring"]
+        assert any(grip == 0.0 for _, grip in actions)
+        np.testing.assert_allclose(t._grasp_est[1], [0.026, 0.0, 0.0])
+        assert grasp_checks and PART in t.placed
+    else:
+        assert phases == (["approach:ring", "descend:ring"] if relabel_on_descent else ["approach:ring"])
+        assert all(grip == 1.0 for _, grip in actions)
+        assert not grasp_checks and not t.placed and not t.miss_spots
+        assert not hasattr(t, "_grasp_est")
+        assert PART in t._reopened
+        assert t._centre_plan == (0, 0.0)
