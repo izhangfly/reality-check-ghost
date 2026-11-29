@@ -41,7 +41,8 @@ store = modal.Volume.from_name("ghost-store", create_if_missing=True)
 
 @app.function(gpu="H100", cpu=32.0, memory=65536, timeout=3600, volumes={"/store": store})
 def pipeline(name: str, seeds: str, steps: int, batch: int, eval_seeds: str, dart: bool, dim: int, enc: int,
-             dec: int, chunk: int, execute: int, state_noise: float) -> dict:
+             dec: int, chunk: int, execute: int, state_noise: float,
+             export: bool = True) -> dict:
     out = Path("/store/act_wob") / name
     out.mkdir(parents=True, exist_ok=True)
     log = (out / "log.txt").open("a")
@@ -69,7 +70,8 @@ def pipeline(name: str, seeds: str, steps: int, batch: int, eval_seeds: str, dar
         gen["dart"] = run("gen", "--seeds", shifted, "--workers", "30", "--noise", "0.01", "--noise-prob", "0.03",
                           "--out", data[1]).splitlines()[-1]
     store.commit()
-    run("export", "--data", ",".join(data), "--out", str(out / "lerobot"))
+    if export:  # slow for >100 episodes; training reads the npz directly
+        run("export", "--data", ",".join(data), "--out", str(out / "lerobot"))
     train = run("train", "--data", ",".join(data), "--out", str(out), "--steps", str(steps), "--batch", str(batch),
                 "--dim", str(dim), "--enc", str(enc), "--dec", str(dec), "--chunk", str(chunk),
                 "--state-noise", str(state_noise), "--save", "2000", "--log", "500")
@@ -85,6 +87,6 @@ def pipeline(name: str, seeds: str, steps: int, batch: int, eval_seeds: str, dar
 @app.local_entrypoint()
 def main(name: str = "v1", seeds: str = "0-999", steps: int = 20000, batch: int = 1024, eval_seeds: str = "5000-5049",
          dart: bool = True, dim: int = 256, enc: int = 2, dec: int = 1, chunk: int = 16, execute: int = 4,
-         state_noise: float = 0.0):
+         state_noise: float = 0.0, export: bool = True):
     print(json.dumps(pipeline.remote(name, seeds, steps, batch, eval_seeds, dart, dim, enc, dec, chunk, execute,
-                                     state_noise), indent=1))
+                                     state_noise, export), indent=1))
