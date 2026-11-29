@@ -298,7 +298,11 @@ class Estimator:
                          "p": filled[goal.seat]["p"]})
 
     def _seat_mouth(self, obs: dict, step: int, sid: str) -> None:
-        """#182 PROTOTYPE: the seat's mouth rim in the wrist view (exact camera pose) -> extra["seat_mouth"][sid]."""
+        """#182, teacher flag seat_mouth_look (hint "seat_mouth", the seat id as the part): fit the seat's mouth rim
+        to the wrist view's edges (camera pose from the joints) within 10 mm of the seat's xy and record it as
+        state.extra["seat_mouth"][sid] = {"xy" (observation frame), "conf", "step"}. Measured NOT usable at the place
+        hover (b4 washer-over-bore, n=8): the held washer and the fingers hide the mouth, the fit lands 4-14 mm off
+        while the step-0 seat is 0.3-1.4 mm off. Inert unless the hint arrives."""
         V, D = self.V, self.D
         img = _decode((obs.get("images") or {}).get("wrist"))
         if img is None:
@@ -348,12 +352,6 @@ class Estimator:
         sm[sid] = {"xy": [float(xy[0]), float(xy[1])], "conf": conf, "step": int(step), "z": z, "vis": vis, "r": r}
         self.state = replace(self.state, extra={**(self.state.extra or {}), "seat_mouth": sm})
         self.log.append({"step": step, "kind": "seat_mouth", "seat": sid, **sm[sid]})
-        dd = os.environ.get("RC_SEAT_MOUTH_DUMP")
-        if dd:
-            np.savez_compressed(os.path.join(dd, f"{obs.get('episode_id')}_{step}_{sid}.npz"), img=img, c0=c0, c=c,
-                                z=z, vis=vis, r=r, top=seat.top_z, sc=sc,
-                                rim=np.stack(cam.project(np.stack([c[0] + r * np.cos(phi), c[1] + r * np.sin(phi),
-                                                                   np.full(len(phi), seat.top_z)], 1))[:2], 1))
 
     def _out(self, st):
         """The state the teacher reads is in the OBSERVATION frame (the engine's robot-base frame on the real cell,
