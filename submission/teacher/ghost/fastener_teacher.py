@@ -2180,6 +2180,18 @@ class Teacher:
         q1, ok = self.arm.solve(self.q, p, R)
         return not ok or path_safe(self.q, q1, 10, self.cfg.box_margin, self.cfg.joint_margin_deg)
 
+    def _head_carry_slow(self) -> bool:
+        """RC_HEAD_CARRY_SLOW (default off). An M30 held by the head slips out when a blocked carry rises 0.24 m:
+        the lift reading is a head hold (0.405) and the fingers are empty two steps later (cov_bolt_nut_washer
+        eval s2214000 and 5 cm s2214003, step ~145). Slowing that rise still drops it. The flag lays the bolt
+        down instead and the next attempt grasps the shank."""
+        if os.environ.get("RC_HEAD_CARRY_SLOW", "0") != "1":
+            return False
+        if getattr(self, "grasp_kind", "") != "head" or self.held not in getattr(self.s, "parts", {}):
+            return False
+        part = self.s.parts[self.held]
+        return part.shape == "bolt" and part.kit.length > self.cfg.head_grasp_max_len + 1e-9
+
     def carry_to(self, p_part: np.ndarray, Rp: np.ndarray, Rs: np.ndarray, approach_up: float) -> Iterator[Action]:
         """Lift, move in joint space to above the part's target (on the planned IK branch), come down to
         `approach_up` above it."""
@@ -2196,6 +2208,15 @@ class Teacher:
         gentle = getattr(self, "grasp_kind", "") == "coaxial"     # a long bolt held at its tip swings
         heavy_bolt = self.held is not None and self.s.parts[self.held].shape == "bolt"
         small = self.held is not None and self._small(self.held)
+        if ok and not self.joint_path_clear(self.q, q_mid) and self._head_carry_slow():
+            # the high detour that clears the fixture swings an M30 out of a head grasp (reading 0.405 at the
+            # lift, empty two steps later). Put it down and come back by the shank, which does not lever out.
+            self.head_missed.add(self.held)
+            self.trace.events.append(f"{self.step}: {self.held} head carry would swing over the scene: "
+                                     f"lay down, re-grasp by the shank")
+            name = self.held
+            yield from self.lay_down(name)
+            raise Dropped(name)
         if ok and not self.joint_path_clear(self.q, q_mid):
             # the straight joint line sweeps the hand through the scene (a big turn near the fixture): turn higher up
             p, R = self.site_cmd()

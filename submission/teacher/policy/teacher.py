@@ -78,7 +78,9 @@ class TeacherPolicy(Policy):
             pass
 
     def _trace_on(self, obs: dict[str, Any]) -> bool:
-        return TRACE and str(obs.get("task_id") or "") in TRACE_TASKS
+        extra = {t for t in os.environ.get("RC_GHOST_TRACE_TASKS", "").split(",") if t}
+        tid = str(obs.get("task_id") or "")
+        return TRACE and (tid in TRACE_TASKS or tid in extra)
 
     def _trace_exc(self, where: str, step: Any) -> None:
         tr = self._tr
