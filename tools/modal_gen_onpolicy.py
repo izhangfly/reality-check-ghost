@@ -55,6 +55,7 @@ image = (
           "YOLO_OFFLINE": "1", "RC_TEACHER_LEAN_S": os.environ.get("RC_TEACHER_LEAN_S", "175"),
           "RC_TEACHER_HOLD_S": os.environ.get("RC_TEACHER_HOLD_S", "250"),
           "RC_ONPOLICY_DET": "/tmp/op", "RC_DET_CLASSES": "/weights/perception/classes.json",
+          "RC_ONPOLICY_RUN": os.environ.get("RC_ONPOLICY_RUN", "onpolicy_v1"),
           "RC_ONPOLICY_EVERY": os.environ.get("RC_ONPOLICY_EVERY", "16")})     # judge-timing x5 (#122)
     .add_local_dir(str(ENGINE), "/engine", ignore=IGNORE)
     .add_local_dir(str(WEIGHTS), "/weights", ignore=IGNORE)
