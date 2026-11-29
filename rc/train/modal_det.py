@@ -61,7 +61,9 @@ def train(tar_name: str, init_name: str, out_name: str, epochs: int, batch: int,
     cfg = yaml.safe_load((work / "data.yaml").read_text())
     cfg["path"] = str(work)
     (work / "data_modal.yaml").write_text(yaml.safe_dump(cfg))
-    model = YOLO(f"/vol/init/{init_name}")
+    init_pt = Path("/tmp/init.pt")                       # ultralytics wants a *.pt suffix to train from it
+    shutil.copy2(f"/vol/init/{init_name}", init_pt)
+    model = YOLO(str(init_pt))
     model.train(data=str(work / "data_modal.yaml"), epochs=epochs, batch=batch, imgsz=imgsz, device=0, workers=8,
                 optimizer="AdamW", lr0=lr0, cos_lr=True, warmup_epochs=0.5, mosaic=0.5, fliplr=0.0, hsv_h=0.02,
                 hsv_s=0.5, hsv_v=0.4, degrees=0.0, translate=0.05, scale=0.25, project="/tmp/runs", name="ft",
@@ -98,7 +100,8 @@ def _pack(data: Path, tar_path: Path) -> list[str]:
 
 @app.local_entrypoint()
 def main(data: str, init: str, out: str, epochs: int = 12, batch: int = 64, imgsz: int = 640, lr0: float = 0.0005,
-         remote_run_key: str = ""):
+         remote_run_key: str = "", tar_name: str = ""):
+    """tar_name: a dataset tar already on the volume (datasets/<tar_name>): skip packing and uploading it."""
     data_p, out_p = Path(data), Path(out)
     store = Path(os.environ.get("RC_STORE", "/Volumes/YES/rc"))
     (store / "tmp").mkdir(parents=True, exist_ok=True)
@@ -108,10 +111,13 @@ def main(data: str, init: str, out: str, epochs: int = 12, batch: int = 64, imgs
     local_tar_name = f"{data_part}.{run_key}.tar"
     tar_path = store / "tmp" / local_tar_name
     t0 = time.time()
-    folders = _pack(data_p, tar_path)
-    tar_name = f"{data_part}.sha256-{_sha256(tar_path)[:16]}.tar"
-    print(f"packed {folders} -> {tar_path} ({tar_path.stat().st_size / 1e6:.0f} MB) in {time.time() - t0:.0f}s; "
-          f"run_key {run_key}", flush=True)
+    if tar_name:
+        folders, tar_path = ["(already on the volume)"], None
+    else:
+        folders = _pack(data_p, tar_path)
+        tar_name = f"{data_part}.sha256-{_sha256(tar_path)[:16]}.tar"
+    print(f"packed {folders} -> {tar_path} ({tar_path.stat().st_size / 1e6:.0f} MB if tar_path else 0) in "
+          f"{time.time() - t0:.0f}s; run_key {run_key}", flush=True) if tar_path else print(f"dataset {tar_name}", flush=True)
     init_path = Path(init)
     init_name = (f"{_artifact_part(init_path.parent.parent.name + '_' + init_path.name, 48)}"
                  f".sha256-{_sha256(init_path)[:16]}")
@@ -122,14 +128,15 @@ def main(data: str, init: str, out: str, epochs: int = 12, batch: int = 64, imgs
                 have.update({f"/{e.path.lstrip('/')}": e.size for e in vol.listdir(d)})
             except Exception:  # noqa: BLE001  first run: the folder doesn't exist yet
                 pass
-        todo = [(str(tar_path), f"/datasets/{tar_name}"), (init, f"/init/{init_name}")]
+        todo = ([(str(tar_path), f"/datasets/{tar_name}")] if tar_path else []) + [(init, f"/init/{init_name}")]
         todo = [(src, dst) for src, dst in todo if have.get(dst) != Path(src).stat().st_size]   # same object already there
         if todo:
             with vol.batch_upload(force=True) as b:
                 for src, dst in todo:
                     b.put_file(src, dst)
     finally:
-        tar_path.unlink(missing_ok=True)
+        if tar_path:
+            tar_path.unlink(missing_ok=True)
     print(f"uploaded {[d for _s, d in todo] or 'nothing (already on the volume)'} in {time.time() - t0:.0f}s; "
           f"training on {GPU}", flush=True)
     out_key = f"{_artifact_part(out_p.name, 48)}__{run_key}"
