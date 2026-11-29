@@ -759,7 +759,9 @@ class TeacherConfig:
                                 # -4.1 on cov_washer_on_bolt (80-pair official A/B 29 Nov): off
     prec_washer_m16: str = "-0.0007,0,0"   # in-hand tool x -0.77 +-0.34 mm (n=4); the shank play is 0.5 mm
     prec_nut_pocket: str = "0.0003,0.0004,0"  # final nut-in-pocket centre, tool frame (+0.27, +0.38) mm (M24 + M30, n=20)
-    prec_btw_m30: str = "0,0,-0.0008"   # M30 head-gripped through a washer: final tool z -1.10 +-0.70 mm (n=9); y not systematic
+    prec_nut_kits: str = "nut_m24,nut_m30"   # measured kits only (M36 and others unmeasured: unchanged)
+    prec_btw_m30: str = "0,0,-0.0008"   # M30 head-gripped through a washer: final tool z -1.10 +-0.70 mm (n=9), measured WITH
+                                        # btw_inhand_z +1.3 mm on (the residual after it, not a second correction); y not systematic
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -1273,7 +1275,7 @@ class Teacher:
         txt = ""
         if kind == "washer" and k.shape == "washer":
             txt = {"washer_m33": self.cfg.prec_washer_m33, "washer_m16": self.cfg.prec_washer_m16}.get(k.kit_id, "")
-        elif kind == "pocket" and k.shape == "nut":
+        elif kind == "pocket" and k.shape == "nut" and k.kit_id in self.cfg.prec_nut_kits.split(","):
             txt = self.cfg.prec_nut_pocket
         elif kind == "hole" and on and k.kit_id == "bolt_m30x100" and getattr(self, "grasp_kind", "") == "head":
             txt = self.cfg.prec_btw_m30
