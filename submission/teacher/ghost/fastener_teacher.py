@@ -2215,7 +2215,7 @@ class Teacher:
             return best[1], Rs
 
         ps, Rs = pose()
-        if os.environ.get("RC_ORGANIC", "0") == "1":
+        if os.environ.get("RC_ORGANIC_SIDE_TURN", "0") == "1":
             side_sign[0] = self._side_grasp_sign(name, ps, Rs)
             ps, Rs = pose()
         if self.cfg.lean_topdown and not self._pose_reachable(ps, Rs, 0.08):
@@ -2259,7 +2259,9 @@ class Teacher:
         return 8 if os.environ.get("RC_ORGANIC", "0") == "1" else 0
 
     def _side_grasp_sign(self, name: str, ps: np.ndarray, Rs: np.ndarray) -> float:
-        """RC_ORGANIC=1 (default off). The side grasp of a tilted bolt holds it the same with the hand turned half a
+        """RC_ORGANIC_SIDE_TURN=1 (default off, and NOT part of RC_ORGANIC: through perception the bolt then goes in
+        from the side grasp with position Q ~0.56 instead of 1.0, and one new failure in 30 official b&n pairs).
+        The side grasp of a tilted bolt holds it the same with the hand turned half a
         turn about its approach axis (the pads straddle the shank either way), and the approach is as long as its
         largest joint change: from the start pose wrist 3 turns ~2.5 rad one way (52-56 steps) and ~0.6 rad the
         other. Returns -1 when the turned hand is reachable, inside the safety box and clear at the grasp and at its
