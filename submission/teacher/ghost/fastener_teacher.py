@@ -190,6 +190,11 @@ class TeacherConfig:
     # first try (no stall, no search) while other goals are still open (a missed seat still gets the watchdog's
     # re-look once the rest is done)
     verify_skip_clean: bool = False
+    # verify_kept_mismatch: a part kept despite a touch size mismatch (the one-goal / ordered keep fallback) has a
+    # corrupted belief chain — cov_two_bolts_ordered s0 camera: bolt_m24x70 misread as bolt_m30x100, kept as 'no
+    # other candidate', inserted with a known 8 mm fixture offset, verify look skipped under mg_skip_verify, rep
+    # burned to 1200 with the verifier counting it unseated. Never skip the verify look for such a part.
+    verify_kept_mismatch: bool = False
     # step_safe > 0: per-joint step cap (rad) for the teacher's own moves and the governor, instead of STEP_SAFE
     # (0.92 x 0.05). The engine clamps at 0.05; e.g. 0.049 makes every joint-limited move (wrist turns) ~6% shorter.
     step_safe: float = 0.0  # speed-port: off (old_ss A/B: -0.14 pts, 3 new washer-on-bolt failures)
@@ -4140,12 +4145,16 @@ class Teacher:
                     self.trace.events.append(f"{self.step}: {name} touch reads {wrong} ({self.r.gap() * 1000:.1f} mm), "
                                              f"not {want}, but no other {want} candidate on a one-goal task: keeping it")
                     wrong = None
+                    if self.cfg.verify_kept_mismatch:
+                        self.__dict__.setdefault("_kept_mismatch", set()).add(name)
                 elif sub is None and (self.cfg.touch_keep_only or want in getattr(self, "_ordered_keep", ())):
                     # the only candidate left for this kit: the best size match there is, so seat it (risk: if it is
                     # a decoy, a decoy in a seat zeroes the rep; hence off by default)
                     self.trace.events.append(f"{self.step}: {name} touch reads {wrong} ({self.r.gap() * 1000:.1f} mm), "
                                              f"not {want}, but no other {want} candidate: keeping it")
                     wrong = None
+                    if self.cfg.verify_kept_mismatch:
+                        self.__dict__.setdefault("_kept_mismatch", set()).add(name)
             if wrong is not None:
                 self.touch_kit[name] = wrong
                 self.trace.events.append(f"{self.step}: {name} touch reads {wrong} "
@@ -4251,7 +4260,8 @@ class Teacher:
                 yield from self.hold(2 if self.cfg.speed_waits and g.shape != "washer" else 6)
             yield from self.lift(0.05)
             clean = (self.cfg.verify_skip_clean and others and seat is not None and seat.kind in (HOLE, POCKET)
-                     and not getattr(self, "_insert_stalled", {}).get(name, True))
+                     and not getattr(self, "_insert_stalled", {}).get(name, True)
+                     and not (self.cfg.verify_kept_mismatch and name in getattr(self, "_kept_mismatch", ())))
             if clean:
                 self.trace.events.append(f"{self.step}: {name} went in on the first try: no verify look")
             if self._mg_verify_skip(goal, name, g, seat):
@@ -4270,6 +4280,8 @@ class Teacher:
         that the hand's own estimate counts as placed, while another goal of a multi-goal task is still unmet and
         fewer than mg_verify_budget steps are left per unmet goal."""
         if not self.cfg.mg_skip_verify or self.inhand_reliable or seat is None or name not in self.placed:
+            return False
+        if self.cfg.verify_kept_mismatch and name in getattr(self, "_kept_mismatch", ()):
             return False
         if not ((g.shape == "bolt" and seat.kind == HOLE) or (g.shape == "nut" and seat.kind == POCKET)):
             return False
