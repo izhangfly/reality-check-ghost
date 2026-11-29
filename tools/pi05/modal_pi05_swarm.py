@@ -46,10 +46,18 @@ def _lerobot_args(spec: dict) -> list[str]:
     root = "/store/" + spec["dataset_volume_path"].lstrip("/")
     out = f"/store/checkpoints/{spec['name']}"
     chunk = int(spec.get("chunk_size", 50))
+    # RSI: init_from = a previous round's checkpoint dir; lerobot checkpoints
+    # keep the loadable policy under <ckpt>/pretrained_model
+    pretrained = spec.get("pretrained", "lerobot/pi05_base")
+    if spec.get("init_from"):
+        init = spec["init_from"].rstrip("/")
+        pretrained = init if init.endswith("pretrained_model") else init + "/pretrained_model"
+        if not pretrained.startswith("/store"):
+            pretrained = "/store/" + pretrained.lstrip("/")
     args = [
         "--policy.type=pi05",
         "--policy.push_to_hub=false",
-        f"--policy.pretrained_path={spec.get('pretrained', 'lerobot/pi05_base')}",
+        f"--policy.pretrained_path={pretrained}",
         "--policy.dtype=bfloat16",
         # offline PaliGemma tokenizer staged on ghost-store (vla-pi05 prep)
         f"--policy.text_tokenizer_name={spec.get('tokenizer', '/store/hf/paligemma-tokenizer')}",
