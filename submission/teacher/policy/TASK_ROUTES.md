@@ -46,25 +46,25 @@ How to fill it: (1) for each task id take the per-task column of the judged / ma
 
 ## How Sim2Real Squad (Team 22) structured theirs, for reference
 
-`abyyworld/sim2real-squad-policy`, `bank/routes.json` at `af79f5d` (their last push, 29 Nov 10:52 UTC). They route
-whole copies of the policy ("trees"), not settings: the manifest entry point is `bank.router:BankPolicy`, which on the
-first non-warm-up observation looks up `task_id`, imports that tree's `policy.sim2real:Sim2RealPolicy`, sets the
-per-task environment variables, and falls back to a second tree if the first fails to load.
+Described from `abyyworld/sim2real-squad-policy`, `bank/routes.json` and `bank/router.py` at `af79f5d` (their last
+push, 29 Nov 10:52 UTC). Read it there; it is not reproduced here. They route whole copies of the policy ("trees"),
+not settings: the manifest entry point is a router class which, on the first non-warm-up observation, looks up
+`task_id`, imports that tree's policy class, sets that task's environment variables, and uses a second tree if the
+first fails to load. The file has six parts; the shape, with placeholder names, is:
 
 ```json
 {
-  "entry": "policy.sim2real:Sim2RealPolicy",
-  "trees": {"A": "tree_a", "B": "tree_b", "EMIN22": "tree_emin22", "V3K": "tree_v3k",
-            "CMINAR": "tree_cminar", "DAR": "tree_dar"},
-  "default": "CMINAR",
-  "routes": {"bolt_to_tray": "CMINAR", "bolt_and_nut_to_fixture": "DAR",
-             "4": "A", "1": "B", "2": "EMIN22", "3": "V3K"},
-  "env": {"bolt_to_tray": {"RC_REAL_MODE": "auto"},
-          "bolt_and_nut_to_fixture": {"RC_REAL_MODE": "auto", "RC_FLAT_PRESS": "0"}},
-  "fallback": {"bolt_to_tray": "A", "bolt_and_nut_to_fixture": "A",
-               "4": "B", "1": "A", "2": "B", "3": "B", "*": "A"}
+  "entry":    "<module:Class every tree exposes>",
+  "trees":    {"<TREE_NAME>": "<folder of that copy of the policy>"},
+  "default":  "<TREE_NAME for an id with no route>",
+  "routes":   {"<task_id>": "<TREE_NAME>"},
+  "env":      {"<task_id or TREE_NAME>": {"<ENV_VAR>": "<value>"}},
+  "fallback": {"<task_id>": "<TREE_NAME>", "*": "<TREE_NAME>"}
 }
 ```
 
-Differences: theirs can route anything (six code trees, ~6x the repo); ours routes `TeacherConfig` fields only and
-has no fallback tree (a bad entry is dropped and the default config runs).
+At that commit: six trees; each of the two public ids and each of the four anonymous ids has its own route; `env`
+entries exist for the two public ids only; every id has a fallback tree.
+
+Differences: theirs can route anything (six code trees, about six times the repo); ours routes `TeacherConfig`
+fields only and has no fallback tree (a bad entry is dropped and the default config runs).
