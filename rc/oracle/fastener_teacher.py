@@ -634,6 +634,14 @@ class TeacherConfig:
     gm_relook_h: float = 0.04       # m, extra height on the first inflated wrist re-look (wider camera footprint)
     gm_relook_radius: float = 0.18  # m, inflated wrist search radius sent to perception after a miss
     gm_nudge: float = 0.02          # m, how far a nudge pushes the part
+    # stuck-part lane (multi-goal reps lose 600-1100 steps on one part; truth census: 26/46 stuck parts are grasped at
+    # a spot 30-550 mm (median ~140) from the real part, the estimate keeps coming back there). Each default off:
+    miss_budget: int = 0            # > 0, camera sources, unordered plans: after this many grasp misses on one part in
+                                    # one goal call, all within 2 cm, with another goal open: park it (suspect spot),
+                                    # finish the other goals, then come back with a full re-detection first
+    phantom_high_look: float = 0.0  # > 0 (m): when a wide wrist re-look does not see the part, one more look from this
+                                    # much higher (a wider footprint, search radius 0.30 m) before the rescan
+    placebo_hold: int = 0           # A/B noise floor: hold this many steps at the start (no other change)
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -1558,8 +1566,15 @@ class Teacher:
                 self.src.hint(f"radius:{rad:.3f}", name, self.step)
             yield from self._look_from(name, np.array([r * math.cos(a), r * math.sin(a), 0.0]), extra_h=eh)
             if name in self.s.parts and self.s.parts[name].stamp <= stamp0:
-                self.trace.events.append(f"{self.step}: gm: {name} unseen at wide re-look: rescan")
-                yield from self.rescan(name)
+                seen = False
+                if self.cfg.phantom_high_look > 0 and name in self.s.parts:
+                    self.src.hint("radius:0.300", name, self.step)
+                    yield from self._look_from(name, np.zeros(3), extra_h=float(self.cfg.phantom_high_look))
+                    seen = name in self.s.parts and self.s.parts[name].stamp > stamp0
+                    self.trace.events.append(f"{self.step}: gm: {name} high look ({'seen' if seen else 'unseen'})")
+                if not seen:
+                    self.trace.events.append(f"{self.step}: gm: {name} unseen at wide re-look: rescan")
+                    yield from self.rescan(name)
         elif kind == "cell":
             pass                    # _look_n was cleared above: _grasp_at goes straight to the next cell and looks
         else:
@@ -3565,6 +3580,14 @@ class Teacher:
             return                                     # still reported where grasps found nothing: later
         prior = self.trace.attempts.get(name, 0)
         t_goal = self.step
+        call_miss: list = []                           # miss_budget: grasp-miss spots in this call
+        if self.cfg.miss_budget > 0 and name in self.__dict__.get("_mb_parked", set()) and \
+                name not in self.__dict__.setdefault("_mb_rescanned", set()) and not self.inhand_reliable:
+            # back to a parked part: a full re-detection before the next try
+            self._mb_rescanned.add(name)
+            self.suspect.pop(name, None)
+            self.trace.events.append(f"{self.step}: {name} back after miss_budget: full re-detection first")
+            yield from self.rescan(name)
         for attempt in range(self.cfg.max_attempts):
             if self.cfg.goal_step_cap > 0 and attempt >= 2 and self.held is None and \
                     self.step - t_goal > self.cfg.goal_step_cap and len(self.s.goals) > 1 and \
@@ -3696,6 +3719,11 @@ class Teacher:
                 spot = np.array(aimed[1][:2] if aimed is not None and aimed[0] == name else self.pose(name)[0][:2])
                 spots = self.miss_spots.setdefault(name, [])
                 spots.append(spot)
+                call_miss.append(spot)
+                if self._mb_park(goal, name, call_miss):
+                    yield from self.gripper(self.preshape(g.width), max_steps=16)
+                    yield from self.lift(0.08)
+                    return
                 if self._gm_active():
                     self._gm_fail(name, "grasp missed")
                     if self._gm_on() and not (g.shape == "nut" and name not in self.pushed) and \
@@ -4292,6 +4320,8 @@ class Teacher:
                                      f"{self.cfg.tilted_to_hole})")
 
     def actions(self) -> Iterator[Action]:
+        if self.cfg.placebo_hold > 0:
+            yield from self.hold(int(self.cfg.placebo_hold))
         # the size each goal asked for: the label its part was picked by, before any touch override
         self.want_kit = {g.part: self.s.parts[g.part].kit_id for g in self.s.goals if g.part in self.s.parts}
         if self.cfg.watchdog and self.cfg.wd_sanity and not self.inhand_reliable:
@@ -4464,6 +4494,30 @@ class Teacher:
             if float(np.linalg.norm(self.pose(name)[0][:2] - spot[:2])) > 0.01:
                 self.trace.events.append(f"{self.step}: wd {name} search look moved the estimate")
                 return
+
+    def _mb_park(self, goal, name: str, call_miss: list) -> bool:
+        """miss_budget: park this part (True) after miss_budget misses in this goal call within 2 cm of each other,
+        unordered plan, another goal open, once per part."""
+        k = int(self.cfg.miss_budget)
+        if k <= 0 or self.inhand_reliable or self.s.ordered or len(call_miss) < k:
+            return False
+        parked = self.__dict__.setdefault("_mb_parked", set())
+        if name in parked:
+            return False
+        pts = np.array(call_miss[-k:], float)
+        if float(np.max(np.linalg.norm(pts - pts.mean(0), axis=1))) > 0.02:
+            return False
+        try:
+            others = [g for g in self.s.goals if self.alias.get(g.part, g.part) != name and not self._goal_done(g)]
+        except Exception:  # noqa: BLE001
+            others = []
+        if not others:
+            return False
+        parked.add(name)
+        self.suspect[name] = pts.mean(0)
+        self._suspect_step[name] = self.step
+        self.trace.events.append(f"{self.step}: {name} {k} misses at the same spot: parked, the other goals first")
+        return True
 
     def _look_from(self, name: str, off: np.ndarray, extra_h: float = 0.0) -> Iterator[Action]:
         """Wrist look at `name` from a viewpoint offset by `off` (xy) from its estimate: a different view of the part,

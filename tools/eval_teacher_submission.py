@@ -258,7 +258,7 @@ def run_one(job: tuple) -> dict:
                 "instruction": getattr(getattr(cell.env, "episode", None), "instruction", ""),
                 "truth_goals": [(g.goal.part, cell.env._parts[g.goal.part].part.part_id, g.goal.seat, g.goal.on)
                                 for g in ev.goals],
-                "events": (ctrl.teacher.trace.events[-30:] if ctrl is not None else []), "phase_errors": phase_err,
+                "events": (ctrl.teacher.trace.events[-(100000 if os.environ.get("RC_PHASE_ERRORS") == "1" else 30):] if ctrl is not None else []), "phase_errors": phase_err,
                 "gm_stats": (dict(getattr(ctrl.teacher, "gm_stats", {})) if ctrl is not None else {}),
                 "phases": (ctrl.teacher.trace.phases[-200:] if ctrl is not None else [])}
     except Exception as exc:  # noqa: BLE001

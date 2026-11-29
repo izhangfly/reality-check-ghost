@@ -200,7 +200,7 @@ def worker_init(state: str, pack: str, cfg: str, eval_fast: bool = False) -> Non
     signal.signal(signal.SIGINT, signal.SIG_IGN)      # container shutdown: no KeyboardInterrupt spew from workers
     _paths()
     import eval_teacher_submission as m
-    m._init(state, pack, state == "perception", "official", False, cfg)
+    m._init(state, pack, state == "perception", "official", os.environ.get("RC_PHASE_ERRORS") == "1", cfg)
     _INFO["cfg"], _INFO["pack"] = cfg, pack
     if eval_fast:
         install_lazy_envelope()

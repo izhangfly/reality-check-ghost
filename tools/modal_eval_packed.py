@@ -71,7 +71,7 @@ image = (
                  "scipy==1.18.1", "pyyaml==6.0.4", "ultralytics==8.4.216")
     .env({"RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
           "MUJOCO_GL": "egl" if GPU else "osmesa", "PYOPENGL_PLATFORM": "egl" if GPU else "osmesa",
-          "YOLO_OFFLINE": "1", "RC_TIME_SCALE": os.environ.get("RC_TIME_SCALE", "5"),
+          "YOLO_OFFLINE": "1", "RC_PHASE_ERRORS": os.environ.get("RC_PHASE_ERRORS", ""), "RC_TIME_SCALE": os.environ.get("RC_TIME_SCALE", "5"),
           "RC_ENGINE_PUBLISHED_FROM": (ENGINE.parent / "PUBLISHED_FROM").read_text().strip()
           if (ENGINE.parent / "PUBLISHED_FROM").exists() else ""})
     .add_local_dir(str(ENGINE), "/engine", ignore=IGNORE)
