@@ -788,6 +788,9 @@ class TeacherConfig:
     prec_nut_kits: str = "nut_m24,nut_m30"   # measured kits only (M36 and others unmeasured: unchanged)
     prec_btw_m30: str = "0,0,-0.0008"   # M30 head-gripped through a washer: final tool z -1.10 +-0.70 mm (n=9), measured WITH
                                         # btw_inhand_z +1.3 mm on (the residual after it, not a second correction); y not systematic
+    # verify_yaw (RC_VERIFY_YAW=1, default OFF = bit-identical): the verify look's top-down pose may take any quarter
+    # turn of the wrist (nearest the current one), not only the pad-closing axis +- 180 deg
+    verify_yaw: bool = os.environ.get("RC_VERIFY_YAW", "0").strip() == "1"
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -3784,8 +3787,11 @@ class Teacher:
         self._spend_look(name)
         self._set_phase(f"verify:{name}")
         p, R = self.site_cmd()
-        Rs = self._topdown_R(R[:, 1])
         above = np.array([seat.xy[0], seat.xy[1], seat.top_z + 0.22])
+        # verify_yaw: the look has no pad-closing axis to keep, so any quarter turn of the wrist will do: the one
+        # nearest the current roll (b&n s100: the default turned wrist joint 3 by 1.59 rad, 36 of 42 steps at the
+        # joint limit)
+        Rs = self._topdown_R(R[:, 1], sym=0.5 * math.pi, p=above) if self.cfg.verify_yaw else self._topdown_R(R[:, 1])
         yield from self.move((above, Rs), self.cfg.v_fast, tol_p=0.01, tol_r=0.05, max_steps=60)
         self.src.hint("verify_sc" if self.cfg.seatcheck else Hint.VERIFY, name, self.step)
         yield from self.hold(self.cfg.verify_steps)
