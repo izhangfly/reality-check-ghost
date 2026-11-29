@@ -802,6 +802,7 @@ class Teacher:
         # widening spiral of wrist looks) gives the new pose, or the goal is skipped. Also backs the hand off and
         # re-approaches from above when a travel move stalls on the fixture block.
         self.reacq_on = os.environ.get("RC_REACQUIRE", "0") == "1" and not self.inhand_reliable
+        self._rq_same: dict[str, int] = {}   # RC_REACQUIRE: fresh looks in a row that confirmed a missed spot
         self._rq_slid: set[str] = set()      # RC_REACQUIRE: washers slid off a confirmed miss spot once
         self.reacq_stats = {"events": 0, "found_wrist": 0, "found_scan": 0, "found_spiral": 0, "lost": 0,
                             "block_backoff": 0}
@@ -3976,13 +3977,27 @@ class Teacher:
         self.trace.events.append(f"{self.step}: rq: {name} found by {how}: {1000 * moved:.0f} mm from the old spot, "
                                  f"{self.s.parts[name].cls()}")
         ps = self.s.parts[name]
+        if moved < 0.006:
+            # cap on grasps at a spot the fresh look keeps confirming: one retry there (the grasp memory picks
+            # another variant), then the goal is skipped for the round instead of closing on it again
+            n_same = self._rq_same.get(name, 0) + 1
+            self._rq_same[name] = n_same
+            dn0 = min((float(np.linalg.norm(o.pos[:2] - new[:2])) for n, o in self.s.parts.items() if n != name),
+                      default=1.0)
+            if n_same >= 2 and not (ps.shape == "washer" and name not in self._rq_slid and 0.025 < dn0 < 0.09):
+                self.suspect[name] = np.array(new[:2], float)
+                self._suspect_step[name] = self.step
+                self.trace.events.append(f"{self.step}: rq: {name} confirmed at the same spot {n_same}x: next goal")
+                return False
+        else:
+            self._rq_same.pop(name, None)
         if moved < 0.006 and ps.shape == "washer" and name not in self._rq_slid:
             # the fresh look confirms the washer where the grasp just closed on nothing: the pose is right and the
             # grasp is not (a ring caught against the bolt or on its head). Do not grasp there again: slide it flat
             # ~4 cm sideways (across the line to the nearest part, away from the scene) and look again
             others = [(float(np.linalg.norm(o.pos[:2] - new[:2])), o.pos) for n, o in self.s.parts.items() if n != name]
             dn, opos = min(others, key=lambda t: t[0]) if others else (1.0, new)
-            if dn < 0.09:
+            if 0.025 < dn < 0.09:          # not when it sits on (or around) the other part: that may be its seat
                 self._rq_slid.add(name)
                 k = ps.kit
                 u = (new[:2] - opos[:2]) / max(dn, 1e-6)
