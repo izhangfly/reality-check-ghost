@@ -739,6 +739,14 @@ class TeacherConfig:
     tray_direct_drop_washer: float = field(
         default_factory=lambda: float(os.environ.get("RC_TRAY_DIRECT_DROP_W", "0.025")))
     tray_direct_back: float = field(default_factory=lambda: float(os.environ.get("RC_TRAY_DIRECT_BACK", "0.03")))
+    # wob_fast_down (RC_WOB_FAST_DOWN=1, default OFF): washer onto a standing bolt comes down the shank at
+    # wob_fast_down_v (0.25 m/s) instead of v_fine, from a pre-height 12 mm above the tip (15 mm), after the
+    # pre-pose has settled to 0.7 mm.
+    wob_fast_down: bool = field(default_factory=lambda: os.environ.get("RC_WOB_FAST_DOWN", "0").strip() == "1")
+    wob_fast_down_v: float = field(default_factory=lambda: float(os.environ.get("RC_WOB_FAST_DOWN_V", "0.25")))
+    # press_fast (RC_PRESS_FAST=1, default OFF): the head press starts 15 mm above the head (30 mm), holds 2 steps
+    # (3) and lifts 20 mm (50 mm) afterwards.
+    press_fast: bool = field(default_factory=lambda: os.environ.get("RC_PRESS_FAST", "0").strip() == "1")
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -3074,16 +3082,18 @@ class Teacher:
         reach = self.r.reach_for_gap(max(0.0, self.r.gap())) + float(self.r.pad_half[1])
         _p, Rn = self.site_cmd()
         Rs = self._topdown_R(Rn[:, 1], p=np.array([xy[0], xy[1], head_top + reach]))
-        above = np.array([xy[0], xy[1], head_top + reach + 0.03])
+        hop = 0.015 if self.cfg.press_fast else 0.03
+        slow_from = min(slow_from, hop)
+        above = np.array([xy[0], xy[1], head_top + reach + hop])
         yield from self.go_high(0.0, above, Rs)
         yield from self.move((above, Rs), self.cfg.v_near, grip=0.0, tol_p=0.002, tol_r=0.03, max_steps=80)
-        if slow_from < 0.03:
+        if slow_from < hop:
             pre = (np.array([xy[0], xy[1], head_top + reach + slow_from]), Rs)
             yield from self.move(pre, self.cfg.v_fine, grip=0.0, tol_p=0.001, tol_r=0.03, max_steps=60)
         tgt = (np.array([xy[0], xy[1], head_top + reach - depth]), Rs)
         yield from self.descend_watch(lambda: tgt, v, max_steps=60, comply_gain=0.0)
-        yield from self.hold(3, 0.0)
-        yield from self.lift(0.05)
+        yield from self.hold(2 if self.cfg.press_fast else 3, 0.0)
+        yield from self.lift(0.02 if self.cfg.press_fast else 0.05)
 
     def lay_down(self, name: str) -> Iterator[Action]:
         """Put a held bolt down lying on the table (axis horizontal, site z down), away from the fixture."""
@@ -3234,7 +3244,7 @@ class Teacher:
         under = b.point(bk.under_head_x)
         tip = b.point(bk.tip_x)
         c = np.array([under[0], under[1], float(under[2]) + 0.5 * g.thickness + 0.002])
-        pre_z = float(tip[2]) + 0.5 * g.thickness + 0.015
+        pre_z = float(tip[2]) + 0.5 * g.thickness + (0.012 if self.cfg.wob_fast_down else 0.015)
         if self.cfg.wob_rel_port:
             if bk.length <= self.cfg.wob_rel_long + 1e-6:
                 if self.cfg.wob_rel_short >= 0:
@@ -3372,8 +3382,12 @@ class Teacher:
                 if k:
                     yield from self.move(lambda: self.site_for_part(self._corrected(pre) + dxy, Rp), self.cfg.v_near,
                                          grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
+                if self.cfg.wob_fast_down and base and not k:
+                    yield from self.move(lambda: self.site_for_part(self._corrected(pre), Rp), self.cfg.v_near,
+                                         grip=0.0, tol_p=0.0007, tol_r=0.01, settle=0.005, max_steps=12)
                 yield from self.descend_watch(
-                    lambda: self.site_for_part(self._corrected(np.array([*xy(), c[2]])) + dxy, Rp), self.cfg.v_fine,
+                    lambda: self.site_for_part(self._corrected(np.array([*xy(), c[2]])) + dxy, Rp),
+                    self.cfg.wob_fast_down_v if (self.cfg.wob_fast_down and base) else self.cfg.v_fine,
                     comply_gain=self.cfg.wob_rel_comply if (self.cfg.wob_rel_port and base) else None)
                 if self.last_descend:
                     break

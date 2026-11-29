@@ -60,3 +60,36 @@ def test_scope():
     assert on._tray_direct_ok("w16") == (not on._small("w16"))
     assert not on._tray_direct_ok("missing")
     assert not _teacher(parts, grasp_kind="coaxial", tray_direct=True)._tray_direct_ok("b30")
+
+
+def test_wob_fast_down_and_press_fast_flags(monkeypatch):
+    for env, attr in (("RC_WOB_FAST_DOWN", "wob_fast_down"), ("RC_PRESS_FAST", "press_fast")):
+        monkeypatch.delenv(env, raising=False)
+        assert getattr(TeacherConfig(), attr) is False
+        monkeypatch.setenv(env, "1")
+        assert getattr(TeacherConfig(), attr) is True
+        monkeypatch.delenv(env)
+    assert TeacherConfig().wob_fast_down_v == 0.25
+
+
+def test_press_fast_shortens_the_press():
+    def run(fast: bool):
+        t = Teacher.__new__(Teacher)
+        t.cfg = TeacherConfig(press_fast=fast)
+        t.trace = types.SimpleNamespace(phases=[], events=[])
+        log = []
+        t._set_phase = lambda p: None
+        t.gripper = lambda *a, **k: iter(())
+        t.r = types.SimpleNamespace(reach_for_gap=lambda g: 0.0, gap=lambda: 0.0, pad_half=np.zeros(3))
+        t.site_cmd = lambda: (np.zeros(3), np.eye(3))
+        t._topdown_R = lambda y, p=None: np.eye(3)
+        t.go_high = lambda g, p, R: (log.append(("above", round(float(p[2]), 4))), iter(()))[1]
+        t.move = lambda *a, **k: iter(())
+        t.descend_watch = lambda *a, **k: iter(())
+        t.hold = lambda n, g=None: (log.append(("hold", n)), iter(()))[1]
+        t.lift = lambda dz=0.10, **k: (log.append(("lift", dz)), iter(()))[1]
+        list(t.press_head("b", np.zeros(2), 0.0))
+        return log
+
+    assert run(False) == [("above", 0.03), ("hold", 3), ("lift", 0.05)]
+    assert run(True) == [("above", 0.015), ("hold", 2), ("lift", 0.02)]
