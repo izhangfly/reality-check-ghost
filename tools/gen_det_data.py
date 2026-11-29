@@ -211,6 +211,8 @@ def scene_fast(job: tuple) -> dict:
     then right, for every arm pose ci > 0), then only the kept cameras are rendered and segmented."""
     import mujoco
     from PIL import Image
+    if len(job) > 8 and job[8]:
+        return scene_edge(job)
     task, seed, out, n_close, n_rand = _prepare(job)
     env = _W["env"]
     rng = random.Random(seed * 7 + len(task))
@@ -242,6 +244,176 @@ def scene_fast(job: tuple) -> dict:
                 Path(f"{out}/labels/{split}/{stem}.txt").write_text("\n".join(rows) + ("\n" if rows else ""))
                 n_img += 1
         return {"task": task, "seed": seed, "images": n_img}
+    except Exception as exc:  # noqa: BLE001
+        return {"task": task, "seed": seed, "images": n_img, "error": f"{type(exc).__name__}: {exc}"}
+
+
+# ------------------------------------------------------------------ edge-nut scenes (job[8] == "edge_nuts")
+EDGE_NUTS = ("nut_m12", "nut_m16", "nut_m20", "nut_m24")
+EDGE_SIDE, EDGE_FAR, EDGE_WRIST = 3, 1, 4      # tripod placements near a side edge, of which far-side, wrist poses
+
+
+def _touches_border(row: str, eps: float = 2e-4) -> bool:
+    """A label row whose box touches the image border (the mask was cut by the frame)."""
+    v = row.split()
+    cx, cy, bw, bh = (float(x) for x in v[1:5])
+    return cx - bw / 2 <= eps or cx + bw / 2 >= 1 - eps or cy - bh / 2 <= eps or cy + bh / 2 >= 1 - eps
+
+
+def _place_on_edge(env, name: str, xy, yaw: float) -> None:
+    """Teleport part `name` to table point xy as an ON-EDGE nut (the engine's own start pose), at rest."""
+    import mujoco
+    e = env.env
+    tp = e._parts[name]
+    st = e._start(tp, "on_edge", np.asarray(xy, float), yaw, e.fixture_pose)
+    e._set_part(e.data, name, st.pos, st.quat)
+    mujoco.mj_forward(e.model, e.data)
+
+
+def _free_xy(env, name: str, xy, clear: float = 0.07) -> bool:
+    """xy keeps `clear` m from every other active part and out of every seat (tray margin +5 cm)."""
+    e = env.env
+    for n in e.part_body:
+        if n != name:
+            p = e.part_pose(n)[0]
+            if p[2] > -0.1 and np.hypot(p[0] - xy[0], p[1] - xy[1]) < clear:
+                return False
+    for s in e.seats.values():
+        if s.kind == "tray":
+            u, v = s.local(np.array([xy[0], xy[1], 0.0]))[:2]
+            if abs(u) < s.half[0] + 0.05 and abs(v) < s.half[1] + 0.05:
+                return False
+        elif np.hypot(s.xy[0] - xy[0], s.xy[1] - xy[1]) < 0.06:
+            return False
+    return True
+
+
+def _px_radius(env, cam: str, xyz, af: float) -> float:
+    c = env._camera(cam)
+    z = -((np.asarray(xyz, float) - c["T_world_cam"][:3, 3]) @ c["T_world_cam"][:3, :3])[2]
+    return c["K"][0, 0] * 0.58 * af / max(z, 1e-3)
+
+
+def _side_xy(env, rng, name: str, af: float, far: bool):
+    """Table point where the nut sits partly across a tripod camera's left/right image edge (centre within about
+    +-0.6 radius of the edge). far: x 0.80-0.90 m. Returns (xy, cam) or None."""
+    w = env.mask_size[1]
+    h = env.mask_size[0]
+    for _ in range(60):
+        xy = (rng.uniform(0.80, 0.90) if far else rng.uniform(0.42, 0.92), rng.uniform(-0.55, 0.55))
+        cam = rng.choice(("left", "right"))
+        pt = np.array([[xy[0], xy[1], 0.5 * af]])
+        (u, v), front = (a[0] for a in env.project(cam, pt))
+        if not front or not 0.04 * h < v < 0.96 * h:
+            continue
+        r = _px_radius(env, cam, pt[0], af)
+        d = min(u, w - u) if 0 <= u <= w else (u if u < 0 else w - u)
+        if -0.6 * r <= d <= 0.6 * r and _free_xy(env, name, xy):
+            return xy, cam
+    return None
+
+
+def _wrist_top_q(env, rng, name: str):
+    """Arm configuration whose wrist camera sees nut `name` across the TOP image edge (centre within +-0.6 radius
+    of the top border, horizontally inside the frame), or None. The view is aimed straight at the nut from
+    0.15-0.35 m, then slid along the camera's image-down axis by about half the view height."""
+    import mujoco
+    from vlm_local.classical.kinematics import HOME_Q, BoundedDampedIK, down_mat  # type: ignore
+    e = env.env
+    ik = BoundedDampedIK()
+    tp = e._parts[name]
+    af = tp.part.across_flats
+    t = np.asarray(e.part_pose(name)[0], float)
+    h, w = env.mask_size
+    ci = e.model.camera("wrist").id
+    half_tan = math.tan(math.radians(float(e.model.cam_fovy[ci])) / 2)
+    for _ in range(8):
+        zc = t[2] + rng.uniform(0.15, 0.35)
+        yaw = rng.uniform(-math.pi, math.pi)
+        q0 = np.asarray(ik.solve(np.array([t[0], t[1], zc]), down_mat(yaw), np.asarray(HOME_Q, float)).q, float)
+        e.data.qpos[:6] = q0
+        e.data.qvel[:] = 0
+        mujoco.mj_forward(e.model, e.data)
+        up = np.asarray(e.data.cam_xmat[ci]).reshape(3, 3)[:, 1].copy()
+        depth = zc - t[2]
+        shift = -up[:2] / max(np.linalg.norm(up[:2]), 1e-6) * depth * half_tan * rng.uniform(0.9, 1.1)
+        q = np.asarray(ik.solve(np.array([t[0] + shift[0] - rng.uniform(-0.02, 0.02), t[1] + shift[1], zc]),
+                                down_mat(yaw), q0).q, float)
+        e.data.qpos[:6] = q
+        mujoco.mj_forward(e.model, e.data)
+        pt = np.array([[t[0], t[1], t[2]]])
+        (u, v), front = (a[0] for a in env.project("wrist", pt))
+        r = _px_radius(env, "wrist", pt[0], af)
+        if front and -0.6 * r <= v <= 0.6 * r and 0.08 * w < u < 0.92 * w:
+            return q
+    return None
+
+
+def scene_edge(job: tuple) -> dict:
+    """Frames of ON-EDGE M12/M16/M20/M24 nuts partly cut by the image border (the detector reads them as bolts):
+    the scene's nut is moved to table points where a tripod camera's left/right edge cuts it (one of them on the
+    far side, x 0.80-0.90 m) and the wrist camera looks at it across its top edge. Written: every frame where an
+    M12-M24 nut label touches the border, plus 1 in 4 of the other frames of the moved nut (context). All labels
+    are the usual ones (mask box clipped by the frame, keypoints outside it absent)."""
+    import mujoco
+    from PIL import Image
+    task, seed, out, n_close, n_rand = _prepare(job)
+    env = _W["env"]
+    rng = random.Random(seed * 7 + len(task) + 4242)
+    n_img, n_cut = 0, 0
+    try:
+        env.reset(task, seed, nudge=rng.random() < 0.2)
+        e = env.env
+        nuts = [n for n in e.part_body if e._parts[n].part.part_id in EDGE_NUTS and e.part_pose(n)[0][2] > -0.1]
+        if not nuts:
+            return {"task": task, "seed": seed, "images": 0}
+        ids = {int(_W["name_to_id"][k]) for k in EDGE_NUTS}
+        tag = {"bolt_to_tray": "tray", "bolt_and_nut_to_fixture": "fixt"}.get(task, task.replace("cov_", ""))
+        split = "val" if seed % 10 == 0 else "train"
+        wanted = {"fixture", *e.part_body}
+        home = np.asarray(e.data.qpos[:6]).copy()
+
+        def emit(ci: int, cams: list[str], moved: str) -> None:
+            nonlocal n_img, n_cut
+            images = {c.name: e._grab(e.data, c.name, (c.width, c.height)) for c in e.spec.cameras if c.name in cams}
+            masks = env.masks(cams=cams, names=wanted, shared_renderer=True)
+            for cam in cams:
+                img = np.asarray(images[cam])
+                h, w = img.shape[:2]
+                rows = _label_rows(env, masks, cam, w, h, 40, fast=True)
+                cut = any(int(r.split()[0]) in ids and _touches_border(r) for r in rows)
+                if not cut and rng.random() > 0.25:
+                    continue
+                n_cut += cut
+                stem = f"{tag}_{seed}_{ci}_{cam}"
+                Image.fromarray(img).save(f"{out}/images/{split}/{stem}.jpg", quality=90, subsampling=0)
+                Path(f"{out}/labels/{split}/{stem}.txt").write_text("\n".join(rows) + ("\n" if rows else ""))
+                n_img += 1
+
+        for k in range(EDGE_SIDE):
+            name = rng.choice(nuts)
+            af = e._parts[name].part.across_flats
+            hit = _side_xy(env, rng, name, af, far=k < EDGE_FAR)
+            if hit is None:
+                continue
+            _place_on_edge(env, name, hit[0], rng.uniform(-math.pi, math.pi))
+            e.data.qpos[:6] = home
+            mujoco.mj_forward(e.model, e.data)
+            emit(100 + k, ["left", "right"], name)
+        for k in range(EDGE_WRIST):
+            name = rng.choice(nuts)
+            for _ in range(20):
+                xy = (rng.uniform(0.45, 0.86), rng.uniform(-0.45, 0.45))
+                if _free_xy(env, name, xy):
+                    break
+            else:
+                continue
+            _place_on_edge(env, name, xy, rng.uniform(-math.pi, math.pi))
+            q = _wrist_top_q(env, rng, name)
+            if q is None:
+                continue
+            emit(200 + k, ["wrist"], name)
+        return {"task": task, "seed": seed, "images": n_img, "cut": n_cut}
     except Exception as exc:  # noqa: BLE001
         return {"task": task, "seed": seed, "images": n_img, "error": f"{type(exc).__name__}: {exc}"}
 

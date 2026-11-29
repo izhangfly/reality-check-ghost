@@ -157,7 +157,7 @@ def _generate(jobs: list, out: Path, classes: str, workers: int, fast: bool) -> 
     gen.write_meta(out, classes)
     # job = (task, seed, close, rand, pack[, profile, profile_dir]); --mix jobs carry a profile and its folder
     jobs = [(j[0], j[1], str(out), j[2], j[3], f"{REPO}/{j[4]}" if j[4] else "",
-             *((j[5], f"{REPO}/{j[6]}" if j[6] else "") if len(j) > 5 else ())) for j in jobs]
+             *((j[5], f"{REPO}/{j[6]}" if j[6] else "") if len(j) > 5 else ()), *j[7:]) for j in jobs]
     fn = gen.scene_fast if fast else gen.scene
     t0 = time.time()
     n, errs = 0, []
@@ -337,6 +337,8 @@ if modal is not None:
         --mix smallparts (gen): ignore --tasks/--pack/--scenes; render --scenes TOTAL scenes (default 300 -> pass
         e.g. 6000) split over the train-like packs with flat washers and small nuts oversampled, half under the
         eval-cap profile (tools/det_mix.py), seeds from --seed0 (must be >= 7,000,000).
+        --mix edge_nuts (gen): det_small_v2, ~5 frames per scene: on-edge M12-M24 nuts partly cut by the image border
+        (tripod side edges, far side x 0.80-0.90, wrist top edge), seeds >= 7,200,000 (gen_det_data.scene_edge).
         mode verify: base vs fast at each k in --ks in one container (+ cpu override). mode coldread: --run."""
         assert run, "--run NAME is required (folder on the volume)"
         if mode == "coldread":
@@ -347,11 +349,15 @@ if modal is not None:
         sys.path.insert(0, str(ROOT / "tools"))
         from gen_det_data import TASKS
         if mix:
-            assert mix == "smallparts" and mode == "gen", "--mix smallparts, mode gen only"
+            assert mix in ("smallparts", "edge_nuts") and mode == "gen", "--mix smallparts|edge_nuts, mode gen only"
             import det_mix
-            rows = det_mix.plan(scenes, seed0)
-            jobs = det_mix.jobs_from_plan(rows, close, rand)
-            task_list, pack = [r["task"] + "@" + r["profile"] + f"x{r['scenes']}" for r in rows], "mix:smallparts"
+            if mix == "edge_nuts":      # --scenes = total scenes (~5 frames each); on-edge nuts cut by the frame border
+                rows = det_mix.plan_edge(scenes, seed0)
+                jobs = det_mix.jobs_from_plan(rows, close, rand, "edge_nuts")
+            else:
+                rows = det_mix.plan(scenes, seed0)
+                jobs = det_mix.jobs_from_plan(rows, close, rand)
+            task_list, pack = [r["task"] + "@" + r["profile"] + f"x{r['scenes']}" for r in rows], f"mix:{mix}"
             seed_list = [min(j[1] for j in jobs), max(j[1] for j in jobs)]
         else:
             task_list = [t for t in tasks.split(",") if t] or list(TASKS)

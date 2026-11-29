@@ -73,10 +73,46 @@ def plan(budget: int, seed0: int, root: Path = ROOT) -> list[dict]:
     return out
 
 
-def jobs_from_plan(rows: list[dict], close: int, rand: int) -> list[tuple]:
+def jobs_from_plan(rows: list[dict], close: int, rand: int, bias: str = "") -> list[tuple]:
     return [(r["task"], r["seed0"] + i, close, rand, r["pack"], r["profile"],
-             PROFILE_DIR if r["profile"] == "eval" else "")
+             PROFILE_DIR if r["profile"] == "eval" else "", *((bias,) if bias else ()))
             for r in rows for i in range(r["scenes"])]
+
+
+EDGE_NUT_PARTS = ("nut_m12", "nut_m16", "nut_m20", "nut_m24")
+
+
+def plan_edge(budget: int, seed0: int, root: Path = ROOT) -> list[dict]:
+    """`--mix edge_nuts` (det_small_v2): scenes of the train-like packs (same packs, same exclusions as plan) that have
+    an M12/M16/M20/M24 nut among their parts, weight per task balancing the four nut sizes, half public / half eval-cap profile. Each scene is
+    rendered by gen_det_data.scene_edge (nut moved on edge to where the frame cuts it). Seeds >= 7,200,000 (v1 < 7.1M)."""
+    assert seed0 >= 7_200_000, "det_small_v2 renders use seeds >= 7,200,000 (v1 stayed below 7,100,000)"
+    skip = champion_ids(root)
+    rows = []
+    for pack in PACKS:
+        d = root / pack
+        if not d.is_dir():
+            continue
+        for f in sorted(d.glob("*.json")):
+            for e in _entries(f):
+                tid = e["task_id"]
+                if tid in skip or tid.startswith(FORBIDDEN_PREFIX):
+                    continue
+                kinds = sorted({p["part"] for p in e.get("parts", []) if p["part"] in EDGE_NUT_PARTS})
+                if kinds:
+                    rows.append({"task": tid, "pack": pack, "kinds": kinds})
+    per_kind = {k: sum(k in r["kinds"] for r in rows) for k in EDGE_NUT_PARTS}      # balance M12/M16/M20/M24
+    for r in rows:
+        r["weight"] = sum(1.0 / per_kind[k] for k in r["kinds"]) / len(r["kinds"])
+        del r["kinds"]
+    total = sum(r["weight"] for r in rows)
+    out, nxt = [], seed0
+    for prof in ("public", "eval"):
+        for r in rows:
+            n = max(1, round(budget * 0.5 * r["weight"] / total))
+            out.append({**r, "profile": prof, "scenes": n, "seed0": nxt})
+            nxt += n + 10
+    return out
 
 
 if __name__ == "__main__":
