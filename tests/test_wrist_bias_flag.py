@@ -1,4 +1,4 @@
-"""RC_WRIST_BIAS selects the wrist re-look bias table (legacy default, off, refit, refit + JSON override)."""
+"""RC_WRIST_BIAS selects the wrist re-look bias table (off default since sub14, legacy, refit, refit + JSON override)."""
 import importlib.util
 import sys
 from pathlib import Path
@@ -15,6 +15,8 @@ def test_wrist_bias_modes(path, monkeypatch):
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
     monkeypatch.delenv("RC_WRIST_BIAS", raising=False)
+    assert mod.wrist_bias_table() == {}          # sub14: default off
+    monkeypatch.setenv("RC_WRIST_BIAS", "legacy")
     assert mod.wrist_bias_table() is mod.WRIST_BIAS_M
     monkeypatch.setenv("RC_WRIST_BIAS", "off")
     assert mod.wrist_bias_table() == {}

@@ -81,7 +81,7 @@ WRIST_BIAS_REFIT_M = {"nut": (-0.00004, 0.00013), "washer": (-0.00011, -0.00022)
 
 
 def wrist_bias_table() -> dict:
-    mode = os.environ.get("RC_WRIST_BIAS", "legacy").strip().lower()
+    mode = os.environ.get("RC_WRIST_BIAS", "off").strip().lower()  # sub14: default off (PR #204; the legacy table is stale for det_alex_v1)
     if mode in ("off", "0", "none"):
         return {}
     if mode == "refit":

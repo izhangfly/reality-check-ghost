@@ -262,7 +262,7 @@ class TeacherConfig:
     # issue #183 (flag, default off): substitute() may only try a part labelled the measured kit or the wanted one
     # (the label-swap cases); never the nearest same-shape size. That fallback seated the washer_m16 decoy for 'the
     # largest washer' when the washer_m20 grasp stalled (s6_11 s9710421: decoy in the tray zeroes the rep).
-    sub_size_guard: bool = False
+    sub_size_guard: bool = True  # sub14: on (#184, no harm, removes the nearest-size decoy fallback)
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
     # issue #80, camera sources: a plan ordered only by weak sequencing ("A, then B"; planner order_cue == "weak") is a
     # SOFT order: goals still go in the stated order, but a goal that comes back unmet (stuck: misses, lay-downs, touch
@@ -400,7 +400,7 @@ class TeacherConfig:
     # at most this many full perception looks per goal part per round (the grasp-hover tracking look, a pre-push
     # relook, a seat verify, a watchdog search look, the washer-base look); past the cap the teacher acts on the
     # estimate it already has instead of paying 6-12 held steps (plus the approach motion) for the same picture.
-    look_cap: int = 0           # 0 = off (unbounded, the previous behaviour)
+    look_cap: int = 3  # sub14: on (#181, +0.7 [0.0,+1.6]);           # 0 = off (unbounded, the previous behaviour)
     # wd_replace_max > 0: a forced near-miss re-place of a part whose residual is unchanged (< wd_replace_tol) from
     # when it was last picked counts as futile; after this many futile picks the part is left as-is, and with no
     # candidate left the watchdog parks for good (s6_11 s9710421: the same part re-placed every 16 steps at a
