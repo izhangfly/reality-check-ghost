@@ -618,6 +618,11 @@ class TeacherConfig:
     # shank_inhand_y (flag, 0 = off): M30x100 held by the shank into a bore: held-part offset this far along site y.
     # Camera A/B s4100000-31 (n 192): +0.68 mm +0.44 [-0.27, +1.37], -0.68 mm -0.01: null, off.
     shank_inhand_y: float = 0.0
+    # nut_inhand_y (flag, 0 = off): a nut going into a pocket: held-part offset this far along site y, sim + camera
+    # only (the sim pads sit off the site along +y, so a gripped nut ends ~0.68 mm that way of the pose frozen at the
+    # grasp; the real gripper is symmetric). nut_inhand_kits: "" = every nut, or a comma list of kit ids.
+    nut_inhand_y: float = 0.0
+    nut_inhand_kits: str = ""
     verify_seat: bool = True    # sub7-build: on. an insertion that never dropped in is not 'placed' on the hand's estimate alone: the
                                 # cameras must see it in the seat, else the goal is re-opened
     # audit #13 (flag, default off): a lay-down for a re-grasp let go through release(), which recorded it in `placed`;
@@ -3387,9 +3392,29 @@ class Teacher:
         """True when another insertion retry would not finish inside the step budget (`endgame_release`)."""
         return bool(self.cfg.endgame_release) and self._ep_left() <= self.cfg.endgame_steps
 
+    def _nut_inhand_shift(self, name: str) -> bool:
+        """nut_inhand_y: move the held nut's offset along site y, once per grasp. True when it was applied."""
+        cfg = self.cfg
+        if not cfg.nut_inhand_y or self.T_sp is None or self.inhand_reliable or self.platform == "real":
+            return False
+        if getattr(self, "_nuty_tsp", None) is self.T_sp or name not in self.s.parts:
+            return False
+        kit = self.s.parts[name].kit
+        kits = [x.strip() for x in cfg.nut_inhand_kits.split(",") if x.strip()]
+        if kit.shape != "nut" or (kits and getattr(kit, "kit_id", "") not in kits):
+            return False
+        tp_, tR_ = self.T_sp
+        tp_ = np.asarray(tp_, float).copy()
+        tp_[1] += float(cfg.nut_inhand_y)
+        self.T_sp = (tp_, tR_)
+        self._nuty_tsp = self.T_sp
+        self.trace.events.append(f"{self.step}: {name} held offset {1000 * cfg.nut_inhand_y:+.2f} mm along the site y")
+        return True
+
     def place_pocket(self, name: str, seat) -> Iterator[Action]:
         g = self.s.parts[name].kit
         self.measure_hold(name)
+        self._nut_inhand_shift(name)
         Rp_now = self.pose(name)[1]
         yaw_now = math.atan2(Rp_now[1, 0], Rp_now[0, 0])
         k = round((seat.flat_normal_yaw - yaw_now) / (math.pi / 3))
