@@ -452,7 +452,8 @@ class TeacherConfig:
     # bore). Pre-shape the pads only woh_clamp_open past the wall (inner pad centred in the bore: ~3 mm of room), and
     # after an empty close fall back to the diameter grasp at once (no 1.5 mm-out retry).
     woh_clamp_open: float = 0.0132
-    tray_quick_look: bool = False   # one-goal tray tasks, camera: hover look holds 1 step (washers 3) instead of 12;
+    tray_quick_look: bool = True    # woh-tray-port: ON (A/B 1/2/4/5 one-goal tray +1.21/+0.86/+1.10/+1.07, -10 steps)
+                                    # one-goal tray tasks, camera: hover look holds 1 step (washers 3) instead of 12;
                                     # not for 'upright in the tray' goals (A/B 2: one cov2_stand_m16_tray rep lost its
                                     # grasps), not in multi-goal plans (A/B 4: two v4_45 reps lost the nut on a misread
                                     # on-edge push)
@@ -466,6 +467,11 @@ class TeacherConfig:
                                     # spot and let go 3 cm above the table
     keep_mention_order: bool = False  # unordered plans: keep the instruction's goal order (washer-on-bolt goals still
                                       # after their bolt) instead of holes, pockets, then tray
+    # mention_order_bolt_first: as keep_mention_order, but the bore and pocket goals keep holes-before-pockets among the
+    # slots they hold (b&n stays bolt first: pure mention order did the nut first on "Seat the nut ... and the smaller
+    # bolt ..." and lost that rep, A/B 2). Tray goals stay where the instruction put them ("Put the washer in the
+    # tray, the nut ... and the bolt ...": washer first, +2 reps over A/B 1 and 4).
+    mention_order_bolt_first: bool = True    # woh-tray-port: ON (A/B 6: decoy/multi +0.30 [-0.22,+1.13], 1 gain, 0 loss)
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
     # washer forms on a camera source (issue #155; all off = the code path is unchanged)
     wob_tip_look: bool = True  # on: the step-0 side-camera depth of a standing bolt can be ~3 cm off (cov3 s2214002 truth: 28 mm); the close look finds it within 2 mm  # washer onto a standing bolt, camera: an empty-hand wrist look at the standing bolt
@@ -3833,6 +3839,16 @@ class Teacher:
         rank = {HOLE: 0, POCKET: 1, TRAY: 2}
         if self.cfg.keep_mention_order:     # mention order; a goal resting on another part after that part
             return sorted(goals, key=lambda g: 5 if g.on else 0)
+        if self.cfg.mention_order_bolt_first:
+            def fix_rank(g):
+                kind = self.s.seats[g.seat].kind if g.seat else TRAY
+                return rank.get(kind, 3) if kind in (HOLE, POCKET) and not g.on else None
+            slots = [i for i, g in enumerate(goals) if fix_rank(g) is not None]
+            fixed = sorted((goals[i] for i in slots), key=fix_rank)
+            out = list(goals)
+            for i, g in zip(slots, fixed):
+                out[i] = g
+            return sorted(out, key=lambda g: 5 if g.on else 0)
 
         def key(g):
             kind = self.s.seats[g.seat].kind if g.seat else TRAY
