@@ -28,10 +28,11 @@ Engine specifics live in `fastener_engine.py`.
 from __future__ import annotations
 
 import math
+import os
 import time
 from dataclasses import dataclass, field
 from dataclasses import replace as _dc_replace
-from typing import Any, Callable, Iterator
+from typing import Any, Callable, Iterator, Literal
 
 import numpy as np
 
@@ -55,6 +56,8 @@ SIM_EMPTY_READING = 0.073       # gripper reading at a full close on nothing (en
 # M30 nut 0.308 vs sim 0.358, M30 shank 0.203 vs 0.255, M33 washer ~0.40 vs 0.446; notes/REAL_DATA_CHECK.md)
 REAL_READING_OFFSET = -0.05
 UP = np.array([0.0, 0.0, 1.0])
+
+HOVER_LOOK_CORRECT = os.environ.get("RC_HOVER_LOOK_CORRECT") == "1"
 
 Action = tuple[np.ndarray, float]
 
@@ -507,7 +510,7 @@ class Teacher:
         self._edge_abort: dict[str, int] = {}  # onedge_abort: aborted flat grasps per part
         self._base_look: dict[str, np.ndarray] = {}   # wob_tip_look: standing-bolt axis xy from the empty-hand look
         self._pressed: set[str] = set()               # wob_press: washers already pressed once
-        self._grasp_abort: str | None = None   # part whose grasp _grasp_at aborted at the hover (onedge_abort)
+        self._grasp_abort: Literal["on_edge", "target_changed"] | None = None
         self._held_onedge: str | None = None   # onedge_tray_keep: the held nut is on edge between the pads
         self._oe_grasps: dict[str, int] = {}   # onedge_grasp: on-edge grasps per part
         self._oe_now: str | None = None        # onedge_grasp: the part the current grasp holds on edge
@@ -1094,18 +1097,84 @@ class Teacher:
     def preshape(self, width: float) -> float:
         return self.r.grip_for_gap(width + self.cfg.preshape_margin)
 
+    def _hover_grasp_correct(self, name: str, target: Callable, hover_pose: Callable, g_open: float,
+                             requested: int, kit_id: str) -> Iterator[Action]:
+        """Correct any XY residual after the normal hover, with at most one extra wrist look."""
+        frozen, estimate = target(), self.pose(name)
+        for check in range(2):
+            if self._ep_left() <= self.cfg.wd_min_left:
+                break
+            part = self.s.parts.get(name)
+            stamp = self.s.extra.get("wrist_stamps", {}).get(name, -1)
+            if (part is None or part.kit_id != kit_id or part.stamp != stamp
+                    or stamp <= requested or not np.all(np.isfinite(part.pos)) or self._onedge_abort_now(name)):
+                break
+            hover, R_hover = self.site_cmd()
+            desired, _ = hover_pose()
+            delta = desired[:2] - hover[:2]
+            drift = float(np.linalg.norm(delta))
+            if not np.isfinite(drift) or not (0.002 < drift <= 0.03):
+                break
+            if not np.isfinite(desired[2]) or abs(float(desired[2] - hover[2])) > 0.02:
+                break
+            fresh_target, fresh_estimate = target(), self.pose(name)
+            if not all(np.all(np.isfinite(a)) for a in (*fresh_target, *fresh_estimate)):
+                break
+            destination = hover + np.r_[delta, 0.0]
+            for _ in range(12):
+                dq, ep, er = self.arm.step_toward(self.q, destination, R_hover, self.cfg.v_near, self.cfg.w_fast)
+                if ep <= 0.002 and er <= 0.03:
+                    break
+                q_next = self.q + dq
+                if not np.all(np.isfinite(dq)) or not self._box_ok(q_next) or self.r.collisions(q_next, None):
+                    return frozen, estimate
+                yield from self._emit(dq, g_open)
+                part = self.s.parts.get(name)
+                if part is None or part.kit_id != kit_id:
+                    return frozen, estimate
+            if float(np.linalg.norm(self.site_cmd()[0] - destination)) > 0.002:
+                break
+            self.trace.events.append(f"{self.step}: {name} wrist hover XY corrected {1000 * drift:.1f} mm")
+            frozen, estimate = fresh_target, fresh_estimate
+            if check == 1 or self._ep_left() <= self.cfg.wd_min_left or not self._look_open(name):
+                break
+            requested = max(self.step, self.s.step)
+            self._spend_look(name)
+            self.src.hint(Hint.HOVER, name, requested)
+            yield from self.hold(1, g_open)
+        return frozen, estimate
+
     def _grasp_at(self, name: str, ps: np.ndarray, Rs: np.ndarray, width: float, approach: np.ndarray,
                   hover: float | None = None, track: Callable[[], tuple[np.ndarray, np.ndarray]] | None = None,
                   ) -> Iterator[Action]:
         """Pre-shape, go to hover (back off along -approach), descend, close, verify."""
         cfg = self.cfg
+        correct = HOVER_LOOK_CORRECT and track is not None and not self.inhand_reliable and self.held is None
+        part = self.s.parts.get(name) if correct else None
+        kit_id = part.kit_id if part is not None else None
+
+        def target_changed():
+            current = self.s.parts.get(name)
+            return current is None or current.kit_id != kit_id
+
+        def abort_target_change():
+            self._grasp_abort = "target_changed"
+            current = self.s.parts.get(name)
+            live_kit = current.kit_id if current is not None else "missing"
+            self.trace.events.append(f"{self.step}: {name} grasp aborted: planned kit {kit_id}, current kit {live_kit}")
+
+        if correct and kit_id is None:
+            abort_target_change()
+            return
         hv = cfg.hover if hover is None else hover
         g_open = self.preshape(width)
         self._set_phase(f"approach:{name}")
         tgt = track if track is not None else (lambda: (ps, Rs))
+        stop = target_changed if correct else None
 
         def hover_pose():
-            p, R = tgt()
+            # move() resolves the target before checking stop, so a lost track uses the initial pose here.
+            p, R = (ps, Rs) if correct and target_changed() else tgt()
             return p - hv * approach, R
 
         if not self.platform and self.cfg.grip_selftest:
@@ -1114,24 +1183,45 @@ class Teacher:
             if not self.platform:
                 self.platform = "sim"
             yield from self.go_high(g_open, hover_pose()[0], hover_pose()[1])
-        yield from self.move(hover_pose, cfg.v_fast, grip=g_open, tol_p=0.004, tol_r=0.03)
+        yield from self.move(hover_pose, cfg.v_fast, grip=g_open, tol_p=0.004, tol_r=0.03, stop=stop)
+        if correct and target_changed():
+            abort_target_change()
+            return
+        requested = None
         if self._look_open(name):
+            if correct:
+                requested = max(self.step, self.s.step)
             self._spend_look(name)
             self.src.hint(Hint.HOVER, name, self.step)
             look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
-            if look:        # a camera source re-looks (twice) from here: track its estimate while hovering
-                yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
+            if look:        # retain the incumbent tracking window and its scheduled follow-up look
+                yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look,
+                                     stop=stop)
+        if correct and target_changed():
+            abort_target_change()
+            return
+        if requested is not None:
+            frozen, estimate = yield from self._hover_grasp_correct(name, tgt, hover_pose, g_open, requested, kit_id)
+            if target_changed():
+                abort_target_change()
+                return
         if self._onedge_abort_now(name):
-            self._grasp_abort = name
+            self._grasp_abort = "on_edge"
             self._edge_abort[name] = self._edge_abort.get(name, 0) + 1
             self.trace.events.append(f"{self.step}: {name} hover look reads it on edge: push it over first")
             return
         self._set_phase(f"descend:{name}")
         if not self.inhand_reliable:     # fingers occlude the part on the way down: commit to the hover estimate
-            frozen = tgt()
+            if requested is None:
+                frozen, estimate = tgt(), self.pose(name)
             tgt = lambda: frozen  # noqa: E731
-            self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
-        yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
+        yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120,
+                             stop=stop)
+        if correct and target_changed():
+            abort_target_change()
+            return
+        if not self.inhand_reliable:
+            self._grasp_est = (name, *estimate)   # the estimate the grasp was aimed at
         self._set_phase(f"close:{name}")
         k = self.s.parts[name].kit
         self._soft_gap = (max(0.0, width - cfg.soft_close_depth)
@@ -2895,9 +2985,9 @@ class Teacher:
             oe = self._onedge_grasp_ok(name, g, seat, st)
             stuck = len(hist) >= self.cfg.push_max_unchanged and all(h == st for h in hist[-self.cfg.push_max_unchanged:])
             if oe:
-                self._oe_grasps[name] = self._oe_grasps.get(name, 0) + 1
+                oe_try = self._oe_grasps.get(name, 0) + 1
                 self.trace.events.append(f"{self.step}: {name} on edge, tray goal: grasp it on edge "
-                                         f"(try {self._oe_grasps[name]})")
+                                         f"(try {oe_try})")
             elif stuck and not self.inhand_reliable:
                 # pushed twice and still reported the same: the push misses it, or the reading is wrong (a lying
                 # bolt read as standing, a flat nut as on edge). Grasp it as if it were down.
@@ -2920,6 +3010,7 @@ class Teacher:
                 yield from self.push_over_bolt(name)
                 continue
             # -------- grasp
+            self._grasp_abort = None
             if g.shape == "bolt":
                 if st == "lying":
                     # by the head (let go nearer the seat) unless the bolt is long: a long bolt held at its head
@@ -2938,26 +3029,32 @@ class Teacher:
                     yield from self.pick_side_bolt(name)
             elif g.shape == "nut" and oe:
                 yield from self.pick_onedge_nut(name)
-                if self.grasped(name):
-                    self._oe_now = name
             elif g.shape == "nut":
                 tip = (seat.top_z - seat.floor_z + 0.003) if seat is not None and seat.kind == POCKET else 0.004
                 if seat is not None and seat.kind == POCKET:
                     self._centre_plan = (self.cfg.centre_nut, 60.0)
-                self._grasp_abort = None
                 yield from self.pick_flat_nut(name, tip)
-                if self._grasp_abort == name:
-                    self._grasp_abort = None
-                    self._centre_plan = (0, 0.0)
-                    hist.append("on_edge")
-                    yield from self.push_over_nut(name)
-                    continue
             else:
                 if seat is None and goal.on and self.cfg.wob_tip_look:
                     yield from self.look_at_base(goal.on)
                 if seat is None or seat.kind == HOLE:
                     self._centre_plan = (self.cfg.centre_washer, 90.0)
                 yield from self.pick_washer(name)
+            abort, self._grasp_abort = self._grasp_abort, None
+            if abort is not None:
+                self._centre_plan = (0, 0.0)
+                self._lean_top = None
+                if abort == "on_edge" and g.shape == "nut" and not oe:
+                    hist.append("on_edge")
+                    yield from self.push_over_nut(name)
+                    continue
+                return
+            if HOVER_LOOK_CORRECT and name not in self.s.parts:
+                return
+            if oe:
+                self._oe_grasps[name] = oe_try
+                if self.grasped(name):
+                    self._oe_now = name
             if not self.grasped(name):
                 self.trace.events.append(f"{self.step}: {name} grasp missed")
                 if name in self._reopened:
