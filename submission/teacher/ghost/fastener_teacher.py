@@ -84,6 +84,13 @@ class TeacherConfig:
     head_grasp_low_max_len: float = 0.055   # ... for short (light) bolts only: the M24 slips on the head strip
     head_grasp_low_gap: float = 0.001
     head_grasp_max_len: float = 0.08 # ... only for bolts up to this length (m)
+    # (flag, default off) release height of the M30x100 into its 35 mm bore: held by the shank (45 mm below the head)
+    # the pads must stay above the block, so the bolt is let go ~61 mm above its rest and moves 2-3 mm in xy while it
+    # falls through the bore (sub13 camera: Q 0.45-0.49, 85% of reps under 0.95). Grasp it by the head like the
+    # shorter bolts (no low-pad variant: tested, no better): let go ~30 mm above its rest. With the flag off
+    # head_grasp_max_len stays the limit.
+    head_grasp_long: bool = False
+    head_grasp_long_len: float = 0.105   # m: bolts up to this length (the M30x100) when the flag is on
     look_steps: int = 0
     phantom_bolt_reach: bool = True   # sub7b-build: on. camera: a released-in-bore bolt seen further than its length + 2 cm
                                       # from the seat is a phantom (trust the placement, no re-grasp)
@@ -336,6 +343,25 @@ class TeacherConfig:
     search_line: bool = False   # ... bolts held from the side: first along the one line a pivot in the pads can move
                                 # the tip (the approach direction), 6 / 12 / 18 mm each way
     search_learn: bool = True   # ... that last part (off: search only; the offset can include a hand-frame error)
+    # (flag, default off) release precision, washer over a hole (the largest low-Q washer cell, M33 over the bores).
+    # Let go from the full opening (washer width + release_margin, 6 mm a side) the ring is still ~4 mm (truth) to
+    # ~10 mm (camera, stale wrist bias) above the block, lands tilted and slides, and the engine's success hold starts
+    # on the first sample inside the 2 mm height tolerance, mid-settle: sub13 camera, bias off, 33 of 48 M33 placements
+    # are height-limited. Crack the pads open to the ring's outer diameter + release_guide_gap first: it drops flat
+    # between them, centred on the hand, and they keep it there for release_guide_wait steps while it settles; then
+    # the normal full opening and back-off (so a washer that is not the last goal still gets its retreat).
+    # staged_release (crack, rise 1 cm, then open; measured -3.7) is a different thing: the pads never rise here.
+    # Camera A/B: notes in the PR. Only the hole path of _place_flat (a washer over a standing bolt is #169's).
+    release_guided: bool = False
+    release_guide_gap: float = 0.0015    # m of pad gap over the ring's outer diameter in the first opening
+                                         # (truth lab: 1.25-2 mm best, 0.7 mm and less pinches it, 2.5 mm and more loses it)
+    release_guide_wait: int = 3          # steps held there before the full opening
+    # (flag, default off) M20 over the M16 bore: the pads come down on the block with the ring still ~13 mm above it
+    # and the hand stalls with its command up to 31 mm below the live wrist (sweep: 45 of 60 low-Q M20 cases, truth
+    # state too). Opening the pads releases that stored error: the hand drops onto the ring and shoves it (position
+    # 2-4 mm, tilt 3 deg). Pull the command back to the live pose (no preload), pads still closed, then open.
+    release_unload: bool = False
+    release_unload_min: float = 0.003    # m: only when the live wrist is this far from its command
     staged_release: bool = False    # washers and nuts under 20 mm: crack the pads open, rise 1 cm, then open fully
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
     press_seat: bool = False    # after a bolt is let go in its bore: closed pads press its head press_depth down
@@ -1608,10 +1634,16 @@ class Teacher:
         yield from self.hold(10)
 
     # ================================================================ skills: placing
-    def release(self, width: float, back: np.ndarray, n_wait: int = 6) -> Iterator[Action]:
+    def release(self, width: float, back: np.ndarray, n_wait: int = 6, guided: bool = False) -> Iterator[Action]:
         g = self.r.grip_for_gap(width + self.cfg.release_margin)
         self._set_phase(f"release:{self.held}")
         staged = None
+        if guided and self.cfg.release_guided and self.held in self.s.parts:
+            # release_guided: let it settle between the barely open pads before they spring wide
+            staged = self.part_from_site(*self.r.site_live())
+            gg = self.r.grip_for_gap(width + self.cfg.release_guide_gap)
+            yield from self.gripper(gg, max_steps=16)
+            yield from self.hold(self.cfg.release_guide_wait, gg)
         if self.cfg.staged_release and self.held in self.s.parts and (
                 self.s.parts[self.held].shape == "washer" or self._small(self.held)):
             # a light part flicks off a pad that springs fully open: crack the pads just past it, rise 1 cm slowly
@@ -2122,7 +2154,26 @@ class Teacher:
                 if self.out_of_time():
                     self.trace.events.append(f"{self.step}: {name} out of steps: let go on the shank")
                     break
-        yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait)
+        if self.cfg.release_unload and track_xy is None and not base:
+            yield from self._unload()
+        yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait,
+                                guided=track_xy is None and not base)
+
+    def _unload(self) -> Iterator[Action]:
+        """(release_unload) The commanded site pose is held far from the live wrist by a contact (the pads on the block):
+        move the command back to the live pose, pads still closed, so opening them stores no error to snap out."""
+        p_cmd, R_cmd = self.site_cmd()
+        p_live = np.asarray(self.r.site_live()[0], float)
+        gap = float(np.linalg.norm(p_live - p_cmd))
+        if gap < self.cfg.release_unload_min:
+            return
+        self.trace.events.append(f"{self.step}: {self.held} unload {1000 * gap:.1f} mm of contact error before the release")
+        for _ in range(12):
+            p_live = np.asarray(self.r.site_live()[0], float)
+            dq, ep, _er = self.arm.step_toward(self.q, p_live, R_cmd, self.cfg.v_fine, 0.5)
+            if ep < 0.0005:
+                break
+            yield from self._emit(dq, 0.0)
 
     def out_of_time(self) -> bool:
         """True when another insertion retry would not finish inside the step budget (`endgame_release`)."""
@@ -2641,7 +2692,8 @@ class Teacher:
                     # by the head (let go nearer the seat) unless the bolt is long: a long bolt held at its head
                     # pivots in the pads when it is turned upright
                     on_head = (self.cfg.head_grasp and seat is not None and seat.kind == HOLE
-                               and g.length <= self.cfg.head_grasp_max_len + 1e-6
+                               and g.length <= (self.cfg.head_grasp_long_len if self.cfg.head_grasp_long
+                                                else self.cfg.head_grasp_max_len) + 1e-6
                                and not (self.cfg.head_miss_fallback and name in self.head_missed))
                     if on_head:
                         self.grasp_kind = "head"
