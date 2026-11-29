@@ -260,6 +260,10 @@ class TeacherConfig:
                                 # or a bore centre further than this from the camera's, is not in its bore (64+16 b&n
                                 # reps: every seated bolt probed <= 2.8 mm; the two beside the bore: no wall, 11.2 mm):
                                 # not let go there and counted as placed, but laid down and grasped again from a fresh look
+    # issue #183 (flag, default off): substitute() may only try a part labelled the measured kit or the wanted one
+    # (the label-swap cases); never the nearest same-shape size. That fallback seated the washer_m16 decoy for 'the
+    # largest washer' when the washer_m20 grasp stalled (s6_11 s9710421: decoy in the tray zeroes the rep).
+    sub_size_guard: bool = False
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
     # issue #80, camera sources: a plan ordered only by weak sequencing ("A, then B"; planner order_cue == "weak") is a
     # SOFT order: goals still go in the stated order, but a goal that comes back unmet (stuck: misses, lay-downs, touch
@@ -725,6 +729,8 @@ class Teacher:
             if n in self.placed:
                 continue
             rank = 0 if p.kit_id == measured else (1 if p.kit_id == want else 2)
+            if rank == 2 and self.cfg.sub_size_guard:
+                continue                # a size neither measured nor wanted: the instruction never asked for it
             size = abs(KIT[p.kit_id].width - KIT[want].width)
             cands.append((rank, size, n))
         return min(cands)[2] if cands else None

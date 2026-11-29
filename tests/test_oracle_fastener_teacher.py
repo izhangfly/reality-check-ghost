@@ -97,3 +97,35 @@ def test_noisy_source_runs():
     from rc.oracle.fastener_teacher import run_episode
     r = run_episode(_cell(), "bolt_to_tray", 101, nudge=True, source=factory(1.0))
     assert r["error"] is None and r["success"], r
+
+
+def test_substitute_size_guard():
+    """#183: with sub_size_guard a substitute must be labelled the measured or the wanted kit; the nearest-size
+    fallback (the s6_11 decoy path) is refused. No engine needed."""
+    import numpy as np
+
+    from rc.oracle.fastener_state import FastenerState, FixtureState, PartState
+    from rc.oracle.fastener_teacher import Teacher, TeacherConfig
+
+    def teacher(guard: bool) -> Teacher:
+        t = object.__new__(Teacher)
+        t.cfg = TeacherConfig(sub_size_guard=guard)
+        t.touch_kit = {}
+        t.placed = {}
+        eye = np.eye(3)
+        t.s = FastenerState(step=0, task_id="x", seats={}, goals=[],
+                            fixture=FixtureState(0.0, 0.0, 0.0, 0.0, (0.0, 0.0), (0.0, 0.0)),
+                            parts={n: PartState(n, k, np.zeros(3), eye) for n, k in
+                                   [("p0", "washer_m20"), ("decoy", "washer_m16"), ("swap", "washer_m33"),
+                                    ("twin", "washer_m20")]} )
+        return t
+
+    # the goal wants washer_m20; the grasped part measured washer_m33: decoy (m16) is only a rank-2 nearest size
+    assert teacher(False).substitute("p0", "p0", "washer_m20", "washer_m33") == "swap"      # measured label first
+    t = teacher(True)
+    assert t.substitute("p0", "p0", "washer_m20", "washer_m33") == "swap"                    # label swap preserved
+    assert t.substitute("p0", "p0", "washer_m20", "washer_m12") == "twin"                    # wanted label preserved
+    t2, t3 = teacher(True), teacher(False)
+    del t2.s.parts["swap"], t2.s.parts["twin"], t3.s.parts["swap"], t3.s.parts["twin"]
+    assert t3.substitute("p0", "p0", "washer_m20", "washer_m33") == "decoy"                  # the s6_11 bug
+    assert t2.substitute("p0", "p0", "washer_m20", "washer_m33") is None                     # decoy refused
