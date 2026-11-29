@@ -338,6 +338,10 @@ class TeacherConfig:
     search_learn: bool = True   # ... that last part (off: search only; the offset can include a hand-frame error)
     staged_release: bool = False    # washers and nuts under 20 mm: crack the pads open, rise 1 cm, then open fully
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
+    # washer onto a standing bolt: placement knobs from the truth sweep (8abab72, sweep-washer-onbolt; defaults = the
+    # values that were hard-coded)
+    onbolt_c_up: float = 0.002       # washer centre this far above the bearing face when the descent ends (m)
+    onbolt_desc_v: float = -1.0      # speed of the final descent over the shank; < 0: v_fine
     # washer forms on a camera source (issue #155; all off = the code path is unchanged)
     wob_tip_look: bool = False  # washer onto a standing bolt, camera: an empty-hand wrist look at the standing bolt
                                 # before the washer pick (with the washer held it hides the tip); the placement aims at
@@ -2088,7 +2092,7 @@ class Teacher:
         bk = b.kit
         under = b.point(bk.under_head_x)
         tip = b.point(bk.tip_x)
-        c = np.array([under[0], under[1], float(under[2]) + 0.5 * g.thickness + 0.002])
+        c = np.array([under[0], under[1], float(under[2]) + 0.5 * g.thickness + self.cfg.onbolt_c_up])
         pre_z = float(tip[2]) + 0.5 * g.thickness + 0.015
         if self.cfg.wob_low_release and not self.inhand_reliable:
             c[2] -= self.cfg.wob_low_dz_thin if g.thickness < 0.004 else self.cfg.wob_low_dz_thick
@@ -2213,7 +2217,8 @@ class Teacher:
                     yield from self.move(lambda: self.site_for_part(self._corrected(pre) + dxy, Rp), self.cfg.v_near,
                                          grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
                 yield from self.descend_watch(
-                    lambda: self.site_for_part(self._corrected(np.array([*xy(), c[2]])) + dxy, Rp), self.cfg.v_fine)
+                    lambda: self.site_for_part(self._corrected(np.array([*xy(), c[2]])) + dxy, Rp),
+                    self.cfg.onbolt_desc_v if self.cfg.onbolt_desc_v > 0 else self.cfg.v_fine)
                 if self.last_descend:
                     break
                 if float(self.pose(name)[0][2]) < pre[2] - 0.02:   # past the shank tip: it is on, let go
