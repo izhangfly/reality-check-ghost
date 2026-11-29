@@ -98,6 +98,30 @@ _SEATN = r"(?:hole|bore|pocket|hex pocket)"
 _BORE_W = {"20": "m16", "28": "m24", "35": "m30"}            # bore diameters (rc_engine SEATS)
 _HEX_W = {"41": "m24", "51": "m30", "60": "m36"}             # hex pocket across flats
 _WASHER_OD = {"24": "m12", "30": "m16", "37": "m20", "60": "m33"}   # washer outer diameters (no M24/M30/M37/M60 washer)
+# audit #22 (RC_BOLT_LENGTH=1; default off = the old plan): a bolt named by its length ("the 50 mm bolt", "the bolt
+# that is 70 mm long") is its kit. Without it "50 mm" became m50, matched no bolt and fell back to the most confident
+# one (the M24 decoy). With the flag on, a named size that no visible part has gives no part ("no X for" note).
+_BOLT_LEN = {"50": "m16x50", "70": "m24x70", "100": "m30x100"}      # kit lengths; never a diameter (M12-M36)
+_MM = r"\s*-?\s*(?:mm|millimet(?:re|er)s?)"
+_LEN_ADJ = r"(?:(?!(?:bolt|nut|washer|the|a|an|and|or|then|to|into|in|on|it|its|from|of|with|at|by)\b)[\w-]+\s+){0,2}?"
+
+
+def _bolt_length_on() -> bool:
+    return os.environ.get("RC_BOLT_LENGTH", "0") == "1"
+
+
+def _bolt_lengths(t: str) -> str:
+    """'the 50 mm (long) bolt', 'the fifty-millimetre bolt', 'the bolt that is 100 mm long' -> the kit size token
+    (m16x50 / m24x70 / m30x100) before the noun. Runs before the generic 'NN mm' -> 'mNN' rewrite, so diameters
+    ('the 30 mm nut', 'the 16 mm bolt') are untouched; a 3-digit size that is no kit ('120 mm') becomes m120."""
+    for w, d in (("one hundred", "100"), ("a hundred", "100"), ("hundred", "100"), ("fifty", "50"), ("seventy", "70")):
+        t = re.sub(rf"\b{w}(?=[\s-]*(?:mm|millimet))", d, t)
+    t = re.sub(rf"\b(50|70|100){_MM}(?:[\s-]+long)?(\s+{_LEN_ADJ}bolts?\b)", lambda m: _BOLT_LEN[m.group(1)] + m.group(2), t)
+    t = re.sub(rf"\b(bolts?)\s*,?\s+(?:that is |which is |that's |)(?:about |roughly |)(50|70|100){_MM}"
+               rf"(?:[\s-]+long\b|\s+in length\b)", lambda m: _BOLT_LEN[m.group(2)] + " " + m.group(1), t)
+    t = re.sub(rf"\b(bolts?)\s+(?:with a length of|of length|of)\s+(50|70|100){_MM}(?:\s+in length)?\b",
+               lambda m: _BOLT_LEN[m.group(2)] + " " + m.group(1), t)
+    return re.sub(rf"\b(\d{{3}}){_MM}\b", r"m\1", t)
 
 
 def _normalize(text: str) -> str:
@@ -120,6 +144,8 @@ def _normalize(text: str) -> str:
                r"\s+(?:pocket|recess|cavity|slot|socket)s?\b)", lambda m: _HEX_W[m.group(1)] + m.group(2), t)
     t = re.sub(r"\b(24|30|37|60)\s*-?\s*(?:mm|millimet(?:re|er)s?)((?:\s+(?:wide|diameter|round|flat|outer))*\s+washers?\b)",
                lambda m: _WASHER_OD[m.group(1)] + m.group(2), t)
+    if _bolt_length_on():
+        t = _bolt_lengths(t)
     t = re.sub(r"\b(\d{2})\s*-?\s*(?:mm|millimet(?:re|er)s?)\b", r"m\1", t)
     t = re.sub(r"\bm[\s-](\d{2})\b", r"m\1", t)
     t = re.sub(r"\b(m\d{2})\s*x\s*(\d{2,3})\b", r"\1x\2", t)
@@ -432,6 +458,9 @@ def _candidates(parts: list[dict], m: _Mention, used: set[int]) -> list[int]:
     idx = [i for i, p in enumerate(parts) if _kind(p) == m.kind and i not in used]
     if m.size is not None:
         exact = [i for i in idx if _size(parts[i].get("kit", "")) == m.size]
+        if not exact and _bolt_length_on() and not any(_kind(p) == m.kind and _size(p.get("kit", "")) == m.size
+                                                       for p in parts):
+            return []                        # audit #22: a size no visible part of the kind has -> no part, no guess
         idx = exact or idx
     elif m.kind in ("nut", "washer") and m.rel_size is None and not (m.near or m.far):
         main = [i for i in idx if _size(parts[i].get("kit", "")) > CLUTTER_MAX]
