@@ -146,7 +146,8 @@ class TeacherConfig:
     # speed port (flags, default off = unchanged). hover_look_n > 0: camera sources hold the grasp-hover look this many
     # steps instead of 12 (the source's first wrist look lands on the next update; its follow-up look, 8 steps later,
     # is dropped so it cannot fire with the fingers over the part). The descent re-reads the estimate anyway.
-    hover_look_n: int = 3  # speed-port: on (bolts only)
+    hover_look_n: int = 0  # speed-port: off (bolts-only 3 steps: b&n -8 steps but 2 tray/wide first-grasp miss loops)
+    hover_look_first_only: bool = False   # hover_look_n only on a part's first attempt with no failed grasp
     hover_look_shapes: str = "bolt"   # speed-port: bolts only; comma list of part shapes hover_look_n applies to ("" = every shape)
     # carry_blend: carry_to rises only carry_blend_rise above the grasp and comes down to carry_blend_drop over the
     # approach pose (instead of up to transit_z and back down at v_near), when the straight joint line between those
@@ -174,6 +175,7 @@ class TeacherConfig:
     # at v_fine (3 mm a step) all the way. With this: v_near down to the tip this far above the top face (settled),
     # then the watched v_fine descent as before (first try only; rim retries unchanged).
     insert_two_phase: float = 0.0
+    insert_pre_h: float = 0.030   # bolt to a hole: tip this far above the top face for the align and the watched descent
     # descend_settle: the grasp descent waits for the live joints within this of the command (rad; 0.002 before)
     descend_settle: float = 0.002
     # bore_probe_skip_kits: comma list of bolt kit ids whose (v1) bore probe is skipped when the bolt goes straight into a
@@ -189,7 +191,7 @@ class TeacherConfig:
     verify_skip_clean: bool = False
     # step_safe > 0: per-joint step cap (rad) for the teacher's own moves and the governor, instead of STEP_SAFE
     # (0.92 x 0.05). The engine clamps at 0.05; e.g. 0.049 makes every joint-limited move (wrist turns) ~6% shorter.
-    step_safe: float = 0.049  # speed-port: on
+    step_safe: float = 0.0  # speed-port: off (old_ss A/B: -0.14 pts, 3 new washer-on-bolt failures)
     # approach_line: go_high with an empty hand that is already high (>= 0.15 m over the table): one straight Cartesian
     # line to approach_line_drop above the next hover pose instead of rise / across at transit_z / down, when IK
     # along it (8 samples) is clear of the table / fixture and inside the safety box
@@ -1331,6 +1333,10 @@ class Teacher:
             look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
             short = cfg.hover_look_n > 0 and not self.inhand_reliable and (
                 not cfg.hover_look_shapes or self.s.parts[name].shape in cfg.hover_look_shapes.replace("+", ",").split(","))
+            if short and cfg.hover_look_first_only:
+                mem_h = self._gm.get(name)      # failure-gated: after a miss / a re-try, the full look again
+                short = (mem_h is None or mem_h.n_fail == 0) and self.trace.attempts.get(name, 0) <= 1 and \
+                    name not in self.suspect
             if short:
                 look = int(cfg.hover_look_n)
             if look:        # a camera source re-looks (twice) from here: track its estimate while hovering
@@ -2448,7 +2454,7 @@ class Teacher:
         def centre_for(uh_z):
             return np.array([c_xy[0], c_xy[1], uh_z - g.under_head_x])
 
-        pre = centre_for(top + (-g.tip_x + g.under_head_x) + 0.030)   # tip 30 mm above the top face
+        pre = centre_for(top + (-g.tip_x + g.under_head_x) + self.cfg.insert_pre_h)   # tip 30 mm above the top face
         self._set_phase(f"carry:{name}")
         horiz = lambda zs: abs(float(zs[2]))  # noqa: E731
         # also collision-check the hand at the bottom of the insertion (a side-held bolt: wrist plate vs the table)
