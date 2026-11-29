@@ -733,11 +733,17 @@ class TeacherConfig:
     # RC_MULTI_FAST (default off; multi-step tasks: washer onto a bolt, bolt through a washer, multi-goal sort).
     # Parts, each switched off by name in RC_MF_OFF (comma list) for ablation:
     #   orient  orient_time_w 0.6: the carry's free roll about the part axis also priced by the largest joint change
-    #   probe   the touch bore probe (v2) for EVERY bolt going through a washer, not the M16 only (trace 29 Nov:
-    #           cov_bolt_through_washer M30 quality 0.19-0.25, limit 'bolt_m30x100 position', no probe ran)
-    #   order   unordered goals of one rank (hole / pocket / tray) taken in the order of least hand travel
+    #   probe   the touch bore probe (v2) also for the M30x100 going through a washer, not the M16 only (trace
+    #           29 Nov: cov_bolt_through_washer quality 0.19-0.25, limit 'bolt_m30x100 position', no probe ran).
+    #           Official-runner pairs vs f59cda0: +4.3 (n 4), +3.2 (n 6), with orient +6.3 (n 6), Q 0.49 -> 0.85,
+    #           +55 steps. RC_MF_PROBE_ALL=1 = every bolt (M24 through a washer: 2 pairs, +5.9 and -15.2: open)
+    #   order   (also needs RC_MF_ORDER=1) unordered goals of one rank (hole / pocket / tray) in the order of least
+    #           hand travel. Not on with the flag: cov2_sort_three_bolts -2.0 / -2.8 (n 4, no step gain) in round 1
     mf_probe: bool = field(default_factory=lambda: _mf_on("probe"))
-    mf_order: bool = field(default_factory=lambda: _mf_on("order"))
+    mf_probe_all: bool = field(default_factory=lambda: _mf_on("probe")
+                               and os.environ.get("RC_MF_PROBE_ALL", "0").strip() == "1")
+    mf_order: bool = field(default_factory=lambda: _mf_on("order")
+                           and os.environ.get("RC_MF_ORDER", "0").strip() == "1")
     mg_skip_verify: bool = field(default_factory=lambda: os.environ.get("RC_MG_SKIP_VERIFY", "1").strip() == "1")
     # ... only when short of steps: fewer than this many steps left per other unmet goal (0 = always skip). The
     # unconditional skip (0) cut 9 steps/pair but lost quality (the verify look also refreshes the fixture / seat
@@ -2891,7 +2897,8 @@ class Teacher:
             fc0 = np.array(self._fix_corr, float).copy()
             self._learn_seat_offset(name, seat)          # (a line offset is the hand's tilt, not the fixture)
             learned_now = not np.array_equal(fc0, self._fix_corr)
-        v2 = self.cfg.bore_probe_v2 and (not self.cfg.bore_probe_v2_kits or self.cfg.mf_probe
+        v2 = self.cfg.bore_probe_v2 and (not self.cfg.bore_probe_v2_kits or self.cfg.mf_probe_all
+                                         or (self.cfg.mf_probe and g.kit_id == "bolt_m30x100")
                                          or g.kit_id in self.cfg.bore_probe_v2_kits.split(",")) \
             and (not self.cfg.bore_probe_v2_through_only
                  or (bool(on) and on in self.s.parts and self.s.parts[on].kit.shape == WASHER))
