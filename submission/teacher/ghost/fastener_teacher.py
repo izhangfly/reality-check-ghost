@@ -411,6 +411,8 @@ class TeacherConfig:
     # coaxial (swinging) or small parts (carried slowly on purpose). Contact phases are unchanged.
     stream_moves: bool = False
     stream_v: float = 0.48      # m/s commanded site speed of those legs (vertical, no turn: the flange moves the same)
+    stream_down: bool = True        # also the descent over the seat (False: rises and lifts only)
+    stream_down_bolt: bool = True   # ... with a bolt in the hand too (False: rises and lifts only for bolts)
     stream_palm_table: float = 0.15
     stream_palm_fixture: float = 0.10
     stream_part_clear: float = 0.04
@@ -1177,7 +1179,8 @@ class Teacher:
                     ) -> Iterator[Action]:
         """(stream_moves) One vertical free-space leg: at stream_v while clear (a descent checks one step ahead), at
         v_slow for the rest. With the flag off (or a hand it does not apply to): the plain move at v_slow."""
-        if not self._stream_ok():
+        bolt = self.held is not None and self.held in self.s.parts and self.s.parts[self.held].shape == "bolt"
+        if not self._stream_ok() or (down and (not self.cfg.stream_down or (bolt and not self.cfg.stream_down_bolt))):
             yield from self.move(target, v_slow, **kw)
             return
         ahead = self.cfg.stream_v * 0.05 + 0.005 if down else 0.0
