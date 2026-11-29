@@ -8,7 +8,7 @@ from rc.oracle.fastener_teacher import TeacherConfig
 def test_defaults_off():
     c = TeacherConfig()
     assert c.wob_skip_inhand_look and c.wob_press          # sub13b build: on (#169 gated)
-    assert c.wob_tip_look and not c.wob_low_release   # tip look on (standing-bolt depth error), keep 45 mm
+    assert not c.wob_tip_look and not c.wob_low_release   # stack-11: tip look off
     assert c.wob_look_keep == 0.10
     assert c.wob_settle_steps == 12          # only used when a flag skips the in-hand look
 
