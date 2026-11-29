@@ -489,7 +489,7 @@ class TeacherConfig:
     # at once; caught here the ring falls back flat, and the part is never re-gripped again (the calibrated pinch is
     # carried instead). Uncaught, the first drop happens mid-carry and poisons the scene (truth sweep: v4_42 s7002
     # and b1_010 s7002 loop to the step limit).
-    soft_final_test_lift: bool = False
+    soft_final_test_lift: bool = True
     soft_close_nut: float = 0.006     # nuts under 20 mm across (M12): the same partial close; a full close
                                       # squeezes the M12 nut out of the pads (sim: gap reads 0, 0/6 grasps)
     thin_washer_lift: float = 0.0068  # how far a thin washer rides up the pads when they close (in-hand frame)
@@ -576,7 +576,7 @@ class TeacherConfig:
     wash_ring_close: float = field(default_factory=lambda: float(os.environ.get("RC_WASH_RING_CLOSE", "0") or 0))
     # tray_no_settle (RC_TRAY_NO_SETTLE=1): no wait for the joints to settle at the bottom of a tray placement before
     # the pads open (their RC_TRAY_PLACE_SETTLE=0, part of the tray fast set: 148.6 -> 128.4 steps on their side).
-    tray_no_settle: bool = field(default_factory=lambda: os.environ.get("RC_TRAY_NO_SETTLE", "0").strip() == "1")
+    tray_no_settle: bool = field(default_factory=lambda: os.environ.get("RC_TRAY_NO_SETTLE", "1").strip() == "1")
     # quick_grasp_settle (RC_QUICK_GRASP_SETTLE, steps, 0 = off): heavy parts (their QUICK_GRASP_PARTS: M24 / M30 bolts,
     # M24+ nuts) wait at most this many steps for the joints to settle at the bottom of the grasp descent (their
     # RC_TRAY_PICK_SETTLE=4 instead of 25; light parts keep the full wait: "knocked or dropped by a faster descent").
@@ -599,7 +599,7 @@ class TeacherConfig:
     # look skipped, hold wob_quick_settle steps over the tip instead of wob_settle_steps and align wob_quick_align
     # steps instead of 10; let go with a ramp (pads cracked wob_quick_crack past the ring for wob_quick_ramp steps,
     # then the full opening) and wait wob_quick_wait steps instead of release_wait before the back-off.
-    wob_quick: bool = field(default_factory=lambda: os.environ.get("RC_WOB_QUICK", "0").strip() == "1")
+    wob_quick: bool = field(default_factory=lambda: os.environ.get("RC_WOB_QUICK", "1").strip() == "1")
     wob_quick_settle: int = 2
     wob_quick_align: int = 3
     wob_quick_crack: float = 0.003
