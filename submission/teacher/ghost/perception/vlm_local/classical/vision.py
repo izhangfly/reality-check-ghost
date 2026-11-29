@@ -1133,7 +1133,7 @@ def _calibrate_side_camera(
     fixture_xyyaw: np.ndarray | None,
     seat_kpts: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> tuple[Camera, dict[str, Any]]:
-    if _flag("RC_CAL_HYBRID_PNP", "0"):
+    if _flag("RC_CAL_HYBRID_PNP", "1"):
         return _calibrate_side_camera_hybrid(img, cam_name, maps, robot_mask, fixture_xyyaw, seat_kpts=seat_kpts)
     nom_pos, nom_mat = side_camera_pose(cam_name)
     H, W = img.shape[:2]
@@ -2693,7 +2693,7 @@ def _wrist_fixture_hint(obs: dict[str, Any]) -> dict[str, Any] | None:
         cams = _det.build_nominal_cameras(obs, {"wrist": img})
         if "wrist" not in cams:
             return None
-        hybrid_pnp = _flag("RC_CAL_HYBRID_PNP", "0")
+        hybrid_pnp = _flag("RC_CAL_HYBRID_PNP", "1")
         all_dets: dict[str, list[Any]] | None = None
         views: dict[str, Any] = {}
         if _flag("RC_STEP0_DET_REUSE", "0") or hybrid_pnp:
@@ -2855,7 +2855,7 @@ def _estimate_scene_classical(obs: dict[str, Any], fixture_hint: dict[str, Any] 
     cams: dict[str, Camera] = {}
     cam_cal_info: dict[str, Any] = {}
     rob_masks: dict[str, np.ndarray] = {}
-    side_kpts_map = ((fixture_hint or {}).get("side_seat_kpts") or {}) if _flag("RC_CAL_HYBRID_PNP", "0") else {}
+    side_kpts_map = ((fixture_hint or {}).get("side_seat_kpts") or {}) if _flag("RC_CAL_HYBRID_PNP", "1") else {}
     for name, img in (("left", img_left), ("right", img_right)):
         if img is not None:
             cam_cal, info = _calibrate_side_camera(
