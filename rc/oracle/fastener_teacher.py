@@ -259,10 +259,10 @@ class TeacherConfig:
     # bore_probe_v2 (#150, Devin 2; default off): the bore probe above is gated on tip_z < top - 0.02, which a bolt never
     # reaches (the bores are shallower than 20 mm), so it never runs. v2: any in-bore depth, every state source, and
     # probe rounds repeated (max 5) until the correction is < 0.5 mm, stopping when a correction grows (oscillation).
-    bore_probe_v2: bool = False
-    bore_probe_v2_kits: str = ""       # comma list of bolt kit ids v2 applies to ("" = every bolt); others keep v1
+    bore_probe_v2: bool = True  # sub16: on, narrow (M16 through-washer only; Opus +2.74 [+1.70,+4.05])
+    bore_probe_v2_kits: str = "bolt_m16x50"  # sub16       # comma list of bolt kit ids v2 applies to ("" = every bolt); others keep v1
     bore_probe_v2_rounds: int = 5      # probe rounds at most (each ~20-30 steps)
-    bore_probe_v2_through_only: bool = False   # v2 only for a bolt going through a washer laid over its bore
+    bore_probe_v2_through_only: bool = True  # sub16   # v2 only for a bolt going through a washer laid over its bore
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     goal_step_cap: int = 450      # (flag, default off; steps, e.g. 450) a goal whose first two attempts took longer than
