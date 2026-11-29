@@ -649,6 +649,23 @@ class TeacherConfig:
     # looks with every camera. On: look from relook_no_home_h metres above the part and do not return home.
     relook_no_home: bool = False
     relook_no_home_h: float = 0.19
+    # speed-cuts (steps per successful rep; each default OFF = bit-identical; env RC_SPEED_*=1 turns one on):
+    #   speed_probe  touch probes (bore / pocket): settle at most 3 steps before each slide (was 10)
+    #   speed_centre centre squeeze of a NUT: no 2-step hold after each close, re-open waits at most 8 steps (was 20)
+    #   speed_carry  carry_to: rise to transit and come down over the seat at v_fast (not v_near) unless the part
+    #                is small or held at its tip
+    #   speed_waits  after a placement: hold 2 steps (was 6) before the lift
+    #   speed_probe_v probe slides at 2x probe_v (2 mm/step); the contact lag / stall tests are unchanged
+    #   speed_look   camera hover look before a grasp: 6 steps (was 12)
+    #   speed_verify no verify look after a placement whose touch probe found the seat's walls in this placement
+    #                (the part is between them; the probe already set its fixture offset)
+    speed_probe: bool = os.environ.get("RC_SPEED_PROBE", "0") == "1"
+    speed_centre: bool = os.environ.get("RC_SPEED_CENTRE", "0") == "1"
+    speed_carry: bool = os.environ.get("RC_SPEED_CARRY", "0") == "1"
+    speed_waits: bool = os.environ.get("RC_SPEED_WAITS", "0") == "1"
+    speed_probe_v: bool = os.environ.get("RC_SPEED_PROBE_V", "0") == "1"
+    speed_look: bool = os.environ.get("RC_SPEED_LOOK", "0") == "1"
+    speed_verify: bool = os.environ.get("RC_SPEED_VERIFY", "0") == "1"
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -1663,13 +1680,15 @@ class Teacher:
         sgn = best[1]
         self._centre_sgn = sgn
         g_turn = self.r.grip_for_gap(self.s.parts[name].kit.width + self.cfg.centre_open)
+        fast = self.cfg.speed_centre and self.s.parts[name].shape == "nut"   # washers: re-grip needs the full waits
         for i in range(n):
-            yield from self.gripper(g_turn, max_steps=20)
+            yield from self.gripper(g_turn, max_steps=8 if fast else 20)
             R = R @ rot_z(sgn * math.radians(step_deg))
             yield from self.move((p, R), self.cfg.v_near, w=self.cfg.w_fast, grip=g_turn, tol_p=0.001, tol_r=0.01,
                                  max_steps=60)
             yield from self.gripper(0.0, max_steps=30)
-            yield from self.hold(2, 0.0)
+            if not fast:
+                yield from self.hold(2, 0.0)
             if not self.grasped(name):
                 return
         self._centred = True
@@ -2388,8 +2407,9 @@ class Teacher:
                 self.measure_hold(self.held)
                 return
             p, R = self.site_cmd()
+        v_sc = cfg.v_fast if cfg.speed_carry and not (gentle or small) else cfg.v_near   # speed_carry
         if p[2] < self.transit_z - 0.02:
-            yield from self.move((np.array([p[0], p[1], self.transit_z]), R), cfg.v_near, grip=0.0, tol_p=0.01,
+            yield from self.move((np.array([p[0], p[1], self.transit_z]), R), v_sc, grip=0.0, tol_p=0.01,
                                  tol_r=0.3)
         mid = np.array([above[0], above[1], max(self.transit_z, above[2])])
         seed = self.plan_q if getattr(self, "plan_q", None) is not None else self.q
@@ -2422,7 +2442,7 @@ class Teacher:
                              tol_p=0.005, tol_r=0.03, max_steps=150)
         if gentle:
             yield from self.hold(4, 0.0)
-        yield from self.move((above, Rs), cfg.v_near, grip=0.0, tol_p=0.003, tol_r=0.02)
+        yield from self.move((above, Rs), v_sc, grip=0.0, tol_p=0.003, tol_r=0.02)
         if small and not self.grasped(self.held):
             raise Dropped(self.held)          # the pads closed on nothing: do not "place" an empty hand
         # the part may have slipped or swung in the hand during the carry: re-measure, the final moves use it
@@ -3271,16 +3291,17 @@ class Teacher:
         cfg = self.cfg
         dt = 0.05
         self._probe_hit = None
-        yield from self._settle()
+        yield from self._settle(3) if cfg.speed_probe else self._settle()
         live_s = self.r.site_live()[0].copy()
         cmd_s = self.site_cmd()[0].copy()
         start = float((cmd_s - cmd0) @ n)
         log = []
-        step_len = cfg.probe_v * dt
+        pv = cfg.probe_v * (2.0 if cfg.speed_probe_v else 1.0)
+        step_len = pv * dt
         prev_live, slow = 0.0, 0
         for i in range(int((reach - start) / step_len) + 6):
             d = min(start + (i + 1) * step_len, reach + cfg.probe_overrun)
-            dq, _ep, _er = self.arm.step_toward(self.q, cmd0 + d * n, R0, cfg.probe_v * 2, 0.5)
+            dq, _ep, _er = self.arm.step_toward(self.q, cmd0 + d * n, R0, pv * 2, 0.5)
             yield from self._emit(dq, 0.0)
             moved_cmd = float((self.site_cmd()[0] - cmd_s) @ n)
             moved_live = float((self.r.site_live()[0] - live_s) @ n)
@@ -3352,7 +3373,7 @@ class Teacher:
         p0, R0 = self.site_cmd()
         cmd0 = p0 + np.array([0.0, 0.0, cfg.probe_lift])
         yield from self.move((cmd0, R0), cfg.v_fine, grip=0.0, tol_p=0.0004, tol_r=0.01, max_steps=6)
-        yield from self._settle()
+        yield from self._settle(3) if cfg.speed_probe else self._settle()
         live0 = self.r.site_live()[0].copy()
         cmd0 = self.site_cmd()[0].copy()
         mids = []
@@ -4001,6 +4022,7 @@ class Teacher:
                 self._insert_stalled.pop(name, None)
                 self._laid_down = None
                 lf0 = getattr(self, "_learned_from", None)
+            place_t0 = self.step
             try:
                 yield from self._place(goal, name, g, seat)
             except Dropped:
@@ -4033,7 +4055,7 @@ class Teacher:
             others = any(g2.part != goal.part and not self._goal_done(g2) for g2 in self.s.goals) \
                 if (self.cfg.post_place_hold_last or self.cfg.verify_skip_clean) else True
             if not (self.cfg.post_place_hold_last and others):
-                yield from self.hold(6)
+                yield from self.hold(2 if self.cfg.speed_waits else 6)
             yield from self.lift(0.05)
             clean = (self.cfg.verify_skip_clean and others and seat is not None and seat.kind in (HOLE, POCKET)
                      and not getattr(self, "_insert_stalled", {}).get(name, True))
