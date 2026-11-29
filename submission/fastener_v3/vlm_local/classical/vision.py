@@ -700,7 +700,7 @@ def _calib_wide2() -> bool:
     and has a 20 mm position prior, so a 4-5 cm shift is explained by rotation and mis-triangulates every part
     (step-0 grasp aim 4 -> 25 mm median at +-5 cm). WIDE2: position seeds on a +-CALIB_W2_SEED grid in the coarse
     stage, bounds +-65 mm / +-6 deg, a wider position prior (CALIB_W2_PSIG)."""
-    return os.environ.get("RC_CALIB_WIDE2", "0") != "0"
+    return os.environ.get("RC_CALIB_WIDE2", "1") != "0"   # sub17: default on (eval reps: jl1 eval +13.4, part xy 9.1 -> 4.6 mm at 5 cm shift)
 
 
 def _calibrate_side_camera(

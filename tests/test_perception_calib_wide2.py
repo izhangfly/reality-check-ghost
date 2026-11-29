@@ -13,12 +13,12 @@ def _vision():
     return importlib.import_module("vlm_local.classical.vision")
 
 
-def test_wide2_default_off(monkeypatch):
+def test_wide2_default_on_sub17(monkeypatch):
     V = _vision()
     monkeypatch.delenv("RC_CALIB_WIDE2", raising=False)
+    assert V._calib_wide2() is True          # sub17: default on
+    monkeypatch.setenv("RC_CALIB_WIDE2", "0")
     assert V._calib_wide2() is False
-    monkeypatch.setenv("RC_CALIB_WIDE2", "1")
-    assert V._calib_wide2() is True
 
 
 def test_vendored_copies_identical():
