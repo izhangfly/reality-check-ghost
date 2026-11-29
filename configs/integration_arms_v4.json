@@ -373,6 +373,63 @@
    "cfg": "wob_skip_inhand_look=true,wob_press=true,wob_max_bolt_len=0.055,flange_vmax=0.56,tray_release_wait=2,tray_drop=0.02,look_tray_steps=3,sub_size_guard=true",
    "parent": "S14C",
    "note": "D(C) = C + PR #184 sub_size_guard=True"
+  },
+  {
+   "name": "P197",
+   "base": "61b23ad",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": null,
+   "note": "PR #197 place supervisor 61b23ad on build-sub13b (flag default off)"
+  },
+  {
+   "name": "P197_off",
+   "pkg": "P197",
+   "base": "61b23ad",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": null,
+   "note": "OFF"
+  },
+  {
+   "name": "P197_on",
+   "pkg": "P197",
+   "base": "61b23ad",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "cfg": "place_sup=true",
+   "parent": "P197_off",
+   "note": "place_sup=1"
+  },
+  {
+   "name": "P197_on_nowob",
+   "pkg": "P197",
+   "base": "61b23ad",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "cfg": "place_sup=true,place_sup_wob_len=0",
+   "parent": "P197_off",
+   "note": "place_sup=1, place_sup_wob_len=0"
   }
  ]
 }

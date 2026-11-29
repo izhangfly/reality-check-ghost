@@ -173,7 +173,9 @@ def _worker(arm: str, weights: str, cfg: str, job: list, q, env: dict | None = N
             import re as _re2
             evs = [e for t in _teachers for e in getattr(getattr(t, "trace", None), "events", [])]
             pats = {"wd_replace": r"re-?plac", "wd_futile": r"futile", "wd_any": r"\bwd\b|watchdog", "look_cap": r"look cap",
-                    "grasp_missed": r"grasp missed", "laid_down": r"laid down"}
+                    "grasp_missed": r"grasp missed", "laid_down": r"laid down",
+                    "sup_perched_rim": r"perched on the pocket rim", "sup_hung_press": r"hung on the shank: press",
+                    "sup_hung_unsafe": r"press is not safe", "sup_perched_miss": r"perched grasp missed"}
             r["ev_counts"] = {k: sum(1 for e in evs if _re2.search(v, str(e), _re2.I)) for k, v in pats.items()}
             r["ev_n"] = len(evs)
             r["ev_tail"] = [str(e)[:160] for e in evs[-8:]]

@@ -445,7 +445,7 @@ def report2(names: list[str], base: str) -> str:
     prof = {(j[0], int(j[1])): j[2] for j in suite["jobs"]}
     _groups: dict = {}
     for t in suite["tasks"]:
-        if t.get("pack") in ("onbolt", "thinwasher", "smallnut", "ordered", "jl1", "loopcells"):
+        if t.get("pack") in ("onbolt", "thinwasher", "smallnut", "ordered", "jl1", "loopcells", "nutpocket"):
             _groups.setdefault(t["pack"], set()).add(t["task"])
     _extra = set().union(*_groups.values()) if _groups else set()   # extra cells, reported separately
     keys_by = {"tray": [k for k in keys if k[0] == "bolt_to_tray"],
