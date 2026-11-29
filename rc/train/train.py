@@ -171,9 +171,12 @@ def build_config(spec: TrainSpec):
             policy.use_peft = True
         if spec.lr:
             policy.optimizer_lr = spec.lr
-        for name in ("dtype", "gradient_checkpointing", "freeze_vision_encoder", "train_expert_only"):
+        for name in ("gradient_checkpointing", "freeze_vision_encoder", "train_expert_only"):
             if getattr(spec, name) is not None and hasattr(policy, name):
                 setattr(policy, name, getattr(spec, name))
+        if spec.dtype is not None and hasattr(policy, "dtype"):
+            import torch
+            policy.dtype = getattr(torch, spec.dtype)       # pi05 compares against torch dtypes, not strings
         if spec.lr_warmup_steps is not None and hasattr(policy, "scheduler_warmup_steps"):
             policy.scheduler_warmup_steps = spec.lr_warmup_steps
         if spec.lr_decay_steps is not None and hasattr(policy, "scheduler_decay_steps"):
