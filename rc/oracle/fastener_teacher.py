@@ -325,6 +325,8 @@ class TeacherConfig:
     learned_grasp: bool = False
     learned_grasp_margin: float = 0.10
     learned_grasp_max_age: int = 40   # steps: the wrist frame must come from this grasp's hover looks
+    learned_grasp_xy_only: bool = True    # candidates: xy offsets and the predicted correction only, at the nominal
+                                          # depth / yaw / soft close (the touch and hold checks are calibrated there)
     learned_grasp_redetect: float = 0.0   # (needs learned_grasp) validity under this: full re-detection and a fresh
                                           # hover before the grasp, once per part; 0 = off
     thin_washer_lift: float = 0.0068  # how far a thin washer rides up the pads when they close (in-hand frame)
@@ -1172,6 +1174,11 @@ class Teacher:
                 return None
             crop, ctx, nc, vstep = got
             cands, p, corr = sc.score_full(crop, ctx, kit_id, nc)
+            if self.cfg.learned_grasp_xy_only:
+                keep = (np.abs(cands[:, 2]) < 1e-9) & (np.abs(cands[:, 3]) < 1e-9) & \
+                    (np.abs(cands[:, 4] - (nc if nc > 0 else 0.0)) < 1e-6)
+                keep[0] = True
+                cands, p = cands[keep], p[keep]
             i = int(np.argmax(p))
             valid = getattr(sc, "last_valid", None)
             self._lg_valid = valid
