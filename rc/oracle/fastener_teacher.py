@@ -314,6 +314,11 @@ class TeacherConfig:
                                     # and passed by the touch-size check (both at the calibrated soft_close_depth
                                     # readings): re-grip to this far under the OD for the lift and the carry, across
                                     # the diameter instead of on the edge (the 8 mm pinch slips out in the carry)
+    soft_final_verify: bool = False  # soft_final_depth: after the re-grip, a 2 mm test lift; if the pads now sit less than
+                                     # soft_final_verify_min over the commanded gap (the ring is not held across its
+                                     # diameter), put it back down and re-catch it with the calibrated pinch for the carry
+                                     # (a re-grip that drops the ring mid-carry poisons the scene: washer_m16 truth loops)
+    soft_final_verify_min: float = 0.0004
     soft_final_centre: bool = False  # ... first centre it with one 90-deg squeeze (on the table)
     soft_final_open: float = 0.003   # ... pad gap over the OD the pads open to before the re-close (m)
     soft_close_nut: float = 0.006     # nuts under 20 mm across (M12): the same partial close; a full close
@@ -2958,6 +2963,23 @@ class Teacher:
                 yield from self.hold(2, 0.0)
                 self.trace.events.append(f"{self.step}: {name} re-gripped across the diameter "
                                          f"({1000 * gap0:.1f} -> {1000 * float(self.r.gap()):.1f} mm)")
+                if self.cfg.soft_final_verify and self.grasped(name):
+                    p0, R0 = self.site_cmd()
+                    yield from self.move((p0 + np.array([0.0, 0.0, 0.002]), R0), self.cfg.v_fine, grip=0.0,
+                                         tol_p=0.0005, tol_r=0.02, max_steps=10)
+                    yield from self.hold(3, 0.0)
+                    margin = float(self.r.gap()) - self._soft_gap
+                    if margin < self.cfg.soft_final_verify_min:
+                        self.trace.events.append(f"{self.step}: {name} re-grip test lift: {1000 * margin:.2f} mm over the "
+                                                 f"command: back to the pinch")
+                        yield from self.move((p0, R0), self.cfg.v_fine, grip=0.0, tol_p=0.0005, tol_r=0.02, max_steps=10)
+                        yield from self.gripper(self.r.grip_for_gap(g.width + self.cfg.soft_final_open), max_steps=16)
+                        self._soft_gap = max(0.0, g.width - self.cfg.soft_close_depth)
+                        self._soft_close = self.r.grip_for_gap(self._soft_gap)
+                        yield from self.gripper(0.0, max_steps=20)
+                        yield from self.hold(2, 0.0)
+                    else:
+                        self.trace.events.append(f"{self.step}: {name} re-grip test lift ok ({1000 * margin:.2f} mm)")
                 if not self.grasped(name):
                     self.trace.events.append(f"{self.step}: {name} lost when the pads re-gripped: grasp again")
                     yield from self.gripper(self.preshape(g.width), max_steps=16)
