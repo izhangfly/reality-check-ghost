@@ -75,7 +75,7 @@ image = (
           # pass-through knobs read from the caller's environment (unset = not sent): RC_PS_TRACE=1 records the
           # per-episode precision/speed trace of tools/ps_trace.py; LEAN_S / HOLD_S scale the teacher's compute
           # guards for CPU-contended packing (judge timing x5, as tools/sweep_packed.py)
-          **{k: os.environ[k] for k in ("RC_PS_TRACE", "RC_TEACHER_LEAN_S", "RC_TEACHER_HOLD_S") if k in os.environ}})
+          **{k: os.environ[k] for k in ("RC_PS_TRACE", "RC_TEACHER_LEAN_S", "RC_TEACHER_HOLD_S", "RC_WRIST_BIAS") if k in os.environ}})
     .add_local_dir(str(ENGINE), "/engine", ignore=IGNORE)
     .add_local_dir(str(WEIGHTS), "/weights", ignore=IGNORE)
     .add_local_dir(str(ROOT), "/repo", ignore=IGNORE)
