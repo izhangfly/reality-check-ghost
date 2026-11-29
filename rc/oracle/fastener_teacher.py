@@ -729,6 +729,13 @@ class TeacherConfig:
     # fast_contact (RC_FAST_CONTACT=1, default OFF = bit-identical): overlap gripper close/open with arm motion and
     # speed up try-0 contact phases for bolts and flat (non-small) nuts only (washers, soft-closed & on-edge nuts untouched).
     fast_contact: bool = field(default_factory=lambda: os.environ.get("RC_FAST_CONTACT", "1").strip() == "1")
+    # no_stall (RC_NO_STALL=1, default OFF = bit-identical): a free-space move() whose governed command has been ~0
+    # for no_stall_n steps while it is still outside its tolerance returns (the same exit as its step cap, earlier).
+    # b&n eval s9310000: the elbow sat on the governor's J3 margin (-2.7576 rad), the IK step asked for J3 only, the
+    # governor zeroed it: 323 of 869 steps were zero commands waiting for two 200-step caps (go_high, carry_to).
+    no_stall: bool = field(default_factory=lambda: os.environ.get("RC_NO_STALL", "0").strip() == "1")
+    no_stall_n: int = 4
+    no_stall_dq: float = 2e-4     # rad: the largest joint command under this counts as no motion
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -1133,6 +1140,12 @@ class Teacher:
         `settle`: also wait until the live joints are within this (rad) of the command."""
         w = self.cfg.w_fast if w is None else w
         g = self.grip if grip is None else grip
+        # no_stall: free-space moves only (a contact phase may hold a zero command on purpose), not a timed hold
+        # (tol 0: a camera look) and not the end-game hold
+        no_stall = self.cfg.no_stall and stop is None and (tol_p > 0 or tol_r > 0) and \
+            not getattr(self, "_endgame_open", False) and not self.phase.startswith(
+                ("descend", "close", "insert", "release", "lower", "probe", "push", "press", "centre"))
+        idle = 0
         for _ in range(max_steps):
             p, R = target() if callable(target) else target
             dq, ep, er = self.arm.step_toward(self.q, p, R, v, w)
@@ -1146,6 +1159,14 @@ class Teacher:
             if stop is not None and stop():
                 return
             yield from self._emit(dq, g)
+            if no_stall:
+                sent = self._dq_sent[-1] if self.cfg.safety else dq
+                far = ep > max(tol_p, 0.003) or er > max(tol_r, 0.01)
+                idle = idle + 1 if far and float(np.max(np.abs(sent))) < self.cfg.no_stall_dq else 0
+                if idle >= self.cfg.no_stall_n:
+                    self.trace.events.append(f"{self.step}: no_stall: move held at {1e3 * ep:.1f} mm / {er:.3f} rad "
+                                             f"from its target with a zero command ({self.phase}): move on")
+                    return
 
     def move_path(self, waypoints: list[tuple[np.ndarray, np.ndarray, float]], grip: float | None = None,
                   tol_p: float = 0.01, tol_r: float = 0.08) -> Iterator[Action]:
