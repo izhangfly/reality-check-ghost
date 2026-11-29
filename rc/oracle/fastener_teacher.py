@@ -474,6 +474,11 @@ class TeacherConfig:
                                     # the diameter instead of on the edge (the 8 mm pinch slips out in the carry)
     soft_final_centre: bool = False  # ... first centre it with one 90-deg squeeze (on the table)
     soft_final_open: float = 0.003   # ... pad gap over the OD the pads open to before the re-close (m)
+    # issue #193 (flag, default off): after the re-close, test-lift 6 mm and re-check the hold (a slipping re-grip shows the pads closing in). A bad re-grip slips
+    # at once; caught here the ring falls back flat, and the part is never re-gripped again (the calibrated pinch is
+    # carried instead). Uncaught, the first drop happens mid-carry and poisons the scene (truth sweep: v4_42 s7002
+    # and b1_010 s7002 loop to the step limit).
+    soft_final_test_lift: bool = False
     soft_close_nut: float = 0.006     # nuts under 20 mm across (M12): the same partial close; a full close
                                       # squeezes the M12 nut out of the pads (sim: gap reads 0, 0/6 grasps)
     thin_washer_lift: float = 0.0068  # how far a thin washer rides up the pads when they close (in-hand frame)
@@ -4160,7 +4165,8 @@ class Teacher:
                     yield from self.do_goal(_replace(goal, part=sub), want=want, depth=depth + 1)
                 return
             if self.cfg.soft_final_depth > 0 and g.shape == "washer" and getattr(self, "_soft_gap", None) is not None \
-                    and getattr(self, "_soft_close", None) is not None:
+                    and getattr(self, "_soft_close", None) is not None \
+                    and name not in getattr(self, "_soft_skip", ()):
                 # soft_final_depth: the catch and the touch / hold checks ran at the calibrated soft close; now hold
                 # the ring across its diameter for the lift and the carry
                 if self.cfg.soft_final_centre and not self._centred and not self.inhand_reliable:
@@ -4184,6 +4190,22 @@ class Teacher:
                     yield from self.gripper(self.preshape(g.width), max_steps=16)
                     yield from self.lift(0.08)
                     continue
+                if self.cfg.soft_final_test_lift:
+                    # a re-grip that will slip shows the pads closing in as the ring creeps down-out during the
+                    # first lift steps (0.26 mm in the failing cells vs 0.01 mm in passing ones). Test-lift 6 mm
+                    # and bail to the pinch (this part, this episode) if the gap narrowed or the ring is gone:
+                    # the drop then happens at the pick site, where a pinch re-grasp still works — mid-carry drops
+                    # land in pockets / on the fixture and are unrecoverable (v4_42 s7002, b1_010 s7002)
+                    gap_rc = float(self.r.gap())
+                    yield from self.lift(0.006)
+                    if not self.grasped(name) or gap_rc - float(self.r.gap()) > 1e-4:
+                        self.__dict__.setdefault("_soft_skip", set()).add(name)
+                        self.trace.events.append(f"{self.step}: {name} re-grip fails the test lift "
+                                                 f"(gap {1000 * gap_rc:.2f} -> {1000 * float(self.r.gap()):.2f} mm): "
+                                                 "pinch grasp only from here")
+                        yield from self.gripper(self.preshape(g.width), max_steps=16)
+                        yield from self.lift(0.08)
+                        continue
             self.held, self.T_sp = None, None
             self.measure_hold(name)                    # grasp frame from the estimate right after the re-look
             self._set_phase(f"lift:{name}")
