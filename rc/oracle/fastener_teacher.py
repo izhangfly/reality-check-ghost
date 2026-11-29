@@ -164,6 +164,11 @@ class TeacherConfig:
     # four (two axes both ways): a_k . d = h_k - r' for k = 1..3 has the unknown wall distance r' (clearance minus
     # the contact lag) as a third unknown, exact for flat walls.
     pocket_probe3: bool = True  # speed-port: on
+    # speed-cuts (env RC_SPEED_PROBE / RC_SPEED_PROBE_V = 1 turns one on; default off = unchanged): every touch probe
+    # (bore, pocket, three-wall pocket) settles at most 3 steps (was 10) before each slide / speed_probe_v slides at
+    # 2x probe_v (2 mm a step; the contact lag and stall tests unchanged)
+    speed_probe: bool = os.environ.get("RC_SPEED_PROBE", "0") == "1"
+    speed_probe_v: bool = os.environ.get("RC_SPEED_PROBE_V", "0") == "1"
     # orient_time_w > 0: orient_part also prices the carry TIME, this much per rad of the largest joint change (the
     # joint-space carry is as long as its largest joint move: a pi turn of wrist 3 alone is ~68 steps at the step
     # limit, and the plain cost weighs wrist 3 at 0.2 x 0.15 per rad). Only re-ranks within the site-z window.
@@ -3194,16 +3199,17 @@ class Teacher:
         cfg = self.cfg
         dt = 0.05
         self._probe_hit = None
-        yield from self._settle()
+        yield from (self._settle(3) if self.cfg.speed_probe else self._settle())
         live_s = self.r.site_live()[0].copy()
         cmd_s = self.site_cmd()[0].copy()
         start = float((cmd_s - cmd0) @ n)
         log = []
-        step_len = cfg.probe_v * dt
+        pv = cfg.probe_v * (2.0 if cfg.speed_probe_v else 1.0)     # speed_probe_v: 2 mm a step
+        step_len = pv * dt
         prev_live, slow = 0.0, 0
         for i in range(int((reach - start) / step_len) + 6):
             d = min(start + (i + 1) * step_len, reach + cfg.probe_overrun)
-            dq, _ep, _er = self.arm.step_toward(self.q, cmd0 + d * n, R0, cfg.probe_v * 2, 0.5)
+            dq, _ep, _er = self.arm.step_toward(self.q, cmd0 + d * n, R0, pv * 2, 0.5)
             yield from self._emit(dq, 0.0)
             moved_cmd = float((self.site_cmd()[0] - cmd_s) @ n)
             moved_live = float((self.r.site_live()[0] - live_s) @ n)
@@ -3232,7 +3238,7 @@ class Teacher:
         p0, R0 = self.site_cmd()
         cmd0 = p0 + np.array([0.0, 0.0, cfg.probe_lift])
         yield from self.move((cmd0, R0), cfg.v_fine, grip=0.0, tol_p=0.0004, tol_r=0.01, max_steps=6)
-        yield from self._settle()
+        yield from (self._settle(3) if self.cfg.speed_probe else self._settle())
         live0 = self.r.site_live()[0].copy()
         cmd0 = self.site_cmd()[0].copy()
         hits = []
@@ -3275,7 +3281,7 @@ class Teacher:
         p0, R0 = self.site_cmd()
         cmd0 = p0 + np.array([0.0, 0.0, cfg.probe_lift])
         yield from self.move((cmd0, R0), cfg.v_fine, grip=0.0, tol_p=0.0004, tol_r=0.01, max_steps=6)
-        yield from self._settle()
+        yield from (self._settle(3) if self.cfg.speed_probe else self._settle())
         live0 = self.r.site_live()[0].copy()
         cmd0 = self.site_cmd()[0].copy()
         mids = []
