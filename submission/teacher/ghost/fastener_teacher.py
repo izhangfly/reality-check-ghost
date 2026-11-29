@@ -57,6 +57,13 @@ SIM_EMPTY_READING = 0.073       # gripper reading at a full close on nothing (en
 # M30 nut 0.308 vs sim 0.358, M30 shank 0.203 vs 0.255, M33 washer ~0.40 vs 0.446; notes/REAL_DATA_CHECK.md)
 REAL_READING_OFFSET = -0.05
 UP = np.array([0.0, 0.0, 1.0])
+# RC_WASHER_SEAT_RELEASE (default off). Washer on a standing bolt: the closed descent aims this far through the
+# bearing face so it stalls on contact, the first opening is the washer OD plus this, then this lift unloads the
+# pads before they open fully. A ring let go against the shank sits about half a millimetre off centre.
+_SEAT_INTO = 0.0004
+_SEAT_CRACK = 0.0015
+_SEAT_LIFT = 0.0015
+_SEAT_FACE_TOL = 0.0015
 
 Action = tuple[np.ndarray, float]
 
@@ -427,6 +434,10 @@ class TeacherConfig:
                                         # M33-on-M30 reps stalled; 0 = no gate)
     wob_settle_steps: int = 12      # ... with the in-hand look skipped (this flag or wob_tip_look): hold still this many
                                     # steps over the tip instead (the held washer stops swinging), then settle the joints
+    # Washer onto a standing bolt (default off). RC_WASHER_SEAT_RELEASE=1 is the same switch, read at the placement.
+    # Stay closed until the underside is on the bearing face, open only to OD + 1.5 mm, unload, then open fully.
+    # Q is fixed at the release (the episode ends ~6 steps later), so a press after the let-go cannot raise it.
+    washer_seat_release: bool = False
     press_seat: bool = False    # after a bolt is let go in its bore: closed pads press its head press_depth down
     press_depth: float = 0.0015
     # (flag, default off) loss audit #6, camera sources: the same press, only where it can seat the bolt: the head
@@ -2522,6 +2533,9 @@ class Teacher:
         pre_z = float(tip[2]) + 0.5 * g.thickness + 0.015
         if self.cfg.wob_low_release and not self.inhand_reliable:
             c[2] -= self.cfg.wob_low_dz_thin if g.thickness < 0.004 else self.cfg.wob_low_dz_thick
+        if self._seat_release_on():
+            # underside on the bearing face (the +2 mm air gap drops the ring onto the shank)
+            c[2] = float(under[2]) + 0.5 * float(g.thickness) - _SEAT_INTO
 
         def axis_xy():
             bb = self.s.parts[base]
@@ -2623,6 +2637,7 @@ class Teacher:
         yield from self.align_part_xy(name, xy(), pre[2], Rp, steps=10)
         self.src.hint(Hint.PLACE_PRE, name, self.step)
         self._set_phase(f"insert:{name}")
+        seat_rel = self._seat_release_on() and bool(base) and g.shape == WASHER
 
         if track_xy is None:
             def tgt():
@@ -2646,13 +2661,58 @@ class Teacher:
                     lambda: self.site_for_part(self._corrected(np.array([*xy(), c[2]])) + dxy, Rp), self.cfg.v_fine)
                 if self.last_descend:
                     break
-                if float(self.pose(name)[0][2]) < pre[2] - 0.02:   # past the shank tip: it is on, let go
+                # past the shank tip: it is on, let go. Seat release stays closed until the underside is on the face.
+                if float(self.pose(name)[0][2]) < pre[2] - 0.02 and (
+                        not seat_rel or self._washer_on_face(name, base)):
                     break
                 self.trace.events.append(f"{self.step}: {name} stalled on the shank, try {k + 1}")
                 if self.out_of_time():
                     self.trace.events.append(f"{self.step}: {name} out of steps: let go on the shank")
                     break
-        yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait)
+        if seat_rel and not self._washer_on_face(name, base) and not self.out_of_time():
+            face = self._bearing_face_z(base)
+            if face is not None:
+                seated_z = face + 0.5 * float(g.thickness) - _SEAT_INTO
+                seated = np.array([float(xy()[0]), float(xy()[1]), seated_z])
+                yield from self.descend_watch(
+                    lambda seated=seated: self.site_for_part(self._corrected(seated), Rp),
+                    self.cfg.v_fine, max_steps=40)
+        if seat_rel and self._washer_on_face(name, base):
+            yield from self._washer_seat_release(name, g, np.array([0, 0, release_up]))
+        else:
+            yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait)
+
+    def _seat_release_on(self) -> bool:
+        """RC_WASHER_SEAT_RELEASE=1, or TeacherConfig.washer_seat_release (paired eval arms). Default off."""
+        return os.environ.get("RC_WASHER_SEAT_RELEASE", "0") == "1" or bool(self.cfg.washer_seat_release)
+
+    def _bearing_face_z(self, base: str) -> float | None:
+        b = self.s.parts.get(base) if base else None
+        if b is None or b.shape != "bolt":
+            return None
+        return float(b.point(b.kit.under_head_x)[2])
+
+    def _washer_on_face(self, name: str, base: str, tol: float = _SEAT_FACE_TOL) -> bool:
+        """The held washer's underside is on the standing bolt's bearing face (within `tol`)."""
+        face = self._bearing_face_z(base)
+        if face is None or name not in self.s.parts:
+            return False
+        z = float(self.pose(name)[0][2])
+        return z - 0.5 * float(self.s.parts[name].kit.thickness) <= face + tol
+
+    def _washer_seat_release(self, name: str, kit, back: np.ndarray) -> Iterator[Action]:
+        """Washer already on the bearing face, still closed. Open to OD + 1.5 mm, lift 1.5 mm so the pads are
+        unloaded, then the normal full open (that is the release the score sees)."""
+        od = float(kit.outer_diameter or kit.width)
+        crack = self.r.grip_for_gap(od + _SEAT_CRACK)
+        self._set_phase(f"release:{self.held}")
+        self.trace.events.append(
+            f"{self.step}: {name} seat release: open to OD+{_SEAT_CRACK * 1000:.1f} mm, unload, then full open")
+        yield from self.gripper(crack, max_steps=16)
+        p0, R0 = self.site_cmd()
+        yield from self.move((p0 + np.array([0.0, 0.0, _SEAT_LIFT]), R0), self.cfg.v_fine, grip=crack,
+                             tol_p=0.0008, tol_r=0.02, max_steps=16)
+        yield from self.release(kit.width, back=back, n_wait=self.cfg.release_wait)
 
     def out_of_time(self) -> bool:
         """True when another insertion retry would not finish inside the step budget (`endgame_release`)."""
