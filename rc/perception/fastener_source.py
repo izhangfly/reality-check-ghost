@@ -125,6 +125,11 @@ BOLT_ALONG_FIX = os.environ.get("RC_BOLT_ALONG_FIX", "1") != "0"
 # its label (RC_RELEASE_CLAIM=0 turns it off); and re-looks at raised parts use raised planes (RC_RAISED_PLANES=0).
 RELEASE_CLAIM = os.environ.get("RC_RELEASE_CLAIM", "1") != "0"
 RELEASE_CLAIM_M = 0.03
+# RC_CLAIM_FRESH_GUARD (default off; audit #4): the release claim's 'not seen' branch moves the track to the palm only
+# when the track was not re-measured since the release (stamp older than it), keeps the measured stamp when it does,
+# and the open claim never runs in a step that took a wrist re-look. Off: a nut that slid 3-6 cm off its pocket and
+# was measured there by the release refresh or a verify look was put back at the pocket centre with a fresh stamp.
+CLAIM_FRESH_GUARD = os.environ.get("RC_CLAIM_FRESH_GUARD", "0") == "1"
 RAISED_PLANES = os.environ.get("RC_RAISED_PLANES", "1") != "0"
 LYING_ALONG_MOVE_M = 0.025
 # Size re-measurement in the wrist look. Lying-bolt length (M30 measured 118.0 vs 118.7 mm) and, since 28 Nov
@@ -257,6 +262,7 @@ class Estimator:
             self._edge_axis = {}
             self._expect = {}
             self._open_claim = None
+            self._relook_at = None
             if EPISODE_RESET:
                 self._reset_episode()
             self._full(obs, step, first=True)
@@ -303,8 +309,10 @@ class Estimator:
             nm, anc, s0, before0 = oc
             if step - s0 > 60 or nm not in self.state.parts or nm == self.held:
                 self._open_claim = None
+            elif CLAIM_FRESH_GUARD and getattr(self, "_relook_at", None) == step:
+                pass                              # a wrist re-look measured the part this step: never claim over it
             elif self.last_full == step:          # a refresh just ran: does a new detection sit at the release point?
-                self._claim_at_release(nm, anc, before0, step)
+                self._claim_at_release(nm, anc, before0, step, rel_step=s0)
         if self.state is not None and self.state.step != step:
             self.state = replace(self.state, step=step)
         return self._out(self.state)
@@ -504,7 +512,8 @@ class Estimator:
         except (TypeError, ValueError):
             return None
 
-    def _claim_at_release(self, name: str, anchor: np.ndarray, before: set, step: int) -> None:
+    def _claim_at_release(self, name: str, anchor: np.ndarray, before: set, step: int,
+                          rel_step: int | None = None) -> None:
         """A part just released is where the hand let it go. If its track wasn't re-seen there (a washer seated on the
         cyan block was read as an M30 nut, so the washer kept its old table position and a phantom nut appeared at
         the seat), the detection nearest the release point takes the released part's identity, and a phantom created
@@ -516,6 +525,12 @@ class Estimator:
         cands = [(float(np.linalg.norm(p.pos[:2] - anchor)), k) for k, p in parts.items()
                  if k != name and k not in before and k != self.held]
         cands = [c for c in cands if c[0] < RELEASE_CLAIM_M + 0.005]
+        if not cands and CLAIM_FRESH_GUARD and cur.stamp >= (step if rel_step is None else rel_step):
+            # re-measured since the release, away from the release point (a nut that slid off its pocket): the
+            # measurement stands
+            self.log.append({"step": step, "kind": "release_seen_away", "part": name,
+                             "dist_m": round(float(np.linalg.norm(cur.pos[:2] - anchor)), 3)})
+            return
         if not cands:
             # not seen yet (the hand still hides the seat from the tripods): put the track where the hand let it go,
             # at the seat's height when that is over a seat, and keep the claim open for the next looks
@@ -528,7 +543,7 @@ class Estimator:
                     elif cur.shape == "nut":
                         pos[2] = st.floor_z + 0.5 * k.thickness
                     break
-            parts[name] = replace(cur, pos=pos, stamp=step)
+            parts[name] = replace(cur, pos=pos, stamp=cur.stamp if CLAIM_FRESH_GUARD else step)
             self.state = replace(self.state, parts=parts)
             self._open_claim = (name, anchor.copy(), step, set(before))
             self.log.append({"step": step, "kind": "release_unseen", "part": name,
@@ -909,6 +924,7 @@ class Estimator:
         wrist camera (pose from the joint readings) onto the plane each keypoint must lie in for the part's current
         pose class: the axis height of a lying bolt, the tip of a standing (head-down) bolt, the mid-plane of a flat
         nut or washer. Leaning bolts keep the multi-view estimate."""
+        self._relook_at = step                       # RC_CLAIM_FRESH_GUARD: no open release claim in this step
         FS, D = self.FS, self.D
         images = obs.get("images") or {}
         img = _decode(images.get("wrist"))
