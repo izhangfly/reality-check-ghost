@@ -15,6 +15,7 @@ from ghost import fastener_state as FS  # noqa: E402
 from ghost import perception  # noqa: E402
 from ghost.controller import TeacherController  # noqa: E402
 from ghost.runtime_view import RuntimeView  # noqa: E402
+from vlm_local.classical import detector as wrist_detector  # noqa: E402
 from vlm_local.classical.vision import Camera  # noqa: E402
 
 
@@ -113,3 +114,19 @@ def test_equal_cost_breaks_ties_deterministically(monkeypatch, reverse, equal_co
     assert scene.est._wrist_relook(scene.obs, 2, "target")
 
     assert scene.matched == [wider if equal_confidence else narrow]
+
+
+def test_nonfinite_world_anchor_from_fallback_camera_is_rejected(monkeypatch):
+    scene = WristScene(monkeypatch)
+    det = wrist_detector.Detection2D(view="wrist", class_id=0, class_name="washer_m12", kind="washer",
+                                     conf=0.95, xyxy=(110.0, 80.0, 130.0, 100.0),
+                                     kpts_xy=np.array([[120.0, 90.0]]), kpts_conf=np.array([0.95]))
+    scene.detections = [det]
+    scene.est.D.make_wrist_camera = wrist_detector.make_wrist_camera
+    scene.obs["proprio"] = {"ee_pos": [float("nan"), 0.0, 0.23], "ee_quat": [0.0, 1.0, 0.0, 0.0]}
+    initial = scene.est.state.parts["target"].pos.copy()
+    assert det.usable_kpt(0, 240, 180)
+
+    assert not scene.est._wrist_relook(scene.obs, 2, "target")
+
+    np.testing.assert_array_equal(scene.est.state.parts["target"].pos, initial)
