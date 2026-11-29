@@ -273,6 +273,7 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
          seeds: str = "100-111", cfg: str = "", nudge: bool = False, out: str = "", eval_fast: bool = False,
          order_from: str = "", jsonl: str = "", chunk: int = 0, deterministic: bool = False):
     sys.path.insert(0, str(ROOT / "tools"))
+    from eval_fast import mapped_results, pack_plan_rows, require_complete_collection
     from eval_fastener import parse_seeds, summarise
     task_list = tasks.split(",")
     if pack and task_list == ["all"]:
@@ -290,14 +291,10 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
           f"eval_fast={eval_fast}, deterministic={deterministic}, app={APP_NAME}, engine={ENGINE.name}/.., "
           f"weights={WEIGHTS.name}", flush=True)
     t0 = time.time()
-    rows, stats = [], []
+    rows, stats, errors = [], [], []
     with jpath.open("w") as jf:
-        for res in batch.map(chunks, kwargs={"state": state, "pack": pack, "cfg": cfg, "procs": PROCS,
-                                             "eval_fast": eval_fast, "deterministic": deterministic},
-                         order_outputs=False, return_exceptions=True):
-            if isinstance(res, Exception):
-                print(f"[modal-eval-packed] container error: {res!r}", flush=True)
-                continue
+        for res in mapped_results(batch, chunks, {"state": state, "pack": pack, "cfg": cfg, "procs": PROCS,
+                                                  "eval_fast": eval_fast, "deterministic": deterministic}, errors):
             stats.append(res["stats"])
             for r in res["rows"]:
                 rows.append(r)
@@ -314,6 +311,7 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
                   f"{s['busy_s']}s ({'cold' if s['cold'] else 'warm'}) {s['host'][-6:]} cpu {s['cpu_model']} "
                   f"gpu {s['gpu_name']} util {s['gpu_util_mean']}% "
                   f"cpu cores {s['cpu_cores_mean']}/{s['cpu_reserved']}", flush=True)
+    require_complete_collection(path, pack_plan_rows(jobs), rows, errors)
     for r in rows:
         r.setdefault("quality", None)
         r.setdefault("instruction", "")

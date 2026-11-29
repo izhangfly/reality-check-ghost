@@ -25,9 +25,11 @@ diffed exactly and cheaply.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import sys
 import zlib
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -233,35 +235,98 @@ def timing_bound(r: dict) -> bool:
     return any(TIMING_MARK in str(e) for e in (r.get("events") or []))
 
 
+def episode_key(row: dict) -> tuple:
+    """Identity shared by legacy single runs, packed A/B plans and factor sweeps."""
+    profile = row.get("profile_requested") or row.get("profile") or row.get("profile_played") or "public"
+    return (row["task"], row["seed"], bool(row.get("nudge")), row.get("pack") or row.get("pack_dir") or "",
+            "eval" if profile == "wide" else profile, row.get("arm") or "", row.get("factor") or "",
+            row.get("job_cfg") or "")
+
+
+def mapped_results(worker, jobs, kwargs, errors):
+    """Drain successful Modal results and retain returned exceptions or an interrupted result stream."""
+    try:
+        for result in worker.map(jobs, kwargs=kwargs, order_outputs=False, return_exceptions=True):
+            if isinstance(result, Exception):
+                errors.append(repr(result))
+                print(f"Evaluation worker failed: {result!r}", flush=True)
+            else:
+                yield result
+    except Exception as exc:
+        errors.append(repr(exc))
+        print(f"Evaluation result stream failed: {exc!r}", flush=True)
+
+
+def require_complete_collection(path, planned, rows, errors):
+    """Keep partial rows and their exact missing jobs for retry. Only complete runs reach scoring."""
+    expected = Counter(episode_key(row) for row in planned)
+    observed = Counter(episode_key(row) for row in rows)
+    failed = [{"key": episode_key(row), "error": row["error"]} for row in rows if row.get("error")]
+    if expected and expected == observed and not errors and not failed:
+        return
+    collection = {"expected": expected.total(), "received": len(rows), "missing": list((expected - observed).elements()),
+                  "unexpected": list((observed - expected).elements()), "container_errors": errors, "failed_rows": failed}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"complete": False, "summary": None, "collection": collection, "episodes": rows},
+                               indent=1, default=str))
+    raise SystemExit(f"Incomplete evaluation: received {len(rows)}/{expected.total()} rows, "
+                     f"{len(errors)} container errors, {len(failed)} episode errors. Details: {path}")
+
+
+def pack_plan_rows(jobs):
+    """Three-field legacy jobs and the six-field per-arm plans used on release branches."""
+    fields = ("task", "seed", "nudge", "job_cfg", "profile", "arm")
+    return (dict(zip(fields, job)) for job in jobs)
+
+
+def _index_run(rows, side):
+    if not rows:
+        raise ValueError(f"run {side} has no episode rows")
+    index = {}
+    for row in rows:
+        key = episode_key(row)
+        if key in index:
+            raise ValueError(f"run {side} repeats episode {key}; rows cannot be paired uniquely")
+        if row.get("error"):
+            raise ValueError(f"run {side} episode {key} failed: {row['error']}")
+        index[key] = row
+    return index
+
+
 def diff_runs(a: list[dict], b: list[dict], fields=IDENTITY_FIELDS, with_hash: bool = True) -> dict:
-    """Per-(task, seed, nudge) comparison of two row lists on the deterministic fields (+ state_hash when both
-    have it). Returns {"n_common", "identical", "diffs": [...]}; each diff says whether either side hit the
-    wall-clock orient bound (`timing_bound`), the one known source of run-to-run variation."""
-    key = lambda r: (r["task"], r["seed"], bool(r.get("nudge")))
-    A, B = {key(r): r for r in a}, {key(r): r for r in b}
+    """Match each episode across files independently of completion order. Duplicate identities are ambiguous."""
+    A, B = _index_run(a, "A"), _index_run(b, "B")
     common = sorted(set(A) & set(B), key=str)
     diffs = []
     for k in common:
         fs = list(fields) + (["state_hash"] if with_hash and A[k].get("state_hash") and B[k].get("state_hash") else [])
+        if A[k].get("profile_played") and B[k].get("profile_played"):
+            fs.append("profile_played")
         bad = [f for f in fs if A[k].get(f) != B[k].get(f)]
         if bad:
-            diffs.append({"key": list(k), "fields": bad, "timing_bound": timing_bound(A[k]) or timing_bound(B[k])})
+            timed = timing_bound(A[k]) or timing_bound(B[k])
+            # A time-limited planner search can alter a trajectory. It cannot change the scene that was loaded.
+            diffs.append({"key": list(k), "fields": bad, "timing_bound": timed,
+                          "timing_exempt": timed and not {"profile_played", "policy_errors"}.intersection(bad)})
     return {"n_a": len(A), "n_b": len(B), "n_common": len(common), "identical": len(common) - len(diffs),
             "timing_bound_eps": sum(timing_bound(A[k]) or timing_bound(B[k]) for k in common),
-            "diffs_not_timing": sum(not d["timing_bound"] for d in diffs),
+            "diffs_not_timing": sum(not d["timing_exempt"] for d in diffs),
             "only_a": len(set(A) - set(B)), "only_b": len(set(B) - set(A)), "diffs": diffs}
 
 
 if __name__ == "__main__":   # python tools/eval_fast.py A.json B.json  -> identity diff of two eval outputs
-    import json
-
     def _rows(p):
         t = Path(p).read_text()
         if p.endswith(".jsonl"):
             return [json.loads(x) for x in t.splitlines() if x.strip()]
         d = json.loads(t)
+        if isinstance(d, dict) and d.get("complete") is False:
+            raise ValueError(f"{p} is marked incomplete")
         return d["episodes"] if isinstance(d, dict) else d
-    out = diff_runs(_rows(sys.argv[1]), _rows(sys.argv[2]))
+    try:
+        out = diff_runs(_rows(sys.argv[1]), _rows(sys.argv[2]))
+    except ValueError as exc:
+        sys.exit(str(exc))
     print(json.dumps({k: v for k, v in out.items() if k != "diffs"}))
     for d in out["diffs"][:40]:
         print("DIFF", d)

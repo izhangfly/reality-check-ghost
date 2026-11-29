@@ -71,6 +71,7 @@ def episode(job: tuple, state: str, pack: str, cfg: str) -> dict:
 def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_fixture", pack: str = "",
          seeds: str = "100-111", cfg: str = "", nudge: bool = False, out: str = ""):
     sys.path.insert(0, str(ROOT / "tools"))
+    from eval_fast import mapped_results, pack_plan_rows, require_complete_collection
     from eval_fastener import parse_seeds, summarise
     task_list = tasks.split(",")
     if pack and task_list == ["all"]:
@@ -82,16 +83,16 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
           f"engine={ENGINE.name}/.., weights={WEIGHTS.name}", flush=True)
     t0 = time.time()
     rows = []
-    for r in episode.map(jobs, kwargs={"state": state, "pack": pack, "cfg": cfg}, order_outputs=False,
-                         return_exceptions=True):
-        if isinstance(r, Exception):
-            print(f"[modal-eval] container error: {r!r}", flush=True)
-            continue
+    path = Path(out or STORE / "runs" / "fastener" / f"modal_{state}_{int(time.time())}.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    errors = []
+    for r in mapped_results(episode, jobs, {"state": state, "pack": pack, "cfg": cfg}, errors):
         rows.append(r)
         g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else x['distance']}" for x in r.get("goals", []))
         print(f"[teacher-sub] {r['task']:26s} s{r['seed']:<3d} {'OK ' if r['success'] else 'no '} {r['points']:6.1f} pts "
               f"{r.get('steps', 0):4d} st err {r.get('policy_errors', 0)} | {g} {r.get('error', '')}"
               f"{' STOP ' + str(r['protective_stop']) if r.get('protective_stop') else ''}", flush=True)
+    require_complete_collection(path, pack_plan_rows(jobs), rows, errors)
     for r in rows:
         r.setdefault("quality", None)
         r.setdefault("instruction", "")
@@ -102,8 +103,6 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
         v["stop_limits"] = {k: stops.count(k) for k in sorted(set(stops))}
     print(json.dumps(summ, indent=1))
     print(f"TOTAL {sum(v['success'] for v in summ.values())}/{len(rows)} of {len(jobs)} in {time.time() - t0:.0f}s")
-    path = Path(out or STORE / "runs" / "fastener" / f"modal_{state}_{int(time.time())}.json")
-    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"summary": summ, "episodes": rows,
                                 "args": {"state": state, "tasks": tasks, "pack": pack, "seeds": seeds, "cfg": cfg,
                                          "gpu": GPU or "cpu"}}, indent=1, default=str))
