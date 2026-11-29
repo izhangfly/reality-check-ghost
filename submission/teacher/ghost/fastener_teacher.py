@@ -93,6 +93,16 @@ class TeacherConfig:
     align_tol_pocket: float = 0.0004  # ... over a pocket
     align_steps_pocket: int = 20
     flat_align_steps: int = 10        # washer over a hole: servo steps at the release height
+    # seat aim (hc-seat-aim, flags default off). align_part_xy stops as soon as the part's LIVE pose is within the
+    # tolerance, but the live wrist is still in transit (servo lag 2-3 mm, shrinking 0.73 per step): the integrated
+    # `_xy_corr` then holds the lag, and the part ends the descent that far off the command. On true state, M20 washer
+    # over the M16 bore: 2.2 mm off the seat at the release (engine tol 5 mm: Q 0.59). align_settle_* wait for the arm
+    # to stop (joint speed under align_settle_vel, at most align_settle_max steps) before each reading.
+    # Camera A/B on tng4480 (judge timing, RC_WRIST_BIAS=off, fresh seeds, paired, 90% CI): align_settle_pocket, hex
+    # nuts +0.70 pts per rep [+0.04, +1.36] (n=72), Q .963 -> .998 (M36 position error 1.09 -> 0.29 mm), steps +3.
+    align_settle_pocket: bool = False   # ... of a nut over its pocket (pre height and above the top face)
+    align_settle_vel: float = 0.02      # rad/s, max |joint velocity| that counts as stopped
+    align_settle_max: int = 14          # steps waited per alignment, at most
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait
     # seatcheck_v1 (camera sources, default off): the VERIFY look also asks perception for its learned seated /
     # near-miss / empty verdict on the wrist view (hint "verify_sc"; state.extra["seat_filled"][seat]). p_seated above
@@ -2023,13 +2033,29 @@ class Teacher:
     def _corrected(self, p: np.ndarray) -> np.ndarray:
         return p + getattr(self, "_xy_corr", np.zeros(3))
 
+    def _arm_still(self) -> bool:
+        """The live joints have (nearly) stopped: the measured part pose no longer includes servo lag in transit."""
+        return float(np.max(np.abs(self.r.joint_vel()))) < self.cfg.align_settle_vel
+
     def align_part_xy(self, name: str, c_xy: np.ndarray, z: float, Rp: np.ndarray, steps: int,
-                      tol: float = 0.0012, min_steps: int = 2) -> Iterator[Action]:
+                      tol: float = 0.0012, min_steps: int = 2, settle: bool = False) -> Iterator[Action]:
         """Servo the held part onto (c_xy, z) from its measured pose, integrating the residual (sag, slip, a
-        held bolt's tilt: its tip is what must be over the hole) into a site offset `_xy_corr`."""
-        corr = getattr(self, "_xy_corr", np.zeros(3))
+        held bolt's tilt: its tip is what must be over the hole) into a site offset `_xy_corr`.
+        settle (align_settle): do not read the part's pose, nor stop, while the arm is still in motion: the live
+        part then lags its command (the washer over the M16 bore stopped the loop 2-3 mm off the seat on true state)."""
+        corr = np.array(getattr(self, "_xy_corr", np.zeros(3)), float)
         ps_ = self.s.parts[name]
-        for i in range(steps):
+        waited = 0
+        i = -1
+        while i + 1 < steps:
+            if settle and waited < self.cfg.align_settle_max and not self._arm_still():
+                waited += 1
+                tgt = np.array([c_xy[0], c_xy[1], z]) + corr
+                ps, Rs = self.site_for_part(tgt, Rp)
+                dq, _ep, _er = self.arm.step_toward(self.q, ps, Rs, 0.05, 0.5)
+                yield from self._emit(dq, 0.0)
+                continue
+            i += 1
             pp, _R = self.pose(name)
             ref = pp
             off = np.zeros(3)
@@ -2148,7 +2174,7 @@ class Teacher:
         self._xy_corr = np.zeros(3)
         self.src.hint(Hint.PLACE_PRE, name, self.step)
         yield from self.align_part_xy(name, c[:2], pre[2], Rp, steps=self.cfg.align_steps_pocket,
-                                      tol=self.cfg.align_tol_pocket)
+                                      tol=self.cfg.align_tol_pocket, settle=self.cfg.align_settle_pocket)
         self._set_phase(f"insert:{name}")
         # Lower to just above the top face, then down to the floor; if the nut stalls on the lead-in (live site
         # held above the command: proprio only), lift a little, turn it +-12/24 deg about its axis and try again.
@@ -2156,7 +2182,7 @@ class Teacher:
         yield from self.move(lambda: self.site_for_part(self._corrected(top_c), Rp), self.cfg.v_near, grip=0.0,
                              tol_p=0.0015, tol_r=0.01, settle=0.01, max_steps=60)
         yield from self.align_part_xy(name, c[:2], top_c[2], Rp, steps=max(6, self.cfg.align_steps_pocket // 2),
-                                      tol=self.cfg.align_tol_pocket)
+                                      tol=self.cfg.align_tol_pocket, settle=self.cfg.align_settle_pocket)
         seated = False
         # tries: as planned, then the hand frame is off sideways (2 / 4 mm rings), then the flats are off (yaw)
         tries = [(0.0, 0.0, 0.0)]
