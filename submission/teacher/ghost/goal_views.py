@@ -40,6 +40,42 @@ DIFF_LEVEL = 18.0          # grey-level change that counts as "changed" (JPEG no
 MOVED_FRAC = 0.30          # share of a part's disc that changed in at least one view: it moves
 STILL_FRAC = 0.06          # share below which a visible part counts as unchanged in that view
 SEAT_FRAC = 0.25           # share of a seat's disc that changed: the seat is filled in the goal
+# RC_GV_COLUMN_MASK (default off): a part seated in the goal (a bolt standing in a bore, a nut in a pocket) changes
+# the side-view pixels in a column above that seat without anything at the table spot behind it moving. On: when a
+# seat reads filled, the pixels of its projected column (bore 12 cm, pocket 4 cm tall) are left out of every OTHER
+# part's start-disc change share; a part within GV_COL_NEAR of the seat (a real neighbour) is not masked. A view
+# with under half its disc left is not used for that part.
+GV_COLUMN_MASK = os.environ.get("RC_GV_COLUMN_MASK", "0") == "1"
+GV_COL_H = {"hole_vertical": 0.12, "hex_pocket": 0.04}
+GV_COL_NEAR = 0.06
+
+
+def _column_mask(shape, cam, seat) -> np.ndarray | None:
+    """Pixels covered by the projected column above `seat` (union of discs every 1 cm up the column)."""
+    h, w = shape
+    H = GV_COL_H.get(seat.kind)
+    if H is None:
+        return None
+    _c, rad = _seat_disc(seat)
+    xy = np.asarray(seat.xy, float)
+    zs = np.arange(float(seat.top_z), float(seat.top_z) + H + 1e-6, 0.01)
+    pts = np.stack([np.full_like(zs, xy[0]), np.full_like(zs, xy[1]), zs], axis=1)
+    u, v, d = cam.project(pts)
+    m = np.zeros((h, w), dtype=bool)
+    yy, xx = np.mgrid[0:h, 0:w]
+    hit = False
+    for ui, vi, di in zip(u, v, d):
+        if di <= 0.05:
+            continue
+        r = float(np.clip(cam.f * max(rad, 0.01) / di, 3.0, 80.0))
+        x0, x1 = int(max(0, math.floor(ui - r))), int(min(w, math.ceil(ui + r + 1)))
+        y0, y1 = int(max(0, math.floor(vi - r))), int(min(h, math.ceil(vi + r + 1)))
+        if x1 - x0 < 1 or y1 - y0 < 1:
+            continue
+        sub = (xx[y0:y1, x0:x1] - ui) ** 2 + (yy[y0:y1, x0:x1] - vi) ** 2 <= r * r
+        m[y0:y1, x0:x1] |= sub
+        hit = True
+    return m if hit else None
 
 
 def _grey(img) -> np.ndarray | None:
@@ -50,7 +86,7 @@ def _grey(img) -> np.ndarray | None:
     return cv2.GaussianBlur(cv2.cvtColor(a, cv2.COLOR_RGB2GRAY).astype(np.float32), (5, 5), 0)
 
 
-def _disc_change(diff: np.ndarray, cam, centre: np.ndarray, radius: float) -> dict | None:
+def _disc_change(diff: np.ndarray, cam, centre: np.ndarray, radius: float, excl: np.ndarray | None = None) -> dict | None:
     """Share of pixels inside the projected disc (radius in metres around `centre`) whose grey level changed."""
     u, v, d = cam.project(np.asarray(centre, float)[None, :])
     u, v, d = float(u[0]), float(v[0]), float(d[0])
@@ -69,6 +105,11 @@ def _disc_change(diff: np.ndarray, cam, centre: np.ndarray, radius: float) -> di
     inside = m.sum() / max(math.pi * r * r, 1.0)        # share of the disc inside the image
     if inside < 0.5:
         return None
+    if excl is not None:
+        keep = m & ~excl[y0:y1, x0:x1]
+        if keep.sum() < 0.5 * m.sum():
+            return None
+        m = keep
     patch = diff[y0:y1, x0:x1][m]
     return {"frac": round(float((patch > DIFF_LEVEL).mean()), 3), "mean": round(float(patch.mean()), 2),
             "r_px": round(r, 1)}
@@ -150,18 +191,6 @@ def parse(obs: dict[str, Any], est) -> dict | None:
         return None
     cams = _cameras(est, obs, rgb0)
     st = est.state
-    parts = {}
-    for name, p in st.parts.items():
-        per = {}
-        for v, dif in diffs.items():
-            if v in cams:
-                r = _disc_change(dif, cams[v], p.pos, _part_radius(p.kit))
-                if r is not None:
-                    per[v] = r
-        moved, still = _moved(per)
-        changed = bool(per) and max(x["frac"] for x in per.values()) >= MOVED_FRAC
-        parts[name] = {"views": per, "moved": moved, "changed": changed, "still": still, "kit": p.kit_id,
-                       "shape": p.shape}
     seats = {}
     for sid, s in st.seats.items():
         if s.kind == "tray":
@@ -179,6 +208,33 @@ def parse(obs: dict[str, Any], est) -> dict | None:
         filled = bool(fr) and fr[0] >= SEAT_FRAC and (len(fr) < 2 or fr[1] >= 0.5 * SEAT_FRAC)
         empty = bool(fr) and fr[0] < STILL_FRAC
         seats[sid] = {"views": per, "filled": filled, "empty": empty}
+    masks: dict = {}
+    if GV_COLUMN_MASK:
+        for sid, x in seats.items():
+            if not x["filled"]:
+                continue
+            for v in ("left", "right"):
+                if v in cams and v in diffs:
+                    cm = _column_mask(diffs[v].shape, cams[v], st.seats[sid])
+                    if cm is not None:
+                        masks.setdefault(v, []).append((np.asarray(st.seats[sid].xy, float), cm))
+    parts = {}
+    for name, p in st.parts.items():
+        per = {}
+        for v, dif in diffs.items():
+            if v in cams:
+                excl = None
+                for sxy, cm in masks.get(v, []):
+                    if float(np.linalg.norm(np.asarray(p.pos, float)[:2] - sxy)) < GV_COL_NEAR:
+                        continue                         # a real neighbour of the seat: its change counts
+                    excl = cm if excl is None else (excl | cm)
+                r = _disc_change(dif, cams[v], p.pos, _part_radius(p.kit), excl)
+                if r is not None:
+                    per[v] = r
+        moved, still = _moved(per)
+        changed = bool(per) and max(x["frac"] for x in per.values()) >= MOVED_FRAC
+        parts[name] = {"views": per, "moved": moved, "changed": changed, "still": still, "kit": p.kit_id,
+                       "shape": p.shape}
     return {"parts": parts, "seats": seats, "ms": round(1000 * (time.perf_counter() - t0), 1)}
 
 
