@@ -369,6 +369,12 @@ class TeacherConfig:
     wd_budget_main: bool = False    # the same budget in the first rounds (before any park)
     wd_search: float = 0.03     # m: re-look viewpoint offset for a part whose grasps missed (0 = off)
     wd_sanity: bool = True      # camera sources: drop part estimates below the table (keep the last plausible one)
+    # sub13 candidates (Pony speed item): default off
+    wd_replace_giveup: int = 0  # after this many forced re-places of the same part with <2 mm residual gain, stop
+                                # re-placing it and hold (s6_11 s9710421: the same part re-placed to the step limit
+                                # at an unchanged 112.6 mm residual, endangering seated goals and the /act budget)
+    relook_cap: int = 0         # cap force=True relooks per part per episode; a looping grasp miss re-looks at the
+                                # same spot and the look never changes the answer (0 = off)
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -1490,6 +1496,14 @@ class Teacher:
         HOVER, so the source re-looks at it from close before a skill that has no grasp hover of its own (a push)."""
         if self.inhand_reliable or not (self.cfg.relook_push or force) or name not in self.s.parts:
             return
+        if force and self.cfg.relook_cap > 0:
+            ct = getattr(self, "_relook_ct", None)
+            if ct is None:
+                ct = self._relook_ct = {}
+            if ct.get(name, 0) >= self.cfg.relook_cap:
+                self.trace.events.append(f"{self.step}: {name} forced relook cap {self.cfg.relook_cap} reached: skip")
+                return
+            ct[name] = ct.get(name, 0) + 1
         self._set_phase(f"relook:{name}")
         p, _R = self.pose(name)
         k = self.s.parts[name].kit
@@ -3380,6 +3394,29 @@ class Teacher:
             return 0.0
         return float(np.linalg.norm(ps.pos[:2] - seat.xy))
 
+    def _wd_live_cands(self, cands) -> list:
+        """wd_replace_giveup: drop re-place candidates whose residual failed to improve (<2 mm) across this many
+        consecutive forced re-places — a re-place that does not move the part will never converge (s6_11)."""
+        cfg = self.cfg
+        nogain = getattr(self, "_wd_nogain", None)
+        resid = getattr(self, "_wd_last_resid", None)
+        if nogain is None:
+            nogain = self._wd_nogain = {}
+            resid = self._wd_last_resid = {}
+        live = []
+        for g in cands:
+            r = self._wd_residual(g)
+            prev = resid.get(g.part)
+            if prev is not None:
+                if prev - r < 0.002:
+                    nogain[g.part] = nogain.get(g.part, 0) + 1
+                else:
+                    nogain[g.part] = 0
+            resid[g.part] = r
+            if nogain.get(g.part, 0) < cfg.wd_replace_giveup:
+                live.append(g)
+        return live
+
     def _wd_search_look(self, name: str, k: int) -> Iterator[Action]:
         """A part whose grasps missed at its estimate: re-look from viewpoints offset around it (a different view
         of the part, the arm out of the side cameras' line), stopping once the estimate moves off the missed spot."""
@@ -3436,6 +3473,13 @@ class Teacher:
                                key=lambda g: (self._wd_tightness(g), -self._wd_residual(g)))
                 if not cands:
                     return
+                if cfg.wd_replace_giveup > 0:
+                    live = self._wd_live_cands(cands)
+                    if not live:
+                        self.trace.events.append(f"{self.step}: wd re-place not converging (residual unchanged "
+                                                 f"{cfg.wd_replace_giveup}x): hold")
+                        return
+                    cands = live
                 force = cands[k % len(cands)]
                 self._wd_force = force.part
                 reopen = [force]

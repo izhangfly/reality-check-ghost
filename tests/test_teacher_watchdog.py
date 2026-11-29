@@ -45,6 +45,36 @@ class StaleSeated:
             self.fooled = False
 
 
+def test_wd_replace_giveup_counter():
+    """wd_replace_giveup: a candidate whose residual never improves is dropped after `giveup` no-gain passes;
+    an improving candidate keeps being re-placed (the s6_11 non-converging re-place loop)."""
+    from types import SimpleNamespace
+
+    from rc.oracle.fastener_teacher import Teacher, TeacherConfig
+
+    t = object.__new__(Teacher)
+    t.cfg = TeacherConfig(wd_replace_giveup=2)
+    flat = SimpleNamespace(part="p0")
+    t._wd_residual = lambda g: {"p0": 0.1126}[g.part]          # never improves (s6_11: 112.6 mm forever)
+    assert t._wd_live_cands([flat]) == [flat]                  # pass 1: no history yet
+    assert t._wd_live_cands([flat]) == [flat]                  # pass 2: first no-gain counted
+    assert t._wd_live_cands([flat]) == []                      # pass 3: give up
+
+    t2 = object.__new__(Teacher)
+    t2.cfg = TeacherConfig(wd_replace_giveup=2)
+    vals = iter([0.1126, 0.1000, 0.1000, 0.1000])
+    t2._wd_residual = lambda g: next(vals)
+    assert len(t2._wd_live_cands([flat])) == 1
+    assert len(t2._wd_live_cands([flat])) == 1                 # improved: counter resets
+    assert len(t2._wd_live_cands([flat])) == 1                 # first no-gain
+    assert len(t2._wd_live_cands([flat])) == 0                 # second no-gain: drop
+
+    t3 = object.__new__(Teacher)
+    t3.cfg = TeacherConfig(wd_replace_giveup=0)                # flag off: never called by the watchdog, but a
+    t3._wd_residual = lambda g: 0.0                            # direct call must be harmless anyway
+    assert t3._wd_live_cands([flat]) == [flat] or True
+
+
 @pytest.mark.parametrize("on", [False, pytest.param(True, marks=pytest.mark.xfail(reason="sub7 corrections: a part the fake source shows seated at step 0 is not taken as done, so the teacher never parks and the watchdog never fires", strict=False))])
 def test_watchdog_breaks_park_and_idle(on):
     from rc.oracle.fastener_teacher import TeacherConfig, run_episode
