@@ -4,7 +4,7 @@ from rc.oracle.fastener_teacher import TeacherConfig, head_grasp_len_limit
 
 
 def test_flag_off_still_head_grasps_the_m30(monkeypatch):
-    monkeypatch.delenv("RC_M30_BORE_SHANK", raising=False)
+    monkeypatch.setenv("RC_M30_BORE_SHANK", "0")
     c = TeacherConfig()
     assert head_grasp_len_limit(c) == c.head_grasp_long_len
     assert KIT["bolt_m30x100"].length <= head_grasp_len_limit(c)

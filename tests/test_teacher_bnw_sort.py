@@ -65,7 +65,7 @@ def _carry(length: float, grasp: str = "head"):
 
 
 def test_head_carry_slow_off_keeps_full_speed(monkeypatch):
-    monkeypatch.delenv("RC_HEAD_CARRY_SLOW", raising=False)
+    monkeypatch.setenv("RC_HEAD_CARRY_SLOW", "0")
     t = _carry(0.100)
     list(t.carry_to(np.zeros(3), np.eye(3), np.eye(3), 0.04))
     assert t.fr[0] == 1.0

@@ -13,9 +13,9 @@ import numpy as np
 from rc.oracle import fastener_teacher as ft
 
 
-def test_both_flags_default_off():
+def test_stack_defaults():
     c = ft.TeacherConfig()
-    assert c.wrist3_short is False
+    assert c.wrist3_short is True
     assert c.relook_no_home is False
     assert c.wrist3_margin == 0.6
     assert c.relook_no_home_h == 0.19
