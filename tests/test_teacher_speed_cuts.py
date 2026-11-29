@@ -19,10 +19,13 @@ def _cfg_module(monkeypatch, env: dict):
     return importlib.reload(ft)
 
 
-def test_speed_flags_default_off(monkeypatch):
+ON = {"speed_probe", "speed_probe_v", "speed_centre", "speed_waits"}   # stack: FINAL3 minus centre1
+
+
+def test_speed_flags_stack_defaults(monkeypatch):
     ft = _cfg_module(monkeypatch, {})
     c = ft.TeacherConfig()
-    assert all(getattr(c, f) is False for f in FLAGS)
+    assert all(getattr(c, f) is (f in ON) for f in FLAGS)
 
 
 def test_speed_flags_env_on(monkeypatch):
