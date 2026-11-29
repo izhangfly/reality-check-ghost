@@ -7,7 +7,8 @@ The table is a JSON object, read once from (first found) the env RC_TASK_ROUTES 
     {"default": {"release_part_gap": 0.006},
      "routes": {"bolt_to_tray": {"carry_blend": true}, "3": {"insert_two_phase": 0.01}}}
 
-`default` applies to every task, then the task's own entry on top. Names that are not TeacherConfig fields and
+`default` applies to every task, then the task's own entry on top, then, when the episode's first joint reading
+says this is the real arm (start_looks_real), the optional `"real": {...}` entry on top of both. Names that are not TeacherConfig fields and
 values of the wrong kind are dropped with a log line, never raised: a bad table must not cost an episode. The table
 holds settings only; it says nothing about what a task is.
 """
@@ -94,16 +95,37 @@ def _coerce(cur: Any, val: Any) -> Any:
     raise ValueError("this setting cannot be set from a table")
 
 
-def cfg_for(task_id: Any, config_cls, table: dict[str, Any] | None = None):
-    """A `config_cls()` with the task's overrides, or None when there are none (the caller's default path)."""
+def start_looks_real(joint_pos, home_q, table: dict[str, Any] | None = None) -> bool | None:
+    """Sim or real arm, from the first joint reading of an episode. The simulator starts the arm on the nominal home
+    pose to within float rounding; a real arm's encoders never read it that exactly. True = real, False = sim, None
+    = cannot tell (no reading, or the arm is not near home at all: synthetic tests, odd starts).
+    `real_exact` (rad, default 3e-6) and `real_near` (rad, default 0.05) in the table set the two bounds."""
+    tab = table if table is not None else (load() or {})
+    try:
+        exact, near = float(tab.get("real_exact", 3e-6)), float(tab.get("real_near", 0.05))
+        q = [float(v) for v in list(joint_pos)[:6]]
+        h = [float(v) for v in list(home_q)[:6]]
+    except (TypeError, ValueError):
+        return None
+    if len(q) < 6 or len(h) < 6 or any(v != v for v in q):
+        return None
+    off = max(abs(a - b) for a, b in zip(q, h))
+    return None if off > near else off > exact
+
+
+def cfg_for(task_id: Any, config_cls, table: dict[str, Any] | None = None, real: bool = False):
+    """A `config_cls()` with the task's overrides, or None when there are none (the caller's default path).
+    Layers, later ones on top: `default`, the task's entry, and with `real` the table's `real` entry."""
     tab = load() if table is None else table
     layers = [tab.get("default"), (tab.get("routes") or {}).get(str(task_id if task_id is not None else ""))]
+    if real:
+        layers.append(tab.get("real"))
     if not any(isinstance(part, dict) and part for part in layers):
         return None
     cfg = config_cls()
     names = {f.name for f in dataclasses.fields(cfg)}
     good: dict[str, Any] = {}
-    for part in layers:                 # a dropped task value leaves the default entry's value in place
+    for part in layers:                 # a dropped value leaves the earlier layer's value in place
         for k, v in (part.items() if isinstance(part, dict) else ()):
             if k not in names:
                 print(f"[ghost] task routes: no setting {k!r}, dropped", flush=True)

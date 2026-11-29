@@ -66,3 +66,24 @@ def test_unknown_id_is_identical_and_known_id_applies():
     assert got.release_wait == 4 and got != TeacherConfig()
     import dataclasses
     assert dataclasses.replace(got, release_wait=TeacherConfig().release_wait) == TeacherConfig()
+
+
+HOME = [-2.932028, -1.278959, -2.076159, -1.365526, 1.570474, 0.615173307]
+
+
+def test_start_looks_real():
+    assert tr.start_looks_real(HOME, HOME, {}) is False                         # exactly home: the simulator
+    assert tr.start_looks_real([h + 1e-7 for h in HOME], HOME, {}) is False
+    assert tr.start_looks_real([h + 2e-4 for h in HOME], HOME, {}) is True      # encoder-sized offset: real
+    assert tr.start_looks_real([h + 0.3 for h in HOME], HOME, {}) is None       # not at home: cannot tell
+    assert tr.start_looks_real(None, HOME, {}) is None
+    assert tr.start_looks_real(HOME[:3], HOME, {}) is None
+    assert tr.start_looks_real([h + 2e-4 for h in HOME], HOME, {"real_exact": 1e-3}) is False
+
+
+def test_real_layer_on_top_only_when_real():
+    table = {"routes": {"bolt_to_tray": {"release_wait": 4}}, "real": {"release_wait": 6, "carry_blend": False}}
+    assert tr.cfg_for("bolt_to_tray", TeacherConfig, table).release_wait == 4
+    assert tr.cfg_for("bolt_to_tray", TeacherConfig, table, real=True).release_wait == 6
+    assert tr.cfg_for("3", TeacherConfig, table) is None
+    assert tr.cfg_for("3", TeacherConfig, table, real=True).release_wait == 6

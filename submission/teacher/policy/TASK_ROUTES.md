@@ -32,6 +32,11 @@ So the table below may hold settings per id. It must not hold, and nobody should
 - A wrong name or kind is dropped with a `[ghost] task routes:` line on stdout; it never raises.
 - The entries above are examples of the shape, not measured choices. `release_part_gap` exists only on a build
   that includes `rr-sim2real-release-gap`; on other builds it is dropped with a log line.
+- Optional `"real": {...}` entry: applied on top of both when the episode's first joint reading is near the home
+  pose but not exactly on it (`start_looks_real`: the simulator starts exactly at home, a real arm's encoders do
+  not; bounds `real_exact` 3e-6 rad and `real_near` 0.05 rad, both settable in the table). With no `real` entry the
+  test is not even run. NOT yet checked against the engine's actual step-0 reading: before relying on it, confirm
+  one `[ghost] task routes: start reading says simulator` line in a sim run.
 - Not routable: settings read from the environment at import (module-level `RC_*` constants, perception).
 
 How to fill it: (1) for each task id take the per-task column of the judged / matrix A/B for each candidate flag;
