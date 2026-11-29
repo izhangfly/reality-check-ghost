@@ -712,7 +712,7 @@ class TeacherConfig:
     speed_centre: bool = os.environ.get("RC_SPEED_CENTRE", "1") == "1"
     speed_carry: bool = os.environ.get("RC_SPEED_CARRY", "0") == "1"
     speed_waits: bool = os.environ.get("RC_SPEED_WAITS", "1") == "1"
-    speed_probe_v: bool = os.environ.get("RC_SPEED_PROBE_V", "1") == "1"
+    speed_probe_v: bool = os.environ.get("RC_SPEED_PROBE_V", "0") == "1"
     speed_look: bool = os.environ.get("RC_SPEED_LOOK", "0") == "1"
     speed_verify: bool = os.environ.get("RC_SPEED_VERIFY", "0") == "1"
     speed_centre1: bool = os.environ.get("RC_SPEED_CENTRE1", "0") == "1"

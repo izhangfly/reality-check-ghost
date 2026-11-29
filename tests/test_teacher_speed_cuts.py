@@ -19,7 +19,7 @@ def _cfg_module(monkeypatch, env: dict):
     return importlib.reload(ft)
 
 
-ON = {"speed_probe", "speed_probe_v", "speed_centre", "speed_waits", "speed_w3"}   # stack: FINAL3 minus centre1, + w3
+ON = {"speed_probe", "speed_centre", "speed_waits", "speed_w3"}   # stack: FINAL3 minus centre1, + w3
 
 
 def test_speed_flags_stack_defaults(monkeypatch):
