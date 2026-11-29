@@ -211,29 +211,30 @@ _JOB_CFG: dict = {}
 
 def worker_run(job) -> dict:
     """job = (task, seed, nudge) or (task, seed, nudge, cfg, profile, arm): a per-job TeacherConfig override (on top
-    of the run's --cfg), scene profile ("public" | "wide" = the pack's profiles/eval.json) and A/B arm label, so
+    of the run's --cfg), scene profile ("public" | "wide" | "eval") and A/B arm label, so
     paired arms and profiles share one app and its containers."""
     import eval_teacher_submission as m
+    from tools.fastener_pack import normalize_scene_profile
+
     job = tuple(job)
-    extra = {}
+    cfg = job[3] if len(job) > 3 else ""
+    profile = job[4] if len(job) > 4 else "public"
+    arm = job[5] if len(job) > 5 else ""
+    engine_profile = normalize_scene_profile(profile)
+    base = _JOB_CFG.setdefault("base", _INFO.get("cfg", ""))
+    if _JOB_CFG.get("cur", "") != cfg:
+        m._apply_cfg(",".join(x for x in (base, cfg) if x))
+        _JOB_CFG["cur"] = cfg
+    if engine_profile == "eval":
+        from rc_engine.tasks import variation
+        if variation.eval_profile() is None and (not _INFO.get("pack")
+                                                 or variation.load_eval_profile(_INFO["pack"]) is None):
+            raise ValueError(f"profile {profile} needs a --pack with profiles/eval.json")
+    m._W["profile"] = engine_profile
+    r = m.run_one(job[:3])
     if len(job) > 3:
-        cfg, profile, arm = (list(job[3:]) + ["", "public", ""])[:3]
-        base = _JOB_CFG.setdefault("base", _INFO.get("cfg", ""))
-        if _JOB_CFG.get("cur") != cfg:
-            m._apply_cfg(",".join(x for x in (base, cfg) if x))
-            _JOB_CFG["cur"] = cfg
-        if profile == "wide":
-            from rc_engine.tasks import variation
-            if variation.eval_profile() is None and (not _INFO.get("pack")
-                                                     or variation.load_eval_profile(_INFO["pack"]) is None):
-                raise SystemExit("profile wide needs a --pack with profiles/eval.json")
-            m._W["profile"] = "eval"
-        else:
-            m._W["profile"] = "public"
-        extra = {"arm": arm, "job_cfg": cfg, "profile": profile}
-        job = job[:3]
-    r = m.run_one(job)
-    r.update(extra)
+        r.update(arm=arm, job_cfg=cfg, profile=profile)
+    r["profile_requested"] = profile
     try:
         r["state_hash"] = state_hash(m._W["cell"])
     except Exception as exc:  # noqa: BLE001

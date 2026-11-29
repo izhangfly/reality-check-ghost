@@ -17,7 +17,7 @@ Options (as modal_eval.py): --state, --tasks, --pack, --seeds, --cfg, --nudge, -
   --jsonl P          stream rows here as chunks finish (default: <out>.jsonl)
   --chunk N          jobs per container call (default PROCS)
   --plan P           JSON list of [task, seed, nudge, cfg, profile, arm] jobs (per-job cfg on top of --cfg; profile
-                     public | wide = the --pack's profiles/eval.json): paired A/B arms share the app and containers
+                     public | wide | eval): wide and eval use the --pack's profiles/eval.json
   --deterministic    pin numpy/OpenBLAS/OpenCV/torch SIMD paths so rows match across AVX-512 and AVX2 hosts
                      (verified on the truth path; rows differ from default rows produced on AVX-512 hosts)
 Env (read at import, so they also size the container): RC_MODAL_GPU (one type, default L40S, no fallback list;
@@ -198,7 +198,7 @@ def batch(jobs: list, state: str, pack: str, cfg: str, procs: int, eval_fast: bo
             hung = f"packed: no episode finished for {EP_TIMEOUT:.0f}s (worker lost or hung)"
             break
         r.update(gpu_name=gpu_name, cpu_model=cpu_model, procs=procs, host=container)
-        seen.add((r["task"], r["seed"], bool(r.get("nudge")), r.get("arm", "")))
+        seen.add((r["task"], r["seed"], bool(r.get("nudge")), r["profile_requested"], r.get("arm", "")))
         rows.append(r)
     if hung:                      # a dead worker never returns its task: report the missing jobs and rebuild the pool
         with _LOCK:
@@ -206,9 +206,11 @@ def batch(jobs: list, state: str, pack: str, cfg: str, procs: int, eval_fast: bo
             if _POOL.get("pool") is pool:
                 _POOL.clear()
         for j in jobs:
-            if (j[0], j[1], bool(j[2]), j[5] if len(j) > 5 else "") not in seen:
+            profile = j[4] if len(j) > 4 else "public"
+            arm = j[5] if len(j) > 5 else ""
+            if (j[0], j[1], bool(j[2]), profile, arm) not in seen:
                 rows.append({"task": j[0], "seed": j[1], "nudge": bool(j[2]), "error": hung, "points": 0.0,
-                             "arm": j[5] if len(j) > 5 else "",
+                             "profile": profile, "profile_requested": profile, "profile_played": None, "arm": arm,
                              "success": False, "steps": 0, "gpu_name": gpu_name, "cpu_model": cpu_model,
                              "procs": procs, "eval_fast": eval_fast, "host": container})
     stop.set()
@@ -275,15 +277,18 @@ def order_jobs(jobs: list, pack: str = "", order_from: str = "") -> list:
 def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_fixture", pack: str = "",
          seeds: str = "100-111", cfg: str = "", nudge: bool = False, out: str = "", eval_fast: bool = False,
          order_from: str = "", jsonl: str = "", chunk: int = 0, deterministic: bool = False, plan: str = ""):
-    sys.path.insert(0, str(ROOT / "tools"))
+    sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]
     from eval_fastener import parse_seeds, summarise
+    from tools.fastener_pack import normalize_scene_profile
     task_list = tasks.split(",")
     if pack and task_list == ["all"]:
-        sys.path.insert(0, str(ROOT))
         from tools.fastener_pack import pack_ids
         task_list = pack_ids(pack)
     if plan:      # JSON list of [task, seed, nudge, cfg, profile, arm]: paired A/B arms + profiles in one app
         jobs = order_jobs([tuple(j) for j in json.loads(Path(plan).read_text())], pack, order_from)
+        for job in jobs:
+            if len(job) > 4:
+                normalize_scene_profile(job[4])
     else:
         jobs = order_jobs([(t, s, nudge) for t in task_list for s in parse_seeds(seeds)], pack, order_from)
     size = max(1, chunk or PROCS)

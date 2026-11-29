@@ -7,7 +7,7 @@ tools/sweep_classify.py reads them directly.
         --spec "configs/sweep/b2_standins:wide:41000:4,configs/sweep/b2_stress:wide:42000:3,configs/sweep/b2_evalprof:wide:43000:3" \
         --eval-fast --deterministic --out sweep_b2.json
 
---spec: comma list of PACK:PROFILE:SEED_BASE:REPS (PROFILE wide = the pack's profiles/eval.json, or public); job seed =
+--spec: comma list of PACK:PROFILE:SEED_BASE:REPS (wide and eval use the pack's profiles/eval.json); job seed =
 SEED_BASE + rep * n_tasks + task index. Same env knobs and rules as modal_eval_packed.py (one GPU type, RC_MODAL_PROCS,
 RC_MODAL_MAX, RC_MODAL_APP; never mix EGL and OSMesa rows in an A/B; act_ms is CPU-contended: no latency audits).
 """
@@ -175,7 +175,7 @@ def batch(jobs: list, packs: list, cfg: str, procs: int, eval_fast: bool, determ
             hung = f"packed: no episode finished for {EP_TIMEOUT:.0f}s (worker lost or hung)"
             break
         r.update(gpu_name=gpu_name, cpu_model=cpu_model, procs=procs, host=container)
-        seen.add((r["task"], r["seed"], r.get("arm", "")))
+        seen.add((r["pack"], r["profile_requested"], r["task"], r["seed"], r.get("arm", "")))
         rows.append(r)
     if hung:                      # a dead worker never returns its task: report the missing jobs and rebuild the pool
         with _LOCK:
@@ -184,8 +184,9 @@ def batch(jobs: list, packs: list, cfg: str, procs: int, eval_fast: bool, determ
                 _POOL.clear()
         for j in jobs:
             arm = j[4].split(":", 1)[0] if len(j) > 4 else ""
-            if (j[2], j[3], arm) not in seen:
-                rows.append({"task": j[2], "seed": j[3], "pack": j[0], "profile": j[1], "arm": arm, "error": hung, "points": 0.0,
+            if (j[0], j[1], j[2], j[3], arm) not in seen:
+                rows.append({"task": j[2], "seed": j[3], "pack": j[0], "profile": j[1], "profile_requested": j[1],
+                             "profile_played": None, "arm": arm, "error": hung, "points": 0.0,
                              "success": False, "steps": 0, "gpu_name": gpu_name, "cpu_model": cpu_model,
                              "procs": procs, "eval_fast": eval_fast, "host": container})
     stop.set()
@@ -221,15 +222,17 @@ def main(spec: str = "", cfg: str = "", out: str = "", eval_fast: bool = False, 
     """--jobs-file: JSON list of [pack, profile, task, seed] (instead of --spec). --arms "A:k=v,k=v;B:" runs every
     job once per arm in the SAME chunk (paired A/B in one container; arm overrides apply on top of --cfg)."""
     sys.path.insert(0, str(ROOT))
-    from tools.fastener_pack import pack_ids
+    from tools.fastener_pack import normalize_scene_profile, pack_ids
     jobs, packs = [], []
     if jobs_file:
         for j in json.loads(Path(jobs_file).read_text()):
+            normalize_scene_profile(j[1])
             jobs.append((j[0], j[1], j[2], int(j[3])))
             if j[0] not in packs:
                 packs.append(j[0])
     for item in [x for x in spec.split(",") if x]:
         pack, profile, base, reps = item.split(":")
+        normalize_scene_profile(profile)
         packs.append(pack)
         tl = pack_ids(str(ROOT / pack))
         jobs += [(pack, profile, t, int(base) + r * len(tl) + i) for r in range(int(reps)) for i, t in enumerate(tl)]

@@ -4,7 +4,7 @@ goals as kit ids, violations), and a per-job pack + scene profile, so one warm p
 profiles. Spawn-safe: no Modal import.
 
     worker_init(packs, cfg, eval_fast)   packs = [pack_dir, ...]; every pack is registered, its profiles/eval.json loaded
-    worker_run((pack, profile, task, seed))   profile "wide" = that pack's profiles/eval.json, "public" = public ranges
+    worker_run((pack, profile, task, seed))   "wide" and "eval" use that pack's profiles/eval.json
 """
 from __future__ import annotations
 
@@ -131,18 +131,20 @@ def worker_init(packs: list, cfg: str = "", eval_fast: bool = False) -> None:
 def worker_run(job) -> dict:
     import eval_fast as ef
     from rc_engine.tasks import variation
+    from tools.fastener_pack import normalize_scene_profile
+
     m = _M()
     pack, profile, task, seed = job[:4]
+    engine_profile = normalize_scene_profile(profile)
     arm = job[4] if len(job) > 4 else ""
     _set_arm(arm.split(":", 1)[1] if ":" in arm else "")
-    if profile == "wide":
+    if engine_profile == "eval":
         if _PROF.get(pack) is None:
-            return {"task": task, "seed": seed, "pack": pack, "profile": profile, "points": 0.0, "success": False,
+            return {"task": task, "seed": seed, "pack": pack, "profile": profile, "profile_requested": profile,
+                    "profile_played": None, "points": 0.0, "success": False,
                     "steps": 0, "error": f"no profiles/eval.json in {pack}"}
         variation._EVAL = _PROF[pack]
-        m._W["profile"] = "eval"
-    else:
-        m._W["profile"] = "public"
+    m._W["profile"] = engine_profile
     m._W["perturb"] = {}
     _READY["snap"], _READY["pol"] = {}, None
     r = m.run_one((task, seed, False))
@@ -167,7 +169,7 @@ def worker_run(job) -> dict:
     r["percep_error"] = _READY["snap"].get("error")
     r["perturb"] = ""
     r["state"] = "perception"
-    r["pack"], r["profile"] = pack, profile
+    r["pack"], r["profile"], r["profile_requested"] = pack, profile, profile
     r["arm"] = arm.split(":", 1)[0] if arm else ""
     try:
         r["state_hash"] = ef.state_hash(m._W["cell"])

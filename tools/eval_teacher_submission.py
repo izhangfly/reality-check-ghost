@@ -75,18 +75,21 @@ def _apply_cfg(text: str) -> None:
 def _init(state: str, pack: str, render: bool, limits: str = "official", phase_errors: bool = False,
           cfg: str = "", profile: str = "public") -> None:
     from eval_fastener import limit_threads
+    from tools.fastener_pack import normalize_scene_profile, register_pack
+    from rc.sim.tabletop_env import TabletopCell
+
+    engine_profile = normalize_scene_profile(profile)
     limit_threads()
     _apply_cfg(cfg)
-    from rc.sim.tabletop_env import TabletopCell
     if pack:
-        from tools.fastener_pack import register_pack
         register_pack(pack)
-    _W["profile"] = "public"
-    if profile == "wide":       # the pack's own wider scene profile (profiles/eval.json, tools/gen_standins.py)
+    if engine_profile == "eval":
+        if not pack:
+            raise SystemExit(f"--profile {profile} needs a --pack with profiles/eval.json")
         from rc_engine.tasks import variation
-        if not pack or variation.load_eval_profile(pack) is None:
-            raise SystemExit("--profile wide needs a --pack with profiles/eval.json")
-        _W["profile"] = "eval"
+        if variation.load_eval_profile(pack) is None:
+            raise SystemExit(f"--profile {profile} needs a --pack with profiles/eval.json")
+    _W["profile"] = engine_profile
     _W["cell"] = TabletopCell(render=render)
     _W["state"] = state
     _W["limits"] = limits
@@ -165,11 +168,13 @@ def run_one(job: tuple) -> dict:
     from rc.common.types import JointDelta, obs_to_envelope
     cell = _W["cell"]
     t0 = time.time()
+    profile_played = None
     try:
         pol = TeacherPolicy()
         pol.load()
         cell._get(task).profile = _W.get("profile", "public")
         obs = cell.reset(task, seed, nudge=nudge)
+        profile_played = getattr(cell.env.episode, "profile", None)
         cell.peak_flange = 0.0
         if _W["state"] in ("truth", "truth-planner"):
             tp = _TruthPerception(cell, plan=_W["state"] == "truth-planner")
@@ -221,7 +226,7 @@ def run_one(job: tuple) -> dict:
             end_reason = "done"
         else:
             end_reason = "step_limit" if step >= cell.episode_length else "incomplete"
-        return {"task": task, "end_reason": end_reason, "protective_stop": stop,
+        return {"task": task, "end_reason": end_reason, "protective_stop": stop, "profile_played": profile_played,
                 "peak_flange_mps": round(float(getattr(cell, "peak_flange", 0.0)), 3), "seed": seed, "nudge": nudge, "success": bool(res.success) if res else False,
                 "points": round(float(info.get("score", 0.0)), 3), "quality": info.get("quality"),
                 "quality_limit": info.get("quality_limit"), "measures": measures, "seat_err_mm": seat_err,
@@ -236,7 +241,8 @@ def run_one(job: tuple) -> dict:
                 "events": (ctrl.teacher.trace.events[-30:] if ctrl is not None else []), "phase_errors": phase_err,
                 "phases": (ctrl.teacher.trace.phases[-200:] if ctrl is not None else [])}
     except Exception as exc:  # noqa: BLE001
-        return {"task": task, "seed": seed, "nudge": nudge, "error": f"{type(exc).__name__}: {exc}",
+        return {"task": task, "seed": seed, "nudge": nudge, "profile_played": profile_played,
+                "error": f"{type(exc).__name__}: {exc}",
                 "trace": traceback.format_exc()[-1500:], "points": 0.0, "success": False, "steps": 0}
 
 
@@ -284,6 +290,7 @@ def phase_error_table(rows: list[dict]) -> dict:
 
 def main() -> None:
     from eval_fastener import parse_seeds, summarise
+    from tools.fastener_pack import SCENE_PROFILES
     ap = argparse.ArgumentParser()
     ap.add_argument("--state", default="truth", choices=["truth", "truth-planner", "perception"])
     ap.add_argument("--tasks", default="bolt_to_tray,bolt_and_nut_to_fixture")
@@ -296,8 +303,8 @@ def main() -> None:
     ap.add_argument("--phase-errors", action="store_true",
                     help="record the target part's pose error vs truth at every teacher phase (perception diagnosis)")
     ap.add_argument("--cfg", default="", help="eval only: TeacherConfig overrides, e.g. v_fine=0.09,carry_frac=0.7")
-    ap.add_argument("--profile", default="public", choices=["public", "wide"],
-                    help="wide: the pack's profiles/eval.json (our wider-than-public scenes, tools/gen_standins.py)")
+    ap.add_argument("--profile", default="public", choices=SCENE_PROFILES,
+                    help="wide or eval: the pack's profiles/eval.json")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     tasks = a.tasks.split(",")
@@ -311,6 +318,7 @@ def main() -> None:
     with get_context("spawn").Pool(max(1, min(a.workers, MAX_WORKERS)), initializer=_init,
                                    initargs=(a.state, a.pack, render, a.limits, a.phase_errors, a.cfg, a.profile)) as pool:
         for r in pool.imap_unordered(run_one, jobs):
+            r["profile_requested"] = a.profile
             rows.append(r)
             g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else x['distance']}" for x in r.get("goals", []))
             print(f"[teacher-sub] {r['task']:26s} s{r['seed']:<3d} {'OK ' if r['success'] else 'no '} {r['points']:6.1f} pts "
