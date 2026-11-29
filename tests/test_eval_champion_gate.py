@@ -232,3 +232,26 @@ def test_merged_score_uses_runner_aggregate(monkeypatch):
     out = G.merged_score(rep, plan, Path("."))
     assert out["public"]["total"] == 60.0 and out["public"]["n"] == 4
     assert out["standins"]["total"] == 4.0 and out["all"]["n"] == 5
+
+
+@pytest.mark.parametrize("change", ["duplicate", "wrong_task", "wrong_seed", "wrong_profile", "missing_profile", "extra", "extra_slice"])
+def test_replica_matches_each_planned_episode(change):
+    plan = G.build_plan(["a"], 2, 19, 2, [], 0)
+    rows = [_row("a", 19, "public"), _row("a", 20, "eval")]
+    rep = {"slices": {"public/a": {"rows": rows, "errors": [], "selfcheck": {"rc": 0}, "gpu": PRO}}}
+    assert G.evaluate_slices(rep, plan, min_success=0.5, act_budget_s=90)["ok"]
+    if change == "duplicate":
+        rows[1] = rows[0].copy()
+    elif change == "extra":
+        rows.append(rows[0].copy())
+    elif change == "extra_slice":
+        rep["slices"]["standins/other"] = rep["slices"]["public/a"]
+    elif change == "missing_profile":
+        rows[1].pop("profile")
+    else:
+        key = change.removeprefix("wrong_")
+        rows[1][key] = {"task": "b", "seed": 3, "profile": "public"}[key]
+
+    result = G.evaluate_slices(rep, plan, min_success=0.5, act_budget_s=90)
+    assert not result["ok"]
+    assert any("unplanned" in reason or "missing planned" in reason for reason in result["reasons"])

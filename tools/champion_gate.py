@@ -34,6 +34,8 @@ Prints a per-rep table, writes the JSON (default runs/champion_gate/<git sha8>-<
 """
 from __future__ import annotations
 
+from collections import Counter
+
 import argparse
 import ipaddress
 import json
@@ -640,8 +642,16 @@ def evaluate_slices(rep: dict, plan: dict, *, min_success: float, act_budget_s: 
     st = _stage(True)
     st["slices"], rows_all = {}, []
     st["gpus"], st["non_judged_gpu"] = {}, {}
+    reported = rep.get("slices") or {}
+    for name in sorted(reported.keys() - plan["slices"].keys()):
+        st["reasons"].append(f"unplanned replica slice {name}")
     for name, items in plan["slices"].items():
-        r = (rep.get("slices") or {}).get(name) or {"rows": [], "errors": [f"slice {name} missing"]}
+        r = reported.get(name) or {"rows": [], "errors": [f"slice {name} missing"]}
+        expected = Counter((item["task"], item["seed"], item["profile"]) for item in items)
+        actual = Counter((row.get("task"), row.get("seed"), row.get("profile")) for row in r.get("rows") or [])
+        for label, difference in (("missing planned", expected - actual), ("unplanned or duplicate", actual - expected)):
+            for (task, seed, profile), count in difference.items():
+                st["reasons"].append(f"[{name}] {label} row: task={task!r}, seed={seed!r}, profile={profile!r}, n={count}")
         ev = evaluate_replica(r, reps_expected=len(items), min_success=0.0, act_budget_s=act_budget_s)
         st["reasons"] += [f"[{name}] {x}" for x in ev["reasons"]]
         st["warnings"] += [f"[{name}] {x}" for x in ev["warnings"]]
