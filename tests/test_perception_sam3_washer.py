@@ -290,6 +290,50 @@ def test_new_estimator_keeps_process_model_and_resets_episode_correction(monkeyp
     assert P.estimate(obs) == (obs, 0)
 
 
+@pytest.mark.parametrize("rebuild", [True, False])
+def test_transient_inference_error_recovers_at_next_episode(monkeypatch, rebuild):
+    est, _, _, obs = _estimator(monkeypatch)
+    calls = []
+
+    def segment(crop, box):
+        calls.append(tuple(box))
+        if len(calls) == 1:
+            raise RuntimeError("transient backend error")
+        return []
+
+    monkeypatch.setattr(segment, "warmup", lambda: None, raising=False)
+    monkeypatch.setattr(P, "load_washer_segmenter", lambda *args, **kwargs: segment)
+    assert est._load_sam3_washer(warmup=True) is segment
+    monkeypatch.setattr(P, "load_washer_segmenter", lambda *args, **kwargs: pytest.fail("reloaded weights"))
+    monkeypatch.setattr(P, "_EST", est)
+    monkeypatch.setattr(P, "EPISODE_RESET", rebuild)
+
+    est.hint("verify", "target", 4)
+    stock = est.update(obs, 5).parts["target"].pos.copy()
+    est.hint("hover", "target", 9)
+    np.testing.assert_array_equal(est.update(obs, 10).parts["target"].pos, stock)
+    assert any(e.get("reason") == "inference_error" for e in est.log)
+
+    # A second eligible name would otherwise trigger another backend call in this episode.
+    second = replace(est.state.parts["target"], name="second")
+    est.state = replace(est.state, parts={"second": second}, goals=[FS.GoalState("second", "tray")])
+    est.hint("hover", "second", 10)
+    np.testing.assert_array_equal(est.update(obs, 11).parts["second"].pos, stock)
+    assert len(calls) == 1
+
+    P.new_episode()
+    fresh = P._EST
+    monkeypatch.setattr(fresh, "_out", lambda st: st)
+    monkeypatch.setattr(fresh, "_measure_kit", lambda *_: None)
+    initial = est.state
+    monkeypatch.setattr(fresh, "_full", lambda _obs, step, first: setattr(fresh, "state", initial))
+    fresh.update(obs, 0)
+    fresh.hint("hover", "second", 1)
+    fresh.update(obs, 2)
+    assert len(calls) == 2
+    assert any(e.get("reason") == "no_usable_mask" for e in fresh.log)
+
+
 def test_warmup_does_one_cached_boxed_forward(monkeypatch):
     calls = []
 

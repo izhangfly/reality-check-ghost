@@ -265,6 +265,7 @@ class Estimator:
         self._sam3_washer_enabled = os.environ.get("RC_SAM3_WASHER", "1") == "1"
         self._sam3_washer_segmenter = None
         self._sam3_washer_error = ""
+        self._sam3_washer_failed_this_episode = False
         self._sam3_washer_seen: set[str] = set()
         self._sam3_washer_hold: tuple[str, np.ndarray] | None = None
         self.followup: tuple[str, int] | None = None
@@ -323,6 +324,7 @@ class Estimator:
             self._edge_axis = {}
             self._expect = {}
             self._open_claim = None
+            self._sam3_washer_failed_this_episode = False
             self._sam3_washer_seen.clear()
             self._sam3_washer_hold = None
             if EPISODE_RESET:
@@ -992,7 +994,8 @@ class Estimator:
         return self._sam3_washer_segmenter
 
     def _sam3_washer_target(self, name: str) -> bool:
-        if (not self._sam3_washer_enabled or self.held is not None or name in self._sam3_washer_seen
+        if (not self._sam3_washer_enabled or self._sam3_washer_failed_this_episode
+                or self.held is not None or name in self._sam3_washer_seen
                 or len(self._sam3_washer_seen) >= 2):
             return False
         part = self.state.parts[name]
@@ -1205,8 +1208,7 @@ class Estimator:
                 if detail["reason"] == "accepted":
                     self._sam3_washer_hold = (name, pos[:2].copy())
                 elif detail["reason"] == "inference_error":
-                    self._sam3_washer_segmenter = False
-                    self._sam3_washer_error = detail["error"]
+                    self._sam3_washer_failed_this_episode = True
             else:
                 detail = {"reason": "unavailable", "error": self._sam3_washer_error}
             self.log.append({"step": step, "kind": "sam3_washer", "part": name, **detail})
@@ -1356,7 +1358,7 @@ def new_episode() -> None:
     old = _EST
     _EST = Estimator(refresh=old.refresh, match_radius=old.match_radius)
     if _EST._sam3_washer_enabled:
-        # Keep the warmed model (or its failure) at process scope. Votes and held corrections reset per episode.
+        # Only the warmed model or a failed model load carries over between episodes.
         _EST._sam3_washer_segmenter = old._sam3_washer_segmenter
         _EST._sam3_washer_error = old._sam3_washer_error
     try:
