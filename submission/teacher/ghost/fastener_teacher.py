@@ -29,6 +29,7 @@ Engine specifics live in `fastener_engine.py`.
 from __future__ import annotations
 
 import math
+import re
 import time
 from dataclasses import dataclass, field
 from dataclasses import replace as _dc_replace
@@ -190,6 +191,11 @@ class TeacherConfig:
     touch_keep_only: bool = False    # a touch reject with no other candidate of that kit keeps the part (best
                                      # size match) instead of skipping the goal. Off: a decoy in a seat zeroes the
                                      # whole rep, a skipped goal loses only that goal
+    # substitute_size_guard (#177, default off): substitute() refuses a candidate of another kit whose size the
+    # instruction's size words rule out ('the largest washer', 'the smaller bolt', 'the M20 washer'): the part of
+    # the wanted kit, or a size the words allow, only. s6_11 seed 9710421: a stalled re-grasp of the M20 read as an
+    # M16, the teacher took the M16 decoy for 'the largest washer' and put it in the tray (rep zeroed)
+    substitute_size_guard: bool = False
     ordered_retry: bool = True       # sub7-build: on. (#78) ordered tasks: a blocking goal whose part touch or a suspect estimate
                                      # ruled out is retried next round with those verdicts cleared (and a touch
                                      # reject with no other candidate kept on that retry), not parked on
@@ -687,10 +693,91 @@ class Teacher:
                 continue
             if n in self.placed:
                 continue
+            if self.cfg.substitute_size_guard and not self._size_words_allow(p.kit_id, want):
+                self.trace.events.append(f"{self.step}: {n} ({p.kit_id}) not tried as the {want}: "
+                                         f"the instruction's size words rule it out")
+                continue
             rank = 0 if p.kit_id == measured else (1 if p.kit_id == want else 2)
             size = abs(KIT[p.kit_id].width - KIT[want].width)
             cands.append((rank, size, n))
         return min(cands)[2] if cands else None
+
+    def _instruction(self) -> str:
+        """The episode's instruction, from whichever source has it: the state's extra, the source (the camera source
+        keeps the text it planned, `_plan_instr`; the truth source its engine episode), or the estimator behind
+        the judge-time source's hint function. "" when none has it."""
+        s = getattr(self, "s", None)
+        text = (getattr(s, "extra", None) or {}).get("instruction") if s is not None else None
+        src = getattr(self, "src", None)
+        for _ in range(3):                             # through wrappers (_PlausibleParts)
+            if text or src is None:
+                break
+            text = getattr(src, "_plan_instr", None) or \
+                getattr(getattr(getattr(src, "env", None), "episode", None), "instruction", None)
+            if not text:
+                est = (getattr(getattr(src, "hint_fn", None), "__globals__", None) or {}).get("_EST")
+                text = getattr(est, "_plan_instr", None)
+            src = getattr(src, "src", None)
+        return text if isinstance(text, str) else ""
+
+    def _size_words(self, shape: str) -> tuple[int | None, str | None] | None:
+        """(named M size, "small" | "large" | "mid") the instruction gives the part of this shape it asks for, read
+        with the planner's own grammar. (None, None): no size words (or no instruction, no planner, no such part
+        named). None: it names several parts of this shape with different size words, so which words belong to a
+        given goal is not known here."""
+        cache = self.__dict__.setdefault("_size_words_cache", {})
+        text = self._instruction()
+        if (shape, text) in cache:
+            return cache[shape, text]
+        found: set[tuple[int | None, str | None]] = set()
+        try:
+            import importlib
+            pl = None
+            for mod in ((__package__ or "") + ".planner", "rc.planner.fastener_planner"):   # vendored copy, monorepo
+                try:
+                    pl = importlib.import_module(mod)
+                    break
+                except ImportError:
+                    continue
+            if pl is not None and text:
+                for m in pl._parse_mentions(pl._normalize(text)):
+                    if m.kind == shape and not (m.avoid or m.aside or m.seatref):
+                        found.add((m.size, m.rel_size))
+        except Exception:  # noqa: BLE001  a wording the planner trips on: no size words known
+            found = set()
+        if not text and not self.__dict__.get("_size_words_noted"):
+            self._size_words_noted = True
+            self.trace.events.append(f"{self.step}: substitute_size_guard: no instruction available, guard idle")
+        if len(found) > 1:
+            found.discard((None, None))
+        out = None if len(found) > 1 else (next(iter(found)) if found else (None, None))
+        cache[shape, text] = out
+        return out
+
+    def _size_words_allow(self, kit_id: str, want: str) -> bool:
+        """substitute_size_guard: may a part labelled `kit_id` stand in for the goal's `want`? The wanted kit always;
+        another kit only if the instruction's size words for this shape allow its size: a named size must match;
+        'largest' / 'larger' allows nothing smaller than `want`, 'smallest' / 'smaller' nothing larger, 'middle'
+        only the same size; no size words allow any (the old behaviour)."""
+        if kit_id == want:
+            return True
+        words = self._size_words(KIT[want].shape)
+        if words is None:
+            return False
+        named, rel = words
+
+        def m_size(kid: str) -> int:
+            m = re.search(r"_m(\d+)", kid)
+            return int(m.group(1)) if m else 0
+        if named is not None:
+            return m_size(kit_id) == named
+        if rel == "large":
+            return m_size(kit_id) >= m_size(want)
+        if rel == "small":
+            return m_size(kit_id) <= m_size(want)
+        if rel == "mid":
+            return m_size(kit_id) == m_size(want)
+        return True
 
     def _observe(self, step: int) -> FastenerState:
         """The source's state; with a camera source each part keeps the kit size of its first confident reading
