@@ -175,6 +175,20 @@ class TeacherConfig:
                                       # landing spot (pivot + (t + af) / 2 along the push), then further along the push;
                                       # not found at either: skip the goal this round (no grasps at the stale spot)
     onedge_reacq_far: float = 0.03    # second look this far past the predicted landing spot, along the push (m)
+    # topple port (#7): each off by default, on only after its paired A/B
+    # push_fold_look: after an on-edge nut push, no separate wrist look(s) at the landing spot: the 'expect' hint
+    # (predicted landing xy) rides on the next grasp's own hover look, which then matches the nut near that spot
+    push_fold_look: bool = False   # off: on top of push_quick +0.03 [-0.03, +0.10] (n=864), null
+    # push_quick: pushes close the fingers on the way to the start pose (not standing still), start 18 mm (not 30)
+    # short of the part, lift 6 cm (not 8) and hold 4 steps (not 10) after the push
+    push_quick: bool = True   # on: census 27 families x 2 profiles x 16 seeds, two fresh seed sets, n=1728 paired:
+                              # +0.47 [+0.22, +0.73] (90% boot), -4.7 steps, successes 1690 -> 1697, no stops
+    # topple_prepass: multi-goal tasks: every push (on-edge nut, standing bolt to a hole) before the first placement
+    topple_prepass: bool = False   # off: +0.08 [-0.13, +0.32] (n=864), null
+    # laydown_spots: lay_down's landing spot from a fixed candidate list: 9 / 6 / 12 cm from the part, at 0, +-30 ..
+    # +-120 deg off the free direction, >= 7 cm from the other parts, >= 4 cm from the fixture footprint, inside
+    # x 0.35..0.85 / y -0.48..0.35; none: toward (0.62, -0.28) at 8..20 cm; none again: the old 7 cm free direction
+    laydown_spots: bool = False    # off: -0.03 [-0.20, +0.10] (n=864), 1 success lost, null
     centre_nut: int = 2         # camera sources, nut to a pocket: extra squeezes, wrist turned 60 deg each (each
                                 # halves the in-hand error along the pad width, which one squeeze leaves unknown)
     centre_washer: int = 1      # washer over a hole / onto a bolt: one extra squeeze at 90 deg (exact)
@@ -581,6 +595,7 @@ class Teacher:
         self._suspect_step: dict[str, int] = {} # part -> step it was last marked suspect
         self._stuck: dict[str, tuple[int, np.ndarray]] = {}  # goal part -> (rounds in a row suspect, spot)
         self._push_dir: dict[str, np.ndarray] = {}   # part -> horizontal push direction (stale_push)
+        self._fold_pend: set[str] = set()   # push_fold_look: pushed nuts no wrist look has seen since the push
         self.force_flat: set[str] = set()     # nuts read on edge after pushes that should have laid them flat
         self._touch_edge: dict[str, int] = {}  # touch_onedge pushes per part
         self._edge_abort: dict[str, int] = {}  # onedge_abort: aborted flat grasps per part
@@ -1224,6 +1239,7 @@ class Teacher:
             look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
             if look:        # a camera source re-looks (twice) from here: track its estimate while hovering
                 yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
+            getattr(self, "_fold_pend", set()).discard(name)   # push_fold_look: this look has seen it: the state again
         if self._onedge_abort_now(name):
             self._grasp_abort = name
             self._edge_abort[name] = self._edge_abort.get(name, 0) + 1
@@ -1986,13 +2002,19 @@ class Teacher:
 
     def _stale_after_push(self, name: str) -> bool:
         """stale_push: a nut was pushed and the state still puts it within 1 cm of where it was before the push."""
-        if not self.cfg.stale_push or self.inhand_reliable or name not in self.pushed or name not in self._push_dir:
+        folded = name in getattr(self, "_fold_pend", ())
+        if not (self.cfg.stale_push or folded) or self.inhand_reliable or name not in self.pushed \
+                or name not in self._push_dir:
             return False
         if name in getattr(self, "_pred_refuted", ()):     # a grasp there missed (#132): believe the camera
             return False
         ps = self.s.parts.get(name)
         if ps is None or ps.shape != "nut":
             return False
+        if folded:
+            # push_fold_look: no wrist look since the push (the tripods' track can move a little and still read it
+            # on edge): the nut lies flat where the push put it, until the grasp's hover look has seen it
+            return True
         return float(np.linalg.norm(ps.pos[:2] - self.pushed[name][0][:2])) < 0.01
 
     def push_over_nut(self, name: str, fallback: bool = False) -> Iterator[Action]:
@@ -2040,6 +2062,12 @@ class Teacher:
         shift = 0.5 * (g.thickness + g.across_flats)
         z = self.s.table_z + 0.5 * g.thickness
         looks = [p[:2] + shift * d[:2], p[:2] + (shift + self.cfg.onedge_reacq_far) * d[:2]]
+        if self.cfg.push_fold_look:
+            # no look of its own: the next grasp's hover look (the source keeps the hint until it looks at this part)
+            self.src.hint(f"expect:{looks[0][0]:.4f},{looks[0][1]:.4f}", name, self.step)
+            self.__dict__.setdefault("_fold_pend", set()).add(name)
+            self.trace.events.append(f"{self.step}: {name} pushed: landing spot left to the grasp's hover look")
+            return
         for i, xy in enumerate(looks):
             if name not in self.s.parts:
                 return
@@ -2073,17 +2101,25 @@ class Teacher:
               ) -> Iterator[Action]:
         self._set_phase(f"push:{name}")
         reach = self.r.reach_for_gap(0.0) + float(self.r.pad_half[1])
+        if self.cfg.push_quick:
+            back = back - 0.012           # closed fingers 18 mm (not 30) short of the part's near face
         start = p - back * d
         end = p + fwd * d
         Rs = self._topdown_R(np.array([-d[1], d[0], 0.0]),       # pads side by side across the push line
                              p=np.array([end[0], end[1], z_tip + reach]))
-        yield from self.gripper(0.0, max_steps=20)      # real 2F-140 close: 13-16 steps, p90 19 (REAL_DATA_CHECK)
-        yield from self.go_high(0.0, np.array([start[0], start[1], z_tip + reach + 0.06]), Rs)
-        yield from self.move((np.array([start[0], start[1], z_tip + reach + 0.05]), Rs), self.cfg.v_fast, grip=0.0)
+        if self.cfg.push_quick:
+            # the fingers close on the way to the start (the wait after is only what is left of the close)
+            yield from self.go_high(0.0, np.array([start[0], start[1], z_tip + reach + 0.06]), Rs)
+            yield from self.move((np.array([start[0], start[1], z_tip + reach + 0.05]), Rs), self.cfg.v_fast, grip=0.0)
+            yield from self.gripper(0.0, max_steps=20)
+        else:
+            yield from self.gripper(0.0, max_steps=20)      # real 2F-140 close: 13-16 steps, p90 19 (REAL_DATA_CHECK)
+            yield from self.go_high(0.0, np.array([start[0], start[1], z_tip + reach + 0.06]), Rs)
+            yield from self.move((np.array([start[0], start[1], z_tip + reach + 0.05]), Rs), self.cfg.v_fast, grip=0.0)
         yield from self.move((np.array([start[0], start[1], z_tip + reach]), Rs), self.cfg.v_near, grip=0.0)
         yield from self.move((np.array([end[0], end[1], z_tip + reach]), Rs), 0.10, grip=0.0)
-        yield from self.lift(0.08)
-        yield from self.hold(10)
+        yield from self.lift(0.06 if self.cfg.push_quick else 0.08)
+        yield from self.hold(4 if self.cfg.push_quick else 10)
 
     # ================================================================ skills: placing
     def release(self, width: float, back: np.ndarray, n_wait: int = 6, guided: bool = False) -> Iterator[Action]:
@@ -2513,6 +2549,10 @@ class Teacher:
         d = self._free_dir(name, 0.07)
         p0 = self.s.parts[name].pos
         land = np.array([p0[0] + 0.07 * d[0], p0[1] + 0.07 * d[1], self.s.table_z + g.lying_radius + 0.002])
+        if self.cfg.laydown_spots:
+            xy = self._laydown_spot(name, d)
+            if xy is not None:
+                land = np.array([xy[0], xy[1], land[2]])
         a_now = self.pose(name)[1][:, 0]
         h = np.array([a_now[0], a_now[1], 0.0])
         h = h / np.linalg.norm(h) if np.linalg.norm(h) > 0.2 else np.array([1.0, 0, 0])
@@ -2563,6 +2603,39 @@ class Teacher:
                     return
                 if i - reached_at >= 10:
                     return
+
+    def _laydown_spot(self, name: str, d0: np.ndarray) -> np.ndarray | None:
+        """(laydown_spots) The first clear landing xy for a lay-down of `name` (see TeacherConfig.laydown_spots)."""
+        p0 = np.asarray(self.s.parts[name].pos[:2], float)
+        fx = self.s.fixture
+        c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+        others = [np.asarray(o.pos[:2], float) for n, o in self.s.parts.items() if n != name]
+
+        def clear(xy: np.ndarray) -> bool:
+            if not (0.35 <= xy[0] <= 0.85 and -0.48 <= xy[1] <= 0.35):
+                return False
+            dx, dy = xy[0] - fx.x, xy[1] - fx.y
+            lx, ly = c * dx + sn * dy, -sn * dx + c * dy
+            if math.hypot(max(abs(lx) - fx.half_footprint[0], 0), max(abs(ly) - fx.half_footprint[1], 0)) < 0.04:
+                return False
+            return all(float(np.linalg.norm(xy - o)) >= 0.07 for o in others)
+
+        a0 = math.atan2(float(d0[1]), float(d0[0]))
+        for r in (0.09, 0.06, 0.12):
+            for da in (0, 30, -30, 60, -60, 90, -90, 120, -120):
+                a = a0 + math.radians(da)
+                xy = p0 + r * np.array([math.cos(a), math.sin(a)])
+                if clear(xy):
+                    return xy
+        home = np.array([0.62, -0.28])
+        u = home - p0
+        if float(np.linalg.norm(u)) > 1e-6:
+            u = u / float(np.linalg.norm(u))
+            for r in (0.08, 0.12, 0.16, 0.20):
+                xy = p0 + r * u
+                if clear(xy):
+                    return xy
+        return None
 
     def _laydown_capped(self, name: str) -> bool:
         """Camera sources, laydown_cap on: this part has been laid down for a re-grasp `laydown_cap` times."""
@@ -3952,6 +4025,8 @@ class Teacher:
         self._pos0 = {n: np.array(p.pos, float) for n, p in self.s.parts.items()}   # step-0 estimates (ordered_look_first)
         self._goals_at_start = bool(goals)     # the judge-time wrapper restarts a controller that began with none
         self._round = 0
+        if self.cfg.topple_prepass and len(goals) > 1:
+            yield from self._topple_prepass(goals)
         budget = self.cfg.wd_goal_budget if (self.cfg.watchdog and self.cfg.wd_budget_main and len(goals) > 1) else 0
         while True:
             step0, retry = self.step, False
@@ -4015,6 +4090,33 @@ class Teacher:
             yield from self.watchdog(goals)
         while True:
             yield from self.hold(1)
+
+    def _topple_prepass(self, goals) -> Iterator[Action]:
+        """(topple_prepass) Every push the goals' parts need (an on-edge nut that is not grasped on edge, a standing
+        bolt going to a hole) before the first placement: a pushed part then has the other goals' time to settle and
+        be re-seen by the cameras, and no push happens next to a part already placed. Same tests as do_goal."""
+        for goal in goals:
+            name = self.alias.get(goal.part, goal.part)
+            if name not in self.s.parts or self.held is not None or self._goal_done(goal):
+                continue
+            g = self.s.parts[name].kit
+            seat = self.s.seats.get(goal.seat) if goal.seat else None
+            try:
+                st = self.state_of(name)
+                if g.shape == "nut" and st == "on_edge" and not self._onedge_grasp_ok(name, g, seat, st):
+                    self.pushes.setdefault(name, []).append(st)
+                    self.trace.events.append(f"{self.step}: {name} on edge: pushed over before any placement")
+                    self._reacq_lost = None
+                    yield from self.push_over_nut(name)
+                    self._reacq_skip(name)
+                elif g.shape == "bolt" and seat is not None and seat.kind == HOLE and (
+                        st == "standing" or (st == "tilted" and self.cfg.tilted_to_hole == "push")):
+                    self.pushes.setdefault(name, []).append(st)
+                    self.trace.events.append(f"{self.step}: {name} {st}: pushed over before any placement")
+                    yield from self.push_over_bolt(name)
+            except Exception as exc:  # noqa: BLE001
+                self.trace.events.append(f"{self.step}: {name} prepass error {type(exc).__name__}: {exc}")
+                self.held, self.T_sp = None, None
 
     def _park(self) -> Iterator[Action]:
         self._set_phase("done")
