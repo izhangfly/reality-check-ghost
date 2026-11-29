@@ -310,10 +310,8 @@
   },
   {
    "name": "S14B",
-   "base": "aefae99",
-   "merge": [
-    "cherry-pick eaf13c3^..a09452d (#169 gated)"
-   ],
+   "base": "68a44f9",
+   "merge": [],
    "weights": "k3e3a",
    "env": {
     "RC_ONEDGE_FIX": "1",
@@ -322,7 +320,7 @@
    },
    "cfg": "wob_skip_inhand_look=true,wob_press=true,wob_max_bolt_len=0.055",
    "parent": "S14A",
-   "note": "B = A + gated #169 (wob_skip_inhand_look, wob_press, wob_max_bolt_len 0.055)"
+   "note": "B = SUB13b build-sub13b 68a44f9 (= aefae99 + eaf13c3 + 63ed79e + a09452d, flags on by default), HF 3e3a6a1 (bit-identical to kestrel-loop 182b296's source)"
   },
   {
    "name": "S14C",
