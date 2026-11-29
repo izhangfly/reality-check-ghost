@@ -824,7 +824,7 @@ def _calibrate_side_camera(
         w_dp, w_dr, _ = search(True)
         fit_n = float(eval_cam_batch(best_dp[None], best_dr[None], grad_fine, 2.5, w_prior=0.0)[0])
         fit_w = float(eval_cam_batch(w_dp[None], w_dr[None], grad_fine, 2.5, w_prior=0.0)[0])
-        wide_info = {"fit_public": round(fit_n, 4), "fit_wide": round(fit_w, 4),
+        wide_info = {"score_public": round(best_sc, 4), "fit_public": round(fit_n, 4), "fit_wide": round(fit_w, 4),
                      "used": bool(fit_w > fit_n + CAL_WIDE_MARGIN)}
         if wide_info["used"]:
             best_dp, best_dr = w_dp, w_dr
