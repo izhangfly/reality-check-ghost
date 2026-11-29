@@ -38,7 +38,7 @@ from typing import Any, Callable, Iterator
 import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
-from .fastener_safety import contact_excess, govern, path_safe, servo_filter_step, snap_speed, violation
+from .fastener_safety import contact_excess, flange_speed, govern, path_safe, servo_filter_step, snap_speed, violation
 from .fastener_state import HOLE, KIT, POCKET, TRAY, WASHER, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
@@ -158,6 +158,14 @@ class TeacherConfig:
     carry_blend_drop: float = 0.08
     # approach_blend: go_high (empty hand to the next grasp hover) the same way: rise approach_blend_rise, one joint
     # line to approach_blend_drop over the hover pose when it is clear; else the plain rise / across.
+    # carry_retime (flag): carry_to as ONE joint polyline (rise, turn-higher detour if blocked, across, down to the
+    # approach height) resampled at continuous cap time: every step at the joint-step or the flange-speed cap
+    # (carry_retime_v), no stop / tolerance wait at the corners, carry_retime_ramp steps of ramp at both ends. Not
+    # for a washer, a small part or a coaxial hold; falls back to the plain carry when a leg is not clear.
+    carry_retime: bool = False
+    carry_retime_v: float = 0.445
+    carry_retime_ramp: int = 3
+    carry_retime_small: bool = False    # also a small part (else it keeps the slow plain carry)
     approach_blend: bool = False
     approach_blend_rise: float = 0.08
     approach_blend_drop: float = 0.06
@@ -2552,6 +2560,15 @@ class Teacher:
                 self.measure_hold(self.held)
                 return
             p, R = self.site_cmd()
+        if cfg.carry_retime and not gentle and (not small or cfg.carry_retime_small) and self.held is not None and \
+                self.s.parts[self.held].shape != "washer":
+            qs = self._carry_retime_plan(p, R, above, Rs)
+            if qs:
+                self.trace.events.append(f"{self.step}: carry retimed over {len(qs)} joint legs")
+                yield from self._stream_retime(qs, cfg.carry_retime_v, 0.0)
+                yield from self.move((above, Rs), cfg.v_near, grip=0.0, tol_p=0.003, tol_r=0.02)
+                self.measure_hold(self.held)
+                return
         v_sc = cfg.v_fast if cfg.speed_carry and not (gentle or small) else cfg.v_near   # speed_carry
         if p[2] < self.transit_z - 0.02:
             yield from self.move((np.array([p[0], p[1], self.transit_z]), R), v_sc, grip=0.0, tol_p=0.01,
@@ -2592,6 +2609,69 @@ class Teacher:
             raise Dropped(self.held)          # the pads closed on nothing: do not "place" an empty hand
         # the part may have slipped or swung in the hand during the carry: re-measure, the final moves use it
         self.measure_hold(self.held)
+
+    def _carry_retime_plan(self, p: np.ndarray, R: np.ndarray, above: np.ndarray, Rs: np.ndarray
+                           ) -> list[np.ndarray] | None:
+        """carry_retime: the joint waypoints of the carry (rise, optional higher turn, across, down), or None when
+        IK fails or a leg is not clear (the plain carry then runs)."""
+        qs, q = [], self.q.copy()
+        if p[2] < self.transit_z - 0.02:
+            q_up, ok = self.arm.solve(q, np.array([p[0], p[1], self.transit_z]), R, iters=150)
+            if not ok or not self.joint_path_clear(q, q_up):
+                return None
+            qs.append(q_up)
+            q = q_up
+        mid = np.array([above[0], above[1], max(self.transit_z, above[2])])
+        seed = self.plan_q if getattr(self, "plan_q", None) is not None else q
+        q_mid, ok = self.arm.solve(seed, mid, Rs, iters=200)
+        if not ok:
+            return None
+        if not self.joint_path_clear(q, q_mid):
+            for extra in (0.08, 0.16, 0.24):
+                q_hi, ok_hi = self.arm.solve(q, np.array([p[0], p[1], self.transit_z + extra]), R, iters=150)
+                if ok_hi and self.joint_path_clear(q, q_hi) and self.joint_path_clear(q_hi, q_mid, n=8):
+                    qs.append(q_hi)
+                    q = q_hi
+                    break
+            else:
+                return None
+        qs.append(q_mid)
+        if float(np.linalg.norm(above - mid)) > 1e-4:
+            q_ab, ok = self.arm.solve(q_mid, above, Rs, iters=150)
+            if not ok or not self.joint_path_clear(q_mid, q_ab):
+                return None
+            qs.append(q_ab)
+        return qs
+
+    def _stream_retime(self, qs: list[np.ndarray], v_flange: float, grip: float) -> Iterator[Action]:
+        """Stream the joint polyline self.q -> qs resampled at continuous cap time: each fine piece takes
+        max(joint step / step cap, flange travel / (v_flange * dt)) control steps, the pieces' times are summed
+        and the path is read back at one-step ticks, with a linear ramp of carry_retime_ramp steps at both ends."""
+        step = self.cfg.step_safe or STEP_SAFE
+        pts = [self.q.copy()]
+        for q1 in qs:
+            q0 = pts[-1]
+            m = max(1, int(math.ceil(float(np.max(np.abs(q1 - q0))) / 0.02)))
+            pts += [q0 + (q1 - q0) * (i / m) for i in range(1, m + 1)]
+        path = np.asarray(pts)
+        d = np.diff(path, axis=0)
+        t_j = np.max(np.abs(d) / step, axis=1)
+        t_f = np.array([flange_speed(path[i], d[i]) for i in range(len(d))]) / max(v_flange, 1e-6)
+        tau = np.concatenate([[0.0], np.cumsum(np.maximum(t_j, t_f))])
+        total = float(tau[-1])
+        if total < 1e-6:
+            return
+        r = max(1, int(self.cfg.carry_retime_ramp))
+        n = max(1, int(math.ceil(total)))
+        while True:         # the fewest steps whose ramped weights (each <= 1 step of cap time) cover the path
+            w = np.minimum(1.0, np.minimum(np.arange(1, n + 1), np.arange(n, 0, -1)) / r)
+            if float(w.sum()) >= total:
+                break
+            n += 1
+        ticks = np.cumsum(w) * (total / float(w.sum()))
+        for t in ticks:
+            q_t = np.array([np.interp(t, tau, path[:, j]) for j in range(path.shape[1])])
+            yield from self._emit(q_t - self.q, grip)
 
     def _small(self, name: str) -> bool:
         k = self.s.parts[name].kit
