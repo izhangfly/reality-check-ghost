@@ -1053,7 +1053,8 @@ class Teacher:
                 self.platform = "sim"
             yield from self.go_high(g_open, hover_pose()[0], hover_pose()[1])
         yield from self.move(hover_pose, cfg.v_fast, grip=g_open, tol_p=0.004, tol_r=0.03)
-        self.src.hint(Hint.HOVER, name, self.step)
+        hint = Hint.GRASP_HOVER if self.s.parts[name].shape == "washer" else Hint.HOVER
+        self.src.hint(hint, name, self.step)
         look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
         if look:            # a camera source re-looks (twice) from here: track its estimate while hovering
             yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)

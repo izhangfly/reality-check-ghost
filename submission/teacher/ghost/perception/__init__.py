@@ -188,6 +188,7 @@ class Estimator:
         self._sam3_washer_segmenter = None
         self._sam3_washer_error = ""
         self._sam3_washer_seen: set[str] = set()
+        self._sam3_washer_pick: str | None = None
         self._sam3_washer_hold: tuple[str, np.ndarray] | None = None
         self.followup: tuple[str, int] | None = None
         self.followup_steps = 8
@@ -208,7 +209,7 @@ class Estimator:
         self.pending.append((event, part, step))
         if event == "grasped":
             self.held = part
-        elif event == "released" or (event == "hover" and part == self.held):
+        elif event == "released" or (event in ("hover", "grasp_hover") and part == self.held):
             self.held = None                     # re-approaching a part means the last grasp didn't hold it
 
     def update(self, obs: dict[str, Any], step: int):
@@ -219,16 +220,24 @@ class Estimator:
             self._expect = {}
             self._open_claim = None
             self._sam3_washer_seen.clear()
+            self._sam3_washer_pick = None
             self._sam3_washer_hold = None
             self._full(obs, step, first=True)
         elif self.pending:
             ev, part, _ = self.pending.pop(0)
             self.pending.clear()
             self._sam3_washer_hold = None
-            if ev == "hover" and part in self.state.parts:
+            self._sam3_washer_pick = None
+            if ev in ("hover", "grasp_hover") and part in self.state.parts:
                 if step - self.last_full > self.stale_steps:
                     self._full(obs, step, first=False)          # pushes and missed grasps move parts and flip them
-                sam3 = {"sam3_stage": "hover"} if self._sam3_washer_target(part) else {}
+                sam3 = {}
+                if (ev == "grasp_hover" and part not in self._sam3_washer_seen
+                        and len(self._sam3_washer_seen) < 2 and self._sam3_washer_target(part)):
+                    # Reserve one window for this named track, even if both frames turn out to be unsuitable.
+                    self._sam3_washer_seen.add(part)
+                    self._sam3_washer_pick = part
+                    sam3["sam3_stage"] = "measure"
                 if not self._wrist_relook(obs, step, part, **sam3):
                     self._full(obs, step, first=False)          # the part moved (a missed grasp knocks it): find it
                     self._wrist_relook(obs, step, part, **sam3)
@@ -259,9 +268,14 @@ class Estimator:
             self.followup = None
             if part in self.state.parts and part != self.held:
                 hold = self._sam3_washer_hold
-                sam3 = {"sam3_stage": "followup"} if hold is not None and hold[0] == part else {}
+                sam3 = {}
+                if hold is not None and hold[0] == part:
+                    sam3["sam3_stage"] = "followup"
+                elif self._sam3_washer_pick == part:
+                    sam3["sam3_stage"] = "measure"
                 self._wrist_relook(obs, step, part, **sam3)
             self._sam3_washer_hold = None
+            self._sam3_washer_pick = None
         elif step - self.last_full >= self.refresh and self.held is None:
             self._full(obs, step, first=False)
         oc = getattr(self, "_open_claim", None)
@@ -885,8 +899,7 @@ class Estimator:
         return self._sam3_washer_segmenter
 
     def _sam3_washer_target(self, name: str) -> bool:
-        if (not self._sam3_washer_enabled or self.held is not None or name in self._sam3_washer_seen
-                or len(self._sam3_washer_seen) >= 2):
+        if not self._sam3_washer_enabled or self.held is not None:
             return False
         part = self.state.parts[name]
         return (part.shape == "washer" and part.cls() == self.FS.FLAT
@@ -1075,8 +1088,8 @@ class Estimator:
             right[2] = up[2] = 0.0
             if np.linalg.norm(right) > 1e-6 and np.linalg.norm(up) > 1e-6:
                 pos = pos + bias[0] * right / np.linalg.norm(right) + bias[1] * up / np.linalg.norm(up)
-        if sam3_stage == "hover" and pts[0] is not None and self._sam3_washer_target(name):
-            self._sam3_washer_seen.add(name)
+        if (sam3_stage == "measure" and self._sam3_washer_pick == name
+                and pts[0] is not None and self._sam3_washer_target(name)):
             segmenter = self._load_sam3_washer()
             if segmenter:
                 pos[:2], detail = refine_washer_xy(img, d.xyxy, cam, zs[0] + 0.5 * kit.thickness, pos[:2], segmenter)
@@ -1087,6 +1100,8 @@ class Estimator:
                     self._sam3_washer_error = detail["error"]
             else:
                 detail = {"reason": "unavailable", "error": self._sam3_washer_error}
+            if detail["reason"] != "invalid_box":
+                self._sam3_washer_pick = None
             self.log.append({"step": step, "kind": "sam3_washer", "part": name, **detail})
         elif sam3_stage == "followup" and self._sam3_washer_hold is not None:
             _, corrected = self._sam3_washer_hold
