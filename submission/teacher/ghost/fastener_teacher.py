@@ -730,6 +730,11 @@ class TeacherConfig:
     # fast_contact (RC_FAST_CONTACT=1, default OFF = bit-identical): overlap gripper close/open with arm motion and
     # speed up try-0 contact phases for bolts and flat (non-small) nuts only (washers, soft-closed & on-edge nuts untouched).
     fast_contact: bool = field(default_factory=lambda: os.environ.get("RC_FAST_CONTACT", "1").strip() == "1")
+    # seated_bolt_done (RC_SEATED_BOLT_DONE=1, default OFF = bit-identical; Competitor Watch #7254602323 item 1):
+    # never re-pick, topple, or side-grasp a bolt that is already upright inside its target bore (axis within 25 deg
+    # of +z, not lying flat, laterally aligned over the bore, origin 8..45 mm below seat.top_z and >= seat.floor_z),
+    # and clear stale topple/missed marks on replan so misread/multi-goal scenes do not re-grasp seated bolts.
+    seated_bolt_done: bool = field(default_factory=lambda: os.environ.get("RC_SEATED_BOLT_DONE", "0").strip() == "1")
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -1711,6 +1716,9 @@ class Teacher:
     def _gm_strategy(self, name: str, goal=None) -> Iterator[Action]:
         """A different primitive: a standing or leaning bolt is laid down (pushed over); a lying bolt going into a
         hole swaps head and shank once (when head_grasp applies); otherwise nudge the part to a new spot."""
+        if (bore := self._bolt_in_any_bore(name)) is not None:
+            self.trace.events.append(f"{self.step}: gm: {name} upright in {bore}: skip strategy")
+            return
         k = self.s.parts[name].kit
         st = self.state_of(name)
         if k.shape == "bolt":
@@ -1735,6 +1743,9 @@ class Teacher:
     def _gm_nudge(self, name: str) -> Iterator[Action]:
         """Closed pads sweep through a flat nut, washer or lying bolt's side at mid-height and move it ~gm_nudge along
         the direction with the clearest landing (a new spot and a new pad-to-part contact for the next grasp)."""
+        if (bore := self._bolt_in_any_bore(name)) is not None:
+            self.trace.events.append(f"{self.step}: gm: {name} upright in {bore}: skip nudge")
+            return
         g = self.s.parts[name].kit
         p, _R = self.pose(name)
         n = float(self.cfg.gm_nudge)
@@ -2186,6 +2197,9 @@ class Teacher:
     def pick_side_bolt(self, name: str) -> Iterator[Action]:
         """Tilted bolt (leaning on the fixture, or standing): pads straddle the shank from the open side, site z
         across the shank, pads near their tips."""
+        if (bore := self._bolt_in_any_bore(name)) is not None:
+            self.trace.events.append(f"{self.step}: {name} upright in {bore}: skip pick_side_bolt")
+            return
         g = self.s.parts[name].kit
         fx = self.s.fixture
         p0, R0 = self.pose(name)
@@ -2437,8 +2451,14 @@ class Teacher:
 
     def push_over_bolt(self, name: str) -> Iterator[Action]:
         """A bolt standing on its head: push the top of the shank so it falls over (then grasp it lying)."""
+        if (bore := self._bolt_in_any_bore(name)) is not None:
+            self.trace.events.append(f"{self.step}: {name} upright in {bore}: skip push_over_bolt")
+            return
         g = self.s.parts[name].kit
         yield from self.relook(name)
+        if (bore := self._bolt_in_any_bore(name)) is not None:
+            self.trace.events.append(f"{self.step}: {name} upright in {bore} after relook: skip push_over_bolt")
+            return
         b = self.s.parts[name]
         if b.cls() == "lying":
             return                       # the close look shows it lying already: the next attempt grasps it
@@ -3783,6 +3803,76 @@ class Teacher:
                 return True
         return False
 
+    def _bolt_seated_in_bore(self, name: str, seat) -> bool:
+        """seated_bolt_done (RC_SEATED_BOLT_DONE=1): True when bolt `name` is physically seated upright inside bore
+        `seat` (vertical axis within 25 deg of +z, not lying flat, laterally aligned over the bore, origin 8..45 mm
+        below seat.top_z and not below seat.floor_z).
+
+        MuJoCo seated origin depth (seat.top_z - pos[2]) across all bore bolts:
+          bolt_m16x50 in bore_m16 (depth 55 mm): 20.0 mm (17.0 mm on 3 mm washer)
+          bolt_m24x70 in bore_m24 (depth 75 mm): 27.5 mm (22.5-24.5 mm on washer)
+          bolt_m30x100 in bore_m30 (depth 105 mm): 40.65 mm (35.65 mm on 5 mm washer)
+        """
+        if not self.cfg.seated_bolt_done or seat is None or getattr(seat, "kind", "") != HOLE:
+            return False
+        if name not in self.s.parts:
+            return False
+        ps = self.s.parts[name]
+        if ps.shape != "bolt" or ps.cls() == "lying":
+            return False
+        if float(ps.R[2, 0]) < math.cos(math.radians(25.0)):
+            return False
+        r_xy = max(0.015, float(seat.radius) + min(float(getattr(seat, "chamfer", 0.0)), 0.004))
+        if float(np.linalg.norm(np.asarray(ps.pos[:2], float) - np.asarray(seat.xy[:2], float))) > r_xy:
+            return False
+        z = float(ps.pos[2])
+        dz = float(seat.top_z) - z
+        return 0.008 <= dz <= 0.045 and z >= float(seat.floor_z)
+
+    def _seated_bolt_done(self, goal) -> bool:
+        """True when `seated_bolt_done` sees `goal`'s bolt already upright inside its target bore."""
+        if not self.cfg.seated_bolt_done or goal is None or not getattr(goal, "seat", ""):
+            return False
+        seat = self.s.seats.get(goal.seat)
+        name = self.alias.get(goal.part, goal.part) if hasattr(self, "alias") else goal.part
+        return self._bolt_seated_in_bore(name, seat)
+
+    def _bolt_in_any_bore(self, name: str) -> str | None:
+        """Seat id if bolt `name` is currently upright inside any HOLE bore (guard against push/side-pick)."""
+        if not self.cfg.seated_bolt_done:
+            return None
+        for sid, seat in getattr(self.s, "seats", {}).items():
+            if seat.kind == HOLE and self._bolt_seated_in_bore(name, seat):
+                return sid
+        return None
+
+    def _clear_part_marks(self, name: str, goal=None) -> None:
+        """Clear stale topple/push/missed/suspect/reopened marks for `name` (and `goal.part` if aliased)."""
+        names = {name}
+        if goal is not None and getattr(goal, "part", None):
+            names.add(goal.part)
+        for attr in ("pushes", "pushed", "miss_spots", "suspect", "_reopened", "_gave_up"):
+            d = getattr(self, attr, None)
+            if isinstance(d, dict):
+                for n in names:
+                    d.pop(n, None)
+        for attr in ("head_missed", "_pred_refuted"):
+            s = getattr(self, attr, None)
+            if isinstance(s, set):
+                for n in names:
+                    s.discard(n)
+        if goal is not None and hasattr(self, "_gm"):
+            self._gm_forget(goal)
+
+    def _clear_marks_on_replan(self, goals: list) -> None:
+        """Clear stale topple/missed marks after a perception replan so misread/multi-goal scenes do not
+        re-grasp or topple already-seated bolts."""
+        if not self.cfg.seated_bolt_done:
+            return
+        for g in goals:
+            name = self.alias.get(g.part, g.part) if hasattr(self, "alias") else g.part
+            self._clear_part_marks(name, g)
+
     def seat_ok(self, goal) -> bool:
         """The teacher's own (deliberately loose) seat test on the state, for retry decisions: a perception
         estimate is noisy near the engine's tolerances, so this asks "is it in the seat" rather than "is it
@@ -3812,6 +3902,8 @@ class Teacher:
             return (flat_tilt() < math.radians(12) and float(np.linalg.norm(ps.pos[:2] - seat.xy)) < 0.005
                     and abs(float(ps.pos[2]) - seat.top_z - 0.5 * k.thickness) < 0.003)
         if seat.kind == HOLE and k.shape == "bolt":
+            if self._bolt_seated_in_bore(goal.part, seat):
+                return True
             rest = seat.top_z
             if goal.on and goal.on in self.s.parts:
                 w = self.s.parts[goal.on]
@@ -3912,6 +4004,10 @@ class Teacher:
         name = goal.part
         seat = self.s.seats[goal.seat] if goal.seat else None
         g = self.s.parts[name].kit
+        if self._seated_bolt_done(goal):
+            self._clear_part_marks(name, goal)
+            self.trace.events.append(f"{self.step}: {name} already seated in {goal.seat}: done")
+            return
         if self.touch_kit.get(name, want) != want:
             return                                     # touch already ruled this part out and nothing replaced it
         if name in self.suspect and name in self.s.parts and getattr(self, "_round", 0) < 1 and \
@@ -3934,6 +4030,10 @@ class Teacher:
                 self.trace.events.append(f"{self.step}: {name} left for the later goals ({self._ep_left()} steps left)")
                 return
             self.trace.attempts[name] = attempt + 1
+            if self._seated_bolt_done(goal):
+                self._clear_part_marks(name, goal)
+                self.trace.events.append(f"{self.step}: {name} already seated in {goal.seat}: done")
+                return
             sc = self._seatcheck(goal)
             if sc:
                 self.trace.events.append(f"{self.step}: {name} placed (seatcheck)")
@@ -4290,6 +4390,10 @@ class Teacher:
                 yield from self.verify_look(name, seat)
                 if self.cfg.verify_seat:
                     yield from self._verify_seat(goal, name, seat)
+            if self._seated_bolt_done(goal):
+                self._clear_part_marks(name, goal)
+                self.trace.events.append(f"{self.step}: {name} seated in {goal.seat} (bore-depth guard)")
+                return
             sc = self._seatcheck(goal)
             if sc or (sc is None and self.seat_ok(goal)):
                 self._gm_forget(goal)
@@ -4338,6 +4442,8 @@ class Teacher:
         part = self.alias.get(goal.part, goal.part) if hasattr(self, "alias") else goal.part
         g2 = goal if part == goal.part else type(goal)(**{**goal.__dict__, "part": part})
         try:
+            if self._seated_bolt_done(g2):
+                return True
             sc = self._seatcheck(g2)
             if sc is not None:
                 return sc
@@ -4479,6 +4585,8 @@ class Teacher:
         goal through trust_own_placement's own fresh-look rule."""
         if not getattr(self, "_insert_stalled", {}).get(name) or name not in self.placed:
             return
+        if self._bolt_seated_in_bore(name, seat):
+            return
         if self._seatcheck(goal):
             return          # seatcheck: the learned verdict on the look just made says seated (no re-detect, no re-open)
         step = self.placed[name][0]
@@ -4496,7 +4604,7 @@ class Teacher:
         where = (f"{1000 * float(np.linalg.norm(cur.pos[:2] - seat.xy)):.0f} mm from the seat, {cur.cls()}"
                  if fresh else "not re-found")
         self.trace.events.append(f"{self.step}: {name} verify-in-seat: {where}")
-        if fresh and cur.confidence >= 0.5 and not self.seat_ok(goal) and self._on_surface(cur, seat):
+        if fresh and cur.confidence >= 0.5 and not self.seat_ok(goal) and not self._bolt_seated_in_bore(name, seat) and self._on_surface(cur, seat):
             self._reopened[name] = self.placed.pop(name)     # seen out of its seat: the hand's estimate is set aside
             lf = getattr(self, "_learned_from", None)
             if lf is not None and lf[0] == name:
@@ -4533,6 +4641,7 @@ class Teacher:
         self._last_redetect = self.step
         self.src.hint("replan", "", self.step)
         yield from self.hold(3)
+        self._clear_marks_on_replan(list(self.s.goals))
         n1 = self._plan_missing()
         self.trace.events.append(f"{self.step}: ordered: tripod look for the missing goal part(s): unresolved {n0} -> "
                                  f"{n1}, {len(self.s.goals)} goal(s)")
@@ -4565,6 +4674,7 @@ class Teacher:
         for g in new:
             goals.append(g)
             self.want_kit.setdefault(g.part, self.s.parts[g.part].kit_id)
+        self._clear_marks_on_replan(goals)
         self.trace.events.append(f"{self.step}: unordered replan {k + 1}: unresolved {n0} -> {self._plan_missing()}, "
                                  f"{len(new)} goal(s) added")
 
@@ -4594,6 +4704,7 @@ class Teacher:
         yield from self.move((above, Rs), self.cfg.v_fast, tol_p=0.01, tol_r=0.08, max_steps=80)
         self.src.hint("replan", "", self.step)
         yield from self.hold(max(self.cfg.look_steps, 5))
+        self._clear_marks_on_replan(list(self.s.goals))
 
     def _look_first(self, goal) -> bool:
         """ordered_look_first: a soft order, a 2-goal task, this goal is unmet and its part is unseen (no estimate) or
@@ -4774,6 +4885,8 @@ class Teacher:
                     self._reacq_skip(name)
                 elif g.shape == "bolt" and seat is not None and seat.kind == HOLE and (
                         st == "standing" or (st == "tilted" and self.cfg.tilted_to_hole == "push")):
+                    if self._bolt_in_any_bore(name) is not None:
+                        continue
                     self.pushes.setdefault(name, []).append(st)
                     self.trace.events.append(f"{self.step}: {name} {st}: pushed over before any placement")
                     yield from self.push_over_bolt(name)
@@ -4919,6 +5032,11 @@ class Teacher:
                 # every goal looks seated, yet not met: a near miss. Re-place one, tightest band first, rotating
                 cands = sorted((g for g in goals if g.part in self.s.parts),
                                key=lambda g: (self._wd_tightness(g), -self._wd_residual(g)))
+                if cfg.seated_bolt_done:
+                    cands = [g for g in cands if not self._seated_bolt_done(g)]
+                    if not cands:
+                        self.trace.events.append(f"{self.step}: wd remaining goals are seated bolts in bores: parking")
+                        return
                 if not cands:
                     return
                 if cfg.wd_replace_max > 0:
