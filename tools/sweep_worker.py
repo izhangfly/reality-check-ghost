@@ -123,6 +123,10 @@ def worker_init(packs: list, cfg: str = "", eval_fast: bool = False) -> None:
         _PROF[p] = variation.load_eval_profile(p)
     _hook(m)
     _arm_hook()
+    if os.environ.get("RC_ONPOLICY_DET"):       # on-policy detector frames (tools/onpolicy_det.py)
+        import onpolicy_det
+        onpolicy_det.install(m, os.environ["RC_ONPOLICY_DET"],
+                             os.environ.get("RC_DET_CLASSES", "/weights/perception/classes.json"))
     if eval_fast:
         ef.install_lazy_envelope()
     ef._INFO["eval_fast"] = bool(eval_fast)
@@ -144,6 +148,9 @@ def worker_run(job) -> dict:
     else:
         m._W["profile"] = "public"
     m._W["perturb"] = {}
+    if os.environ.get("RC_ONPOLICY_DET"):
+        import onpolicy_det
+        onpolicy_det.begin(task, seed)
     _READY["snap"], _READY["pol"] = {}, None
     r = m.run_one((task, seed, False))
     try:
