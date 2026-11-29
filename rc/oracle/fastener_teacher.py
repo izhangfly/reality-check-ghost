@@ -729,6 +729,15 @@ class TeacherConfig:
     # fast_contact (RC_FAST_CONTACT=1, default OFF = bit-identical): overlap gripper close/open with arm motion and
     # speed up try-0 contact phases for bolts and flat (non-small) nuts only (washers, soft-closed & on-edge nuts untouched).
     fast_contact: bool = field(default_factory=lambda: os.environ.get("RC_FAST_CONTACT", "1").strip() == "1")
+    # (flag, default off; env RC_TRUST_SEATED=1) camera sources: a bolt in its bore / a nut in its pocket that went in
+    # without a stall, was probed between that seat's walls and was let go right after IS seated: one later look that
+    # disagrees (the verify look reading a seated bolt as lying; b&n seed 9109: 230 steps of re-grasps at a seated
+    # bolt, judged 0.2 mm in its seat) does not re-open the goal. Re-opened only on strong contrary evidence: the
+    # seat check says the seat is empty AND a fresh confident estimate puts the part off it, or two off-seat looks at
+    # least trust_seated_gap steps apart that agree on where it is (within 3 cm) with no seat check leaning seated
+    # (p >= 0.5). A bolt whose kit skips the bore probe counts when let go upright, tip >= 15 mm down its bore.
+    trust_seated: bool = field(default_factory=lambda: os.environ.get("RC_TRUST_SEATED", "0").strip() == "1")
+    trust_seated_gap: int = 25
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -3708,6 +3717,8 @@ class Teacher:
             return False
         if goal.part in self._misread:
             return True          # verify_seat: a grasp at the look that put it off its seat found nothing
+        if self._ts_clean_seated(goal) and not self._ts_contrary(goal):
+            return True          # trust_seated: clean insert + probe + release, no strong evidence against it
         step, pp, Rp = self.placed[goal.part]
         if self.cfg.trust_probed and goal.seat:
             pr = self._probed_at.get(goal.part)
@@ -3756,6 +3767,69 @@ class Teacher:
             return self.seat_ok(goal)
         finally:
             self.s.parts[goal.part] = saved
+
+    def _ts_clean_seated(self, goal) -> bool:
+        """trust_seated: this bolt-in-bore / nut-in-pocket placement went in without a stall and the hand let it go
+        at the seat, within 60 steps of a probe that found this seat's walls around it (or, a bolt whose kit skips the
+        probe, upright with its tip well down the bore)."""
+        if not self.cfg.trust_seated or self.inhand_reliable or not goal.seat or goal.part not in self.placed:
+            return False
+        name = goal.part
+        seat, part = self.s.seats.get(goal.seat), self.s.parts.get(name)
+        if seat is None or part is None:
+            return False
+        if not ((part.shape == "bolt" and seat.kind == HOLE) or (part.shape == "nut" and seat.kind == POCKET)):
+            return False
+        if getattr(self, "_insert_stalled", {}).get(name, True):
+            return False
+        step, pp, Rp = self.placed[name]
+        if not self._released_at_seat(goal, pp):
+            return False
+        pr = self._probed_at.get(name)
+        if pr is not None and pr[1] == seat.seat_id and 0 <= step - pr[0] <= 60:
+            return True
+        if part.shape != "bolt":
+            return False
+        # no probe for this bolt (bore_probe_skip_kits): the descend was followed on the first offset, and the hand
+        # let it go upright with its tip at least 15 mm down the bore: it cannot fall over from there
+        tip = pp + part.kit.tip_x * Rp[:, 0]
+        return (float(Rp[2, 0]) > math.cos(math.radians(10)) and float(tip[2]) < seat.top_z - 0.015
+                and float(np.linalg.norm(tip[:2] - seat.xy)) < seat.radius)
+
+    def _ts_contrary(self, goal) -> bool:
+        """trust_seated: is the evidence against a clean-seated part strong enough to re-open its goal? One look
+        that puts it off its seat is not (logged once, the part stays placed)."""
+        name = goal.part
+        step = self.placed[name][0]
+        seat = self.s.seats[goal.seat]
+        cur = self.s.parts.get(name)
+        looks = self.__dict__.setdefault("_ts_looks", {}).setdefault(name, [])   # (stamp, xy) of off-seat looks
+        looks[:] = [e for e in looks if e[0] > step]                             # a new release starts over
+        off = None
+        if cur is not None and cur.stamp > step + 2 and cur.confidence >= 0.5:
+            d = float(np.linalg.norm(cur.pos[:2] - seat.xy))
+            if cur.cls() in ("lying", "on_edge") or d > 0.03:
+                off = np.array(cur.pos[:2], dtype=float)
+                if not looks or cur.stamp - looks[-1][0] >= self.cfg.trust_seated_gap:
+                    looks.append((int(cur.stamp), off))
+                    self.trace.events.append(f"{self.step}: {name} trust_seated: look at {cur.stamp} puts it "
+                                             f"{1000 * d:.0f} mm from {goal.seat}, {cur.cls()} "
+                                             f"(off-seat look {len(looks)})")
+            elif d < 0.008:
+                looks.clear()                                                    # a look puts it back at its seat
+        e = (self.s.extra or {}).get("seat_filled", {}).get(goal.seat) if self.cfg.seatcheck else None
+        p = float(e["p"][0]) if e and e.get("part") == name and int(e.get("step", -1)) >= step else None
+        if p is not None and p > self.cfg.seatcheck_accept:
+            return False
+        strong = (p is not None and p < self.cfg.seatcheck_retry and off is not None) or (
+            len(looks) >= 2 and float(np.linalg.norm(looks[-1][1] - looks[-2][1])) < 0.03
+            and (p is None or p < 0.5))
+        if strong and name not in self.__dict__.setdefault("_ts_reopened", set()):
+            self._ts_reopened.add(name)
+            self.trace.events.append(f"{self.step}: {name} trust_seated: strong evidence it left {goal.seat} "
+                                     f"(seat check {'-' if p is None else round(p, 2)}, {len(looks)} off-seat looks): "
+                                     f"re-opened")
+        return strong
 
     def _released_at_seat(self, goal, pp: np.ndarray) -> bool:
         """The hand let the part go over its seat: centre within the seat's clearance (+2 mm), below its top + 4 cm."""
@@ -4375,6 +4449,12 @@ class Teacher:
         if p < self.cfg.seatcheck_retry:
             if goal.part in getattr(self, "_misread", ()):
                 return None     # verify_seat: a grasp where a look put it off its seat found nothing (physical evidence)
+            if self._ts_clean_seated(goal) and not self._ts_contrary(goal):
+                if (goal.part, int(e["step"])) not in self.__dict__.setdefault("_ts_sc_logged", set()):
+                    self._ts_sc_logged.add((goal.part, int(e["step"])))
+                    self.trace.events.append(f"{self.step}: {goal.part} trust_seated: seat check alone (p {p:.2f}) "
+                                             f"does not re-open a probed, clean insertion")
+                return None     # trust_seated: one disagreeing look against a probed clean insertion
             if not self.cfg.seatcheck_mouth and Teacher._sc_mouth_washer(self, goal):
                 return None
             return False
