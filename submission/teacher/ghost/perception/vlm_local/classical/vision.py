@@ -33,6 +33,9 @@ from . import cell as _cell
 def _flag(name: str, default: str) -> bool:
     return os.environ.get(name, default) != "0"
 
+
+CAL_WIDE_MARGIN = float(os.environ.get("RC_CAL_WIDE_MARGIN", "0.02"))
+
 # ==============================================================================
 # Public Geometry & Nominal Camera Constants (from public participant engine)
 # ==============================================================================
@@ -720,7 +723,8 @@ def _calibrate_side_camera(
         fix_pts_w = p_loc @ R_f.T + np.array([fx, fy, 0.0])
         fix_ins_w = i_loc @ R_f.T
 
-    def eval_cam_batch(dpos_b: np.ndarray, drot_b: np.ndarray, gmap: np.ndarray, off_px: float) -> np.ndarray:
+    def eval_cam_batch(dpos_b: np.ndarray, drot_b: np.ndarray, gmap: np.ndarray, off_px: float,
+                       sd_pos: float = 0.020, sd_rot: float = math.radians(2.2), w_prior: float = 0.03) -> np.ndarray:
         B = len(dpos_b)
         cpos = nom_pos[None, :] + dpos_b
         R_d = _rodrigues_batch(drot_b)
@@ -762,56 +766,76 @@ def _calibrate_side_camera(
             pt_sc = np.where(ok, np.clip(s_in - s_out, -0.6, 2.0) + 0.025 * np.clip(ge, 0.0, 60.0), 0.0)
             total += 1.7 * (pt_sc.sum(axis=-1) / np.maximum(ok.sum(axis=-1), 1))
 
-        prior = 0.5 * (np.sum((dpos_b / 0.020) ** 2, axis=-1) + np.sum((drot_b / math.radians(2.2)) ** 2, axis=-1))
-        return total - 0.03 * prior
+        prior = 0.5 * (np.sum((dpos_b / sd_pos) ** 2, axis=-1) + np.sum((drot_b / sd_rot) ** 2, axis=-1))
+        return total - w_prior * prior
 
-    ang = np.radians(np.linspace(-1.8, 1.8, 5))
-    rx, ry, rz = np.meshgrid(ang, ang, ang, indexing="ij")
-    drot_grid = np.stack([rx.ravel(), ry.ravel(), rz.ravel()], axis=-1)
-    dpos_grid = np.zeros_like(drot_grid)
-    scs = eval_cam_batch(dpos_grid, drot_grid, grad_coarse, 3.5)
-    top2 = np.argsort(scs)[-2:][::-1]
+    def search(wide: bool) -> tuple[np.ndarray, np.ndarray, float]:
+        sd = (0.035, math.radians(4.0)) if wide else (0.020, math.radians(2.2))
+        max_pos, max_rot = (0.060, math.radians(7.0)) if wide else (0.040, math.radians(4.5))
+        stages = ((math.radians(1.0), 0.020, 6), (math.radians(0.55), 0.010, 4), (math.radians(0.25), 0.005, 4),
+                  (math.radians(0.11), 0.0025, 4), (math.radians(0.045), 0.001, 4)) if wide else \
+            ((math.radians(0.55), 0.010, 4), (math.radians(0.25), 0.005, 4), (math.radians(0.11), 0.0025, 4),
+             (math.radians(0.045), 0.001, 4))
+        ang = np.radians(np.linspace(-4.5, 4.5, 7) if wide else np.linspace(-1.8, 1.8, 5))
+        rx, ry, rz = np.meshgrid(ang, ang, ang, indexing="ij")
+        drot_grid = np.stack([rx.ravel(), ry.ravel(), rz.ravel()], axis=-1)
+        dpos_grid = np.zeros_like(drot_grid)
+        scs = eval_cam_batch(dpos_grid, drot_grid, grad_coarse, 3.5, *sd)
+        top2 = np.argsort(scs)[-2:][::-1]
 
-    best_dp = np.zeros(3)
-    best_dr = drot_grid[top2[0]].copy()
-    best_sc = -1e9
-    for idx in top2:
-        dp = np.zeros(3)
-        dr = drot_grid[idx].copy()
-        sc = float(eval_cam_batch(dp[None], dr[None], grad_fine, 2.5)[0])
-        for r_step, p_step in (
-            (math.radians(0.55), 0.010),
-            (math.radians(0.25), 0.005),
-            (math.radians(0.11), 0.0025),
-            (math.radians(0.045), 0.001),
-        ):
-            for _ in range(4):
-                dps, drs = [], []
-                for ax in range(3):
-                    for sgn in (-1.0, 1.0):
-                        r2 = dr.copy()
-                        r2[ax] += sgn * r_step
-                        if abs(r2[ax]) <= math.radians(4.5):
-                            dps.append(dp); drs.append(r2)
-                        p2 = dp.copy()
-                        p2[ax] += sgn * p_step
-                        if abs(p2[ax]) <= 0.040:
-                            dps.append(p2); drs.append(dr)
-                dps_a, drs_a = np.array(dps), np.array(drs)
-                c_scs = eval_cam_batch(dps_a, drs_a, grad_fine, 2.5)
-                k = int(np.argmax(c_scs))
-                if c_scs[k] > sc + 1e-6:
-                    sc, dp, dr = float(c_scs[k]), dps_a[k], drs_a[k]
-                else:
-                    break
-        if sc > best_sc:
-            best_sc, best_dp, best_dr = sc, dp, dr
+        best_dp = np.zeros(3)
+        best_dr = drot_grid[top2[0]].copy()
+        best_sc = -1e9
+        for idx in top2:
+            dp = np.zeros(3)
+            dr = drot_grid[idx].copy()
+            sc = float(eval_cam_batch(dp[None], dr[None], grad_fine, 2.5, *sd)[0])
+            for r_step, p_step, iters in stages:
+                for _ in range(iters):
+                    dps, drs = [], []
+                    for ax in range(3):
+                        for sgn in (-1.0, 1.0):
+                            r2 = dr.copy()
+                            r2[ax] += sgn * r_step
+                            if abs(r2[ax]) <= max_rot:
+                                dps.append(dp); drs.append(r2)
+                            p2 = dp.copy()
+                            p2[ax] += sgn * p_step
+                            if abs(p2[ax]) <= max_pos:
+                                dps.append(p2); drs.append(dr)
+                    dps_a, drs_a = np.array(dps), np.array(drs)
+                    c_scs = eval_cam_batch(dps_a, drs_a, grad_fine, 2.5, *sd)
+                    k = int(np.argmax(c_scs))
+                    if c_scs[k] > sc + 1e-6:
+                        sc, dp, dr = float(c_scs[k]), dps_a[k], drs_a[k]
+                    else:
+                        break
+            if sc > best_sc:
+                best_sc, best_dp, best_dr = sc, dp, dr
+        return best_dp, best_dr, best_sc
+
+    best_dp, best_dr, best_sc = search(False)
+    wide_info: dict[str, Any] = {}
+    # RC_CAL_WIDE=1: also search the engine's full camera bounds (tripods up to +-5 cm per axis, a few degrees; the
+    # public search stops at the +-4 cm clamp and its 2 cm / 2.2 deg prior, leaving table parts ~10 cm off under
+    # eval-cap jitter) and keep that pose only when its edge fit, prior left out, beats the public search's by
+    # CAL_WIDE_MARGIN
+    if _flag("RC_CAL_WIDE", "0"):
+        w_dp, w_dr, _ = search(True)
+        fit_n = float(eval_cam_batch(best_dp[None], best_dr[None], grad_fine, 2.5, w_prior=0.0)[0])
+        fit_w = float(eval_cam_batch(w_dp[None], w_dr[None], grad_fine, 2.5, w_prior=0.0)[0])
+        wide_info = {"fit_public": round(fit_n, 4), "fit_wide": round(fit_w, 4),
+                     "used": bool(fit_w > fit_n + CAL_WIDE_MARGIN)}
+        if wide_info["used"]:
+            best_dp, best_dr = w_dp, w_dr
+            best_sc = float(eval_cam_batch(best_dp[None], best_dr[None], grad_fine, 2.5)[0])
 
     cam = Camera(cam_name, nom_pos + best_dp, nom_mat @ _rodrigues_batch(best_dr[None])[0], SIDE_CAMERA_FOVY, W, H)
     info = {
         "dpos": best_dp.tolist(),
         "drot_deg": np.degrees(best_dr).tolist(),
         "score": float(best_sc),
+        **({"wide": wide_info} if wide_info else {}),
     }
     return cam, info
 
