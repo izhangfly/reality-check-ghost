@@ -218,6 +218,15 @@ class TeacherConfig:
     # seatcheck_mouth=False: a washer over a bore that it barely covers (outer diameter <= bore + both chamfers + 4 mm,
     # e.g. M20 over the M16 bore) looks like the open bore when seated: its 'not seated' verdicts are ignored
     seatcheck_mouth: bool = False
+    # seat_supervise (default off): after a place, when the verify look shows the part ON its seat but not IN it,
+    # do ONE different corrective motion in place instead of re-opening the goal for a full re-place (the idea is
+    # Team's runtime supervisor, re-implemented from scratch): a nut resting on the pocket rim is regripped,
+    # yaw-swept +-seat_supervise_yaw deg while pressing down so the flats cam into the pocket, and re-dropped; a
+    # washer hung on a standing bolt's shank is pressed down by the pads part-open, centred on the washer's own
+    # estimate. Once per part per episode.
+    seat_supervise: bool = False
+    seat_supervise_yaw: float = 30.0        # deg; hex on hex: half a flat period is the worst-case misalignment
+    seat_supervise_press_extra: float = 0.004   # pads this much wider than wob_press's shank+6 mm (part-open)
     tilted_to_hole: str = "side"    # a leaning bolt going to a hole: "push" it over first (then the lying head
                                     # grasp), or "side" (side grasp, turned head-up in the air)
     push_nut_depth: float = 0.004   # on-edge nut: pad tips this far below its top edge while pushing
@@ -798,6 +807,7 @@ class Teacher:
         self._edge_abort: dict[str, int] = {}  # onedge_abort: aborted flat grasps per part
         self._base_look: dict[str, np.ndarray] = {}   # wob_tip_look: standing-bolt axis xy from the empty-hand look
         self._pressed: set[str] = set()               # wob_press: washers already pressed once
+        self._supervised: set[str] = set()            # seat_supervise: parts already given their one correction
         self._grasp_abort: str | None = None   # part whose grasp _grasp_at aborted at the hover (onedge_abort)
         self._held_onedge: str | None = None   # onedge_tray_keep: the held nut is on edge between the pads
         self._oe_grasps: dict[str, int] = {}   # onedge_grasp: on-edge grasps per part
@@ -3233,6 +3243,75 @@ class Teacher:
             self._pressed.add(name)          # once per washer: a second press on a moved bolt can knock it over
             yield from self.press_washer_down(name, base, axis_xy())
 
+    def _wob_supervise(self, goal, name: str) -> Iterator[Action]:
+        """seat_supervise, washer on a standing bolt: washer-on-bolt goals have no seat object, so the usual
+        post-place verify never runs for them. One wrist look at the washer; if it reads flat and coaxial but
+        high on the shank (ON the bolt, not seated on the head's bearing face), press it down the shank with
+        the pads part-open, centred on the washer's own estimate. Once per part; skipped if the blind
+        wob_press already pressed this washer (a second blind-equivalent press is the futile-loop shape)."""
+        base = goal.on
+        if base not in self.s.parts or name not in self.s.parts:
+            return
+        if not self.inhand_reliable:
+            yield from self.relook(name, force=True)
+        if self.seat_ok(goal):
+            return
+        cur = self.s.parts.get(name)
+        if cur is None or (not self.inhand_reliable and cur.confidence < 0.5):
+            return
+        b = self.s.parts[base]
+        under = b.point(b.kit.under_head_x)
+        k = cur.kit
+        tilt = math.acos(min(1.0, abs(float(cur.R[2, 2]))))
+        xy_off = float(np.linalg.norm(cur.pos[:2] - under[:2]))
+        z_high = float(cur.pos[2]) - (float(under[2]) + 0.5 * k.thickness)
+        if not (tilt < math.radians(15) and xy_off < 0.008 and z_high > 0.004):
+            return
+        if name in self._pressed:
+            return
+        self._supervised.add(name)
+        self.trace.events.append(f"{self.step}: {name} supervisor: flat on the shank but "
+                                 f"{1000 * z_high:.1f} mm high: part-open press at the washer's own xy")
+        yield from self.press_washer_down(name, base, np.array(cur.pos[:2], float),
+                                          gap_extra=self.cfg.seat_supervise_press_extra)
+        self._pressed.add(name)
+        if not self.inhand_reliable:
+            yield from self.relook(name, force=True)
+        if self.seat_ok(goal):
+            self.trace.events.append(f"{self.step}: {name} supervisor: press seated the washer")
+
+    def _pocket_yaw_correct(self, name: str, seat) -> Iterator[Action]:
+        """seat_supervise, nut resting ON the pocket rim (its insertion stalled and the post-place look still
+        shows it high): regrip it where it lies, turn +seat_supervise_yaw deg about its axis at lead-in height,
+        then sweep BACK to the pocket-aligned yaw while descending, so the flats cam past the rim, and re-drop
+        on the pocket centre. Once per part (the caller holds the set)."""
+        g = self.s.parts[name].kit
+        yield from self.pick_flat_nut(name, 0.002)
+        if not self.grasped(name):
+            self.held, self.T_sp = None, None
+            self.trace.events.append(f"{self.step}: {name} supervisor: rim regrip missed")
+            return
+        self.measure_hold(name)
+        yield from self.lift(0.008)
+        Rp_now = self.pose(name)[1]
+        yaw_now = math.atan2(Rp_now[1, 0], Rp_now[0, 0])
+        k = round((seat.flat_normal_yaw - yaw_now) / (math.pi / 3))
+        yaw_al = seat.flat_normal_yaw - k * math.pi / 3          # pocket-aligned yaw
+        sweep = math.radians(self.cfg.seat_supervise_yaw)
+        flip = float(Rp_now[2, 2]) < 0
+        fix = np.diag([1.0, -1.0, -1.0]) if flip else np.eye(3)
+        c = np.array([seat.xy[0], seat.xy[1], seat.floor_z + 0.5 * g.thickness + 0.0008])
+        top_c = c + np.array([0, 0, seat.top_z - seat.floor_z + 0.0015])
+        # slide over the rim rotated +sweep away from alignment ...
+        Rp_off = rot_z(yaw_al + sweep) @ fix
+        yield from self.move(lambda: self.site_for_part(self._corrected(top_c), Rp_off), self.cfg.v_near,
+                             grip=0.0, tol_p=0.0015, tol_r=0.01, settle=0.01, max_steps=60)
+        # ... then sweep back to the aligned yaw while descending, so the flats cam into the pocket
+        Rp_al = rot_z(yaw_al) @ fix
+        yield from self.descend_watch(lambda: self.site_for_part(self._corrected(c), Rp_al), self.cfg.v_fine)
+        yield from self.release(g.width, back=np.array([0, 0, 0.05]), n_wait=self.cfg.release_wait)
+        self.trace.events.append(f"{self.step}: {name} supervisor: yaw-swept re-drop on the pocket")
+
     def _wob_short(self, base: str) -> bool:
         """`wob_max_bolt_len`: the standing bolt is short enough for wob_skip_inhand_look / wob_press."""
         lim = self.cfg.wob_max_bolt_len
@@ -3257,15 +3336,16 @@ class Teacher:
                                      f"{np.round(self._base_look[base], 4).tolist()}")
 
 
-    def press_washer_down(self, name: str, base: str, xy: np.ndarray) -> Iterator[Action]:
+    def press_washer_down(self, name: str, base: str, xy: np.ndarray, gap_extra: float = 0.0) -> Iterator[Action]:
         """`wob_press`: pads closed to the shank + 6 mm (they straddle it, their tips over the washer's ring), down
         from above the tip until the tips reach the seated washer's top face (or stall on a washer bound higher up
-        the shank, pushing it down), then back up. Heights from the kit (head on the table)."""
+        the shank, pushing it down), then back up. Heights from the kit (head on the table). `gap_extra` widens
+        the pads (seat_supervise's part-open press)."""
         if name not in self.s.parts or base not in self.s.parts:
             return
         cfg = self.cfg
         kw, kb = self.s.parts[name].kit, self.s.parts[base].kit
-        gap = kb.diameter + 0.006
+        gap = kb.diameter + 0.006 + gap_extra
         if gap > kw.outer_diameter - 0.004:
             return
         uz = self.s.table_z + kb.head_height
@@ -4289,6 +4369,9 @@ class Teacher:
                 yield from self.verify_look(name, seat)
                 if self.cfg.verify_seat:
                     yield from self._verify_seat(goal, name, seat)
+            elif seat is None and goal.on and self.cfg.seat_supervise and name not in self._supervised:
+                # washer on a standing bolt has no seat object: without this the post-place verify never runs
+                yield from self._wob_supervise(goal, name)
             sc = self._seatcheck(goal)
             if sc or (sc is None and self.seat_ok(goal)):
                 self._gm_forget(goal)
@@ -4496,6 +4579,16 @@ class Teacher:
                  if fresh else "not re-found")
         self.trace.events.append(f"{self.step}: {name} verify-in-seat: {where}")
         if fresh and cur.confidence >= 0.5 and not self.seat_ok(goal) and self._on_surface(cur, seat):
+            if (self.cfg.seat_supervise and seat is not None and seat.kind == POCKET
+                    and cur.kit.shape == "nut" and name not in self._supervised):
+                self._supervised.add(name)
+                yield from self._pocket_yaw_correct(name, seat)
+                if not self.inhand_reliable:
+                    yield from self.verify_look(name, seat)
+                if self.seat_ok(goal):
+                    self.trace.events.append(f"{self.step}: {name} supervisor: yaw sweep seated it")
+                    return
+                self.trace.events.append(f"{self.step}: {name} supervisor: yaw sweep did not seat it")
             self._reopened[name] = self.placed.pop(name)     # seen out of its seat: the hand's estimate is set aside
             lf = getattr(self, "_learned_from", None)
             if lf is not None and lf[0] == name:

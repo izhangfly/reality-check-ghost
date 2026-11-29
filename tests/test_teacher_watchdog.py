@@ -211,3 +211,23 @@ def test_wd_replace_reset_when_residual_moves():
     repl = [e for e in t.trace.events if "all goals look seated: re-place" in e]
     assert len(repl) == t.cfg.wd_passes, t.trace.events
     assert not any("futile" in e for e in t.trace.events)
+||||||| parent of f5ef64e (TeacherConfig: seat_supervise flag (default off) — post-place IN-seat check + one corrective motion)
+
+
+def test_seat_supervise_runs_truth():
+    """seat_supervise=True: washer-on-bolt and nut-in-pocket episodes run to completion on truth state (the
+    supervisor's correction generators must not corrupt the held-part bookkeeping or crash the round loop)."""
+    import sys
+    from pathlib import Path
+    ROOT = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(ROOT / "tools"))
+    import pytest
+    try:
+        import eval_teacher_submission as E
+        E._init("truth", "configs/fastener_tasks_v3", False, "official", cfg="seat_supervise=true")
+    except SystemExit as e:                       # no engine on this box
+        pytest.skip(f"engine unavailable: {e}")
+    for task, seed in (("cov_washer_on_bolt", 100), ("cov_nut_m24_pocket", 100)):
+        r = E.run_one((task, seed, True))
+        assert isinstance(r, dict) and r.get("end_reason"), r
+        assert not r.get("protective_stop") and not r.get("error"), r
