@@ -343,6 +343,20 @@ class TeacherConfig:
     onbolt_c_up: float = 0.002       # washer centre this far above the bearing face when the descent ends (m)
     onbolt_desc_v: float = -1.0      # speed of the final descent over the shank; < 0: v_fine
     # washer forms on a camera source (issue #155; all off = the code path is unchanged)
+    wover_low: bool = False     # washer over a bore, camera: aim the let-go lower by the held washer's height bias (on camera
+                                # an M33 is let go ~10 mm above its rest vs ~4 mm on truth)
+    wover_low_dz_thin: float = 0.004
+    wover_low_dz_thick: float = 0.006
+    wover_slide: bool = False   # washer over a bore, camera: crack the pads to the OD + wover_crack and hold, so the washer
+                                # slides down between them onto the face, then the normal release (no rise in between)
+    wover_crack: float = 0.002
+    wover_ramp: bool = False    # washer over a bore, camera: two-stage release, pads to the OD + 1 mm, ramped to + 6 mm over
+                                # 4 steps, hold 2, then the release with a 4 cm back-off
+    wob_drop_above: bool = False    # washer onto a standing bolt, camera: no descent onto the shank; let go with the washer
+                                    # wob_drop_up above the tip, centred on the axis, and let it slide down the shank
+    wob_drop_up: float = 0.008
+    wover_slide_solo: bool = True   # ... only when no goal puts a bolt through this washer (through-washer cells -1.0)
+    wover_crack_steps: int = 8
     wob_tip_look: bool = False  # washer onto a standing bolt, camera: an empty-hand wrist look at the standing bolt
                                 # before the washer pick (with the washer held it hides the tip); the placement aims at
                                 # that look's axis while later estimates stay within wob_look_keep of it, and skips the
@@ -2082,7 +2096,13 @@ class Teacher:
         g = self.s.parts[name].kit
         self.measure_hold(name)
         c = np.array([seat.xy[0], seat.xy[1], seat.top_z + 0.5 * g.thickness + 0.0015])
-        yield from self._place_flat(name, c, release_up=0.06)
+        if self.cfg.wover_low and not self.inhand_reliable:
+            c[2] -= self.cfg.wover_low_dz_thin if g.thickness < 0.004 else self.cfg.wover_low_dz_thick
+        alias = getattr(self, "alias", {})
+        under_bolt = any(gl.on and (gl.on == name or alias.get(gl.on) == name) for gl in self.s.goals)
+        slide = self.cfg.wover_slide and not self.inhand_reliable and not (self.cfg.wover_slide_solo and under_bolt)
+        yield from self._place_flat(name, c, release_up=0.06, crack=self.cfg.wover_crack if slide else None,
+                                    ramp=self.cfg.wover_ramp and not self.inhand_reliable)
 
     def place_washer_on_bolt(self, name: str, base: str) -> Iterator[Action]:
         """Washer over the shank of a bolt standing on its head, down onto the head's bearing face."""
@@ -2104,7 +2124,9 @@ class Teacher:
             if seen is not None and float(np.linalg.norm(seen - xy)) < self.cfg.wob_look_keep:
                 return seen.copy()
             return xy
-        yield from self._place_flat(name, c, pre_z=pre_z, release_up=0.05, base=base, track_xy=axis_xy)
+        drop = (float(tip[2]) + 0.5 * g.thickness + self.cfg.wob_drop_up
+                if self.cfg.wob_drop_above and not self.inhand_reliable else None)
+        yield from self._place_flat(name, c, pre_z=pre_z, release_up=0.05, base=base, track_xy=axis_xy, drop_z=drop)
         if self.cfg.wob_press and not self.inhand_reliable and self._wob_short(base) and name not in self._pressed:
             self._pressed.add(name)          # once per washer: a second press on a moved bolt can knock it over
             yield from self.press_washer_down(name, base, axis_xy())
@@ -2163,7 +2185,9 @@ class Teacher:
                              cfg.v_near, grip=g, tol_p=0.004, tol_r=0.05, max_steps=60)
 
     def _place_flat(self, name: str, c: np.ndarray, pre_z: float | None = None, release_up: float = 0.06,
-                    track_xy: Callable[[], np.ndarray] | None = None, base: str = "") -> Iterator[Action]:
+                    track_xy: Callable[[], np.ndarray] | None = None, base: str = "",
+                    crack: float | None = None, drop_z: float | None = None,
+                    ramp: bool = False) -> Iterator[Action]:
         """Carry a flat-held part (axis along the site z) to centre c, lowering straight down from pre_z."""
         g = self.s.parts[name].kit
         Rp_now = self.pose(name)[1]
@@ -2198,7 +2222,14 @@ class Teacher:
         self.src.hint(Hint.PLACE_PRE, name, self.step)
         self._set_phase(f"insert:{name}")
 
-        if track_xy is None:
+        if drop_z is not None and track_xy is not None:
+            # wob_drop_above: down to just above the shank tip, centred on the axis, and let go there
+            dz = np.array([*xy(), drop_z])
+            yield from self.move(lambda: self.site_for_part(self._corrected(dz), Rp), self.cfg.v_fine, grip=0.0,
+                                 tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=60)
+            yield from self.align_part_xy(name, xy(), drop_z, Rp, steps=8, tol=self.cfg.align_tol_hole)
+            self.trace.events.append(f"{self.step}: {name} let go above the shank tip")
+        elif track_xy is None:
             def tgt():
                 cc = np.array([*xy(), c[2]])
                 return self.site_for_part(self._corrected(cc), Rp)
@@ -2227,6 +2258,15 @@ class Teacher:
                 if self.out_of_time():
                     self.trace.events.append(f"{self.step}: {name} out of steps: let go on the shank")
                     break
+        if ramp:                    # wover_ramp: two-stage release, then a short back-off
+            yield from self.gripper(self.r.grip_for_gap(g.width + 0.001), max_steps=6)
+            for k in range(4):
+                yield from self.hold(1, self.r.grip_for_gap(g.width + 0.001 + 0.00125 * (k + 1)))
+            yield from self.hold(2, self.r.grip_for_gap(g.width + 0.006))
+            release_up = 0.04
+        if crack is not None:       # wover_slide: the washer slides down between the cracked pads onto the face
+            yield from self.gripper(self.r.grip_for_gap(g.width + crack), max_steps=12)
+            yield from self.hold(self.cfg.wover_crack_steps, self.r.grip_for_gap(g.width + crack))
         yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait)
 
     def out_of_time(self) -> bool:
