@@ -15,7 +15,7 @@ def test_wrist_bias_modes(path, monkeypatch):
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
     monkeypatch.delenv("RC_WRIST_BIAS", raising=False)
-    assert mod.wrist_bias_table() == {}          # sub14: default off
+    assert mod.wrist_bias_table() is mod.WRIST_BIAS_REFIT_M   # sub15r: default refit
     monkeypatch.setenv("RC_WRIST_BIAS", "legacy")
     assert mod.wrist_bias_table() is mod.WRIST_BIAS_M
     monkeypatch.setenv("RC_WRIST_BIAS", "off")
