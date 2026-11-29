@@ -49,8 +49,24 @@ def _official_step(cell, action):
     return StepResult(cell._obs, bool(r.success), bool(r.done), info)
 
 
+_NOISE: dict = {}      # truth_* cfg keys: harness-side estimate noise for the truth state (see _TruthPerception)
+
+
 def _apply_cfg(text: str) -> None:
-    """Eval-only: override TeacherConfig fields in the package's teacher ("k=v,k=v"), for A/B runs."""
+    """Eval-only: override TeacherConfig fields in the package's teacher ("k=v,k=v"), for A/B runs. Keys starting
+    `truth_` are not TeacherConfig fields: truth_bolt_xy_mm / truth_bolt_z_mm = sigma (mm) of a per-episode constant
+    offset added to every bolt's estimated position in the truth state (a camera-like fixed error, so the washer-on-bolt
+    stall search has something to find)."""
+    _NOISE.clear()
+    if text:
+        keep = []
+        for kv in text.split(","):
+            if kv.startswith("truth_"):
+                k, v = kv.split("=", 1)
+                _NOISE[k[6:]] = float(v)
+            elif kv:
+                keep.append(kv)
+        text = ",".join(keep)
     if not text:
         ft0 = sys.modules.get("ghost.fastener_teacher")
         if ft0 is not None and ft0.TeacherConfig.__dict__.get("_rc_orig_init"):
@@ -105,6 +121,7 @@ class _TruthPerception:
         self.cell = cell
         self.src = None
         self.plan = plan
+        self.noise_seed = 0
 
     def start(self) -> None:
         from rc.oracle.fastener_state import TruthSource
@@ -115,6 +132,15 @@ class _TruthPerception:
         s = self.src.observe(step)
         if self.plan:          # goals from the package's planner, not the engine
             s.goals = []
+        sx, sz = _NOISE.get("bolt_xy_mm", 0.0), _NOISE.get("bolt_z_mm", 0.0)
+        if sx > 0 or sz > 0:   # fixed per-episode, per-bolt offset (seeded by the episode seed)
+            import numpy as np
+            from dataclasses import replace
+            for n, p in list(s.parts.items()):
+                if p.shape == "bolt":
+                    rng = np.random.default_rng([int(self.noise_seed), sum(map(ord, n)), sum(map(ord, s.task_id)) if hasattr(s, 'task_id') else 0])
+                    d = np.array([rng.normal(0, sx), rng.normal(0, sx), rng.normal(0, sz)]) * 1e-3
+                    s.parts[n] = replace(p, pos=np.asarray(p.pos, float) + d)
         return s
 
 
@@ -173,6 +199,7 @@ def run_one(job: tuple) -> dict:
         cell.peak_flange = 0.0
         if _W["state"] in ("truth", "truth-planner"):
             tp = _TruthPerception(cell, plan=_W["state"] == "truth-planner")
+            tp.noise_seed = seed
             tp.start()
             pol._perception = tp
         eid = f"{task}-{seed}-{'n' if nudge else 'p'}"
@@ -233,7 +260,8 @@ def run_one(job: tuple) -> dict:
                 "instruction": getattr(getattr(cell.env, "episode", None), "instruction", ""),
                 "truth_goals": [(g.goal.part, cell.env._parts[g.goal.part].part.part_id, g.goal.seat, g.goal.on)
                                 for g in ev.goals],
-                "events": (ctrl.teacher.trace.events[-30:] if ctrl is not None else []), "phase_errors": phase_err,
+                "events": (ctrl.teacher.trace.events[-30:] if ctrl is not None else []),
+                "events_head": (ctrl.teacher.trace.events[:40] if ctrl is not None else []), "phase_errors": phase_err,
                 "phases": (ctrl.teacher.trace.phases[-200:] if ctrl is not None else [])}
     except Exception as exc:  # noqa: BLE001
         return {"task": task, "seed": seed, "nudge": nudge, "error": f"{type(exc).__name__}: {exc}",
