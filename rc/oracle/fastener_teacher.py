@@ -541,6 +541,10 @@ class TeacherConfig:
     # estimate already counts it as placed. Saves the 40-80 step rise to 22 cm over the seat on every non-last goal
     # (sort/multi reps spend 300-480 steps per bolt and run out at 1200); the rounds and the watchdog still re-check.
     mg_skip_verify: bool = field(default_factory=lambda: os.environ.get("RC_MG_SKIP_VERIFY", "").strip() == "1")
+    # ... only when short of steps: fewer than this many steps left per other unmet goal (0 = always skip). The
+    # unconditional skip (0) cut 9 steps/pair but lost quality (the verify look also refreshes the fixture / seat
+    # estimates the next goals insert against): 48 multi pairs -0.41 [-0.94,+0.12]
+    mg_verify_budget: int = field(default_factory=lambda: int(os.environ.get("RC_MG_VERIFY_BUDGET", "450") or 0))
 
 
 @dataclass
@@ -3592,7 +3596,8 @@ class Teacher:
 
     def _mg_verify_skip(self, goal, name: str, g, seat) -> bool:
         """mg_skip_verify: skip the verify look after a clean insertion (bolt into a bore, nut into a pocket, no stall)
-        that the hand's own estimate counts as placed, while another goal of a multi-goal task is still unmet."""
+        that the hand's own estimate counts as placed, while another goal of a multi-goal task is still unmet and
+        fewer than mg_verify_budget steps are left per unmet goal."""
         if not self.cfg.mg_skip_verify or self.inhand_reliable or seat is None or name not in self.placed:
             return False
         if not ((g.shape == "bolt" and seat.kind == HOLE) or (g.shape == "nut" and seat.kind == POCKET)):
@@ -3600,7 +3605,10 @@ class Teacher:
         if self._insert_stalled.get(name, True):
             return False
         goals = list(getattr(self.s, "goals", ()) or ())
-        if len(goals) < 2 or not any(g2.part != goal.part and not self._goal_done(g2) for g2 in goals):
+        n_other = sum(1 for g2 in goals if g2.part != goal.part and not self._goal_done(g2))
+        if len(goals) < 2 or n_other == 0:
+            return False
+        if self.cfg.mg_verify_budget > 0 and self._ep_left() >= self.cfg.mg_verify_budget * n_other:
             return False
         if not (self.seat_ok(goal) or self.trust_own_placement(goal)):
             return False
