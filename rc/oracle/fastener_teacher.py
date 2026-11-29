@@ -444,7 +444,7 @@ class TeacherConfig:
                                 # before the washer pick (with the washer held it hides the tip); the placement aims at
                                 # that look's axis while later estimates stay within wob_look_keep of it, and skips the
                                 # in-hand look over the tip
-    wob_look_keep: float = 0.045   # accept the empty-hand look's axis while later estimates stay within this (was 12 mm: a 28 mm depth error then fell back to the wrong estimate)
+    wob_look_keep: float = 0.10    # accept the empty-hand look's axis while later estimates stay within this (was 12 mm; truth: step-0 depth errors of 28 and 56 mm, the look within 2 mm; a base moved > 3 cm cannot score anyway)
     wob_press: bool = True  # sub13b: on (#169, gated by wob_max_bolt_len);     # washer onto a standing bolt: after the release, the pads (closed to the shank + 6 mm)
                                 # straddle the shank and press the washer down to the bearing face (PR #84 port: a washer
                                 # let go tilted binds part-way down the shank). A rep ends 6 steps after its goals are
