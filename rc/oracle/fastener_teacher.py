@@ -249,6 +249,7 @@ class TeacherConfig:
     ordered_look_max: int = 2
     ordered_look_unmoved: float = 0.02   # the part counts as unmoved within this of its step-0 xy (m)
     ordered_look_h: float = 0.22         # wrist height over the table for the survey looks (m)
+    ordered_survey_max: int = 4          # at most this many wrist looks for a missing goal part, after the tripod look
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     # grasp-miss loops (hc-loop; camera sources; all off = the previous behaviour)
     miss_refutes_push_pred: bool = True   # sub7b-build: on. a grasp that missed while aimed at a pushed nut's predicted landing spot
@@ -308,7 +309,11 @@ class TeacherConfig:
     # (flag, default off) loss audit #6, camera sources: the same press, only where it can seat the bolt: the head
     # sinks into the bore's chamfer (small heads: the seat's mouth is wider than the head's corners) or rests on a
     # washer. A large head resting on the flat face is never pressed. Slow (press_chamfer_v) over the last few mm,
-    # and not after press_chamfer_max_step (a press costs ~40 steps).
+    # and not after press_chamfer_max_step. Measured NOT positive (282 pairs, 0 stops): it improves the bolt's position
+    # (public b&n 0.49 -> 0.25 mm, Q .982 -> .999) but the wrist has to turn from the side hold to straight down and
+    # back (+35 steps per b&n rep): b&n -0.52 [-0.74, -0.29]. A bolt that is the LAST goal never gets the press (the
+    # episode ends 6 steps after the release), and M30 heads rest on the flat face (sink 0): the audit's M30 case is
+    # untouched. Stays off.
     press_chamfer: bool = False
     press_chamfer_v: float = 0.015          # m/s over the press stroke
     press_chamfer_depth: float = 0.0015     # past the expected head top (m)
@@ -2924,7 +2929,7 @@ class Teacher:
 
     def _find_missing_goals(self) -> Iterator[Action]:
         """ordered_look_first: a full re-detection from the start pose (the source plans the instruction again on what
-        it sees), then up to ordered_look_max wrist looks from above (an unclaimed part of the missing kind first: a
+        it sees), then up to ordered_survey_max wrist looks from above (an unclaimed part of the missing kind first: a
         size misread or a phantom; then the middle of the scene), each followed by the same re-plan."""
         n0 = self._plan_missing()
         yield from self._request_redetect(f"plan has {n0} unresolved mention(s)")
@@ -2934,7 +2939,7 @@ class Teacher:
         n1 = self._plan_missing()
         self.trace.events.append(f"{self.step}: ordered: tripod look for the missing goal part(s): unresolved {n0} -> "
                                  f"{n1}, {len(self.s.goals)} goal(s)")
-        for k in range(max(0, self.cfg.ordered_look_max)):
+        for k in range(max(0, self.cfg.ordered_survey_max)):
             if n1 == 0 or self._ep_left() < 600:
                 break
             spot = self._missing_spot(k)
@@ -2955,7 +2960,11 @@ class Teacher:
         cand = sorted((p.confidence, n) for n, p in self.s.parts.items() if n not in used and p.shape in kinds)
         spots = [np.asarray(self.s.parts[n].pos[:2], float) for _c, n in cand]
         if self.s.parts:
-            spots.append(np.mean([np.asarray(p.pos[:2], float) for p in self.s.parts.values()], axis=0))
+            xy = np.array([np.asarray(p.pos[:2], float) for p in self.s.parts.values()])
+            c, lo, hi = xy.mean(axis=0), xy.min(axis=0), xy.max(axis=0)
+            m = 0.06            # the missed part can sit just outside the box of the tracked ones
+            spots += [c, np.array([hi[0] + m, c[1]]), np.array([lo[0] - m, c[1]]),
+                      np.array([c[0], hi[1] + m]), np.array([c[0], lo[1] - m])]
         return spots[k] if k < len(spots) else None
 
     def _survey_look(self, xy: np.ndarray) -> Iterator[Action]:

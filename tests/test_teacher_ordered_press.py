@@ -10,6 +10,7 @@ def test_defaults_off():
     c = TeacherConfig()
     assert c.ordered_look_first is False
     assert c.press_chamfer is False and c.press_seat is False
+    assert c.ordered_look_max == 2 and c.ordered_survey_max == 4
     assert c.press_chamfer_v == 0.015 and c.press_chamfer_depth == 0.0015 and c.press_chamfer_max_step == 850
 
 
