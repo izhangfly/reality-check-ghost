@@ -21,8 +21,10 @@ def _fake(cfg, kit_id, grasp="", held=True):
     return t
 
 
-def test_flag_off_by_default(monkeypatch):
+def test_flag_off_by_env(monkeypatch):
     monkeypatch.delenv("RC_PRECISION", raising=False)
+    assert TeacherConfig().precision is True        # stack-17: default on
+    monkeypatch.setenv("RC_PRECISION", "0")
     c = TeacherConfig()
     assert c.precision is False
     t = _fake(c, "washer_m16")
