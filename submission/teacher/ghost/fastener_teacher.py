@@ -360,6 +360,14 @@ class TeacherConfig:
                                         # (M16x50: the held washer hides its tip and the look moved the aim 17 mm; on the
                                         # tall M24x70 / M30x100 the look helps and a press can topple the bolt: hl1
                                         # M33-on-M30 reps stalled; 0 = no gate)
+    place_sup: bool = False             # runtime supervisor (#194): after a place that a fresh look does NOT confirm,
+                                        # check the part is IN its seat, not just ON it; ON-not-IN gets one corrective
+                                        # motion per place: nut perched on the pocket rim -> regrip high + yaw sweep
+                                        # +-place_sup_sweep deg into the pocket (hex symmetry 60 deg covers every
+                                        # misalignment); washer hung on the shank -> press_washer_down (inside the
+                                        # place_sup_wob_len gate: a press can topple a tall bolt)
+    place_sup_sweep: float = 30.0       # half-range of the nut yaw sweep (deg)
+    place_sup_wob_len: float = 0.055    # washer press under place_sup: same length gate as wob_press, separately settable
     wob_settle_steps: int = 12      # ... with the in-hand look skipped (this flag or wob_tip_look): hold still this many
                                     # steps over the tip instead (the held washer stops swinging), then settle the joints
     press_seat: bool = False    # after a bolt is let go in its bore: closed pads press its head press_depth down
@@ -447,6 +455,7 @@ class Teacher:
         self._edge_abort: dict[str, int] = {}  # onedge_abort: aborted flat grasps per part
         self._base_look: dict[str, np.ndarray] = {}   # wob_tip_look: standing-bolt axis xy from the empty-hand look
         self._pressed: set[str] = set()               # wob_press: washers already pressed once
+        self._sup_done: set[tuple[str, int]] = set()   # place_sup: (part, placed step) already corrected once
         self._grasp_abort: str | None = None   # part whose grasp _grasp_at aborted at the hover (onedge_abort)
         self._held_onedge: str | None = None   # onedge_tray_keep: the held nut is on edge between the pads
         self._oe_grasps: dict[str, int] = {}   # onedge_grasp: on-edge grasps per part
@@ -2158,6 +2167,106 @@ class Teacher:
         yield from self.move((np.array([p_now[0], p_now[1], max(float(p_now[2]), float(above[2])) + 0.03]), R_now),
                              cfg.v_near, grip=g, tol_p=0.004, tol_r=0.05, max_steps=60)
 
+    def _supervise_place(self, goal, name: str, seat) -> Iterator[Action]:
+        """`place_sup`: the place just finished but neither seatcheck nor seat_ok confirms it. If a fresh estimate
+        puts the part ON its seat rather than IN it (nut perched on the pocket rim, washer hung on the shank),
+        run the corrective motion once per place, then let the normal loop re-verify."""
+        if name not in self.placed:
+            return
+        key = (name, self.placed[name][0])
+        if key in self._sup_done:
+            return
+        cur = self.s.parts.get(name)
+        if cur is None:
+            return
+        k = cur.kit
+        if seat is None and goal.on and k.shape == "washer" and name in self.placed:
+            # no verify look runs for seat-less goals: make one now (the wrist re-look at the part)
+            yield from self.relook(name, force=True)
+            cur = self.s.parts.get(name)
+            if cur is None:
+                return
+        if int(cur.stamp) <= self.placed[name][0] + 2 or cur.confidence < 0.5:
+            return          # no fresh estimate: nothing to judge ON-not-IN by (the next pass re-looks anyway)
+        if seat is not None and seat.kind == POCKET and k.shape == "nut":
+            if not self._on_surface(cur, seat):
+                return      # sunk into the block: never pulled back out
+            if float(np.linalg.norm(cur.pos[:2] - seat.xy)) > \
+                    0.5 * max(0.0, seat.across_flats - k.across_flats) + 0.010:
+                return      # beside the pocket, not perched on it: the ordinary re-try owns that case
+            self._sup_done.add(key)
+            self.trace.events.append(f"{self.step}: {name} perched on the pocket rim: regrip + yaw sweep")
+            yield from self._sup_nut_sweep(name, seat)
+        elif seat is None and goal.on and k.shape == "washer" and goal.on in self.s.parts:
+            b = self.s.parts[goal.on]
+            if b.cls() != "standing":
+                return
+            bk = b.kit
+            under = b.point(bk.under_head_x)
+            axis_xy = 0.5 * (under[:2] + b.point(bk.tip_x)[:2])
+            play = max(0.5 * (k.hole - bk.diameter) + 0.002, 0.004)
+            tilt = math.acos(min(1.0, abs(float(cur.R[2, 2]))))
+            hung = float(cur.pos[2]) - 0.5 * k.thickness > float(under[2]) + 0.004
+            if float(np.linalg.norm(cur.pos[:2] - axis_xy)) > play or tilt > math.radians(12) or not hung:
+                return      # not around the shank, or already down on the bearing face
+            if name in self._pressed or not self._wob_short_len(goal.on, self.cfg.place_sup_wob_len):
+                self.trace.events.append(f"{self.step}: {name} hung on the shank but a press is not safe "
+                                         f"(pressed={name in self._pressed}): leave it")
+                return
+            self._sup_done.add(key)
+            self._pressed.add(name)     # once per washer, same rule as wob_press
+            self.trace.events.append(f"{self.step}: {name} hung on the shank: press down")
+            yield from self.press_washer_down(name, goal.on, axis_xy)
+
+    def _wob_short_len(self, base: str, lim: float) -> bool:
+        return base in self.s.parts and (lim <= 0 or self.s.parts[base].kit.length <= lim + 1e-6)
+
+    def _sup_nut_sweep(self, name: str, seat) -> Iterator[Action]:
+        """Nut perched on the pocket rim: grasp the exposed upper flats, then lower it into the mouth while
+        sweeping yaw +-place_sup_sweep deg — hex symmetry means the flats align somewhere in the sweep and the
+        nut drops the last millimetres — and let go at the floor."""
+        g = self.s.parts[name].kit
+        cfg = self.cfg
+        self._picked_state = "flat"
+        yield from self.pick_flat_nut(name, 0.75 * g.thickness)
+        self.measure_hold(name)
+        if not self.grasped(name):
+            self.trace.events.append(f"{self.step}: {name} perched grasp missed: ordinary re-try continues")
+            yield from self.gripper(self.preshape(g.width), max_steps=16)
+            yield from self.lift(0.05)
+            return
+        self._hold_read = self._reading()
+        yield from self.lift(0.008)      # just clear of the rim lip: the sweep starts inside the mouth
+        Rp_now = self.pose(name)[1]
+        yaw_now = math.atan2(Rp_now[1, 0], Rp_now[0, 0])
+        k60 = round((seat.flat_normal_yaw - yaw_now) / (math.pi / 3))
+        yaw_t = seat.flat_normal_yaw - k60 * math.pi / 3
+        flip = float(Rp_now[2, 2]) < 0
+        flipm = np.diag([1.0, -1.0, -1.0]) if flip else np.eye(3)
+        c = np.array([seat.xy[0], seat.xy[1], seat.floor_z + 0.5 * g.thickness + 0.0008])
+        rim_z = c[2] + (seat.top_z - seat.floor_z)      # nut centre when its bottom face sits on the rim
+        mouth = np.array([c[0], c[1], rim_z - 0.004])   # sweep start: bottom face just inside the mouth
+        pre = mouth + np.array([0, 0, 0.012])
+        Rp0 = rot_z(yaw_t) @ flipm
+        Rs0 = Rp0 @ self.T_sp[1].T
+        self._set_phase(f"carry:{name}")
+        yield from self.carry_to(pre, Rp0, Rs0, approach_up=0.04)
+        self._xy_corr = np.zeros(3)
+        yield from self.move(lambda: self.site_for_part(pre, Rp0), cfg.v_near, grip=0.0, tol_p=0.0015,
+                             tol_r=0.01, settle=0.01, max_steps=60)
+        yield from self.move(lambda: self.site_for_part(self._corrected(mouth), Rp0), cfg.v_fine, grip=0.0,
+                             tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=60)
+        sweep = math.radians(cfg.place_sup_sweep)
+        n_swp = 6
+        for i in range(n_swp + 1):
+            yaw_i = yaw_t - sweep + 2.0 * sweep * i / n_swp
+            z_i = mouth[2] + (c[2] - mouth[2]) * i / n_swp
+            Rp_i = rot_z(yaw_i) @ flipm
+            yield from self.move(lambda Rp_i=Rp_i, z_i=z_i:
+                                 self.site_for_part(self._corrected(np.array([c[0], c[1], z_i])), Rp_i),
+                                 cfg.v_fine, grip=0.0, tol_p=0.001, tol_r=0.02, settle=0.005, max_steps=40)
+        yield from self.release(g.width, back=np.array([0, 0, 0.05]), n_wait=cfg.release_wait)
+
     def _place_flat(self, name: str, c: np.ndarray, pre_z: float | None = None, release_up: float = 0.06,
                     track_xy: Callable[[], np.ndarray] | None = None, base: str = "") -> Iterator[Action]:
         """Carry a flat-held part (axis along the site z) to centre c, lowering straight down from pre_z."""
@@ -2995,6 +3104,8 @@ class Teacher:
             sc = self._seatcheck(goal)
             if sc or (sc is None and self.seat_ok(goal)):
                 return
+            if self.cfg.place_sup and not self.inhand_reliable:
+                yield from self._supervise_place(goal, name, seat)
 
     def _place(self, goal, name: str, g, seat) -> Iterator[Action]:
         if seat is None:
