@@ -379,6 +379,10 @@ class TeacherConfig:
     pc_stop_over: float = 0.001  # m: the planned live site never further than this past the goal along the approach
     pc_model_tol: float = 0.0015  # rad: a joint this far from the model's one-step prediction (contact, model miss):
                                   # drop the plan, hold the goal and settle as before
+    pc_contact: bool = False    # moves that wait for the live arm to settle: one that keeps missing the model's
+                                # free-motion prediction (held off the command by a contact) ends the wait; before, a
+                                # contact offset over 5x the settle tolerance waited out max_steps (up to 120 steps)
+    pc_contact_steps: int = 2   # ... that many steps in a row
     pc_probe: bool = False      # bore / pocket probes: a wall is the live wrist falling behind the model's free-motion
                                 # prediction (no settle before each slide: the prediction carries the arm's motion)
     pc_probe_tol: float = 0.001     # m the live wrist trails free motion along the probe (summed one-step residuals;
@@ -765,35 +769,58 @@ class Teacher:
         """Drive the commanded site pose to `target` (a pose, or a callable re-evaluated every step).
         `settle`: also wait until the live joints are within this (rad) of the command. `shape` (with pc_stop): the
         settle runs on the servo model's stop plan instead of a held command."""
-        w = self.cfg.w_fast if w is None else w
+        cfg = self.cfg
+        w = cfg.w_fast if w is None else w
         g = self.grip if grip is None else grip
+        predict = settle is not None and (cfg.pc_contact or (shape and cfg.pc_stop))
+        self._pc_pred, self._pc_off, self._pc_held = None, False, 0
         goal_q = None
         for _ in range(max_steps):
+            if goal_q is None:
+                p, R = target() if callable(target) else target
+                dq, ep, er = self.arm.step_toward(self.q, p, R, v, w)
+                if ep < tol_p and er < tol_r:
+                    if settle is None:
+                        return
+                    q_live = self.r.joint_pos()
+                    qerr = float(np.max(np.abs(q_live - self.q)))
+                    still = float(np.max(np.abs(self.r.joint_vel()))) < 0.01
+                    if qerr < settle or (still and qerr < 5 * settle):   # settled, or stopped against contact/sag
+                        return
+                    if cfg.pc_contact and self._pc_held_off(q_live, qerr):
+                        return
+                    if shape and cfg.pc_stop:
+                        goal_q = self.q.copy()
+                elif predict and cfg.pc_contact:
+                    # not there yet: a contact the governor keeps backing the command off (it never arrives)
+                    q_live = self.r.joint_pos()
+                    if self._pc_held_off(q_live, float(np.max(np.abs(q_live - self.q))), extra=1):
+                        return
             if goal_q is not None:
                 dq = self._pc_stop_step(goal_q, settle)
                 if dq is None:
                     return
-                yield from self._emit_predicted(dq, g)
-                continue
-            p, R = target() if callable(target) else target
-            dq, ep, er = self.arm.step_toward(self.q, p, R, v, w)
-            if ep < tol_p and er < tol_r:
-                if settle is None:
-                    return
-                qerr = float(np.max(np.abs(self.r.joint_pos() - self.q)))
-                still = float(np.max(np.abs(self.r.joint_vel()))) < 0.01
-                if qerr < settle or (still and qerr < 5 * settle):   # settled, or stopped against contact/sag
-                    return
-                if shape and self.cfg.pc_stop:
-                    goal_q, self._pc_pred, self._pc_off = self.q.copy(), None, False
-                    dq = self._pc_stop_step(goal_q, settle)
-                    if dq is None:
-                        return
-                    yield from self._emit_predicted(dq, g)
-                    continue
-            if stop is not None and stop():
+            elif stop is not None and stop():
                 return
-            yield from self._emit(dq, g)
+            if predict:
+                yield from self._emit_predicted(dq, g)
+            else:
+                yield from self._emit(dq, g)
+            if goal_q is not None and getattr(self, "_pc_last", False):
+                return
+
+    def _pc_held_off(self, q_live: np.ndarray, qerr: float, extra: int = 0) -> bool:
+        """(pc_contact) The live arm missed the servo model's free-motion prediction `pc_contact_steps` (+ `extra`)
+        steps in a row: something holds it off the command (the pads on the part or the table), and waiting cannot
+        bring it closer."""
+        pred = self._pc_pred
+        off = pred is not None and float(np.max(np.abs(q_live - pred))) > self.cfg.pc_model_tol
+        self._pc_held = self._pc_held + 1 if off else 0
+        if self._pc_held < self.cfg.pc_contact_steps + extra:
+            return False
+        self.trace.events.append(f"{self.step}: {self.phase} held off the command by a contact "
+                                 f"({1000 * qerr:.1f} mrad): settle ends")
+        return True
 
     def _emit_predicted(self, dq: np.ndarray, grip: float) -> Iterator[Action]:
         """`_emit`, and keep the servo model's one-step prediction of the live joints for the step actually sent."""
@@ -807,6 +834,7 @@ class Teacher:
         goal and the live joints within `settle`, the same test as `move`. A live arm that left the model's prediction
         (contact) drops the plan: the command goes back to the goal and settles as before."""
         cfg = self.cfg
+        self._pc_last = False
         q_live, qd = self.r.joint_pos(), self.r.joint_vel()
         on_goal = float(np.max(np.abs(self.q - goal_q))) < 1e-7
         qerr = float(np.max(np.abs(q_live - goal_q)))
@@ -814,20 +842,29 @@ class Teacher:
             still = float(np.max(np.abs(qd))) < 0.01
             if qerr < settle or (still and qerr < 5 * settle):
                 return None
-        pred = getattr(self, "_pc_pred", None)
-        if getattr(self, "_pc_off", False) or (pred is not None
-                                                and float(np.max(np.abs(q_live - pred))) > cfg.pc_model_tol):
-            if not getattr(self, "_pc_off", False):
+        if cfg.pc_contact and self._pc_held_off(q_live, qerr):
+            if on_goal:
+                return None
+            self._pc_last = True        # put the command back on the goal and stop there
+            return goal_q - self.q
+        pred = self._pc_pred
+        if self._pc_off or (pred is not None and float(np.max(np.abs(q_live - pred))) > cfg.pc_model_tol):
+            if not self._pc_off:
                 self._pc_off = True
                 self.trace.events.append(f"{self.step}: pc_stop: live arm off the model "
                                          f"({1000 * float(np.max(np.abs(q_live - pred))):.1f} mrad), plain settle")
+            return goal_q - self.q
+        M = fastener_servo.mass_matrix(q_live)
+        if not on_goal and qerr < settle and fastener_servo.settle_in(
+                self._qf, q_live, qd, self.q, goal_q, settle, 10, M) <= 1:
+            # the model says a command put back on the goal now keeps the live arm within `settle`: last step
+            self._pc_last = True
             return goal_q - self.q
         p_goal, _ = self.arm.fk(goal_q)
         p_live, _ = self.arm.fk(q_live)
         u = p_goal - p_live
         u = u / float(np.linalg.norm(u)) if float(np.linalg.norm(u)) > 1e-4 else None
         omax = np.full(6, cfg.pc_stop_omax)
-        M = fastener_servo.mass_matrix(q_live)
         x0 = np.zeros(6)
         for _ in range(3):
             x, pred = fastener_servo.stop_plan(self._qf, q_live, qd, self.q, goal_q, omax, M=M)
