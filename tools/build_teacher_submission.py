@@ -27,6 +27,7 @@ VENDOR = {
     "rc/oracle/fastener_geom.py": "fastener_geom.py",
     "rc/oracle/fastener_arm.py": "fastener_arm.py",
     "rc/oracle/fastener_safety.py": "fastener_safety.py",
+    "rc/oracle/fastener_servo.py": "fastener_servo.py",
     "rc/oracle/fastener_teacher.py": "fastener_teacher.py",
     "rc/planner/fastener_planner.py": "planner.py",
     "rc/perception/fastener_source.py": "perception/__init__.py",

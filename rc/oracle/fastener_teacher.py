@@ -36,6 +36,7 @@ from typing import Any, Callable, Iterator
 import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
+from . import fastener_servo
 from .fastener_safety import contact_excess, govern, path_safe, servo_filter_step, snap_speed, violation
 from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
 
@@ -368,6 +369,24 @@ class TeacherConfig:
     wd_budget_main: bool = False    # the same budget in the first rounds (before any park)
     wd_search: float = 0.03     # m: re-look viewpoint offset for a part whose grasps missed (0 = off)
     wd_sanity: bool = True      # camera sources: drop part estimates below the table (keep the last plausible one)
+    # predictive control (notes/PREDICTIVE_CONTROL.md): the identified servo model (fastener_servo) predicts where the
+    # live arm will be; all off = the behaviour before. Every step still goes through the governor.
+    pc_stop: bool = False       # grasp descents: once the command reaches the grasp pose, a receding-horizon least-squares
+                                # plan of small target offsets brings the live arm onto it (~6 steps instead of a hard
+                                # stop + ~9 settle steps)
+    pc_stop_cart: float = 0.02  # m: an offset target never further than this from the goal site position
+    pc_stop_omax: float = 0.012  # rad: ... and no joint further than this from the goal
+    pc_stop_over: float = 0.001  # m: the planned live site never further than this past the goal along the approach
+    pc_model_tol: float = 0.0015  # rad: a joint this far from the model's one-step prediction (contact, model miss):
+                                  # drop the plan, hold the goal and settle as before
+    pc_probe: bool = False      # bore / pocket probes: a wall is the live wrist falling behind the model's free-motion
+                                # prediction (no settle before each slide: the prediction carries the arm's motion)
+    pc_probe_tol: float = 0.001     # m the live wrist trails free motion along the probe (summed one-step residuals;
+                                    # the 3 mm lag test less the ~2 mm free-motion lag), or 0.7 of a step twice
+    pc_probe_settle: bool = False   # ... still hold still before each slide (residual test only)
+    pc_probe_onset: float = 0.0     # m (e.g. 0.00015): the wall is where the live wrist was when it first fell this far
+                                    # behind the prediction (contact onset, no load), not where the stop was detected;
+                                    # both walls then read unloaded and the midpoint carries no compliance bias. 0 = off
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -742,12 +761,20 @@ class Teacher:
     def move(self, target: Callable[[], tuple[np.ndarray, np.ndarray]] | tuple[np.ndarray, np.ndarray],
              v: float, w: float | None = None, grip: float | None = None, tol_p: float = 0.002,
              tol_r: float = 0.02, max_steps: int = 200, settle: float | None = None,
-             stop: Callable[[], bool] | None = None) -> Iterator[Action]:
+             stop: Callable[[], bool] | None = None, shape: bool = False) -> Iterator[Action]:
         """Drive the commanded site pose to `target` (a pose, or a callable re-evaluated every step).
-        `settle`: also wait until the live joints are within this (rad) of the command."""
+        `settle`: also wait until the live joints are within this (rad) of the command. `shape` (with pc_stop): the
+        settle runs on the servo model's stop plan instead of a held command."""
         w = self.cfg.w_fast if w is None else w
         g = self.grip if grip is None else grip
+        goal_q = None
         for _ in range(max_steps):
+            if goal_q is not None:
+                dq = self._pc_stop_step(goal_q, settle)
+                if dq is None:
+                    return
+                yield from self._emit_predicted(dq, g)
+                continue
             p, R = target() if callable(target) else target
             dq, ep, er = self.arm.step_toward(self.q, p, R, v, w)
             if ep < tol_p and er < tol_r:
@@ -757,9 +784,66 @@ class Teacher:
                 still = float(np.max(np.abs(self.r.joint_vel()))) < 0.01
                 if qerr < settle or (still and qerr < 5 * settle):   # settled, or stopped against contact/sag
                     return
+                if shape and self.cfg.pc_stop:
+                    goal_q, self._pc_pred, self._pc_off = self.q.copy(), None, False
+                    dq = self._pc_stop_step(goal_q, settle)
+                    if dq is None:
+                        return
+                    yield from self._emit_predicted(dq, g)
+                    continue
             if stop is not None and stop():
                 return
             yield from self._emit(dq, g)
+
+    def _emit_predicted(self, dq: np.ndarray, grip: float) -> Iterator[Action]:
+        """`_emit`, and keep the servo model's one-step prediction of the live joints for the step actually sent."""
+        qf0, t0 = self._qf.copy(), self.q.copy()
+        q0, qd0 = self.r.joint_pos(), self.r.joint_vel()
+        yield from self._emit(dq, grip)
+        self._pc_pred = fastener_servo.step(qf0, q0, qd0, self.q, self.q - t0, fastener_servo.mass_matrix(q0))[1]
+
+    def _pc_stop_step(self, goal_q: np.ndarray, settle: float) -> np.ndarray | None:
+        """(pc_stop) The next joint step of the stop onto `goal_q`, or None when the move is done: the command is on the
+        goal and the live joints within `settle`, the same test as `move`. A live arm that left the model's prediction
+        (contact) drops the plan: the command goes back to the goal and settles as before."""
+        cfg = self.cfg
+        q_live, qd = self.r.joint_pos(), self.r.joint_vel()
+        on_goal = float(np.max(np.abs(self.q - goal_q))) < 1e-7
+        qerr = float(np.max(np.abs(q_live - goal_q)))
+        if on_goal:
+            still = float(np.max(np.abs(qd))) < 0.01
+            if qerr < settle or (still and qerr < 5 * settle):
+                return None
+        pred = getattr(self, "_pc_pred", None)
+        if getattr(self, "_pc_off", False) or (pred is not None
+                                                and float(np.max(np.abs(q_live - pred))) > cfg.pc_model_tol):
+            if not getattr(self, "_pc_off", False):
+                self._pc_off = True
+                self.trace.events.append(f"{self.step}: pc_stop: live arm off the model "
+                                         f"({1000 * float(np.max(np.abs(q_live - pred))):.1f} mrad), plain settle")
+            return goal_q - self.q
+        p_goal, _ = self.arm.fk(goal_q)
+        p_live, _ = self.arm.fk(q_live)
+        u = p_goal - p_live
+        u = u / float(np.linalg.norm(u)) if float(np.linalg.norm(u)) > 1e-4 else None
+        omax = np.full(6, cfg.pc_stop_omax)
+        M = fastener_servo.mass_matrix(q_live)
+        x0 = np.zeros(6)
+        for _ in range(3):
+            x, pred = fastener_servo.stop_plan(self._qf, q_live, qd, self.q, goal_q, omax, M=M)
+            # the plan may not carry the live site past the goal along the approach (the part / the table lie there)
+            over = 0.0 if u is None else max(float((self.arm.fk(qk)[0] - p_goal) @ u) for qk in pred)
+            if over <= cfg.pc_stop_over:
+                x0 = x[0]
+                break
+            omax = 0.5 * omax
+        if float(np.max(np.abs(x0))) < 2e-4:
+            x0 = np.zeros(6)
+        else:
+            d = float(np.linalg.norm(self.arm.fk(goal_q + x0)[0] - p_goal))
+            if d > cfg.pc_stop_cart:
+                x0 = x0 * (cfg.pc_stop_cart / d)
+        return goal_q + x0 - self.q
 
     def move_path(self, waypoints: list[tuple[np.ndarray, np.ndarray, float]], grip: float | None = None,
                   tol_p: float = 0.01, tol_r: float = 0.08) -> Iterator[Action]:
@@ -1040,7 +1124,8 @@ class Teacher:
             frozen = tgt()
             tgt = lambda: frozen  # noqa: E731
             self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
-        yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
+        yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120,
+                             shape=True)
         self._set_phase(f"close:{name}")
         k = self.s.parts[name].kit
         self._soft_gap = (max(0.0, width - cfg.soft_close_depth)
@@ -2245,16 +2330,34 @@ class Teacher:
         cfg = self.cfg
         dt = 0.05
         self._probe_hit = None
-        yield from self._settle()
+        if not cfg.pc_probe or cfg.pc_probe_settle:
+            yield from self._settle()
         live_s = self.r.site_live()[0].copy()
         cmd_s = self.site_cmd()[0].copy()
         start = float((cmd_s - cmd0) @ n)
         log = []
         step_len = cfg.probe_v * dt
-        prev_live, slow = 0.0, 0
+        prev_live, slow, onset, behind = 0.0, 0, None, 0.0
         for i in range(int((reach - start) / step_len) + 6):
             d = min(start + (i + 1) * step_len, reach + cfg.probe_overrun)
             dq, _ep, _er = self.arm.step_toward(self.q, cmd0 + d * n, R0, cfg.probe_v * 2, 0.5)
+            if cfg.pc_probe:
+                live_prev = float((self.r.site_live()[0] - live0) @ n)
+                yield from self._emit_predicted(dq, 0.0)
+                # a wall: the live wrist falls behind where the servo model says free motion puts it this step
+                res = float((self.arm.fk(self.r.joint_pos())[0] - self.arm.fk(self._pc_pred)[0]) @ n)
+                log.append(round(1000 * res, 2))
+                if res >= -cfg.pc_probe_onset:
+                    onset = None
+                elif onset is None:
+                    onset = live_prev          # where the live wrist was when it first fell behind: the wall, unloaded
+                behind += res                  # how far the live wrist trails free motion since the slide began
+                slow = slow + 1 if res < -0.7 * step_len else 0
+                if slow >= 2 or behind < -cfg.pc_probe_tol:
+                    live_hit = float((self.r.site_live()[0] - live0) @ n)
+                    self._probe_hit = onset if cfg.pc_probe_onset > 0 and onset is not None else live_hit
+                    break
+                continue
             yield from self._emit(dq, 0.0)
             moved_cmd = float((self.site_cmd()[0] - cmd_s) @ n)
             moved_live = float((self.r.site_live()[0] - live_s) @ n)
