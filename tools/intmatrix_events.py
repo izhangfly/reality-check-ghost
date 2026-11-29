@@ -35,6 +35,13 @@ def main():
                 f"peak flange max {max(pf) if pf else 0:.3f} m/s (reps > 0.55: {sum(p > 0.55 for p in pf)}), "
                 f"events {dict(ev)}, wrong-size moved {sum(1 for r in rr if r.get('wrong_size_moved'))}, "
                 f"kit mismatch eps {sum(1 for r in rr if r.get('kit_mismatch'))}")
+        def _wrong_appr(r):
+            gp = set((r.get("goal_kits") or {}).keys())
+            return [x for x in (r.get("kit_checks") or []) if gp and x.get("true_part") not in gp and x.get("xy_mm", 99) < 20]
+        wa = [r for r in rr if _wrong_appr(r)]
+        line += (f"\n   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): {len(wa)} reps / "
+                 f"{sum(len(_wrong_appr(r)) for r in rr)} events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): "
+                 f"{sum(1 for r in rr if r.get('wrong_size_moved'))} reps")
         wt = [r for r in rr if "tray_washer" in r["task"] or "washer_tray" in r["task"] or r["task"].startswith(("s6_09", "s6_10", "s6_11", "s6_12"))]
         st = [r for r in wt if r.get("end_reason") == "step_limit" and not r.get("wrong_size_moved")]
         dv = [r for r in wt if r.get("wrong_size_moved")]

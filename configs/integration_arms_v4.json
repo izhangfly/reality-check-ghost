@@ -444,6 +444,33 @@
    "cfg": "seat_supervise=true",
    "parent": "P197_off",
    "note": "PR #201 seat_supervise=1 (branch 190-seat-supervisor f5ef64e on build-sub13b)"
+  },
+  {
+   "name": "P205_off",
+   "pkg": "S14B",
+   "base": "68a44f9",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": null,
+   "note": "OFF = SUB13b 68a44f9 (#205 is a pure fix, no flag)"
+  },
+  {
+   "name": "P205_on",
+   "base": "54a42c6",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": "P205_off",
+   "note": "ON = #205 54a42c6 (wrist association: rank matches by adjusted distance) on SUB13b"
   }
  ]
 }
