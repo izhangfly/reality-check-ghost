@@ -732,6 +732,15 @@ class TeacherConfig:
     fast_contact: bool = field(default_factory=lambda: os.environ.get("RC_FAST_CONTACT", "1").strip() == "1")
 
 
+    # precise_settle (RC_PRECISE_SETTLE=N, default 0 = bit-identical): before the pads open on a bolt in its bore or a
+    # nut in its hex pocket, hold (grip unchanged) until the live wrist has stopped, at most N steps, so the part
+    # is not let go while the arm still moves. Tray, washer and lay-down releases keep the short path.
+    precise_settle: int = field(default_factory=lambda: int(os.environ.get("RC_PRECISE_SETTLE", "0") or 0))
+    # push_settle (RC_PUSH_SETTLE=N, default -1 = unchanged 4 / 10): steps held after a push-over. With cameras the
+    # pushed part comes to rest while the arm moves to its next look, so 1 is enough there.
+    push_settle: int = field(default_factory=lambda: int(os.environ.get("RC_PUSH_SETTLE", "-1") or -1))
+
+
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
     """Longest bolt (m) taken by the head. RC_M30_BORE_SHANK=1 (default off) keeps the 80 mm cap.
 
@@ -2468,12 +2477,21 @@ class Teacher:
         yield from self.move((np.array([start[0], start[1], z_tip + reach]), Rs), self.cfg.v_near, grip=0.0)
         yield from self.move((np.array([end[0], end[1], z_tip + reach]), Rs), 0.10, grip=0.0)
         yield from self.lift(0.06 if self.cfg.push_quick else 0.08)
-        yield from self.hold(4 if self.cfg.push_quick else 10)
+        yield from self.hold(self._push_settle_steps())
 
     # ================================================================ skills: placing
-    def release(self, width: float, back: np.ndarray, n_wait: int = 6, guided: bool = False) -> Iterator[Action]:
+    def _push_settle_steps(self) -> int:
+        base = 4 if self.cfg.push_quick else 10
+        if self.cfg.push_settle >= 0 and not self.inhand_reliable:   # camera sources only: truth mode keeps the wait
+            return max(1, min(base, self.cfg.push_settle))
+        return base
+
+    def release(self, width: float, back: np.ndarray, n_wait: int = 6, guided: bool = False,
+                precise: bool = False) -> Iterator[Action]:
         g = self.r.grip_for_gap(width + self.cfg.release_margin)
         self._set_phase(f"release:{self.held}")
+        if precise and self.cfg.precise_settle > 0:
+            yield from self._settle_held(self.cfg.precise_settle)
         fc = self._fast_contact_ok(self.held)
         staged = None
         if guided and self.cfg.release_guided and self.held in self.s.parts:
@@ -2515,6 +2533,18 @@ class Teacher:
             back = np.array([0.0, 0.0, float(np.linalg.norm(back))])
         self._soft_close = None
         yield from self.move((p + back, R), self.cfg.v_near, grip=g, tol_p=0.005, tol_r=0.05)
+
+    def _settle_held(self, max_steps: int, tol: float = 0.0002) -> Iterator[Action]:
+        """precise_settle: hold with the grip as it is until two successive live wrist readings agree within tol."""
+        prev = self.r.site_live()[0].copy()
+        for i in range(max_steps):
+            yield from self.hold(1)
+            now = self.r.site_live()[0].copy()
+            if float(np.linalg.norm(now - prev)) < tol:
+                self.trace.events.append(f"{self.step}: precise_settle held {i + 1} steps")
+                return
+            prev = now
+        self.trace.events.append(f"{self.step}: precise_settle held {max_steps} steps (cap)")
 
     def _pose_path_safe(self, p: np.ndarray, R: np.ndarray) -> bool:
         """The IK solution for site pose (p, R) from the commanded target, and the joint line to it, stay inside the
@@ -2905,7 +2935,7 @@ class Teacher:
             for i in range(1, n + 1):
                 yield from self._emit(np.zeros(6), g0 + (g1 - g0) * i / n)
             return
-        yield from self.release(rel_w, back=-0.06 * Rs[:, 2], n_wait=self.cfg.release_wait + 2)
+        yield from self.release(rel_w, back=-0.06 * Rs[:, 2], n_wait=self.cfg.release_wait + 2, precise=True)
         if self.cfg.press_seat and not self.inhand_reliable and tip_z < top - 0.02:
             yield from self.press_head(name, np.asarray(self._corrected(tgt)[:2], float), rest_uh + g.head_height)
         elif self.cfg.press_chamfer and not self.inhand_reliable and tip_z < top - 0.02:
@@ -3492,7 +3522,8 @@ class Teacher:
                 yield from self.probe_centre(name, axes, reach, live_servo=self.cfg.live_servo_pocket)
         elif seated:
             yield from self.align_part_xy(name, c[:2], c[2], Rq, steps=4)
-        yield from self.release(g.across_flats, back=np.array([0, 0, 0.07]), n_wait=self.cfg.release_wait)
+        yield from self.release(g.across_flats, back=np.array([0, 0, 0.07]), n_wait=self.cfg.release_wait,
+                                precise=True)
 
     def _settle(self, max_steps: int = 10, tol: float = 0.0002) -> Iterator[Action]:
         """Hold until the live wrist stops moving (two successive live readings within tol)."""
