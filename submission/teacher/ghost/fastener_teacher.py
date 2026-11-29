@@ -658,7 +658,7 @@ def head_grasp_len_limit(cfg: TeacherConfig) -> float:
     seed 2214000: at the insert the hand frame was vertical and the bolt was 57 deg off it, the tip
     105 mm from the bore. The release left it 167 mm away and the re-grasps missed out the episode.
     """
-    if os.environ.get("RC_M30_BORE_SHANK", "1") == "1":
+    if os.environ.get("RC_M30_BORE_SHANK", "0") == "1":
         return float(cfg.head_grasp_max_len)
     if cfg.head_grasp_long:
         return float(cfg.head_grasp_long_len)
