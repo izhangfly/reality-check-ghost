@@ -538,6 +538,20 @@ class TeacherConfig:
     noise_burst: int = 6
 
 
+def head_grasp_len_limit(cfg: TeacherConfig) -> float:
+    """Longest bolt (m) taken by the head. RC_M30_BORE_SHANK=1 (default off) keeps the 80 mm cap.
+
+    An M30x100 held by the head pivots in the pads while the carry turns it upright. v4_15, 5 cm,
+    seed 2214000: at the insert the hand frame was vertical and the bolt was 57 deg off it, the tip
+    105 mm from the bore. The release left it 167 mm away and the re-grasps missed out the episode.
+    """
+    if os.environ.get("RC_M30_BORE_SHANK", "0") == "1":
+        return float(cfg.head_grasp_max_len)
+    if cfg.head_grasp_long:
+        return float(cfg.head_grasp_long_len)
+    return float(cfg.head_grasp_max_len)
+
+
 @dataclass
 class Trace:
     phases: list[tuple[int, str]] = field(default_factory=list)
@@ -1463,8 +1477,7 @@ class Teacher:
                 return
             seat = self.s.seats[goal.seat] if (goal is not None and goal.seat and goal.seat in self.s.seats) else None
             can_head = (self.cfg.head_grasp and self.cfg.head_miss_fallback and seat is not None and seat.kind == HOLE
-                        and k.length <= (self.cfg.head_grasp_long_len if self.cfg.head_grasp_long
-                                         else self.cfg.head_grasp_max_len) + 1e-6)
+                        and k.length <= head_grasp_len_limit(self.cfg) + 1e-6)
             swapped = self.__dict__.setdefault("_gm_swapped", set())
             if can_head and name not in swapped:
                 swapped.add(name)
@@ -3287,8 +3300,7 @@ class Teacher:
                     # by the head (let go nearer the seat) unless the bolt is long: a long bolt held at its head
                     # pivots in the pads when it is turned upright
                     on_head = (self.cfg.head_grasp and seat is not None and seat.kind == HOLE
-                               and g.length <= (self.cfg.head_grasp_long_len if self.cfg.head_grasp_long
-                                                else self.cfg.head_grasp_max_len) + 1e-6
+                               and g.length <= head_grasp_len_limit(self.cfg) + 1e-6
                                and not (self.cfg.head_miss_fallback and name in self.head_missed))
                     if on_head:
                         self.grasp_kind = "head"
