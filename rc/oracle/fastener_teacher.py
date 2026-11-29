@@ -37,7 +37,7 @@ import numpy as np
 
 from .fastener_geom import STEP_SAFE, exp_rot, frame, rot_err, rot_z
 from .fastener_safety import contact_excess, govern, path_safe, violation
-from .fastener_state import HOLE, KIT, POCKET, TRAY, FastenerState, Hint, StateSource
+from .fastener_state import HOLE, KIT, POCKET, TRAY, WASHER, FastenerState, Hint, StateSource
 
 DOWN = np.array([0.0, 0.0, -1.0])
 UP = np.array([0.0, 0.0, 1.0])
@@ -104,7 +104,7 @@ class TeacherConfig:
     probe_reach_extra: float = 0.004  # probe travel beyond the nominal clearance (m)
     probe_lift: float = 0.001   # part lifted this far while probing (m)
     probe_debug: bool = False   # log every probe's (command, live) travel in the trace
-    bore_probe: bool = False    # (sub4 candidate) camera sources: centre a bolt in its bore by touch before letting go
+    bore_probe: bool = True     # centre a bolt in its bore by touch before letting go (truth too: 2.5 mm xy error otherwise)
     fixture_corr: bool = True   # ... and shift every later seat by the fixture offset that reveals
     fixture_corr_max: float = 0.012   # larger offsets are not believed (m)
     revisit_goals: bool = True  # after the first pass, come back to unmet goals while steps remain
@@ -1179,11 +1179,24 @@ class Teacher:
             yield from self.move((np.array([p_now[0], p_now[1], live_z + 0.003]), R_now), self.cfg.v_fine, grip=0.0,
                                  tol_p=0.001, tol_r=0.02, max_steps=20)
         tip_z = float((self.pose(name)[0] + g.tip_x * self.pose(name)[1][:, 0])[2])
-        if self.cfg.bore_probe and not self.inhand_reliable and not on and tip_z < top - 0.02:
+        through_w = bool(on) and on in self.s.parts and self.s.parts[on].kit.shape == WASHER
+        if self.cfg.bore_probe and (not on or through_w) and tip_z < top - 0.002:
             # the bore's xy is the camera fixture estimate: centre the shank in the bore by touch, and learn the
-            # fixture's offset from it for the seats that come later
+            # fixture's offset from it for the seats that come later. Contact lag makes one round noisy (~1.5 mm
+            # residual), so iterate until the correction is under 0.5 mm (max 3 rounds).
             reach = max(seat.radius - 0.5 * g.diameter, 0.0) + self.cfg.probe_reach_extra
-            yield from self.probe_centre(name, [np.array([1.0, 0.0]), np.array([0.0, 1.0])], reach)
+            if through_w:
+                # don't shove the seated washer: lateral reach capped by its hole clearance
+                reach = min(reach, max(0.5 * (self.s.parts[on].kit.hole - g.diameter) - 0.0005, 0.0))
+            last = None
+            for _round in range(5):
+                yield from self.probe_centre(name, [np.array([1.0, 0.0]), np.array([0.0, 1.0])], reach)
+                if self._probe_moved is None or float(np.linalg.norm(self._probe_moved)) < 0.0005:
+                    break
+                # oscillation guard: a correction larger than the previous round never converges
+                if last is not None and float(np.linalg.norm(self._probe_moved)) > last:
+                    break
+                last = float(np.linalg.norm(self._probe_moved))
             if self._probe_moved is not None:
                 self.learn_fixture_offset(name, seat)
         else:
