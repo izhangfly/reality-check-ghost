@@ -452,8 +452,10 @@ class TeacherConfig:
     # bore). Pre-shape the pads only woh_clamp_open past the wall (inner pad centred in the bore: ~3 mm of room), and
     # after an empty close fall back to the diameter grasp at once (no 1.5 mm-out retry).
     woh_clamp_open: float = 0.0132
-    tray_quick_look: bool = False   # tray goals, camera: hover look holds 1 step (washers 3) instead of 12; not for
-                                    # 'upright in the tray' goals (A/B 2: one cov2_stand_m16_tray rep lost its grasps)
+    tray_quick_look: bool = False   # one-goal tray tasks, camera: hover look holds 1 step (washers 3) instead of 12;
+                                    # not for 'upright in the tray' goals (A/B 2: one cov2_stand_m16_tray rep lost its
+                                    # grasps), not in multi-goal plans (A/B 4: two v4_45 reps lost the nut on a misread
+                                    # on-edge push)
     tray_settle_cap: int = 0        # tray goals, nuts and bolts: the pick descent waits at most this many steps for
                                     # the joints to settle once on target (0 = off: up to the move's step limit)
     tray_low_place: bool = False    # tray goals: 5 cm pick lift, 2 cm place hover (not 6), last 2 cm at 0.20 m/s and
@@ -1260,7 +1262,7 @@ class Teacher:
             self.src.hint(Hint.HOVER, name, self.step)
             look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
             if cfg.tray_quick_look and not self.inhand_reliable and getattr(self, "_goal_kind", "") == TRAY and \
-                    getattr(self, "_goal_pose", "") != "standing":
+                    getattr(self, "_goal_pose", "") != "standing" and len(self.s.goals) <= 1:
                 look = 3 if self.s.parts[name].shape == "washer" else 1
             if look:        # a camera source re-looks (twice) from here: track its estimate while hovering
                 yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
