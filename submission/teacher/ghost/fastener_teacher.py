@@ -721,6 +721,15 @@ class TeacherConfig:
     # ... only when short of steps: fewer than this many steps left per other unmet goal (0 = always skip). The
     # unconditional skip (0) cut 9 steps/pair but lost quality (the verify look also refreshes the fixture / seat
     # estimates the next goals insert against): 48 multi pairs -0.41 [-0.94,+0.12]
+    # RC_BN_FAST (default off): the bolt-into-bore + nut-into-pocket plan (every goal a bolt into a bare hole or a
+    # nut into a hex pocket, two goals or more) on the shortest joint path:
+    #   - carry: one straight joint line from the lift to the pose above the seat when that line is clear (no rise
+    #     to transit height, no stop above the seat); else the plain carry
+    #   - no verify look after an insertion that went in on the first try while another goal is open (the next
+    #     grasp's hover look is the only look per part)
+    # RC_BN_FAST_NOPROBE=1 (with it): the nut's pocket wall probe only when its insertion stalled.
+    bn_fast: bool = field(default_factory=lambda: os.environ.get("RC_BN_FAST", "0").strip() == "1")
+    bn_fast_noprobe: bool = field(default_factory=lambda: os.environ.get("RC_BN_FAST_NOPROBE", "0").strip() == "1")
     mg_verify_budget: int = field(default_factory=lambda: int(os.environ.get("RC_MG_VERIFY_BUDGET", "450") or 0))
 
 
@@ -2511,6 +2520,17 @@ class Teacher:
                 self.measure_hold(self.held)
                 return
             p, R = self.site_cmd()
+        if not gentle and not small and self._bnf():
+            # bn_fast: one joint line from the lift straight to the pose above the seat (wrist turning on the way)
+            seed = self.plan_q if getattr(self, "plan_q", None) is not None else self.q
+            q_ab, ok_ab = self.arm.solve(seed, above, Rs, iters=200)
+            if ok_ab and self._box_ok(q_ab) and float(np.max(np.abs(self.arm.fk(q_ab)[0] - above))) < 0.002 and \
+                    self.joint_path_clear(self.q, q_ab, n=20):
+                self.trace.events.append(f"{self.step}: {self.held} direct carry")
+                yield from self.move_joint(q_ab, frac=cfg.carry_frac_bolt if heavy_bolt else cfg.carry_frac, grip=0.0)
+                yield from self.move((above, Rs), cfg.v_near, grip=0.0, tol_p=0.003, tol_r=0.02)
+                self.measure_hold(self.held)
+                return
         v_sc = cfg.v_fast if cfg.speed_carry and not (gentle or small) else cfg.v_near   # speed_carry
         if p[2] < self.transit_z - 0.02:
             yield from self.move((np.array([p[0], p[1], self.transit_z]), R), v_sc, grip=0.0, tol_p=0.01,
@@ -2878,6 +2898,25 @@ class Teacher:
                 yield from self.press_head(name, np.asarray(self._corrected(tgt)[:2], float),
                                            rest_uh + g.head_height, v=self.cfg.press_chamfer_v,
                                            depth=self.cfg.press_chamfer_depth, slow_from=0.004)
+
+    def _bnf(self) -> bool:
+        """RC_BN_FAST applies: two goals or more, each a bolt into a bare hole or a nut into a hex pocket."""
+        if not self.cfg.bn_fast or self.inhand_reliable:
+            return False
+        goals = list(getattr(self.s, "goals", ()) or ())
+        if len(goals) < 2:
+            return False
+        alias = getattr(self, "alias", {})
+        shapes = set()
+        for x in goals:
+            p = self.s.parts.get(alias.get(x.part, x.part))
+            seat = self.s.seats.get(x.seat) if x.seat else None
+            if p is None or seat is None or x.on:
+                return False
+            if not ((p.shape == "bolt" and seat.kind == HOLE) or (p.shape == "nut" and seat.kind == POCKET)):
+                return False
+            shapes.add(p.shape)
+        return shapes == {"bolt", "nut"}
 
     def _lone_bolt_plan(self) -> bool:
         """m30_lone_low: exactly one of the plan's goals moves a bolt."""
@@ -3432,7 +3471,10 @@ class Teacher:
         if self.cfg.insert_search and seated and not endgame and k > 0 and not self.inhand_reliable and \
                 float(np.hypot(tries[k][0], tries[k][1])) > 0.003:
             self._learn_seat_offset(name, seat)
-        if seated and self.cfg.pocket_probe and not self.inhand_reliable:
+        if seated and k == 0 and self.cfg.bn_fast_noprobe and self._bnf():
+            self.trace.events.append(f"{self.step}: {name} seated on the first try: no pocket probe")
+            yield from self.align_part_xy(name, c[:2], c[2], Rq, steps=4)
+        elif seated and self.cfg.pocket_probe and not self.inhand_reliable:
             # the pocket's xy comes from the camera fixture estimate (often 5-7 mm off): find its centre by touch,
             # along two flat normals of the pocket
             n1 = seat.flat_normal_yaw
@@ -4235,7 +4277,7 @@ class Teacher:
             if not (self.cfg.post_place_hold_last and others):
                 yield from self.hold(2 if self.cfg.speed_waits and g.shape != "washer" else 6)
             yield from self.lift(0.05)
-            clean = (self.cfg.verify_skip_clean and others and seat is not None and seat.kind in (HOLE, POCKET)
+            clean = ((self.cfg.verify_skip_clean or self._bnf()) and others and seat is not None and seat.kind in (HOLE, POCKET)
                      and not getattr(self, "_insert_stalled", {}).get(name, True))
             if clean:
                 self.trace.events.append(f"{self.step}: {name} went in on the first try: no verify look")
