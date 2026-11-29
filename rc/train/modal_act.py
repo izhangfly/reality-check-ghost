@@ -35,6 +35,8 @@ image = (
     .apt_install("ffmpeg", "git", "libgl1", "libglib2.0-0")
     .uv_pip_install("lerobot[dataset]==0.7.0", "transformers==5.22.2", "mujoco==4.0.1", "accelerate", "httpx",
                     "pyyaml", "huggingface_hub")
+    # bake the ACT vision backbone: 8 ranks fetching it at start is a race one of them can lose (connection reset)
+    .run_commands("python -c \"import torchvision; torchvision.models.resnet18(weights='IMAGENET1K_V1')\"")
     .env({"PYTHONPATH": "/repo", "RC_STORE": "/tmp/rc", "TOKENIZERS_PARALLELISM": "false"})
     .add_local_dir(str(ROOT / "rc"), "/repo/rc", ignore=["**/__pycache__", "**/*.pyc"])
 )
