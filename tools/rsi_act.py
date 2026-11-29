@@ -30,7 +30,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 PACK = "configs/fastener_tasks_v3"
 TASKS = "cov_washer_on_bolt"
-STEP_CLIP = 0.046            # rad/step, the teacher's own per-joint cap (stays under the 0.6 m/s protective stop)
 STAGES = ("start", "lifted", "over_target", "placed")
 
 
@@ -103,8 +102,11 @@ class ActStudent:
         with torch.inference_mode():
             a = self.post(self.policy.select_action(self.pre(batch)))
         a = np.nan_to_num(torch.as_tensor(a).float().cpu().numpy().reshape(-1))
-        dq = np.clip(a[:6] - q_cmd, -STEP_CLIP, STEP_CLIP)
-        return dq, float(np.clip(a[6], 0.0, 1.0))
+        from rc.oracle.fastener_geom import STEP_SAFE
+        from rc.oracle.fastener_safety import govern
+        # the teacher's safety governor (flange speed cap, safety box, joint margins) on the student's step
+        dq = govern(np.asarray(q_cmd, float), a[:6] - q_cmd, 0.45, step_max=STEP_SAFE)
+        return np.asarray(dq, float), float(np.clip(a[6], 0.0, 1.0))
 
 
 class Progress:
@@ -156,6 +158,8 @@ def rollout(job: dict) -> dict:
     """Student drives `handover` steps (None = whole episode); then the teacher takes over and, when `out` is set,
     the teacher's part is recorded as a correction episode (kept only if it succeeds)."""
     from rc.common.types import JointDelta
+    # torch must be imported before the GL context exists (importing it afterwards segfaults under GLFW)
+    student = _worker_student(job["checkpoint"]) if job.get("checkpoint") else None
     cell = _worker_cell(job["pack"])
     task, seed, max_steps = job["task"], job["seed"], job.get("max_steps", 400)
     handover = job.get("handover")
@@ -163,8 +167,7 @@ def rollout(job: dict) -> dict:
     obs = cell.reset(task, seed, nudge=False)
     prog = Progress(cell)
     res, steps, stall, speed_max = None, 0, 0, 0.0
-    if job.get("checkpoint") and handover != 0:
-        student = _worker_student(job["checkpoint"])
+    if student is not None and handover != 0:
         student.reset(seed)
         limit = max_steps if handover is None else min(handover, max_steps)
         for steps in range(1, limit + 1):
@@ -245,8 +248,11 @@ def cmd_build(a) -> Path:
                 dst.symlink_to(tar)
             n += 1
     ds = rdir(a.name, a.round) / f"{a.name}_r{a.round}"
+    if (ds / "meta" / "info.json").exists() and not a.force:
+        print(f"[rsi] dataset {ds} exists (use --force to rebuild)")
+        return ds
     sh([sys.executable, "-m", "rc.data.import_episodes", "--src", agg, "--out", ds, "--action-source", "teacher",
-        "--workers", a.workers])
+        "--workers", a.workers, "--vcodec", a.vcodec])
     print(f"[rsi] dataset {ds}: {n} archives from rounds 0..{a.round}")
     return ds
 
@@ -254,6 +260,13 @@ def cmd_build(a) -> Path:
 def cmd_train(a) -> dict:
     ds = rdir(a.name, a.round) / f"{a.name}_r{a.round}"
     out = rdir(a.name, a.round) / "train"
+    done = rdir(a.name, a.round) / "train_result.json"
+    if done.exists() and not a.force:
+        print(f"[rsi] round {a.round} already trained (use --force to retrain)")
+        return json.loads(done.read_text())
+    if out.exists():
+        import shutil
+        shutil.rmtree(out)
     init = checkpoint(a.name, a.round - 1) if a.round > 0 and not a.scratch else None
     steps = a.steps if a.round == 0 or a.scratch else a.ft_steps
     if a.where == "local":
@@ -299,7 +312,7 @@ def cmd_eval(a) -> dict:
                "mean_score": round(float(np.mean([r["score"] for r in rows])), 2),
                "by_stage": {s: sum(r["stage"] == s for r in rows) for s in STAGES},
                "median_min_xy_mm": float(np.median([r["min_xy_mm"] for r in rows])),
-               "stops": sum(bool(r["limits"]) for r in rows)}
+               "stops": sum(bool((r["limits"] or {}).get("protective_stop")) for r in rows)}
     (rdir(a.name, a.round) / "eval.json").write_text(json.dumps({"summary": summary, "rows": rows}, indent=2))
     print("[rsi] eval: " + json.dumps(summary))
     return summary
@@ -381,12 +394,14 @@ def main() -> None:
     ap.add_argument("--seeds", default="0-63", help="round-0 teacher demo seeds")
     ap.add_argument("--eval-seeds", default="5000-5015", help="held-out student rollout seeds (same every round)")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--vcodec", default="libsvtav1", help="dataset video codec (h264_nvenc needs an NVIDIA GPU)")
     ap.add_argument("--noise", type=float, default=0.0)
     ap.add_argument("--noise-prob", type=float, default=0.0)
     ap.add_argument("--where", default="local", choices=["local", "modal"])
     ap.add_argument("--device", default="auto")
     ap.add_argument("--steps", type=int, default=4000)
     ap.add_argument("--ft-steps", type=int, default=1500, help="fine-tune steps for rounds > 0")
+    ap.add_argument("--force", action="store_true", help="redo build/train stages that already have results")
     ap.add_argument("--scratch", action="store_true", help="retrain from scratch on the aggregate each round")
     ap.add_argument("--batch-size", type=int, default=32, help="per GPU")
     ap.add_argument("--num-gpus", type=int, default=8)

@@ -22,7 +22,8 @@ from pathlib import Path
 
 import modal
 
-ROOT = Path(__file__).resolve().parents[2]
+_HERE = Path(__file__).resolve()
+ROOT = _HERE.parents[2] if len(_HERE.parents) > 2 else Path("/repo")   # in the container the file is /root/modal_act.py
 NUM_GPUS = 8
 DEFAULTS = {"backbone": "act", "views": "auto", "steps": 4000, "batch_size": 32, "chunk_size": 16,
             "n_action_steps": 8, "num_workers": 6, "save_freq": 1000, "val_frac": 0.1, "num_gpus": NUM_GPUS}

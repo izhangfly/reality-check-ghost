@@ -14,7 +14,8 @@ the `ghost-store` Modal volume. Nothing here ships in a submission (the teacher 
 
 Data contract: `rc.data.import_episodes` output (LeRobot v3; `observation.images.{left,right,wrist}` 144x256,
 `observation.state` 20-d, `action` = absolute joint target + gripper). The student is driven the same way:
-`joint_delta = action[:6] - joint_command`, clipped to 0.046 rad/step.
+`joint_delta = action[:6] - joint_command`, passed through the teacher's safety governor
+(`rc.oracle.fastener_safety.govern`, 0.45 m/s flange cap).
 
 ## One round
 
@@ -50,4 +51,4 @@ so check the held-out loss before raising it.
   (deterministic per seed) instead of restoring a saved state.
 - A correction archive starts mid-episode; the importer rebuilds the command baseline from the first measured
   joint position, which differs from the true command by the tracking error at hand-over.
-- The student has no speed governor of its own beyond the 0.046 rad/step clip.
+- Evaluation loads torch before the GL context (the other order segfaults under GLFW).
