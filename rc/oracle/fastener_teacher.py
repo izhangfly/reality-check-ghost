@@ -134,6 +134,13 @@ class TeacherConfig:
     head_grasp_low: bool = True      # head grasp with the pads' lower edge at the bearing face ...
     head_grasp_low_max_len: float = 0.055   # ... for short (light) bolts only: the M24 slips on the head strip
     head_grasp_low_gap: float = 0.001
+    # RC_BOLT_GRASP_FIX (default off). The low head grasp puts the pad centre past the head end so the
+    # shank-side edge sits on the bearing face (release ~5 mm above the seat, shank free to enter the bore).
+    # On a 2F-140 (pad half-width 13.5 mm) that centre is 4.5 mm past an M16 head (10 mm): only 9 mm of pad
+    # overlaps the head, and a few mm of axial error closes on air. The robot then re-approaches and takes
+    # the shank. On: centre the pads on the head. The shank-side edge then lies ~8.5 mm onto the shank, so
+    # the bore release is a little higher, and it is still a head hold. Off: the bearing-face pose.
+    bolt_grasp_fix: bool = field(default_factory=lambda: os.environ.get("RC_BOLT_GRASP_FIX", "0").strip() == "1")
     head_grasp_max_len: float = 0.08 # ... only for bolts up to this length (m)
     # (flag, default off) release height of the M30x100 into its 35 mm bore: held by the shank (45 mm below the head)
     # the pads must stay above the block, so the bolt is let go ~61 mm above its rest and moves 2-3 mm in xy while it
@@ -2071,6 +2078,9 @@ class Teacher:
                     # pad bottom edge just above the bearing face (the pads overhang the head's end): let go ~5 mm
                     # above its rest, still vertical, instead of ~35 mm (it lands leaning in the bore)
                     s = g.under_head_x + float(self.r.pad_half[0]) + self.cfg.head_grasp_low_gap
+                    if self.cfg.bolt_grasp_fix and not getattr(self, "_m30_low", False):
+                        # RC_BOLT_GRASP_FIX: pad centre on the head, not past its end (see bolt_grasp_fix)
+                        s = g.under_head_x + 0.5 * g.head_height
             c = p + s * R[:, 0]
             Rs = self._topdown_R(np.array([-a[1], a[0], 0.0]), p=c)
             tip_z = max(self.s.table_z + cfg.pad_table_clear, float(c[2]) - 0.5 * width - 0.004)
