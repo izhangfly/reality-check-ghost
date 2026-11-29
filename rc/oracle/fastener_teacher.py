@@ -117,9 +117,9 @@ class GraspMemory:
 
 def _mf_on(part: str) -> bool:
     """RC_MULTI_FAST=1 with `part` not listed in RC_MF_OFF."""
-    if os.environ.get("RC_MULTI_FAST", "0").strip() != "1":
+    if os.environ.get("RC_MULTI_FAST", "1").strip() != "1":
         return False
-    return part not in [t.strip() for t in os.environ.get("RC_MF_OFF", "").split(",")]
+    return part not in [t.strip() for t in os.environ.get("RC_MF_OFF", "orient").split(",")]   # final: probe part only
 
 
 @dataclass
