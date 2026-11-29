@@ -56,6 +56,8 @@ def _of(calls, tag):
 
 def test_env_default_off(monkeypatch):
     monkeypatch.delenv("RC_WOB_QUICK", raising=False)
+    assert TeacherConfig().wob_quick is True      # stack-18: default on
+    monkeypatch.setenv("RC_WOB_QUICK", "0")
     assert TeacherConfig().wob_quick is False
     monkeypatch.setenv("RC_WOB_QUICK", "1")
     assert TeacherConfig().wob_quick is True
