@@ -541,7 +541,7 @@ class TeacherConfig:
     #   speed_centre centre squeeze of a NUT: no 2-step hold after each close, re-open waits at most 8 steps (was 20)
     #   speed_carry  carry_to: rise to transit and come down over the seat at v_fast (not v_near) unless the part
     #                is small or held at its tip
-    #   speed_waits  after a placement: hold 2 steps (was 6) before the lift
+    #   speed_waits  after a bolt / nut placement: hold 2 steps (was 6) before the lift (washers keep 6)
     #   speed_probe_v probe slides at 2x probe_v (2 mm/step); the contact lag / stall tests are unchanged
     #   speed_centre1 one centre squeeze for a nut to a pocket (was centre_nut = 2; the pocket probe centres it after)
     #   speed_look   camera hover look before a grasp: 6 steps (was 12)
@@ -3596,7 +3596,7 @@ class Teacher:
                     self.trace.events.append(f"{self.step}: {name} search offset undone (laid down, not seated)")
                 self.trace.events.append(f"{self.step}: {name} laid down, not placed: no verify look")
                 continue
-            yield from self.hold(2 if self.cfg.speed_waits else 6)
+            yield from self.hold(2 if self.cfg.speed_waits and g.shape != "washer" else 6)
             yield from self.lift(0.05)
             pr = self._probed_at.get(name)
             if (self.cfg.speed_verify and not self.inhand_reliable and seat is not None and pr is not None
