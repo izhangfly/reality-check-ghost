@@ -539,7 +539,7 @@ class TeacherConfig:
     noise_burst: int = 6
     # speed-cuts (steps per successful rep; each default OFF = bit-identical; env RC_SPEED_*=1 turns one on):
     #   speed_probe  touch probes (bore / pocket): settle at most 3 steps before each slide (was 10)
-    #   speed_centre centre squeeze: no 2-step hold after each close, the re-open waits at most 8 steps (was 20)
+    #   speed_centre centre squeeze of a NUT: no 2-step hold after each close, re-open waits at most 8 steps (was 20)
     #   speed_carry  carry_to: rise to transit and come down over the seat at v_fast (not v_near) unless the part
     #                is small or held at its tip
     #   speed_waits  after a placement: hold 2 steps (was 6) before the lift
@@ -1538,7 +1538,7 @@ class Teacher:
         sgn = best[1]
         self._centre_sgn = sgn
         g_turn = self.r.grip_for_gap(self.s.parts[name].kit.width + self.cfg.centre_open)
-        fast = self.cfg.speed_centre
+        fast = self.cfg.speed_centre and self.s.parts[name].shape == "nut"   # washers: re-grip needs the full waits
         for i in range(n):
             yield from self.gripper(g_turn, max_steps=8 if fast else 20)
             R = R @ rot_z(sgn * math.radians(step_deg))
