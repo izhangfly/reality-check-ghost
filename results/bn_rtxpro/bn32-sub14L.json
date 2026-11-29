@@ -1,0 +1,1510 @@
+{
+ "gate_version": 1,
+ "created": "2026-11-29T02:26:46+00:00",
+ "repo": "https://github.com/tng4480/kestrel-loop@b72130dfdf21c80fe04b0d1efc580df0218a4f75",
+ "weights": "tng4480/kestrel-loop@3e3a6a16897a97358aead6435c6479c4eb0330db",
+ "args": {
+  "repo": "https://github.com/tng4480/kestrel-loop@b72130dfdf21c80fe04b0d1efc580df0218a4f75",
+  "weights": "tng4480/kestrel-loop@3e3a6a16897a97358aead6435c6479c4eb0330db",
+  "pack": null,
+  "reps_per_task": 24,
+  "eval_every": 4,
+  "seed_start": 7100,
+  "tasks": "bolt_and_nut_to_fixture",
+  "standins": "/home/deploy/team/ghost/configs/champion_gate/standins",
+  "standin_reps": 1,
+  "standin_shards": 1,
+  "eval_drop_warn": 20.0,
+  "allow_check_warn": [],
+  "act_budget_s": 60.0,
+  "min_success": 0.5,
+  "expect_digest": null,
+  "gpu": "RTX-PRO-6000",
+  "fallback_gpu": "",
+  "modal_bin": "/home/deploy/robotics_hack/.venv/bin/modal",
+  "modal_retries": 4,
+  "allow": [],
+  "skip_replica": false,
+  "out": "/tmp/claude-1000/-home-deploy-robotics-hack/fbc24e58-3663-45ab-9859-bb33f63aab3f/scratchpad/bn32-sub14L.json",
+  "work_dir": null,
+  "keep_work": false
+ },
+ "stages": {
+  "pack": {
+   "ok": true,
+   "reasons": [],
+   "warnings": [],
+   "published_from": "b19c5a62c68c830ffa174b880e1d592a42abd9bc",
+   "fresh_pack": "/tmp/champion-gate-f0evuxyw/pack/x/reality-check-practice",
+   "release": {
+    "release_id": "rc-policy-v13",
+    "image": "ghcr.io/lucasucal/rc-policy@sha256:2f1c2229eb45fd94bba7bdaf0bee623246d96f2664f24396ff41adc872842f99",
+    "manifest_digest": "sha256:2f1c2229eb45fd94bba7bdaf0bee623246d96f2664f24396ff41adc872842f99",
+    "amd64_digest": "sha256:35798e9e7beb1bad67e375b3b8b6ad4173672dd4bd72c33e182bfba9ea3850f4"
+   },
+   "pack_used": "/tmp/champion-gate-f0evuxyw/pack/x/reality-check-practice"
+  },
+  "fetch": {
+   "ok": true,
+   "reasons": [],
+   "warnings": [],
+   "repo": "https://github.com/tng4480/kestrel-loop",
+   "git_sha": "b72130dfdf21c80fe04b0d1efc580df0218a4f75",
+   "hf_repo": "tng4480/kestrel-loop",
+   "hf_sha": "3e3a6a16897a97358aead6435c6479c4eb0330db"
+  },
+  "checks": {
+   "ok": true,
+   "reasons": [],
+   "warnings": [
+    "dtypes: warn dtype_unchecked_format perception/detector.pt: 2 file(s) with extension .pt (perception/detector.pt...) cannot be dtype-checked cheaply; numeric format is your responsibility. This check reads file headers only; it cannot see dtype casts or quantization applied when your code loads the model (for example load_in_4bit). See /numeric-formats. FP32, BF16 and FP16 are the baseline; consider merging adapters onto a BF16 base."
+   ],
+   "lines": [
+    "Checks: repository: no findings",
+    "Checks: model snapshot: no findings",
+    "Checks: numeric formats: 1 finding(s)",
+    "  warn dtype_unchecked_format perception/detector.pt: 2 file(s) with extension .pt (perception/detector.pt...) cannot be dtype-checked cheaply; numeric format is your responsibility. This check reads file headers only; it cannot see dtype casts or quantization applied when your code loads the model (for example load_in_4bit). See /numeric-formats. FP32, BF16 and FP16 are the baseline; consider merging adapters onto a BF16 base."
+   ]
+  },
+  "sanitise": {
+   "ok": true,
+   "reasons": [],
+   "warnings": [],
+   "files_scanned": 49
+  },
+  "replica": {
+   "ok": false,
+   "reasons": [
+    "[public] bolt_and_nut_to_fixture seed 7106: error:policy_timeout"
+   ],
+   "warnings": [],
+   "slices": {
+    "public": {
+     "runner_score": {
+      "scorer": "engine-v2",
+      "total": 67.399887,
+      "breakdown": {
+       "bolt_and_nut_to_fixture": 67.399887
+      }
+     },
+     "act_overall": {
+      "calls": 17784,
+      "p50_ms": 5.2,
+      "p95_ms": 6.6,
+      "max_ms": 632.8
+     },
+     "startup": {
+      "readyz_s": 24.0,
+      "warmup_s": 0.46,
+      "warmup_acts": 3
+     },
+     "memory": {
+      "samples": 767,
+      "policy_rss_gib": 6.78,
+      "gpu_used_peak_gib": 1.35,
+      "gpu_baseline_gib": 0.0,
+      "gpu_over_baseline_gib": 1.35,
+      "combined_upper_gib": 8.12,
+      "note": "policy RSS + GPU memory over the pre-start baseline; the GPU figure includes the engine's renderer, so it is an upper bound on the policy's"
+     },
+     "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+     "mujoco_gl": "egl",
+     "selfcheck_rc": 0,
+     "end_classes": {
+      "success": 19,
+      "step_limit": 4,
+      "error:policy_timeout": 1
+     },
+     "policy_log_tail": "time] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[ghost] ep=421b2ab2034c470daab98d34ee150bb4 step=900 phase=probe:p4 held=p4 placed=p4,p0 done=0 err=0 act_s=6.0 ph(+6)=801:descend:p4,814:close:p4,821:lift:p4,825:carry:p4,874:insert:p4,898:probe:p4 ev(+0)=\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n",
+     "engine_log_tail": "[rc_engine] loaded 8 pack tasks\n[rc_engine] serving 1 tasks on 127.0.0.1:8090\n",
+     "traceback": null
+    },
+    "standins": {
+     "runner_score": {
+      "scorer": "engine-v2",
+      "total": 57.749962,
+      "breakdown": {
+       "v4_03_tray_nut_m12": 108.461756,
+       "v4_09_tray_washer_m12": 0.0,
+       "v4_15_bore_bolt_m30x100": 82.353002,
+       "v4_21_over_washer_m33_bore_m30": 85.169296,
+       "v4_26_onbolt_washer_m16_bolt_m16": 0.0,
+       "v4_28_onbolt_washer_m33_bolt_m30": 0.0,
+       "v4_44_multi2o_0": 91.627647,
+       "v4_45_multi2o_1": 94.387998
+      }
+     },
+     "act_overall": {
+      "calls": 4802,
+      "p50_ms": 5.3,
+      "p95_ms": 7.2,
+      "max_ms": 466.9
+     },
+     "startup": {
+      "readyz_s": 23.27,
+      "warmup_s": 0.45,
+      "warmup_acts": 3
+     },
+     "memory": {
+      "samples": 243,
+      "policy_rss_gib": 5.93,
+      "gpu_used_peak_gib": 3.15,
+      "gpu_baseline_gib": 0.0,
+      "gpu_over_baseline_gib": 3.14,
+      "combined_upper_gib": 9.07,
+      "note": "policy RSS + GPU memory over the pre-start baseline; the GPU figure includes the engine's renderer, so it is an upper bound on the policy's"
+     },
+     "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+     "mujoco_gl": "egl",
+     "selfcheck_rc": 0,
+     "end_classes": {
+      "success": 5,
+      "step_limit": 3
+     },
+     "policy_log_tail": "[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n",
+     "engine_log_tail": "[rc_engine] loaded 8 pack tasks\n[rc_engine] serving 8 tasks on 127.0.0.1:8090\n",
+     "traceback": null
+    }
+   },
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7100,
+     "profile": "public",
+     "success": true,
+     "score": 87.17591435072626,
+     "doneness": 1.0,
+     "speed": 12.175914350726268,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 516,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 516,
+      "total_s": 4.17,
+      "p50_ms": 5.1,
+      "p95_ms": 6.3,
+      "max_ms": 276.3
+     },
+     "safety_peaks": {
+      "tcp_force_n": 13.958225268625204,
+      "momentum_kg_m_s": 5.877874290321617,
+      "power_w": 35.016210033687024
+     },
+     "wall_s": 10.5,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7101,
+     "profile": "public",
+     "success": true,
+     "score": 81.87722075146357,
+     "doneness": 1.0,
+     "speed": 6.877220751463569,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 745,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 745,
+      "total_s": 6.673,
+      "p50_ms": 5.1,
+      "p95_ms": 6.9,
+      "max_ms": 538.6
+     },
+     "safety_peaks": {
+      "tcp_force_n": 17.246128127283487,
+      "momentum_kg_m_s": 6.107617576457746,
+      "power_w": 58.97252590622812
+     },
+     "wall_s": 15.3,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7102,
+     "profile": "public",
+     "success": true,
+     "score": 86.76250639691727,
+     "doneness": 1.0,
+     "speed": 11.762506396917274,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 531,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 531,
+      "total_s": 4.396,
+      "p50_ms": 5.2,
+      "p95_ms": 6.4,
+      "max_ms": 266.9
+     },
+     "safety_peaks": {
+      "tcp_force_n": 59.557825500212786,
+      "momentum_kg_m_s": 6.000323719188897,
+      "power_w": 28.532107079827075
+     },
+     "wall_s": 10.9,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7103,
+     "profile": "eval",
+     "success": true,
+     "score": 73.73920258750476,
+     "doneness": 1.0,
+     "speed": 0.20584332156092325,
+     "quality": 0.7182702890842283,
+     "quality_limit": "bolt_m16x50 position",
+     "steps": 1183,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 1183,
+      "total_s": 10.197,
+      "p50_ms": 5.4,
+      "p95_ms": 6.6,
+      "max_ms": 300.2
+     },
+     "safety_peaks": {
+      "tcp_force_n": 605.9073100679165,
+      "momentum_kg_m_s": 5.8832612517003495,
+      "power_w": 76.67674197022814
+     },
+     "wall_s": 25.3,
+     "end_class": "success",
+     "slice": "eval-like"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7104,
+     "profile": "public",
+     "success": true,
+     "score": 86.68122758808327,
+     "doneness": 1.0,
+     "speed": 11.68122758808327,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 534,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 534,
+      "total_s": 4.098,
+      "p50_ms": 4.9,
+      "p95_ms": 6.1,
+      "max_ms": 270.9
+     },
+     "safety_peaks": {
+      "tcp_force_n": 34.65130722685312,
+      "momentum_kg_m_s": 6.098704218855289,
+      "power_w": 28.112648796893335
+     },
+     "wall_s": 10.4,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7105,
+     "profile": "public",
+     "success": false,
+     "score": 7.5,
+     "doneness": 0.5,
+     "speed": 0.0,
+     "quality": 0.0,
+     "quality_limit": null,
+     "steps": 1200,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 1200,
+      "total_s": 11.09,
+      "p50_ms": 5.4,
+      "p95_ms": 6.6,
+      "max_ms": 318.1
+     },
+     "safety_peaks": {
+      "tcp_force_n": 683.4476226793001,
+      "momentum_kg_m_s": 6.1585515108372215,
+      "power_w": 57.715015938848794
+     },
+     "wall_s": 25.6,
+     "end_class": "step_limit",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7106,
+     "profile": "public",
+     "success": false,
+     "score": 0.0,
+     "doneness": 0.0,
+     "speed": 0.0,
+     "quality": 0.0,
+     "quality_limit": null,
+     "steps": 166,
+     "completed": false,
+     "end_reason": null,
+     "failure_code": "policy_timeout",
+     "message": "/act timed out or was unreachable after 1 attempts",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 166,
+      "total_s": 2.099,
+      "p50_ms": 5.2,
+      "p95_ms": 7.0,
+      "max_ms": 577.3
+     },
+     "safety_peaks": {
+      "tcp_force_n": 5.3665273785212015,
+      "momentum_kg_m_s": 6.049641602813455,
+      "power_w": 26.601959531486756
+     },
+     "wall_s": 9.1,
+     "end_class": "error:policy_timeout",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7107,
+     "profile": "eval",
+     "success": true,
+     "score": 86.81694778381855,
+     "doneness": 1.0,
+     "speed": 11.81694778381855,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 529,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 529,
+      "total_s": 4.115,
+      "p50_ms": 5.0,
+      "p95_ms": 6.3,
+      "max_ms": 273.0
+     },
+     "safety_peaks": {
+      "tcp_force_n": 9.789666619937652,
+      "momentum_kg_m_s": 6.040649726224198,
+      "power_w": 40.474157133094934
+     },
+     "wall_s": 10.5,
+     "end_class": "success",
+     "slice": "eval-like"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7108,
+     "profile": "public",
+     "success": true,
+     "score": 83.19427754358179,
+     "doneness": 1.0,
+     "speed": 8.19427754358179,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 680,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 680,
+      "total_s": 5.955,
+      "p50_ms": 4.9,
+      "p95_ms": 6.2,
+      "max_ms": 632.8
+     },
+     "safety_peaks": {
+      "tcp_force_n": 15.967879921824936,
+      "momentum_kg_m_s": 5.861830860885293,
+      "power_w": 39.86357068717749
+     },
+     "wall_s": 14.3,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7109,
+     "profile": "public",
+     "success": false,
+     "score": 8.578807156957055,
+     "doneness": 0.751721669956646,
+     "speed": 0.0,
+     "quality": 0.0,
+     "quality_limit": null,
+     "steps": 1200,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 1200,
+      "total_s": 10.827,
+      "p50_ms": 5.2,
+      "p95_ms": 6.6,
+      "max_ms": 532.4
+     },
+     "safety_peaks": {
+      "tcp_force_n": 466.29799370141455,
+      "momentum_kg_m_s": 5.67005814615984,
+      "power_w": 65.23395729818645
+     },
+     "wall_s": 25.1,
+     "end_class": "step_limit",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7110,
+     "profile": "public",
+     "success": true,
+     "score": 82.85372252481147,
+     "doneness": 1.0,
+     "speed": 9.411063109464315,
+     "quality": 0.8919343720290789,
+     "quality_limit": "bolt_m16x50 position",
+     "steps": 625,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 625,
+      "total_s": 5.24,
+      "p50_ms": 5.0,
+      "p95_ms": 6.3,
+      "max_ms": 276.4
+     },
+     "safety_peaks": {
+      "tcp_force_n": 46.30041529396062,
+      "momentum_kg_m_s": 6.11725212733289,
+      "power_w": 37.01737842437252
+     },
+     "wall_s": 12.6,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7111,
+     "profile": "eval",
+     "success": true,
+     "score": 83.69069130173551,
+     "doneness": 1.0,
+     "speed": 8.690691301735512,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 657,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 657,
+      "total_s": 5.778,
+      "p50_ms": 5.2,
+      "p95_ms": 6.7,
+      "max_ms": 495.4
+     },
+     "safety_peaks": {
+      "tcp_force_n": 54.076106474377625,
+      "momentum_kg_m_s": 6.218554256602643,
+      "power_w": 49.93187460781924
+     },
+     "wall_s": 13.6,
+     "end_class": "success",
+     "slice": "eval-like"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7112,
+     "profile": "public",
+     "success": true,
+     "score": 86.81694778381855,
+     "doneness": 1.0,
+     "speed": 11.81694778381855,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 529,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 529,
+      "total_s": 4.478,
+      "p50_ms": 5.3,
+      "p95_ms": 7.4,
+      "max_ms": 259.4
+     },
+     "safety_peaks": {
+      "tcp_force_n": 21.245200392996367,
+      "momentum_kg_m_s": 5.578470713924565,
+      "power_w": 37.818266530139105
+     },
+     "wall_s": 11.4,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7113,
+     "profile": "public",
+     "success": true,
+     "score": 80.88627523266,
+     "doneness": 1.0,
+     "speed": 8.279392542136964,
+     "quality": 0.819787139970195,
+     "quality_limit": "bolt_m16x50 position",
+     "steps": 676,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 676,
+      "total_s": 6.064,
+      "p50_ms": 5.1,
+      "p95_ms": 7.1,
+      "max_ms": 538.8
+     },
+     "safety_peaks": {
+      "tcp_force_n": 25.52038998322587,
+      "momentum_kg_m_s": 6.1338109997207635,
+      "power_w": 49.770658154934964
+     },
+     "wall_s": 14.1,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7114,
+     "profile": "public",
+     "success": true,
+     "score": 84.48047920365278,
+     "doneness": 1.0,
+     "speed": 9.480479203652784,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 622,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 622,
+      "total_s": 5.34,
+      "p50_ms": 5.0,
+      "p95_ms": 6.7,
+      "max_ms": 293.1
+     },
+     "safety_peaks": {
+      "tcp_force_n": 32.741410721651945,
+      "momentum_kg_m_s": 5.960486050032132,
+      "power_w": 38.39431274207197
+     },
+     "wall_s": 12.7,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7115,
+     "profile": "eval",
+     "success": true,
+     "score": 87.09227962138,
+     "doneness": 1.0,
+     "speed": 12.092279621380003,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 519,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 519,
+      "total_s": 4.356,
+      "p50_ms": 5.1,
+      "p95_ms": 6.4,
+      "max_ms": 306.1
+     },
+     "safety_peaks": {
+      "tcp_force_n": 52.059073229608124,
+      "momentum_kg_m_s": 5.83012829498003,
+      "power_w": 40.164942052802004
+     },
+     "wall_s": 11.1,
+     "end_class": "success",
+     "slice": "eval-like"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7116,
+     "profile": "public",
+     "success": false,
+     "score": 7.5,
+     "doneness": 0.5,
+     "speed": 0.0,
+     "quality": 0.0,
+     "quality_limit": null,
+     "steps": 1200,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 1200,
+      "total_s": 11.042,
+      "p50_ms": 5.3,
+      "p95_ms": 6.9,
+      "max_ms": 298.7
+     },
+     "safety_peaks": {
+      "tcp_force_n": 933.2377970747202,
+      "momentum_kg_m_s": 6.089861865366335,
+      "power_w": 117.68164136319572
+     },
+     "wall_s": 25.2,
+     "end_class": "step_limit",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7117,
+     "profile": "public",
+     "success": true,
+     "score": 87.12010402809327,
+     "doneness": 1.0,
+     "speed": 12.12010402809327,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 518,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 518,
+      "total_s": 4.127,
+      "p50_ms": 5.1,
+      "p95_ms": 6.3,
+      "max_ms": 273.4
+     },
+     "safety_peaks": {
+      "tcp_force_n": 40.67916951065956,
+      "momentum_kg_m_s": 6.476899535667059,
+      "power_w": 33.619714264752616
+     },
+     "wall_s": 10.4,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7118,
+     "profile": "public",
+     "success": true,
+     "score": 81.19639952353901,
+     "doneness": 1.0,
+     "speed": 6.196399523539016,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 781,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 781,
+      "total_s": 7.169,
+      "p50_ms": 5.1,
+      "p95_ms": 6.5,
+      "max_ms": 571.8
+     },
+     "safety_peaks": {
+      "tcp_force_n": 22.078904030245955,
+      "momentum_kg_m_s": 6.070382270806297,
+      "power_w": 56.697600205661445
+     },
+     "wall_s": 16.5,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7119,
+     "profile": "eval",
+     "success": true,
+     "score": 83.92273786519354,
+     "doneness": 1.0,
+     "speed": 9.001437631679336,
+     "quality": 0.9943791653003021,
+     "quality_limit": "bolt_m16x50 position",
+     "steps": 643,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 643,
+      "total_s": 5.48,
+      "p50_ms": 5.1,
+      "p95_ms": 7.1,
+      "max_ms": 267.3
+     },
+     "safety_peaks": {
+      "tcp_force_n": 11.214662817574057,
+      "momentum_kg_m_s": 6.0328308590739255,
+      "power_w": 25.18862251989411
+     },
+     "wall_s": 13.1,
+     "end_class": "success",
+     "slice": "eval-like"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7120,
+     "profile": "public",
+     "success": true,
+     "score": 76.91271736533703,
+     "doneness": 1.0,
+     "speed": 1.912717365337026,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 1051,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 1051,
+      "total_s": 9.643,
+      "p50_ms": 5.1,
+      "p95_ms": 6.6,
+      "max_ms": 444.1
+     },
+     "safety_peaks": {
+      "tcp_force_n": 269.1308381140047,
+      "momentum_kg_m_s": 6.275886136608517,
+      "power_w": 44.24635139033249
+     },
+     "wall_s": 22.0,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7121,
+     "profile": "public",
+     "success": true,
+     "score": 87.06450877467427,
+     "doneness": 1.0,
+     "speed": 12.064508774674263,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 520,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 520,
+      "total_s": 4.082,
+      "p50_ms": 5.0,
+      "p95_ms": 6.2,
+      "max_ms": 264.8
+     },
+     "safety_peaks": {
+      "tcp_force_n": 11.616821862756506,
+      "momentum_kg_m_s": 6.31541974305929,
+      "power_w": 37.48165910274634
+     },
+     "wall_s": 10.3,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7122,
+     "profile": "public",
+     "success": false,
+     "score": 7.5,
+     "doneness": 0.5,
+     "speed": 0.0,
+     "quality": 0.0,
+     "quality_limit": null,
+     "steps": 1200,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 1200,
+      "total_s": 11.438,
+      "p50_ms": 5.5,
+      "p95_ms": 6.8,
+      "max_ms": 328.9
+     },
+     "safety_peaks": {
+      "tcp_force_n": 623.526984844874,
+      "momentum_kg_m_s": 6.156438807951096,
+      "power_w": 58.71808734760358
+     },
+     "wall_s": 26.9,
+     "end_class": "step_limit",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7123,
+     "profile": "eval",
+     "success": true,
+     "score": 78.2343168547775,
+     "doneness": 1.0,
+     "speed": 3.2343168547775014,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 959,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 959,
+      "total_s": 7.993,
+      "p50_ms": 5.2,
+      "p95_ms": 6.6,
+      "max_ms": 524.4
+     },
+     "safety_peaks": {
+      "tcp_force_n": 45.25173543179282,
+      "momentum_kg_m_s": 6.080439388316181,
+      "power_w": 40.04665638277792
+     },
+     "wall_s": 19.2,
+     "end_class": "success",
+     "slice": "eval-like"
+    },
+    {
+     "task": "v4_03_tray_nut_m12",
+     "seed": 7100,
+     "profile": "public",
+     "success": true,
+     "score": 108.4617564113404,
+     "doneness": 1.0,
+     "speed": 33.4617564113404,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 118,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 118,
+      "total_s": 1.229,
+      "p50_ms": 5.0,
+      "p95_ms": 9.5,
+      "max_ms": 298.6
+     },
+     "safety_peaks": {
+      "tcp_force_n": 21.02534675746335,
+      "momentum_kg_m_s": 6.615686678033319,
+      "power_w": 28.58984188171049
+     },
+     "wall_s": 2.6,
+     "end_class": "success",
+     "slice": "standins"
+    },
+    {
+     "task": "v4_09_tray_washer_m12",
+     "seed": 7100,
+     "profile": "public",
+     "success": false,
+     "score": 0.0,
+     "doneness": 0.0,
+     "speed": 0.0,
+     "quality": 0.0,
+     "quality_limit": null,
+     "steps": 1200,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 1200,
+      "total_s": 9.189,
+      "p50_ms": 5.3,
+      "p95_ms": 6.4,
+      "max_ms": 466.9
+     },
+     "safety_peaks": {
+      "tcp_force_n": 169.74579841986954,
+      "momentum_kg_m_s": 6.828516934929182,
+      "power_w": 32.62543469953989
+     },
+     "wall_s": 23.0,
+     "end_class": "step_limit",
+     "slice": "standins"
+    },
+    {
+     "task": "v4_15_bore_bolt_m30x100",
+     "seed": 7100,
+     "profile": "public",
+     "success": true,
+     "score": 82.35300219336946,
+     "doneness": 1.0,
+     "speed": 23.4617564113404,
+     "quality": 0.4340210777872965,
+     "quality_limit": "bolt_m30x100 position",
+     "steps": 236,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 236,
+      "total_s": 1.982,
+      "p50_ms": 4.7,
+      "p95_ms": 6.1,
+      "max_ms": 289.1
+     },
+     "safety_peaks": {
+      "tcp_force_n": 12.996117914155548,
+      "momentum_kg_m_s": 6.924041194815905,
+      "power_w": 29.69601121816741
+     },
+     "wall_s": 4.8,
+     "end_class": "success",
+     "slice": "standins"
+    },
+    {
+     "task": "v4_21_over_washer_m33_bore_m30",
+     "seed": 7100,
+     "profile": "public",
+     "success": true,
+     "score": 85.1692959311489,
+     "doneness": 1.0,
+     "speed": 29.434164716336323,
+     "quality": 0.4405303876574721,
+     "quality_limit": "washer_m33 height",
+     "steps": 156,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 156,
+      "total_s": 1.516,
+      "p50_ms": 5.0,
+      "p95_ms": 6.5,
+      "max_ms": 265.6
+     },
+     "safety_peaks": {
+      "tcp_force_n": 1.3729465431460064,
+      "momentum_kg_m_s": 5.334923129259095,
+      "power_w": 32.233113803678904
+     },
+     "wall_s": 3.2,
+     "end_class": "success",
+     "slice": "standins"
+    },
+    {
+     "task": "v4_26_onbolt_washer_m16_bolt_m16",
+     "seed": 7100,
+     "profile": "public",
+     "success": false,
+     "score": 0.0,
+     "doneness": 0.0,
+     "speed": 0.0,
+     "quality": 0.0,
+     "quality_limit": null,
+     "steps": 1200,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 1200,
+      "total_s": 15.359,
+      "p50_ms": 5.4,
+      "p95_ms": 38.2,
+      "max_ms": 320.4
+     },
+     "safety_peaks": {
+      "tcp_force_n": 31.65465770996243,
+      "momentum_kg_m_s": 6.115923902487617,
+      "power_w": 44.67034018061862
+     },
+     "wall_s": 29.5,
+     "end_class": "step_limit",
+     "slice": "standins"
+    },
+    {
+     "task": "v4_28_onbolt_washer_m33_bolt_m30",
+     "seed": 7100,
+     "profile": "public",
+     "success": false,
+     "score": 0.0,
+     "doneness": 0.0,
+     "speed": 0.0,
+     "quality": 0.0,
+     "quality_limit": null,
+     "steps": 1200,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 1200,
+      "total_s": 10.638,
+      "p50_ms": 5.3,
+      "p95_ms": 6.9,
+      "max_ms": 269.9
+     },
+     "safety_peaks": {
+      "tcp_force_n": 408.9117939146249,
+      "momentum_kg_m_s": 5.862752730199212,
+      "power_w": 51.810560276462716
+     },
+     "wall_s": 25.7,
+     "end_class": "step_limit",
+     "slice": "standins"
+    },
+    {
+     "task": "v4_44_multi2o_0",
+     "seed": 7100,
+     "profile": "public",
+     "success": true,
+     "score": 91.62764652324789,
+     "doneness": 1.0,
+     "speed": 16.62764652324789,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 379,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 379,
+      "total_s": 3.233,
+      "p50_ms": 4.8,
+      "p95_ms": 6.5,
+      "max_ms": 284.9
+     },
+     "safety_peaks": {
+      "tcp_force_n": 24.816568365590577,
+      "momentum_kg_m_s": 5.55126415715379,
+      "power_w": 36.0947956160687
+     },
+     "wall_s": 7.6,
+     "end_class": "success",
+     "slice": "standins"
+    },
+    {
+     "task": "v4_45_multi2o_1",
+     "seed": 7100,
+     "profile": "public",
+     "success": true,
+     "score": 94.38799843563262,
+     "doneness": 1.0,
+     "speed": 19.38799843563263,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 313,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 313,
+      "total_s": 3.378,
+      "p50_ms": 4.7,
+      "p95_ms": 7.5,
+      "max_ms": 414.4
+     },
+     "safety_peaks": {
+      "tcp_force_n": 182.81001385491345,
+      "momentum_kg_m_s": 6.526929689970319,
+      "power_w": 46.85273136927184
+     },
+     "wall_s": 6.7,
+     "end_class": "success",
+     "slice": "standins"
+    }
+   ],
+   "summary": {
+    "public": {
+     "n": 18,
+     "success": 13,
+     "per_task": {
+      "bolt_and_nut_to_fixture": {
+       "n": 18,
+       "success": 13,
+       "mean_score": 62.45
+      }
+     },
+     "task_mean": 62.45
+    },
+    "eval-like": {
+     "n": 6,
+     "success": 6,
+     "per_task": {
+      "bolt_and_nut_to_fixture": {
+       "n": 6,
+       "success": 6,
+       "mean_score": 82.25
+      }
+     },
+     "task_mean": 82.25
+    },
+    "standins": {
+     "n": 8,
+     "success": 5,
+     "per_task": {
+      "v4_03_tray_nut_m12": {
+       "n": 1,
+       "success": 1,
+       "mean_score": 108.46
+      },
+      "v4_09_tray_washer_m12": {
+       "n": 1,
+       "success": 0,
+       "mean_score": 0.0
+      },
+      "v4_15_bore_bolt_m30x100": {
+       "n": 1,
+       "success": 1,
+       "mean_score": 82.35
+      },
+      "v4_21_over_washer_m33_bore_m30": {
+       "n": 1,
+       "success": 1,
+       "mean_score": 85.17
+      },
+      "v4_26_onbolt_washer_m16_bolt_m16": {
+       "n": 1,
+       "success": 0,
+       "mean_score": 0.0
+      },
+      "v4_28_onbolt_washer_m33_bolt_m30": {
+       "n": 1,
+       "success": 0,
+       "mean_score": 0.0
+      },
+      "v4_44_multi2o_0": {
+       "n": 1,
+       "success": 1,
+       "mean_score": 91.63
+      },
+      "v4_45_multi2o_1": {
+       "n": 1,
+       "success": 1,
+       "mean_score": 94.39
+      }
+     },
+     "task_mean": 57.75
+    }
+   },
+   "image": "ghcr.io/lucasucal/rc-policy@sha256:2f1c2229eb45fd94bba7bdaf0bee623246d96f2664f24396ff41adc872842f99"
+  }
+ },
+ "plan": {
+  "slices": {
+   "public": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7100,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7101,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7102,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7103,
+     "profile": "eval"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7104,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7105,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7106,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7107,
+     "profile": "eval"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7108,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7109,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7110,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7111,
+     "profile": "eval"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7112,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7113,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7114,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7115,
+     "profile": "eval"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7116,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7117,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7118,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7119,
+     "profile": "eval"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7120,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7121,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7122,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7123,
+     "profile": "eval"
+    }
+   ],
+   "standins": [
+    {
+     "task": "v4_03_tray_nut_m12",
+     "seed": 7100,
+     "profile": "public"
+    },
+    {
+     "task": "v4_09_tray_washer_m12",
+     "seed": 7100,
+     "profile": "public"
+    },
+    {
+     "task": "v4_15_bore_bolt_m30x100",
+     "seed": 7100,
+     "profile": "public"
+    },
+    {
+     "task": "v4_21_over_washer_m33_bore_m30",
+     "seed": 7100,
+     "profile": "public"
+    },
+    {
+     "task": "v4_26_onbolt_washer_m16_bolt_m16",
+     "seed": 7100,
+     "profile": "public"
+    },
+    {
+     "task": "v4_28_onbolt_washer_m33_bolt_m30",
+     "seed": 7100,
+     "profile": "public"
+    },
+    {
+     "task": "v4_44_multi2o_0",
+     "seed": 7100,
+     "profile": "public"
+    },
+    {
+     "task": "v4_45_multi2o_1",
+     "seed": 7100,
+     "profile": "public"
+    }
+   ]
+  }
+ },
+ "verdict": "NO-GO",
+ "reasons": [
+  "replica: [public] bolt_and_nut_to_fixture seed 7106: error:policy_timeout"
+ ],
+ "warnings": [
+  "checks: dtypes: warn dtype_unchecked_format perception/detector.pt: 2 file(s) with extension .pt (perception/detector.pt...) cannot be dtype-checked cheaply; numeric format is your responsibility. This check reads file headers only; it cannot see dtype casts or quantization applied when your code loads the model (for example load_in_4bit). See /numeric-formats. FP32, BF16 and FP16 are the baseline; consider merging adapters onto a BF16 base."
+ ]
+}
