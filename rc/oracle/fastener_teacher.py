@@ -3796,9 +3796,9 @@ class Teacher:
         return ok
 
     def _ts_clean_seated(self, goal) -> bool:
-        """trust_seated: this bolt-in-bore / nut-in-pocket placement went in without a stall and the hand let it go
-        at the seat, within 60 steps of a probe that found this seat's walls around it (or, a bolt whose kit skips the
-        probe, upright with its tip well down the bore)."""
+        """trust_seated: the hand let this part go at its seat, and either it went in without a stall and a probe
+        within the 60 steps before found this seat's walls around it (bolt in a bore, nut in a pocket), or it is a
+        bolt let go upright with its tip at least 15 mm down the bore."""
         if not self.cfg.trust_seated or self.inhand_reliable or not goal.seat or goal.part not in self.placed:
             return False
         name = goal.part
@@ -3807,21 +3807,27 @@ class Teacher:
             return False
         if not ((part.shape == "bolt" and seat.kind == HOLE) or (part.shape == "nut" and seat.kind == POCKET)):
             return False
-        if getattr(self, "_insert_stalled", {}).get(name, True):
-            return False
         step, pp, Rp = self.placed[name]
-        if not self._released_at_seat(goal, pp):
-            return False
+        stalled = bool(getattr(self, "_insert_stalled", {}).get(name, True))
+        at_seat = self._released_at_seat(goal, pp)
         pr = self._probed_at.get(name)
-        if pr is not None and pr[1] == seat.seat_id and 0 <= step - pr[0] <= 60:
-            return True
-        if part.shape != "bolt":
-            return False
-        # no probe for this bolt (bore_probe_skip_kits): the descend was followed on the first offset, and the hand
-        # let it go upright with its tip at least 15 mm down the bore: it cannot fall over from there
-        tip = pp + part.kit.tip_x * Rp[:, 0]
-        return (float(Rp[2, 0]) > math.cos(math.radians(10)) and float(tip[2]) < seat.top_z - 0.015
-                and float(np.linalg.norm(tip[:2] - seat.xy)) < seat.radius)
+        probed = pr is not None and pr[1] == seat.seat_id and 0 <= step - pr[0] <= 60
+        deep, depth = False, float("nan")
+        if part.shape == "bolt":
+            # let go upright with its tip at least 15 mm down the bore: it cannot fall over or out from there (the
+            # stall flag is also set when the descend merely stopped short of its command with the bolt already in)
+            tip = pp + part.kit.tip_x * Rp[:, 0]
+            depth = seat.top_z - float(tip[2])
+            deep = (float(Rp[2, 0]) > math.cos(math.radians(10)) and depth > 0.015
+                    and float(np.linalg.norm(tip[:2] - seat.xy)) < seat.radius)
+        ok = at_seat and ((probed and not stalled) or deep)
+        if (name, step) not in self.__dict__.setdefault("_ts_clean_logged", set()):
+            self._ts_clean_logged.add((name, step))
+            self.trace.events.append(f"{self.step}: {name} trust_seated: release at {step} "
+                                     f"{'clean' if ok else 'NOT clean'} (stalled {int(stalled)}, at seat "
+                                     f"{int(at_seat)}, probed {int(probed)}, tip {1000 * depth:.0f} mm down, "
+                                     f"upright+deep {int(deep)})")
+        return ok
 
     def _ts_contrary(self, goal) -> bool:
         """trust_seated: is the evidence against a clean-seated part strong enough to re-open its goal? One look

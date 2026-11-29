@@ -91,8 +91,15 @@ def test_seat_check_leaning_seated_blocks_the_two_look_rule():
     assert t.trust_own_placement(_goal())
 
 
-def test_stalled_insertion_is_not_trusted():
+def test_stalled_deep_upright_bolt_is_still_trusted():
     t = _teacher(stalled=True)
+    _look(t, (0.05, 0.02), 130)
+    assert t.trust_own_placement(_goal())
+
+
+def test_stalled_shallow_insertion_is_not_trusted():
+    t = _teacher(stalled=True)
+    t.placed["p0"] = (100, np.array([0.0, 0.0, -0.06]), t.placed["p0"][2])       # tip 10 mm down
     _look(t, (0.05, 0.02), 130)
     assert not t.trust_own_placement(_goal())
 
