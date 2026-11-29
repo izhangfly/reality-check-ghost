@@ -209,6 +209,17 @@ class TeacherConfig:
     # if the bolt still has to be laid down, the other goals go first (the part is retried once per later round).
     laydown_cap: int = 2        # 0 = off (unbounded lay-downs, the previous behaviour); sub4-build: on (2)
     laydown_lift_max: float = 0.016
+    # issue #219 (flags, default off, each bit-identical until its failure fires). Idea credit: team "Job seekers"
+    # (Hajuj/rc-dev), re-implemented here.
+    # laydown_fallback: lay_down finds no reachable, collision-free heading at its usual spot -> try the spot turned
+    # 30 / 60 / 90 deg around the fixture (either way, nearer turn first) before the unchecked heading.
+    laydown_fallback: bool = False
+    # narrow_open_descent: a lying bolt beside the fixture whose pre-shaped pads (bolt width + preshape_margin) would
+    # come down on the fixture -> descend with the pads opened only narrow_open_margin wider than the bolt, if that
+    # opening clears it.
+    narrow_open_descent: bool = False
+    narrow_open_margin: float = 0.008
+    narrow_open_clear: float = 0.003
     rim_wide_cam: float = 0.006
     through_top_from_seat: bool = True    # sub4-build: on. bolt through a washer over a hole: the washer's top from the seat (block
                                           # top + thickness), not its camera z (a table-height z -> no insert pose)
@@ -1096,11 +1107,15 @@ class Teacher:
 
     def _grasp_at(self, name: str, ps: np.ndarray, Rs: np.ndarray, width: float, approach: np.ndarray,
                   hover: float | None = None, track: Callable[[], tuple[np.ndarray, np.ndarray]] | None = None,
-                  ) -> Iterator[Action]:
+                  narrow: bool = False) -> Iterator[Action]:
         """Pre-shape, go to hover (back off along -approach), descend, close, verify."""
         cfg = self.cfg
         hv = cfg.hover if hover is None else hover
         g_open = self.preshape(width)
+        if narrow and cfg.narrow_open_descent:
+            g_narrow = self._narrow_open(name, ps, Rs, width)
+            if g_narrow is not None:
+                g_open = g_narrow
         self._set_phase(f"approach:{name}")
         tgt = track if track is not None else (lambda: (ps, Rs))
 
@@ -1380,7 +1395,7 @@ class Teacher:
             tip_z = max(self.s.table_z + cfg.pad_table_clear, float(c[2]) - 0.5 * width - 0.004)
             return self._site_for_pad_tip(c, Rs, width, tip_z), Rs
 
-        yield from self._grasp_at(name, *pose(), width=width, approach=DOWN, track=pose)
+        yield from self._grasp_at(name, *pose(), width=width, approach=DOWN, track=pose, narrow=True)
 
     def pick_flat_nut(self, name: str, tip_above_bottom: float) -> Iterator[Action]:
         g = self.s.parts[name].kit
@@ -2159,6 +2174,14 @@ class Teacher:
         h = h / np.linalg.norm(h) if np.linalg.norm(h) > 0.2 else np.array([1.0, 0, 0])
         opts = [h, -h, np.array([-h[1], h[0], 0.0]), np.array([h[1], -h[0], 0.0])]
         ch = self.orient_part(np.array([1.0, 0, 0]), opts, [DOWN], land + np.array([0, 0, 0.03]), n_roll=36)
+        if ch is None and self.cfg.laydown_fallback:
+            for deg, spot in self._laydown_spots(name, land):
+                ch = self.orient_part(np.array([1.0, 0, 0]), opts, [DOWN], spot + np.array([0, 0, 0.03]), n_roll=36)
+                if ch is not None:
+                    self.trace.events.append(f"{self.step}: {name} lay-down spot out of reach: "
+                                             f"spot {deg:+.0f} deg around the fixture")
+                    land = spot
+                    break
         if ch is None:
             ch = self.orient_part(np.array([1.0, 0, 0]), opts, [DOWN], land, check_ik=False)
         Rp, Rs = ch
@@ -2169,6 +2192,67 @@ class Teacher:
         yield from self.move(lambda: self.site_for_part(land, Rp), self.cfg.v_near, grip=0.0, tol_p=0.002,
                              tol_r=0.03, settle=0.01, max_steps=60)
         yield from self.release(g.diameter, back=np.array([0, 0, 0.06]), n_wait=self.cfg.release_wait)
+
+    def _laydown_spots(self, name: str, land: np.ndarray) -> list[tuple[float, np.ndarray]]:
+        """Issue #219 (cfg.laydown_fallback): the lay-down spot `land` turned 30 / 60 / 90 deg around the fixture
+        centre, either way (the nearer turn first), as (deg, spot). Left out: spots off the spawn side of the table,
+        on the fixture footprint, or within 5 cm of another part."""
+        fx = self.s.fixture
+        c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+        r0 = land[:2] - np.array([fx.x, fx.y])
+        out = []
+        for deg in (30.0, -30.0, 60.0, -60.0, 90.0, -90.0):
+            t = math.radians(deg)
+            xy = np.array([fx.x + math.cos(t) * r0[0] - math.sin(t) * r0[1],
+                           fx.y + math.sin(t) * r0[0] + math.cos(t) * r0[1]])
+            r = math.hypot(*xy)
+            if not (0.42 < r < 0.95 and xy[0] > 0.35):
+                continue
+            dx, dy = xy[0] - fx.x, xy[1] - fx.y
+            lx, ly = c * dx + sn * dy, -sn * dx + c * dy
+            if math.hypot(max(abs(lx) - fx.half_footprint[0], 0), max(abs(ly) - fx.half_footprint[1], 0)) < 0.03:
+                continue
+            if any(float(np.linalg.norm(xy - o.pos[:2])) < 0.05 for n, o in self.s.parts.items() if n != name):
+                continue
+            out.append((deg, np.array([xy[0], xy[1], land[2]])))
+        return out
+
+    def _pads_on_fixture(self, ps: np.ndarray, Rs: np.ndarray, gap: float, clear: float) -> bool:
+        """Do the pads, opened to `gap`, at site pose (ps, Rs) reach into the fixture (its footprint grown by
+        `clear`, below its top)? Pad boxes from the calibration, as pad_low_z_free."""
+        fx = self.s.fixture
+        c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+        reach = self.r.reach_for_gap(gap)
+        hx, hz, hy = self.r.pad_half
+        trays = [st.top_z for st in self.s.seats.values() if st.kind == TRAY]
+        wall = max(trays) if trays else fx.block_top_z
+        for side in (-1, 1):
+            cy = side * (0.5 * gap + hy)
+            for sx in (-1, 0, 1):
+                for sy in (-1, 1):
+                    for sz in (-1, 1):
+                        pt = ps + Rs @ np.array([sx * hx, cy + sy * hy, reach + sz * hz])
+                        dx, dy = pt[0] - fx.x, pt[1] - fx.y
+                        lx, ly = c * dx + sn * dy, -sn * dx + c * dy
+                        if abs(lx) < fx.half_footprint[0] + clear and abs(ly) < fx.half_footprint[1] + clear:
+                            top = fx.block_top_z if fx.block_x[0] - clear < lx < fx.block_x[1] + clear else wall
+                            if pt[2] < top + clear:
+                                return True
+        return False
+
+    def _narrow_open(self, name: str, ps: np.ndarray, Rs: np.ndarray, width: float) -> float | None:
+        """Issue #219 (cfg.narrow_open_descent): the gripper command for a narrow pre-shape (width +
+        narrow_open_margin), or None = keep the usual one. Narrow only when the usual pre-shape would put a pad on
+        the fixture at the grasp pose and the narrow one would not."""
+        cfg = self.cfg
+        if not self._pads_on_fixture(ps, Rs, width + cfg.preshape_margin, cfg.narrow_open_clear):
+            return None
+        gap = width + min(cfg.narrow_open_margin, cfg.preshape_margin)
+        if self._pads_on_fixture(ps, Rs, gap, cfg.narrow_open_clear):
+            return None
+        self.trace.events.append(f"{self.step}: {name} pads would come down on the fixture: narrow opening "
+                                 f"({1000 * gap:.0f} mm)")
+        return self.r.grip_for_gap(gap)
 
     def descend_watch(self, target: Callable[[], tuple[np.ndarray, np.ndarray]], v: float,
                       max_steps: int = 120, comply_gain: float | None = None) -> Iterator[Action]:
