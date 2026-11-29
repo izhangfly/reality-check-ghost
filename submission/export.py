@@ -3,7 +3,7 @@
     python submission/export.py [--name ghost] [--package ghost_rc|rc] [--no-verify]
 
 Output: $RC_STORE/cache/submission/<name>/
-    manifest.json   {"contract":"v0","entry_point":"<package>.policy.main:RCPolicy","port":8080}
+    manifest.json   {"contract":"v0","schema_version":3,"entry_point":"<package>.policy.main:RCPolicy","port":8080}
     <package>/{__init__,common,perception,policy}   (no tests, no sim, no caches)
     README.md
 
@@ -100,6 +100,9 @@ def copy_tree(dst_pkg: Path) -> list[Path]:
             for n in sorted(names):
                 p = Path(cur) / n
                 if p.suffix in SKIP_SUFFIX or n.startswith(".") or n.startswith("test_"):
+                    continue
+                # The teacher builds its camera adapter separately with its own planner and oracle.
+                if rel / n == Path("perception/fastener_source.py"):
                     continue
                 out = dst_pkg / rel / n
                 out.parent.mkdir(parents=True, exist_ok=True)
@@ -229,9 +232,9 @@ def verify(sub: Path, pkg: str) -> dict:
     # 2) real serve with example hold weights through the judged loader
     sys.path.insert(0, str(REPO))
     from rc.policy.config import write_example_weights  # noqa: E402  (repo copy; only writes files)
-    from rc.common.types import HOME_Q, encode_jpeg_b64, validate_action  # noqa: E402
+    from rc.common.types import encode_jpeg_b64, validate_action  # noqa: E402
     import numpy as np  # noqa: E402
-    wdir = write_example_weights(scratch / "weights", "hold")
+    wdir = write_example_weights(scratch / "weights", "hold", chunk={"mode": "fixed", "fixed_len": 16})
     env["RC_WEIGHTS_DIR"] = str(wdir)
     port = free_port()
     srv = subprocess.Popen([sys.executable, "-I", *pyc, "-m", "rc_runtime", "--submission", str(sub), "--port", str(port),
@@ -257,13 +260,15 @@ def verify(sub: Path, pkg: str) -> dict:
                 break
             time.sleep(0.2)
         res["readyz"] = ready
-        if not ready.get("ready"):
-            raise SystemExit(f"/readyz never became ready: {ready}")
-        envl = {"episode_id": "export-check", "step": 0, "task_id": "cup_lift_v0", "schema_version": 2,
-                "instruction": "lift the red cup",
-                "images": {c: encode_jpeg_b64(np.full((480, 640, 3), 90, np.uint8)) for c in ("overhead", "wrist")},
-                "proprio": {"joint_pos": list(HOME_Q), "joint_vel": [0.0] * 6, "gripper": 1.0,
-                            "ee_pos": [0.8951, -0.0087, 0.2514], "ee_quat": [-0.0289, -0.6302, 0.7751, 0.0355]}}
+        if not ready.get("ready") or ready.get("schema_version") != 3:
+            raise SystemExit(f"schema-v3 runtime required, /readyz returned {ready}")
+        views = {c: encode_jpeg_b64(np.full((360, 640, 3), gray, np.uint8))
+                 for c, gray in (("wrist", 60), ("left", 90), ("right", 120))}
+        envl = {"episode_id": "export-check", "step": 0, "task_id": "bolt_to_tray", "schema_version": 3,
+                "instruction": "Put the bolt in the tray.", "images": views, "goal": views,
+                "proprio": {"joint_pos": [-2.932028, -1.278959, -2.076159, -1.365526, 1.570474, 0.615173307],
+                            "joint_vel": [0.0] * 6, "gripper": 1.0, "ee_pos": [0.5254, -0.0664, 0.3974],
+                            "ee_quat": [-0.00399741, 0.00645401, 0.99997064, -0.0010422]}}
         raw = json.dumps(envl).encode()
         t1 = time.perf_counter()
         st1, b1, h1 = _get(base + "/act", raw)
@@ -273,6 +278,12 @@ def verify(sub: Path, pkg: str) -> dict:
         res["act"] = {"status": st1, "type": b1["action"]["type"], "len": len(acts),
                       "echo_ok": b1["episode_id"] == "export-check" and b1["step"] == 0
                       and h1.get("X-RC-Step") == "0", "retry_identical": st2 == st1 and b2 == b1}
+        if (st1, len(acts), res["act"]["echo_ok"], res["act"]["retry_identical"]) != (200, 16, True, True):
+            raise SystemExit(f"schema-v3 /act check failed: {res['act']}")
+        for step, expected in ((300, 16), (1199, 1)):
+            status, body, _ = _get(base + "/act", json.dumps({**envl, "step": step}).encode())
+            if status != 200 or body.get("step") != step or len(validate_action(body["action"])) != expected:
+                raise SystemExit(f"incorrect action chunk at step {step}: {body}")
         st3, b3, _ = _get(base + "/act", b"{not json")
         res["malformed_status"] = st3
         log(f"serve ok: healthz {res['healthz_s']}s, act {res['act']} ({res['act_ms']} ms), malformed -> {st3}")
@@ -307,7 +318,7 @@ def export(name: str, pkg: str) -> Path:
             log(f"PROBLEM {pr}")
         raise SystemExit(f"{len(problems)} import problem(s); fix them in the source tree")
     entry = f"{pkg}.{ENTRY_ATTR}"
-    (sub / "manifest.json").write_text(json.dumps({"contract": "v0", "entry_point": entry, "port": 8080}, indent=2) + "\n")
+    (sub / "manifest.json").write_text(json.dumps({"contract": "v0", "schema_version": 3, "entry_point": entry, "port": 8080}, indent=2) + "\n")
     (sub / "README.md").write_text(README.format(entry=entry))
     for p in sub.rglob("*"):
         p.chmod(0o755 if p.is_dir() else 0o644)

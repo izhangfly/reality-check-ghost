@@ -17,7 +17,8 @@ import numpy as np
 # ----------------------------------------------------------------------------- contract constants
 CONTROL_HZ = 20
 DT = 1.0 / CONTROL_HZ
-EPISODE_STEPS = 300                 # 15 s per episode
+EPISODE_STEPS = 300                 # schema-v2 rehearsal, also used by MockCell
+FASTENER_EPISODE_STEPS = 1200       # schema-v3 contest, 60 s at 20 Hz
 MAX_JOINT_DELTA = 0.05              # rad per 50 ms step, per joint
 MAX_CHUNK = 16                      # action_chunk length limit
 JPEG_QUALITY = 90                   # engine default

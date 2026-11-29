@@ -17,7 +17,7 @@ from typing import Any
 
 import numpy as np
 
-from ..common.types import EPISODE_STEPS, JointDelta
+from ..common.types import EPISODE_STEPS, MAX_CHUNK, JointDelta
 
 
 @dataclass
@@ -51,7 +51,7 @@ class Safety:
             ep.slip_count = 0
         ep.slip = ep.slip_count >= c.slip_consecutive
 
-    def grasp_hold(self, ep: Any, step: int, proprio: Any) -> int:
+    def grasp_hold(self, ep: Any, step: int, proprio: Any, episode_steps: int = EPISODE_STEPS) -> int:
         """Steps to hold now for grasp-confirm (0 = no hold). Clears the wait when settled."""
         c = self.cfg
         if not c.grasp_confirm or ep.grasp_wait_step is None:
@@ -63,7 +63,7 @@ class Safety:
         if stable or elapsed >= c.grasp_confirm_max_steps:
             ep.grasp_wait_step = None
             return 0
-        return int(max(1, min(c.grasp_hold_chunk, c.grasp_confirm_max_steps - elapsed, EPISODE_STEPS - step)))
+        return int(max(1, min(c.grasp_hold_chunk, c.grasp_confirm_max_steps - elapsed, episode_steps - step, MAX_CHUNK)))
 
     # ------------------------------------------------------------------ workspace
     def _violation(self, q: np.ndarray) -> float:

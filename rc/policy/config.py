@@ -114,6 +114,7 @@ class GeomConfig:
 class ModelConfig:
     """LeRobot backends: how our envelope maps onto the checkpoint's inputs and outputs."""
     camera_map: dict[str, str] = field(default_factory=dict)     # checkpoint image key -> our camera
+    image_resize: str = "torch_bilinear"  # torch_bilinear | pillow_bilinear, matching the training recipe
     state_mode: str = "auto"            # auto | proprio20 | joints_gripper | joints
     state_units: str = "rad"            # rad | deg  (joint angles in the state vector)
     action_units: str = "rad"           # rad | deg  (absolute joint targets in the action)

@@ -99,7 +99,8 @@ class Chunker:
             return ("place" if slow and z < c.low_z else "transport"), "heuristic"
         return ("pre_grasp" if slow and z < c.low_z else "approach"), "heuristic"
 
-    def horizon(self, phase: str, aux: dict[str, Any], step: int, available: int) -> int:
+    def horizon(self, phase: str, aux: dict[str, Any], step: int, available: int,
+                episode_steps: int = EPISODE_STEPS) -> int:
         c = self.cfg
         if c.mode == "fixed":
             h = int(c.fixed_len)
@@ -110,8 +111,8 @@ class Chunker:
             spread = aux.get("spread")
             if spread is not None and np.isfinite(spread) and spread > c.spread_ref > 0:
                 h = int(max(1, round(h * c.spread_ref / float(spread))))
-        h = min(h, int(c.max_len), MAX_CHUNK, max(1, EPISODE_STEPS - step), max(1, available))
-        return max(int(c.min_len), h, 1)
+        requested = max(int(c.min_len), h)
+        return max(1, min(requested, int(c.max_len), MAX_CHUNK, episode_steps - step, available))
 
     @staticmethod
     def tcp_speed(prev_ee: np.ndarray | None, prev_step: int | None, ee: np.ndarray, step: int) -> float | None:
