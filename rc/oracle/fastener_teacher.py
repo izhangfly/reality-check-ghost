@@ -756,8 +756,8 @@ class TeacherConfig:
     precision: bool = field(default_factory=lambda: os.environ.get("RC_PRECISION", "0").strip() == "1")
     prec_washer_m33: str = "-0.0004,0,0"   # in-hand tool x -0.40 +-0.34 mm (n=29): the centring drag overshoots
     prec_washer_m16: str = "-0.0007,0,0"   # in-hand tool x -0.77 +-0.34 mm (n=4); the shank play is 0.5 mm
-    prec_nut_pocket: str = "0.0004,0.0003,0"  # final nut-in-pocket centre, tool frame (+0.41, +0.35) mm (M24 + M30)
-    prec_btw_m30: str = "0,-0.0008,-0.0006"   # M30 head-gripped through a washer: final (-1.10, -0.82) tool y / z
+    prec_nut_pocket: str = "0.0003,0.0004,0"  # final nut-in-pocket centre, tool frame (+0.27, +0.38) mm (M24 + M30, n=20)
+    prec_btw_m30: str = "0,0,-0.0008"   # M30 head-gripped through a washer: final tool z -1.10 +-0.70 mm (n=9); y not systematic
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
