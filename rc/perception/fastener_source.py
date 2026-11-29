@@ -290,7 +290,7 @@ class Estimator:
             if os.environ.get("RC_WASHER_SUPPORT_PLANE") == "1":
                 self._empty_washer = (part, step)
             return
-        if self._empty_washer is not None and event in ("grasped", "released"):
+        if event in ("grasped", "released"):
             self._empty_washer = None
         if event.startswith("expect:"):
             # the teacher's predicted landing spot of a pushed nut (#121): the next wrist look at this part matches
@@ -1049,7 +1049,7 @@ class Estimator:
             return False
         d, pts, anchor = best
         table_center = None
-        miss = self._empty_washer
+        miss = getattr(self, "_empty_washer", None)
         if (miss is not None and miss[0] == name and 0 < step - miss[1] <= 60
                 and self.held is None and cur.shape == "washer" and pts[0] is not None
                 and os.environ.get("RC_WASHER_SUPPORT_PLANE") == "1"):
