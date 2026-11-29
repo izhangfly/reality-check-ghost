@@ -4,12 +4,13 @@ import types
 
 import numpy as np
 
-from rc.oracle.fastener_teacher import Teacher, TeacherConfig, Trace
+from rc.oracle.fastener_teacher import KIT, QUICK_GRASP_PARTS, Teacher, TeacherConfig, Trace
 
 
 def test_defaults_off():
     c = TeacherConfig()
     assert c.wob_tip_drop < 0 and c.wash_ring_close == 0 and not c.tray_no_settle
+    assert c.quick_grasp_settle == 0
 
 
 def test_env_flags(monkeypatch):
@@ -52,3 +53,9 @@ def test_tip_drop_releases_above_the_tip():
     assert abs(on["c"][2] - (tip_z + 0.0015 + 0.008)) < 1e-9      # port: let go 8 mm above the tip
     assert on["pre_z"] >= on["c"][2] + 0.005 - 1e-9
     assert np.allclose(on["c"][:2], off["c"][:2]) and on["base"] == "b"
+
+
+def test_quick_grasp_parts_are_kit_ids(monkeypatch):
+    assert all(k in KIT for k in QUICK_GRASP_PARTS)
+    monkeypatch.setenv("RC_QUICK_GRASP_SETTLE", "4")
+    assert TeacherConfig().quick_grasp_settle == 4
