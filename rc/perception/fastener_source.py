@@ -245,6 +245,7 @@ class Estimator:
         if event.startswith("expect:"):
             # the teacher's predicted landing spot of a pushed nut (#121): the next wrist look at this part matches
             # near that spot, as a flat nut, instead of near its stale on-edge track
+            self._approached[part] = max(self._approached.get(part, 0), 2)   # pushed: may have moved (RC_MATCH_GUARD)
             try:
                 x, y = (float(v) for v in event[7:].split(","))
                 self._expect[part] = np.array([x, y], float)
@@ -254,6 +255,10 @@ class Estimator:
         self.pending.append((event, part, step))
         if event == "hover":
             self._approached[part] = self._approached.get(part, 0) + 1
+        elif event in ("grasped", "released"):
+            # manipulated (picked, laid down, toppled, released off-seat): it may have moved any distance, so the
+            # RC_MATCH_GUARD far-match block (meant for parts the arm never came back to) must not freeze its track
+            self._approached[part] = max(self._approached.get(part, 0), 2)
         if event == "grasped":
             self.held = part
         elif event == "released" or (event == "hover" and part == self.held):
