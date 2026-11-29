@@ -71,7 +71,11 @@ image = (
                  "scipy==1.18.1", "pyyaml==6.0.4", "ultralytics==8.4.216")
     .env({"RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
           "MUJOCO_GL": "egl" if GPU else "osmesa", "PYOPENGL_PLATFORM": "egl" if GPU else "osmesa",
-          "YOLO_OFFLINE": "1"})
+          "YOLO_OFFLINE": "1",
+          # pass-through knobs read from the caller's environment (unset = not sent): RC_PS_TRACE=1 records the
+          # per-episode precision/speed trace of tools/ps_trace.py; LEAN_S / HOLD_S scale the teacher's compute
+          # guards for CPU-contended packing (judge timing x5, as tools/sweep_packed.py)
+          **{k: os.environ[k] for k in ("RC_PS_TRACE", "RC_TEACHER_LEAN_S", "RC_TEACHER_HOLD_S") if k in os.environ}})
     .add_local_dir(str(ENGINE), "/engine", ignore=IGNORE)
     .add_local_dir(str(WEIGHTS), "/weights", ignore=IGNORE)
     .add_local_dir(str(ROOT), "/repo", ignore=IGNORE)

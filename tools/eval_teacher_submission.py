@@ -88,6 +88,7 @@ def _init(state: str, pack: str, render: bool, limits: str = "official", phase_e
             raise SystemExit("--profile wide needs a --pack with profiles/eval.json")
         _W["profile"] = "eval"
     _W["cell"] = TabletopCell(render=render)
+    _W["ps"] = os.environ.get("RC_PS_TRACE") == "1"     # tools/ps_trace.py: precision / speed trace per episode
     _W["state"] = state
     _W["limits"] = limits
     _W["phase_errors"] = phase_errors
@@ -178,6 +179,10 @@ def run_one(job: tuple) -> dict:
         eid = f"{task}-{seed}-{'n' if nudge else 'p'}"
         step, res, act_s, act_max = 0, None, 0.0, 0.0
         phase_err, last_phase = [], None
+        rec = None
+        if _W.get("ps"):
+            import ps_trace
+            rec = ps_trace.PSTrace(cell, pol, task, seed)
         cams = ("wrist", "left", "right") if cell.render else ()
         while step < cell.episode_length:
             env_d = obs_to_envelope(obs, eid, cameras=cams, goal_camera="goal" if cell.render else None)
@@ -192,6 +197,11 @@ def run_one(job: tuple) -> dict:
                 if e is not None:
                     phase_err.append(e)
             for a in acts:
+                if rec is not None:
+                    try:
+                        rec.before(step, a)
+                    except Exception as exc:  # noqa: BLE001  tracing never changes the episode
+                        rec.err = f"before: {type(exc).__name__}: {exc}"
                 res = _official_step(cell, a) if _W["limits"] == "official" else cell.step(a)
                 obs, step = res.obs, step + 1
                 if res.done:
@@ -214,6 +224,12 @@ def run_one(job: tuple) -> dict:
                     seat_err[sn] = [round(1000 * float(d[0]), 2), round(1000 * float(d[1]), 2)]
         except Exception as exc:  # noqa: BLE001
             seat_err["error"] = repr(exc)
+        ps_row = None
+        if rec is not None:
+            try:
+                ps_row = rec.finish()
+            except Exception as exc:  # noqa: BLE001
+                ps_row = {"error": f"finish: {type(exc).__name__}: {exc}"}
         stop = info.get("protective_stop")
         if stop is not None:
             end_reason = "protective_stop"
@@ -234,7 +250,8 @@ def run_one(job: tuple) -> dict:
                 "truth_goals": [(g.goal.part, cell.env._parts[g.goal.part].part.part_id, g.goal.seat, g.goal.on)
                                 for g in ev.goals],
                 "events": (ctrl.teacher.trace.events[-30:] if ctrl is not None else []), "phase_errors": phase_err,
-                "phases": (ctrl.teacher.trace.phases[-200:] if ctrl is not None else [])}
+                "phases": (ctrl.teacher.trace.phases[-200:] if ctrl is not None else []),
+                **({"ps": ps_row} if ps_row is not None else {})}
     except Exception as exc:  # noqa: BLE001
         return {"task": task, "seed": seed, "nudge": nudge, "error": f"{type(exc).__name__}: {exc}",
                 "trace": traceback.format_exc()[-1500:], "points": 0.0, "success": False, "steps": 0}

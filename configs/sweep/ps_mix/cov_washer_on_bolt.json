@@ -1,0 +1,52 @@
+{
+ "task_id": "cov_washer_on_bolt",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Stand-in: the washer dropped over the shank of the M30 bolt standing on its head.",
+ "instructions": [
+  "Put the washer onto the standing bolt.",
+  "Slide the washer over the bolt so it rests on the head."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.15
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30
+   }
+  },
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.88,
+     -0.27
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30,
+    "pose": "standing"
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "on": "bolt"
+  }
+ ],
+ "notes": "Stand-in hidden task (not organiser content), ported to the real-cell engine (grey PLA, fixture at -90 deg) by tools/port_pack_v3.py from the public parts package and engine schema."
+}
