@@ -343,7 +343,7 @@ class TeacherConfig:
                                 # that look's axis while later estimates stay within wob_look_keep of it, and skips the
                                 # in-hand look over the tip
     wob_look_keep: float = 0.012
-    wob_press: bool = False     # washer onto a standing bolt: after the release, the pads (closed to the shank + 6 mm)
+    wob_press: bool = True  # sub13b: on (#169, gated by wob_max_bolt_len);     # washer onto a standing bolt: after the release, the pads (closed to the shank + 6 mm)
                                 # straddle the shank and press the washer down to the bearing face (PR #84 port: a washer
                                 # let go tilted binds part-way down the shank). A rep ends 6 steps after its goals are
                                 # met, so this only acts when the washer did NOT reach the face
@@ -353,7 +353,7 @@ class TeacherConfig:
                                     # washer that bottoms out early stalls and is let go there (the stall rule)
     wob_low_dz_thin: float = 0.006
     wob_low_dz_thick: float = 0.008
-    wob_skip_inhand_look: bool = False  # washer onto a standing bolt, camera: no wrist look at the bolt with the washer
+    wob_skip_inhand_look: bool = True  # sub13b: on (#169, gated by wob_max_bolt_len);  # washer onto a standing bolt, camera: no wrist look at the bolt with the washer
                                         # held over it (the washer hides the tip; that look can move the aim by cm)
     wob_max_bolt_len: float = 0.055     # wob_skip_inhand_look / wob_press act only on standing bolts this short or shorter
                                         # (M16x50: the held washer hides its tip and the look moved the aim 17 mm; on the
