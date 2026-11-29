@@ -120,7 +120,7 @@ class GraspMemory:
 
 def _mf_on(part: str) -> bool:
     """RC_MULTI_FAST=1 with `part` not listed in RC_MF_OFF."""
-    if os.environ.get("RC_MULTI_FAST", "0").strip() != "1":
+    if os.environ.get("RC_MULTI_FAST", "1").strip() != "1":
         return False
     return part not in [t.strip() for t in os.environ.get("RC_MF_OFF", "").split(",")]
 
@@ -435,7 +435,7 @@ class TeacherConfig:
     # spot as the first fixed look after same-kind candidates. Step-0 census (b4/b5, det_op_v1): 12 goal parts with ZERO
     # visible pixels in every camera, all wide-profile, all in x 0.84-0.91, y -0.30..-0.50 (out of every frame, or the
     # left one's view blocked).
-    blindspot_survey: bool = False
+    blindspot_survey: bool = True
     blindspot_xy: tuple = (0.875, -0.40)
     # audit #3 (flag, default off), camera sources, UNORDERED plan with a mention the step-0 look found no part for
     # (plan_missing > 0): the re-plan above ran only for ordered plans, so a nut hidden at step 0 and seen later was
@@ -531,7 +531,7 @@ class TeacherConfig:
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
     # tray_quick (botanical's ledger: 3-step release + no retreat on a tray goal that is not the last, 5 cm pick
     # lift before the cruise): one flag, default off
-    tray_quick: bool = False
+    tray_quick: bool = True
     tq_open_wait: int = 3           # release hold steps on the quick tray release (the plain value is 6)
     tq_retreat: float = 0.0         # m: back-off after the quick release (0 = none, the next pick lifts from here)
     tq_lift_h: float = 0.05         # m: pick lift before cruising toward the tray (the plain path rises to transit_z)
@@ -798,7 +798,7 @@ class TeacherConfig:
     # for no_stall_n steps while it is still outside its tolerance returns (the same exit as its step cap, earlier).
     # b&n eval s9310000: the elbow sat on the governor's J3 margin (-2.7576 rad), the IK step asked for J3 only, the
     # governor zeroed it: 323 of 869 steps were zero commands waiting for two 200-step caps (go_high, carry_to).
-    no_stall: bool = field(default_factory=lambda: os.environ.get("RC_NO_STALL", "0").strip() == "1")
+    no_stall: bool = field(default_factory=lambda: os.environ.get("RC_NO_STALL", "1").strip() == "1")
     no_stall_n: int = 4
     no_stall_dq: float = 2e-4     # rad: the largest joint command under this counts as no motion
     # (flag, default off; env RC_TRUST_SEATED=1) camera sources: a bolt in its bore / a nut in its pocket that went in
@@ -808,14 +808,14 @@ class TeacherConfig:
     # seat check says the seat is empty AND a fresh confident estimate puts the part off it, or two off-seat looks at
     # least trust_seated_gap steps apart that agree on where it is (within 3 cm) with no seat check leaning seated
     # (p >= 0.5). A bolt whose kit skips the bore probe counts when let go upright, tip >= 15 mm down its bore.
-    trust_seated: bool = field(default_factory=lambda: os.environ.get("RC_TRUST_SEATED", "0").strip() == "1")
+    trust_seated: bool = field(default_factory=lambda: os.environ.get("RC_TRUST_SEATED", "1").strip() == "1")
     trust_seated_gap: int = 25
     # (flag, default off; env RC_PRECISION=1) camera source: per-class corrective offsets of the held part's frame in
     # the site (tool) frame, applied once per grasp when the placement starts, from the truth census of 29 Nov
     # (tools/precision_hooks.py, SUB27 f8985f8, true minus estimated pose at the release, base-z corrected). The pad
     # asymmetry along tool Y is already in pad_mid_y (residual +0.06..+0.13 mm on flat parts), so it is not added.
     # Values in m, "x,y,z" in the site frame; the part is believed this much further along each axis.
-    precision: bool = field(default_factory=lambda: os.environ.get("RC_PRECISION", "0").strip() == "1")
+    precision: bool = field(default_factory=lambda: os.environ.get("RC_PRECISION", "1").strip() == "1")
     prec_washer_m33: str = "-0.0004,0,0"   # in-hand tool x -0.40 +-0.34 mm (n=29): the centring drag overshoots
     prec_washer_m16: str = "-0.0007,0,0"   # in-hand tool x -0.77 +-0.34 mm (n=4); the shank play is 0.5 mm
     prec_nut_pocket: str = "0.0004,0.0003,0"  # final nut-in-pocket centre, tool frame (+0.41, +0.35) mm (M24 + M30)
