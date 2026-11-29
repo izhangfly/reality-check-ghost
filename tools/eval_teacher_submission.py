@@ -48,7 +48,18 @@ def _official_step(cell, action):
     box = getattr(cell.env, "_box", None)
     if box is not None:             # end-of-step flange speed (diagnostic; the engine checks every substep)
         cell.peak_flange = max(getattr(cell, "peak_flange", 0.0), box.speed(cell.env.data))
-    stop = (getattr(r, "limits", None) or {}).get("protective_stop")
+    lim = getattr(r, "limits", None) or {}
+    sc = lim.get("speed_scaled") or {}
+    acc = getattr(cell, "speed_scaled", None)
+    if acc is not None:
+        for k, v in sc.items():
+            acc[k] = acc.get(k, 0) + int(v)
+    pk = lim.get("safety_peaks") or {}
+    pacc = getattr(cell, "safety_peaks", None)
+    if pacc is not None:
+        for k, v in pk.items():
+            pacc[k] = max(pacc.get(k, 0.0), float(v))
+    stop = lim.get("protective_stop")
     if stop is not None:            # a4979fc safety box (contestants/SAFETY.md): the engine ended the repetition
         info["protective_stop"] = dict(stop)
     return StepResult(cell._obs, bool(r.success), bool(r.done), info)
@@ -184,6 +195,7 @@ def run_one(job: tuple) -> dict:
         played = eval_timing.profile_played(cell)
         meter = eval_timing.GuardMeter()
         cell.peak_flange = 0.0
+        cell.speed_scaled, cell.safety_peaks = {}, {}
         if _W["state"] in ("truth", "truth-planner"):
             tp = _TruthPerception(cell, plan=_W["state"] == "truth-planner")
             tp.start()
@@ -236,7 +248,7 @@ def run_one(job: tuple) -> dict:
         else:
             end_reason = "step_limit" if step >= cell.episode_length else "incomplete"
         return {**eval_timing.row_meta(pol, cell, meter, played), "task": task, "end_reason": end_reason, "protective_stop": stop,
-                "peak_flange_mps": round(float(getattr(cell, "peak_flange", 0.0)), 3), "seed": seed, "nudge": nudge, "success": bool(res.success) if res else False,
+                "peak_flange_mps": round(float(getattr(cell, "peak_flange", 0.0)), 3), "speed_scaled": dict(getattr(cell, "speed_scaled", {}) or {}), "safety_peaks": {k: round(v, 3) for k, v in (getattr(cell, "safety_peaks", {}) or {}).items()}, "seed": seed, "nudge": nudge, "success": bool(res.success) if res else False,
                 "points": round(float(info.get("score", 0.0)), 3), "quality": info.get("quality"),
                 "quality_limit": info.get("quality_limit"), "measures": measures, "seat_err_mm": seat_err,
                 "act_ms_max": round(1000 * act_max, 1), "act_s_total": round(act_s, 2),
