@@ -120,3 +120,22 @@ def test_reset_keeps_a_hint_sent_at_step_0(monkeypatch):
     est.hint("hover", "p0", 0)
     est.update(_obs(1), 1)
     assert ("relook", 1, "p0") in trace
+
+
+def test_module_new_episode_builds_a_new_estimator(monkeypatch):
+    """ghost.perception.new_episode (called by the policy on a new episode_id or step 0): a new Estimator, so a
+    field added later cannot leak either; a no-op before load() and with RC_EPISODE_RESET=0."""
+    monkeypatch.setattr(perception, "_imports", lambda: (FS, None, None, None))
+    monkeypatch.setattr(perception, "_EST", None)
+    perception.new_episode()
+    assert perception._EST is None
+    old = perception.Estimator(refresh=45)
+    old.hint("released", "p0", 9)
+    old.some_future_field = "stale"
+    monkeypatch.setattr(perception, "_EST", old)
+    perception.new_episode()
+    new = perception._EST
+    assert new is not old and new.pending == [] and new.refresh == 45 and not hasattr(new, "some_future_field")
+    monkeypatch.setattr(perception, "EPISODE_RESET", False)
+    perception.new_episode()
+    assert perception._EST is new
