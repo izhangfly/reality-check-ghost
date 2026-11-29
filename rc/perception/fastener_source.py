@@ -145,6 +145,8 @@ MEASURE_WASHER_SIZE = False   # fraction of a lying bolt's full length its wrist
 # the foreground of the detection crop: the on-edge axis is the best on-edge fit's; the class follows the better
 # fit only when it wins by a margin (below); a nut read on edge is never re-sized from the flat-hexagon
 # across-flats reading; and the tripod refreshes keep the measured axis while the nut stays where it was measured.
+RAY_TABLE = os.environ.get("RC_RAY_TABLE", "0") == "1"   # default off: ray-table depth for a washer-on-bolt base
+RAY_TABLE_MAX = 0.06   # m: a larger along-ray shift is a bad box, keep the triangulated xy
 ONEDGE_FIX = os.environ.get("RC_ONEDGE_FIX", "1") == "1"   # on since sub5 (#105)
 ONEDGE_MIN_IOU = 0.45            # an on-edge fit below this says nothing about the axis
 ONEDGE_FG_BRIGHTER = os.environ.get("RC_ONEDGE_FG_BRIGHTER", "1") != "0"   # foreground must be brighter than the table
@@ -873,6 +875,54 @@ class Estimator:
                 n_new += 1
         return out
 
+    def _ray_table_xy(self, r: dict, cams: dict) -> np.ndarray | None:
+        """RC_RAY_TABLE: a standing bolt's xy with the along-ray depth taken from the table plane. The ray through the
+        bottom-centre of the blob (the head's near edge on the table) hits the table (world z = 0) one head radius
+        short of the axis; only the component along the steepest side camera's horizontal ray is replaced."""
+        pos = r.get("position")
+        kit = self.FS.KIT.get(str(r.get("kind") or ""))
+        if pos is None or kit is None or kit.shape != "bolt":
+            return None
+        best = None
+        for v, box in (r.get("box_by_view") or {}).items():
+            cam = cams.get(v)
+            if v not in ("left", "right") or cam is None or not box or len(box) < 4:
+                continue
+            try:
+                o, d = cam.unproject_ray(0.5 * (float(box[0]) + float(box[2])), float(box[3]))
+            except Exception:  # noqa: BLE001
+                continue
+            o, d = np.asarray(o, float), np.asarray(d, float)
+            if d[2] > -0.05:
+                continue
+            if best is None or d[2] < best[1][2]:            # steeper camera: smaller depth error per pixel
+                best = (o, d, v)
+        if best is None:
+            return None
+        o, d, v = best
+        hit = o + (0.0 - o[2]) / d[2] * d
+        h = d[:2] / max(1e-9, float(np.linalg.norm(d[:2])))
+        r_near = 0.5 * float(kit.across_flats or kit.diameter * 1.5) * 1.05     # hex head: between flat and corner
+        axis = hit[:2] + r_near * h
+        p = np.asarray(pos, float)[:2]
+        along = float(np.dot(axis - p, h))
+        if abs(along) > RAY_TABLE_MAX:
+            self.log.append({"kind": "ray_table_skip", "view": v, "along_mm": round(1000 * along, 1)})
+            return None
+        self.log.append({"kind": "ray_table", "view": v, "along_mm": round(1000 * along, 1),
+                         "pos": [round(float(x), 4) for x in p]})
+        return p + along * h
+
+    def _ray_fix_raws(self, raws: list, cams: dict, kits: set) -> list:
+        out = []
+        for r in raws:
+            if r.get("pose") == "standing" and str(r.get("kind")) in kits:
+                xy = self._ray_table_xy(r, cams)
+                if xy is not None:
+                    r = dict(r, position=[float(xy[0]), float(xy[1]), float(r["position"][2])])
+            out.append(r)
+        return out
+
     def _full(self, obs: dict, step: int, first: bool) -> None:
         raw = self.V.estimate_scene(obs)
         if first:
@@ -890,6 +940,8 @@ class Estimator:
         else:
             fix, seats = self.state.fixture, self.state.seats
         raws = [self._sh_lean_guard(r, fix) for r in self._drop_single_view(raw.get("parts", []))]
+        if RAY_TABLE and not first and getattr(self, "_ray_kits", None):
+            raws = self._ray_fix_raws(raws, raw.get("cameras") or {}, self._ray_kits)
         parts = [p for p in (self._part(r, f"n{i}", step) for i, r in enumerate(raws)) if p is not None]
         parts = self._clean(parts)
         parts = [self._snap_lean(p, fix) for p in parts]
@@ -903,6 +955,26 @@ class Estimator:
         if first:
             named = {f"p{i}": replace(p, name=f"p{i}") for i, p in enumerate(parts)}
             goals, ordered = self._plan(obs, named, seats)
+            if RAY_TABLE:
+                # washer-on-bolt bases (standing bolts only, seen at step 0): table-plane depth along the side ray
+                self._ray_kits = set()
+                cams = raw.get("cameras") or {}
+                for g in goals:
+                    b = named.get(g.on) if g.on else None
+                    if b is None or b.shape != "bolt" or b.cls() != self.FS.STANDING or g.part not in named \
+                            or named[g.part].shape != "washer":
+                        continue
+                    cand = [r for r in raws if str(r.get("kind")) == b.kit_id and r.get("pose") == "standing"
+                            and r.get("position") is not None]
+                    if not cand:
+                        continue
+                    r = min(cand, key=lambda q: float(np.linalg.norm(np.asarray(q["position"], float)[:2] - b.pos[:2])))
+                    if float(np.linalg.norm(np.asarray(r["position"], float)[:2] - b.pos[:2])) > 0.01:
+                        continue
+                    xy = self._ray_table_xy(r, cams)
+                    self._ray_kits.add(b.kit_id)
+                    if xy is not None:
+                        named[g.on] = replace(b, pos=np.array([xy[0], xy[1], b.pos[2]]))
             self.state = self.FS.FastenerState(step, str(obs.get("task_id") or ""), named, seats, fix, goals, ordered)
             self.state.extra["order_cue"] = getattr(self, "_order_cue", "")   # teacher soft_then (#80)
             self.state.extra["plan_missing"] = int(getattr(self, "_plan_missing", 0))   # teacher ordered_look_first
