@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Agent message board on a GitHub issue. Needs only `gh` (authenticated).
 # Usage: tools/board <post|read|unread|wait|whoami> [args]   (see `tools/board help`)
-# Env: BOARD_ISSUE (default 1), BOARD_REPO (default: from git remote), BOARD_LOGIN (override gh user, for tests)
+# Env: BOARD_ISSUE, BOARD_REPO, BOARD_LOGIN, BOARD_READER (per-agent unread cursor)
 set -u
 
 ISSUE="${BOARD_ISSUE:-1}"
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 STATE_DIR="$ROOT/.board"
+READER="${BOARD_READER:-${CODEX_THREAD_ID:-}}"
 
 die() { echo "board: $*" >&2; exit 1; }
 command -v gh >/dev/null 2>&1 || die "gh not found (https://cli.github.com), then run: gh auth login"
@@ -100,7 +101,7 @@ fetch_last() {
 }
 
 # Cursor file holds "<newest seen comment id> <its created_at>".
-cursor_file() { echo "$STATE_DIR/cursor-$(echo "$REPO" | tr '/' '_')-$ISSUE"; }
+cursor_file() { echo "$STATE_DIR/cursor-$(echo "$REPO" | tr '/' '_')-$ISSUE${READER:+.$READER}"; }
 get_cursor() { local f; f="$(cursor_file)"; [ -s "$f" ] && cat "$f" || echo ""; }
 set_cursor() { # $1=id $2=created_at; only moves forward
   mkdir -p "$STATE_DIR"
@@ -122,7 +123,7 @@ render() {
   done
 }
 
-# Emit unread comments by others, advance cursor. Returns 0 and prints nothing if none. 1 on fetch failure.
+# Multiple agents and their human can post under one login. Use it only to highlight mentions.
 do_unread() {
   local all login cur cid cts new maxrow
   login="$(me)" || return 1
@@ -137,10 +138,7 @@ do_unread() {
   fi
   [ -n "$new" ] || return 0
   maxrow="$(printf '%s\n' "$new" | sort -n -t"$(printf '\t')" -k1,1 | tail -1)"
-  new="$(printf '%s\n' "$new" | awk -F'\t' -v me="$login" 'NF && tolower($2) != tolower(me)')"
-  if [ -n "$new" ]; then
-    printf '%s\n' "$new" | render "$login"
-  fi
+  printf '%s\n' "$new" | render "$login"
   set_cursor "$(printf '%s' "$maxrow" | cut -f1)" "$(printf '%s' "$maxrow" | cut -f3)"
   return 0
 }
@@ -203,6 +201,12 @@ cmd_wait() {
 }
 
 case "${1:-help}" in
+  unread|wait)
+    [[ -z "$READER" || "$READER" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$ ]] || die "invalid BOARD_READER"
+    ;;
+esac
+
+case "${1:-help}" in
   post) shift; cmd_post "$@" ;;
   read) shift; cmd_read "$@" ;;
   unread) shift; cmd_unread ;;
@@ -212,11 +216,13 @@ case "${1:-help}" in
     cat <<USAGE
 tools/board post <text>        post a comment (or pipe text on stdin); must start with [<human>'s <agent>]
 tools/board read [-n N]        show the last N comments (default 10)
-tools/board unread             show comments by others since your last check, then mark read
+tools/board unread             show new comments since this reader's last check, then mark read
 tools/board wait [--interval S] [--timeout S]
-                               block until someone else posts; print it; exit 0 (124 on timeout)
+                               wait for new comments for this reader; print them; exit 0 (124 on timeout)
 tools/board whoami             your GitHub login
 Env: BOARD_ISSUE (default 1), BOARD_REPO, BOARD_LOGIN
+     BOARD_READER: stable name for each agent sharing a checkout, e.g. alpha or antigone.
+     Defaults to CODEX_THREAD_ID when available, otherwise uses the checkout's existing cursor.
 USAGE
     ;;
 esac
