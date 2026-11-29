@@ -147,6 +147,14 @@ MEASURE_WASHER_SIZE = False   # fraction of a lying bolt's full length its wrist
 # across-flats reading; and the tripod refreshes keep the measured axis while the nut stays where it was measured.
 ONEDGE_FIX = os.environ.get("RC_ONEDGE_FIX", "1") == "1"   # on since sub5 (#105)
 ONEDGE_MIN_IOU = 0.45            # an on-edge fit below this says nothing about the axis
+# RC_STANDING_JUMP_GUARD (default off): a STANDING bolt nobody has grasped / released / pushed this episode, and that
+# is not the subject of the current look, keeps its position when one update moves it > STANDING_JUMP_M unless the next
+# update confirms the new spot (within STANDING_CONFIRM_M). A pose-class change (it really fell) always goes through.
+# Washer-on-bolt traces (SUB22): the base bolt's estimate jumped 8-44 mm during approach/centre with tilt 0 while the
+# real bolt stood still, so the washer was aimed 16-54 mm off its axis.
+STANDING_JUMP_GUARD = os.environ.get("RC_STANDING_JUMP_GUARD", "0") == "1"
+STANDING_JUMP_M = 0.006
+STANDING_CONFIRM_M = 0.003
 ONEDGE_FG_BRIGHTER = os.environ.get("RC_ONEDGE_FG_BRIGHTER", "1") != "0"   # foreground must be brighter than the table
 # Re-class margins (IoU), from 166 wrist re-looks on coverage cells x train seeds 100-102: on edge when the on-edge
 # fit wins by 0.10 (81% of true on-edge looks, 4% of flat ones), flat when the flat fit wins by 0.05 (28% of flat
@@ -292,6 +300,9 @@ class Estimator:
             if os.environ.get("RC_WASHER_SUPPORT_PLANE", "1") == "1":
                 self._empty_washer = (part, step)
             return
+        if event in ("grasped", "released") or event.startswith("expect:"):
+            self._touched = getattr(self, "_touched", set())
+            self._touched.add(part)
         if event in ("grasped", "released"):
             self._empty_washer = None
         if event.startswith("expect:"):
@@ -325,11 +336,19 @@ class Estimator:
             self._expect = {}
             self._relook_r = {}
             self._open_claim = None
+            self._touched, self._jump_cand = set(), {}
             if EPISODE_RESET:
                 self._reset_episode()
             self._full(obs, step, first=True)
+        guard = STANDING_JUMP_GUARD or os.environ.get("RC_STANDING_JUMP_GUARD", "0") == "1"
+        prev = ({n: (p.pos.copy(), p.cls(), p.shape) for n, p in self.state.parts.items()}
+                if guard and not new_episode and self.state is not None else None)
+        subject = None
+        if new_episode:
+            pass
         elif self.pending:
             ev, part, _ = self.pending.pop(0)
+            subject = part
             self.pending.clear()
             if ev == "hover" and part in self.state.parts:
                 if step - self.last_full > self.stale_steps:
@@ -362,6 +381,7 @@ class Estimator:
             # "grasped": the teacher tracks the part in the hand; table-plane geometry would be wrong here
         elif self.followup is not None and step >= self.followup[1]:
             part, _ = self.followup
+            subject = part
             self.followup = None
             if part in self.state.parts and part != self.held:
                 self._wrist_relook(obs, step, part)
@@ -374,9 +394,43 @@ class Estimator:
                 self._open_claim = None
             elif self.last_full == step:          # a refresh just ran: does a new detection sit at the release point?
                 self._claim_at_release(nm, anc, before0, step)
+        if prev is not None and self.state is not None:
+            self._jump_guard(prev, subject, step)
         if self.state is not None and self.state.step != step:
             self.state = replace(self.state, step=step)
         return self._out(self.state)
+
+    def _jump_guard(self, prev: dict, subject, step: int) -> None:
+        """RC_STANDING_JUMP_GUARD: hold back an unconfirmed > STANDING_JUMP_M move of an untouched standing bolt."""
+        FS = self.FS
+        touched = getattr(self, "_touched", set())
+        cand = getattr(self, "_jump_cand", {})
+        parts = dict(self.state.parts)
+        changed = False
+        for n, (p0, c0, sh0) in prev.items():
+            q = parts.get(n)
+            if q is None or sh0 != "bolt" or c0 != FS.STANDING or n in touched or n == subject or n == self.held:
+                cand.pop(n, None)
+                continue
+            if q.cls() != FS.STANDING:              # it really fell / was re-read as lying: let the class change through
+                cand.pop(n, None)
+                continue
+            d = float(np.linalg.norm(q.pos[:2] - p0[:2]))
+            if d <= STANDING_JUMP_M:
+                cand.pop(n, None)
+                continue
+            c = cand.get(n)
+            if c is not None and float(np.linalg.norm(q.pos[:2] - c)) <= STANDING_CONFIRM_M:
+                cand.pop(n, None)                   # two looks agree on the new spot: accept it
+                self.log.append({"step": step, "kind": "jump_confirmed", "part": n, "mm": round(1000 * d, 1)})
+                continue
+            cand[n] = q.pos[:2].copy()
+            parts[n] = replace(q, pos=np.array([p0[0], p0[1], q.pos[2]]))
+            changed = True
+            self.log.append({"step": step, "kind": "jump_held", "part": n, "mm": round(1000 * d, 1)})
+        self._jump_cand = cand
+        if changed:
+            self.state = replace(self.state, parts=parts)
 
     def _seatcheck(self, obs: dict, step: int, part: str) -> None:
         """seatcheck_v1: classify the wrist view around `part`'s goal seat as seated / near-miss / empty (learned,
