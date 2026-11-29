@@ -17,6 +17,9 @@ Run (on a machine with Modal access, e.g. Ian's Mac worker):
         --spec-json '{"name":"pi05_mixed_v1","dataset_volume_path":"datasets/pi05_corpus_v1",
                       "gpus":16,"batch_per_gpu":32,"steps":20000,"chunk_size":50,"lr":1e-5}'
 
+dataset_volume_path must point at the MERGED dataset root (the dir holding
+meta/info.json, validated: quantile stats present + videos decode), not a
+shard parent. Merge shards first with tools/pi05/merge_shards.py.
 Staging first: modal volume put ghost-store <merged_corpus_dir> datasets/pi05_corpus_v1
 Checkpoints land in /store/checkpoints/<name>/.
 """
@@ -31,7 +34,7 @@ store = modal.Volume.from_name("ghost-store", create_if_missing=True)
 
 cuda_version = "12.4.0"
 image = (
-    modal.Image.from_registry(f"nvidia/cuda:{cuda_version}-devel-ubuntu22.04", add_python="3.11")
+    modal.Image.from_registry(f"nvidia/cuda:{cuda_version}-devel-ubuntu22.04", add_python="3.12")
     .apt_install("libibverbs1")
     .pip_install("lerobot[pi,training]==0.7.0", "torch", "accelerate", "opencv-python-headless")
     .env({"HF_HOME": "/store/hf", "HF_LEROBOT_HOME": "/store/lerobot",
@@ -45,21 +48,23 @@ def _lerobot_args(spec: dict) -> list[str]:
     chunk = int(spec.get("chunk_size", 50))
     args = [
         "--policy.type=pi05",
+        "--policy.push_to_hub=false",
+        f"--policy.pretrained_path={spec.get('pretrained', 'lerobot/pi05_base')}",
+        "--policy.dtype=bfloat16",
+        f"--policy.freeze_vision_encoder={'true' if spec.get('freeze_vision_encoder', True) else 'false'}",
         f"--dataset.root={root}",
         f"--dataset.repo_id=ghost/{spec['name']}",
         f"--output_dir={out}",
-        f"--steps={int(spec.get('steps', 20000))}",
+        f"--steps={int(spec.get('steps', 5000))}",
         f"--batch_size={int(spec.get('batch_per_gpu', 32))}",
         f"--policy.chunk_size={chunk}",
         f"--policy.n_action_steps={chunk}",
         f"--policy.optimizer_lr={float(spec.get('lr', 2.5e-5))}",
         "--policy.scheduler_decay_lr=2.5e-6",
-        "--policy.scheduler_decay_steps=20000",
-        "--policy.scheduler_warmup_steps=1000",
-        "--save_freq=2500", "--log_freq=50", "--seed=1000",
+        f"--policy.scheduler_decay_steps={int(spec.get('steps', 5000))}",
+        "--policy.scheduler_warmup_steps=500",
+        f"--save_freq={int(spec.get('save_freq', 500))}", "--log_freq=50", "--seed=1000",
     ]
-    if spec.get("pretrained"):
-        args.append(f"--policy.pretrained_path={spec['pretrained']}")
     return args
 
 
