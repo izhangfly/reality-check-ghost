@@ -1,0 +1,185 @@
+{
+  "baseline": {
+    "gated": false,
+    "private": false,
+    "repo_id": "tng4480/kestrel-loop",
+    "revision": "3e3a6a16897a97358aead6435c6479c4eb0330db"
+  },
+  "files": {
+    ".gitattributes": {
+      "baseline_source": ".gitattributes",
+      "bytes": 1579,
+      "git_blob": "b1adf2bd32f3793bd7d17c2bfd658c036a8e4a8f",
+      "sha256": "11af9e53cb08ceeb7a2a601f761f54d9ab1baaf9e350a26ae12eab773e831de7",
+      "source": "recipe",
+      "source_path": ".gitattributes"
+    },
+    "LICENSE": {
+      "baseline_source": "LICENSE",
+      "bytes": 34523,
+      "git_blob": "be3f7b28e564e7dd05eaf59d64adba1a4065ac0e",
+      "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+      "source": "kestrel",
+      "source_path": "LICENSE"
+    },
+    "LICENSES.md": {
+      "bytes": 545,
+      "sha256": "eeb7a0f0130673ba74735f48b670c2a7611ed6fd91066ce4ab7ad93ee733a4aa",
+      "source": "recipe",
+      "source_path": "LICENSES.md"
+    },
+    "NOTICE.md": {
+      "baseline_source": "NOTICE.md",
+      "bytes": 1471,
+      "git_blob": "c73f59c96ef79f9ca6aa9df1cf3e942bf3873564",
+      "sha256": "489d181be48529dfb342e95e0d5aead99f15571b2bbbfbc56136a8bce97179a6",
+      "source": "kestrel",
+      "source_path": "NOTICE.md"
+    },
+    "README.md": {
+      "bytes": 1475,
+      "sha256": "6ecbcba2369b7117262b0f23c1542aa2af845b0cf836e1fa6f2834a364053996",
+      "source": "recipe",
+      "source_path": "MODEL_CARD.md"
+    },
+    "perception/cell.json": {
+      "baseline_source": "perception/cell.json",
+      "bytes": 18,
+      "git_blob": "94542c9a6499148d71c4e33b9ef17aebc842bc7c",
+      "sha256": "93910c5ff4375302cd4f104fa2f44a2b8a333dd004a4edd58565f1caaf2dd9ca",
+      "source": "kestrel",
+      "source_path": "perception/cell.json"
+    },
+    "perception/classes.json": {
+      "baseline_source": "perception/classes.json",
+      "bytes": 2434,
+      "git_blob": "93ce52e5c7ce08e140565bf8015ca4581721ccb2",
+      "sha256": "2bce61f606d00d44307e79cc73fe4ed1fd44c93a8cd1c140d34e9d77b11e480d",
+      "source": "kestrel",
+      "source_path": "perception/classes.json"
+    },
+    "perception/detector.pt": {
+      "baseline_source": "perception/detector.pt",
+      "bytes": 19752328,
+      "git_blob": "39b0a7cdbe7ea4e59c9e2f7f3974735019f62ac8",
+      "sha256": "69b4f47f108e512204366c43aa03a866aedf173cf30e1000e662a740c04fc57d",
+      "source": "kestrel",
+      "source_path": "perception/detector.pt"
+    },
+    "perception/seatcheck.json": {
+      "baseline_source": "perception/seatcheck.json",
+      "bytes": 5485,
+      "git_blob": "5f6ee98cc4f2d045057a57f7bae30f00f7c6d236",
+      "sha256": "e1ae9440f8418a123d47c62701ac94db9744b96cacf2fee5264967991b775af5",
+      "source": "kestrel",
+      "source_path": "perception/seatcheck.json"
+    },
+    "perception/seatcheck.pt": {
+      "baseline_source": "perception/seatcheck.pt",
+      "bytes": 9818449,
+      "git_blob": "10ed098a652ea7029a921c77320d2e023d9a9162",
+      "sha256": "637c0fffdbcc2153dcd0bbc362d33034db162c19f2e9983151878e323386fb89",
+      "source": "kestrel",
+      "source_path": "perception/seatcheck.pt"
+    },
+    "perception/statehead.json": {
+      "baseline_source": "perception/statehead.json",
+      "bytes": 583,
+      "git_blob": "7107ac44717708bc9ac254d05d220802186e2f4d",
+      "sha256": "ca590ad223515f78b522fefee7dc2860d552ff7fa8744cebf6488db3b5d6e544",
+      "source": "kestrel",
+      "source_path": "perception/statehead.json"
+    },
+    "perception/statehead.ts": {
+      "baseline_source": "perception/statehead.ts",
+      "bytes": 47160286,
+      "git_blob": "d2774f6043cef8c16b6649d3378ed2bc4b02e412",
+      "sha256": "391677de0747e0cbdfd35e55fd1b88a19b4e7ccb84ea39d2e1c17747506d1572",
+      "source": "kestrel",
+      "source_path": "perception/statehead.ts"
+    },
+    "sam3/LICENSE": {
+      "bytes": 7352,
+      "official_git_blob": "16ee5f6318102430087a4a779f04417a21d7cd18",
+      "sha256": "bec48f70bd37bf8280a9d1ebf01642d26086f6122ba735baa08fe03c5a6e7448",
+      "source": "sam3",
+      "source_path": "LICENSE"
+    },
+    "sam3/NOTICE.md": {
+      "bytes": 620,
+      "sha256": "4170054b32cf6389dfe751fc895464134e83126767750c5023809aa09549039b",
+      "source": "sam3",
+      "source_path": "NOTICE.md"
+    },
+    "sam3/config.json": {
+      "bytes": 13728,
+      "official_git_blob": "3e600e765b0f1b4c52680aed9ad242c9a90f7ed1",
+      "sha256": "88646d82f72a63ec85d275a9cbef1d18c06f3d0cab0764c665027f780a8f011b",
+      "source": "sam3",
+      "source_path": "config.json"
+    },
+    "sam3/merges.txt": {
+      "bytes": 524619,
+      "official_git_blob": "76e821f1b6f0a9709293c3b6b51ed90980b3166b",
+      "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+      "source": "sam3",
+      "source_path": "merges.txt"
+    },
+    "sam3/model.safetensors": {
+      "bytes": 1680933900,
+      "sha256": "81148359e7174665e60bb2665c79e17d250eaa7e19ab62dccb549a9e9fc6665b",
+      "source": "sam3",
+      "source_path": "model.safetensors"
+    },
+    "sam3/processor_config.json": {
+      "bytes": 1712,
+      "official_git_blob": "9d3bd6df8a54852cd56087a3ae019cce051de2b2",
+      "sha256": "6420cf2671fa9309ea95bc0144a8b9861666d1c5f43c8db09e410dacda974fce",
+      "source": "sam3",
+      "source_path": "processor_config.json"
+    },
+    "sam3/special_tokens_map.json": {
+      "bytes": 588,
+      "official_git_blob": "cf0682d6de72c1547f41b4f6d7c59f62deffef94",
+      "sha256": "2cdb3b8331a60c92fc1e55a13e9fd61fd2293c5a51275fdcccd62b780052530e",
+      "source": "sam3",
+      "source_path": "special_tokens_map.json"
+    },
+    "sam3/tokenizer.json": {
+      "bytes": 3642073,
+      "official_git_blob": "bd1e367764006ad6a2249b1dcc0b20879c7c211f",
+      "sha256": "6d9109cc838977f3ca94a379eec36aecc7c807e1785cd729660ca2fc0171fb35",
+      "source": "sam3",
+      "source_path": "tokenizer.json"
+    },
+    "sam3/tokenizer_config.json": {
+      "bytes": 799,
+      "official_git_blob": "1f20c0274c5d4581b5ccdcbdddd7a22729b5c57b",
+      "sha256": "39670ad98457fe8f14ca59f6bb74591e9fc850974380a63993e5b8ffc865baa2",
+      "source": "sam3",
+      "source_path": "tokenizer_config.json"
+    },
+    "sam3/vocab.json": {
+      "bytes": 862328,
+      "official_git_blob": "182766ce89b439768edadda342519f33802f5364",
+      "sha256": "5047b556ce86ccaf6aa22b3ffccfc52d391ea4accdab9c2f2407da5b742d4363",
+      "source": "sam3",
+      "source_path": "vocab.json"
+    },
+    "upstream/kestrel-loop-README.md": {
+      "baseline_source": "README.md",
+      "bytes": 266,
+      "git_blob": "4c6190d1a28215a5f807c02c606e4d00455fb769",
+      "sha256": "774505eb59ff3e0da61d568603f63620e91a1dd44cc8eb7aff452ba12183eb6c",
+      "source": "kestrel",
+      "source_path": "README.md"
+    }
+  },
+  "sam3": {
+    "image_detector_sha256": "81148359e7174665e60bb2665c79e17d250eaa7e19ab62dccb549a9e9fc6665b",
+    "original_model_sha256": "6d06f0a5f84e435071fe6603e61d0b4cc7b40e0d39d487cfd4d67d8cc11cc14a",
+    "repo_id": "facebook/sam3",
+    "revision": "3c879f39826c281e95690f02c7821c4de09afae7"
+  },
+  "schema": 1
+}
