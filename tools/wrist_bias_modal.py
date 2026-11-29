@@ -42,8 +42,9 @@ def measure(job: dict) -> dict:
     out = tempfile.mktemp(suffix=".jsonl")
     cmd = ["python", "/repo/tools/wrist_bias_measure.py", "--pack", f"/packs/{job['pack']}" if job["pack"] != "builtin" else "",
            "--tasks", ",".join(job["tasks"]), "--seeds", str(job["seeds"]), "--looks", str(job.get("looks", 3)),
-           "--profile", job.get("profile", "public"), "--out", out]
-    env = dict(os.environ, RC_WRIST_BIAS=job.get("mode", "off"))
+           "--profile", job.get("profile", "public"), "--out", out] + (["--bolts"] if job.get("bolts") else [])
+    env = dict(os.environ, RC_WRIST_BIAS=job.get("mode", "off"), RC_WB_HEIGHTS=job.get("heights", ""),
+               RC_WB_ALONG_OFF=str(job.get("along_off", 0)), **job.get("env", {}))
     p = subprocess.run(cmd, cwd="/repo", capture_output=True, text=True, env=env)
     rows = [json.loads(x) for x in open(out)] if os.path.exists(out) else []
     for r in rows:
