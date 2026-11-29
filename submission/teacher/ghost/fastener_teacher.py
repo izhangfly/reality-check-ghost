@@ -541,7 +541,7 @@ class TeacherConfig:
     # under 180 deg and a hex nut under 60 deg, so several grasp and place headings hold the part the same way.
     # On: among those headings, take the one whose IK moves q[5] the least, and keep wrist3_margin (rad) to the
     # joint limits. Off: the heading nearest the current wrist orientation (the previous cost).
-    wrist3_short: bool = False
+    wrist3_short: bool = True
     wrist3_margin: float = 0.6
     # relook_no_home (default off): a retry that still cannot see the part returns to the start pose (HOME) and
     # looks with every camera. On: look from relook_no_home_h metres above the part and do not return home.
@@ -556,7 +556,7 @@ def head_grasp_len_limit(cfg: TeacherConfig) -> float:
     seed 2214000: at the insert the hand frame was vertical and the bolt was 57 deg off it, the tip
     105 mm from the bore. The release left it 167 mm away and the re-grasps missed out the episode.
     """
-    if os.environ.get("RC_M30_BORE_SHANK", "0") == "1":
+    if os.environ.get("RC_M30_BORE_SHANK", "1") == "1":
         return float(cfg.head_grasp_max_len)
     if cfg.head_grasp_long:
         return float(cfg.head_grasp_long_len)
@@ -2185,7 +2185,7 @@ class Teacher:
         the lift reading is a head hold (0.405) and the fingers are empty two steps later (cov_bolt_nut_washer
         eval s2214000 and 5 cm s2214003, step ~145). Slowing that rise still drops it. The flag lays the bolt
         down instead and the next attempt grasps the shank."""
-        if os.environ.get("RC_HEAD_CARRY_SLOW", "0") != "1":
+        if os.environ.get("RC_HEAD_CARRY_SLOW", "1") != "1":
             return False
         if getattr(self, "grasp_kind", "") != "head" or self.held not in getattr(self.s, "parts", {}):
             return False
