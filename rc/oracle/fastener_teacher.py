@@ -119,7 +119,8 @@ class GraspMemory:
 VR_ON_AXIS = 0.003      # washer centre within this of the wrist-verified bolt axis (and not at table height): on
 VR_MAX_CORR = 0.045     # largest bolt-axis correction taken from one confident wrist look at a standing bolt
 VR_MIN_CONF = 0.5       # ... confident: the part's confidence after the look
-VR_MAX_DRIFT = 0.020    # the verified bolt axis moved this far since its first verify: stop pushing at it
+VR_MAX_DRIFT = 0.045    # the verified bolt axis is this far from the pre-verify (step 0) estimate: pushed, stop
+                        # (not 20 mm: SUB22 seed 2214002 needs a 28 mm correction, reached over two looks)
 VR_MAX_RETRY = 2        # corrected retries per washer
 
 
@@ -2740,7 +2741,7 @@ class Teacher:
         if bolt_seen and corr <= VR_MAX_CORR:
             vr_axis[base] = new.copy()
         bolt_xy = vr_axis.get(base, old)
-        ref.setdefault(base, bolt_xy.copy())          # first wrist-verified position: the drift reference
+        ref.setdefault(base, old.copy())              # the estimate before the first verify: the drift reference
         drift = float(np.linalg.norm(bolt_xy - ref[base]))
         yield from self._vr_look(name)
         w = self.s.parts.get(name)

@@ -24,7 +24,8 @@ def test_decide():
     assert d(True, 0.035, True, 0.0, 0) == "retry"             # SUB22 seed 2214002: 35 mm beside the bolt
     assert d(True, 0.035, True, 0.0, 1) == "retry"
     assert d(True, 0.035, True, 0.0, 2) == "stop"              # two corrected retries spent
-    assert d(True, 0.035, True, 0.025, 0) == "stop"            # the verified bolt moved > 20 mm: stop pushing
+    assert d(True, 0.035, True, 0.025, 1) == "retry"           # 25 mm from step 0: a correction, not a push
+    assert d(True, 0.035, True, 0.050, 0) == "stop"            # the verified bolt moved > 45 mm: stop pushing
 
 
 class _Part:
@@ -88,3 +89,23 @@ def test_stop_loss_after_two_retries():
     t._vr_n = {"w": 2}
     assert _run(t) is True
     assert "w" in t._vr_stop
+
+
+def test_two_look_correction_is_not_drift():
+    # SUB22 seed 2214002 smoke: the first look corrects 5.8 mm, the second the remaining ~22 mm (28 mm from step 0)
+    t = _teacher((0.828, -0.386), (0.86, -0.414), 0.0015, (0.827, -0.392))
+    assert _run(t) is False and t._vr_n["w"] == 1
+    t.s.parts["w"].pos = np.array([0.85, -0.41, 0.0015])
+    t.placed["w"] = (300, None, None)
+
+    def look(part):
+        t.step += 20
+        if part == "b":
+            t.s.parts["b"] = _Part((0.824, -0.414), stamp=t.step)
+        else:
+            t.s.parts["w"].stamp = t.step
+        return iter(())
+    t._vr_look = look
+    assert _run(t) is False
+    assert "action=retry" in t.trace.events[-1] and t._vr_n["w"] == 2
+    assert np.allclose(t._vr_axis["b"], [0.824, -0.414])
