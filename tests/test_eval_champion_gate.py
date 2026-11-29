@@ -46,14 +46,47 @@ def test_stage_pack_fresh_stale_and_network(tmp_path):
     assert st["ok"] and use == fresh and st["release"]["image"].startswith("ghcr.io/x/rc-policy@sha256:")
     stale = _pack(tmp_path / "stale", SHA_B, engine="x = 2\n")
     st, use = G.stage_pack(tmp_path / "w2", stale, expect_digest=None, download=lambda d: fresh)
-    assert not st["ok"] and "STALE PACK" in st["reasons"][0] and st["changed_code_dirs"] == ["engine"]
+    assert use is None and not st["ok"] and "STALE PACK" in st["reasons"][0] and st["changed_code_dirs"] == ["engine"]
 
     def boom(d):
         raise G.GateError("network down")
     st, use = G.stage_pack(tmp_path / "w3", None, expect_digest=None, download=boom)
     assert not st["ok"] and use is None and "fail closed" in st["reasons"][0]
-    st, _ = G.stage_pack(tmp_path / "w4", None, expect_digest="sha256:" + "2" * 64, download=lambda d: fresh)
-    assert not st["ok"] and "IMAGE MISMATCH" in st["reasons"][0]
+    st, use = G.stage_pack(tmp_path / "w4", None, expect_digest="sha256:" + "2" * 64, download=lambda d: fresh)
+    assert use is None and not st["ok"] and "IMAGE MISMATCH" in st["reasons"][0]
+
+
+def test_same_stamp_with_a_different_engine_asset(tmp_path):
+    fresh, local = (_pack(tmp_path / name, SHA_A) for name in ("fresh", "local"))
+    for pack in (fresh, local):
+        (pack / "engine/cell.xml").write_text('<joint damping="1"/>')
+    (local / "engine/__pycache__").mkdir()
+    (local / "engine/__pycache__/helper.pyc").write_bytes(b"cache")
+    stage, use = G.stage_pack(tmp_path / "work", local, expect_digest=None, download=lambda _: fresh)
+    assert stage["ok"] and use is not None
+    (local / "engine/cell.xml").write_text('<joint damping="0.1"/>')
+    stage, use = G.stage_pack(tmp_path / "work", local, expect_digest=None, download=lambda _: fresh)
+    assert use is None and not stage["ok"] and stage["changed_code_dirs"] == ["engine"]
+
+
+@pytest.mark.parametrize("failed_stage", ["checks", "sanitise"])
+def test_static_rejection_does_not_schedule_gpu(tmp_path, monkeypatch, failed_stage):
+    pack = _pack(tmp_path / "pack", SHA_A)
+    monkeypatch.setattr(G, "stage_pack", lambda *a, **kw: (
+        G._stage(True, release=G.release_info(pack), published_from=SHA_A), pack))
+    monkeypatch.setattr(G, "stage_fetch", lambda *a, **kw: (G._stage(True), tmp_path, tmp_path))
+
+    def stage(name):
+        return {**G._stage(name != failed_stage), "reasons": ["invalid input"] if name == failed_stage else []}
+
+    monkeypatch.setattr(G, "stage_checks", lambda *a: stage("checks"))
+    monkeypatch.setattr(G, "stage_sanitise", lambda *a: stage("sanitise"))
+    monkeypatch.setattr(G, "run_replica", lambda *a: pytest.fail("GPU scheduled for a rejected candidate"))
+    out = tmp_path / "decision.json"
+    assert G.main(["--repo", f"github.com/o/r@{SHA_A}", "--weights", f"o/m@{SHA_B}", "--out", str(out)]) == 1
+    decision = json.loads(out.read_text())
+    assert decision["verdict"] == "NO-GO"
+    assert decision["stages"]["replica"]["skipped"]
 
 
 def test_end_class():
