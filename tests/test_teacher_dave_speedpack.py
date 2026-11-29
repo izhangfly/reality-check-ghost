@@ -93,3 +93,11 @@ def test_press_fast_shortens_the_press():
 
     assert run(False) == [("above", 0.03), ("hold", 3), ("lift", 0.05)]
     assert run(True) == [("above", 0.015), ("hold", 2), ("lift", 0.02)]
+
+
+def test_v_near_env(monkeypatch):
+    monkeypatch.delenv("RC_V_NEAR", raising=False)
+    assert TeacherConfig().v_near == 0.30
+    monkeypatch.setenv("RC_V_NEAR", "0.45")
+    assert TeacherConfig().v_near == 0.45
+    assert TeacherConfig(v_near=0.2).v_near == 0.2

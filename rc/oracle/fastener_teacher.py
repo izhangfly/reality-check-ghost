@@ -119,7 +119,8 @@ class GraspMemory:
 class TeacherConfig:
     v_fast: float = 0.55        # m/s free-space site speed
     w_fast: float = 2.5         # rad/s free-space rotation
-    v_near: float = 0.30        # approach speed within a few cm
+    # approach speed within a few cm (RC_V_NEAR overrides; 0.45 is the fast value under test)
+    v_near: float = field(default_factory=lambda: float(os.environ.get("RC_V_NEAR", "0.30")))
     v_fine: float = 0.06        # final descent / insertion
     carry_frac: float = 1.0     # joint-space carry speed, fraction of the per-step limits
     carry_frac_bolt: float = 1.0    # same with a bolt in the hand (heavy brass bolts slip)
