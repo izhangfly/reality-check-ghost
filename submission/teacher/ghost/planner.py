@@ -255,6 +255,13 @@ class _Mention:
     seatref: bool = False                # names a seat by its part: "the hole that matches the larger bolt"
     anaphor: bool = False                # "that bolt" / "the same bolt": the part named just before
     dest_ref: "._Mention | None" = None  # the seat-ref mention giving this mention's seat size
+    coref: "._Mention | None" = None     # RC_PLANNER_COREF: the earlier mention this one restates ("this bolt", "the bolt")
+
+
+def _coref_on() -> bool:
+    """Audit #6 (default off; RC_PLANNER_COREF=1 turns it on): 'this bolt' / 'the same bolt' / a bare repeated 'the
+    bolt' is the part named just before, not the next unused one (often the decoy)."""
+    return os.environ.get("RC_PLANNER_COREF", "0") == "1"
 
 
 def _size(kit: str) -> int:
@@ -405,9 +412,20 @@ def _attach_destinations(text: str, mentions: list[_Mention]) -> list[_Mention]:
             sup = re.search(r"\b(\w+)\s+" + _SEAT_ADJ + r"(?:hole|bore|hex pocket|pocket)", seg)
             if sup and sup.group(1) in SMALL + LARGE + MID:
                 m.dest_rel = _rel_of(sup.group(1))
+        if _coref_on() and not m.every:
+            # a restatement of the last mention of its kind: "this/that/the same bolt", or a bare "the bolt" with no
+            # size, rank, material, pose, position or "other" (those name a part of their own)
+            bare = (m.size is None and not m.rel_size and not m.material and not m.pose and not m.near and not m.far
+                    and not m.other and re.search(r"\bthe\s+$", t[max(0, m.start - 10):m.start])
+                    and not re.match(r"\s*(?:lying|standing|sitting|resting|leaning|that|which|with|on its)\b", t[m.end:]))
+            ante = next((k for k in reversed(keep) if k.kind == m.kind), None)
+            if ante is not None and not ante.every and (m.anaphor or bare):
+                m.coref = ante
         keep.append(m)
     # "Insert the X and the Y into their holes": share a trailing destination backwards
     for i in range(len(keep) - 2, -1, -1):
+        if keep[i + 1].coref is not None:
+            continue                             # a restatement's seat goes to its antecedent only (in _plan)
         if keep[i].dest is None and keep[i + 1].dest in ("hole", "pocket", "tray"):
             if keep[i + 1].dest == "tray":       # "Place the bolt and the washer in the tray"
                 keep[i].dest = "tray"
@@ -571,7 +589,24 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
                 for x in mentions:
                     if x.dest_ref is m and x.dest_size is None:
                         x.dest_size = _size(parts[i].get("kit", ""))
+    merged: dict[int, list[_Mention]] = {}     # id(antecedent) -> restatements folded into its goal
     for m in mentions:
+        if m.coref is not None:
+            # audit #6: bind to the antecedent's part even though it is used (the old filter below skipped it and took
+            # the next unused part, often the decoy), unless a seat-ref part was named after it ("that bolt" = it)
+            a = m.coref
+            ai = next((j for x, j in chosen if x is a), None)
+            later_ref = [r for r in refs if a.start < r[0] < m.start and r[1] == m.kind and r[2] != ai]
+            same = (a.dest, a.dest_size, a.dest_rel, a.on_mention) == (m.dest, m.dest_size, m.dest_rel, m.on_mention)
+            # both naming a seat of their own: two parts ("the largest nut in its pocket, the nut on its edge in its
+            # slot"), unless the restatement is an explicit "this/that/the same nut" with the very same seat
+            if ai is not None and not later_ref and (m.dest is None or a.dest is None or (m.anaphor and same)):
+                if a.dest is None:               # the antecedent's seat is the one the restatement names
+                    a.dest, a.dest_size, a.dest_rel = m.dest, m.dest_size, m.dest_rel
+                    a.on_mention, a.goal_pose = m.on_mention, m.goal_pose
+                merged.setdefault(id(a), []).append(m)
+                refs.append((m.start, m.kind, ai))
+                continue
         if m.anaphor and not m.every:
             prior = [r for r in refs if r[0] < m.start and r[1] == m.kind and r[2] not in used]
             if prior:
@@ -653,7 +688,10 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
             # only the subject of the "through" clause goes through the washer, not every bolt mentioned
             nxt = next((st for st in starts if st > m.start), len(t2))
             if "through" not in t2[m.end:nxt] and m.dest != "through":
-                continue
+                # "... grab the bolt and push this bolt through it": the restatement is the clause's subject
+                if not any("through" in t2[x.end:next((st for st in starts if st > x.start), len(t2))]
+                           for x in merged.get(id(m), [])):
+                    continue
             # the bolt goes into the washer's hole and rests on the washer: dest "through:<seat>:<washer index>"
             out.goals = [g for g in out.goals if g.part != i]
             out.goals.append(Goal(i, f"through:{seat}:{washer}", m.text))
