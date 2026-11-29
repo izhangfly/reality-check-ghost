@@ -93,6 +93,16 @@ class TeacherConfig:
     align_tol_pocket: float = 0.0004  # ... over a pocket
     align_steps_pocket: int = 20
     flat_align_steps: int = 10        # washer over a hole: servo steps at the release height
+    # seat aim (hc-seat-aim, flags default off). align_part_xy stops as soon as the part's LIVE pose is within the
+    # tolerance, but the live wrist is still in transit (servo lag 2-3 mm, shrinking 0.73 per step): the integrated
+    # `_xy_corr` then holds the lag, and the part ends the descent that far off the command. On true state, M20 washer
+    # over the M16 bore: 2.2 mm off the seat at the release (engine tol 5 mm: Q 0.59). align_settle_* wait for the arm
+    # to stop (joint speed under align_settle_vel, at most align_settle_max steps) before each reading.
+    # Camera A/B on tng4480 (judge timing, RC_WRIST_BIAS=off, fresh seeds, paired, 90% CI): align_settle_washer, over-bore
+    # and through-washer reps +1.8 pts per rep [+0.4, +3.1] (n=166), Q +.04, steps +11 (the wait).
+    align_settle_washer: bool = False   # the alignments of a washer over a hole (not on a bolt: unmeasured)
+    align_settle_vel: float = 0.02      # rad/s, max |joint velocity| that counts as stopped
+    align_settle_max: int = 14          # steps waited per alignment, at most
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait
     # seatcheck_v1 (camera sources, default off): the VERIFY look also asks perception for its learned seated /
     # near-miss / empty verdict on the wrist view (hint "verify_sc"; state.extra["seat_filled"][seat]). p_seated above
@@ -2023,13 +2033,29 @@ class Teacher:
     def _corrected(self, p: np.ndarray) -> np.ndarray:
         return p + getattr(self, "_xy_corr", np.zeros(3))
 
+    def _arm_still(self) -> bool:
+        """The live joints have (nearly) stopped: the measured part pose no longer includes servo lag in transit."""
+        return float(np.max(np.abs(self.r.joint_vel()))) < self.cfg.align_settle_vel
+
     def align_part_xy(self, name: str, c_xy: np.ndarray, z: float, Rp: np.ndarray, steps: int,
-                      tol: float = 0.0012, min_steps: int = 2) -> Iterator[Action]:
+                      tol: float = 0.0012, min_steps: int = 2, settle: bool = False) -> Iterator[Action]:
         """Servo the held part onto (c_xy, z) from its measured pose, integrating the residual (sag, slip, a
-        held bolt's tilt: its tip is what must be over the hole) into a site offset `_xy_corr`."""
-        corr = getattr(self, "_xy_corr", np.zeros(3))
+        held bolt's tilt: its tip is what must be over the hole) into a site offset `_xy_corr`.
+        settle (align_settle): do not read the part's pose, nor stop, while the arm is still in motion: the live
+        part then lags its command (the washer over the M16 bore stopped the loop 2-3 mm off the seat on true state)."""
+        corr = np.array(getattr(self, "_xy_corr", np.zeros(3)), float)
         ps_ = self.s.parts[name]
-        for i in range(steps):
+        waited = 0
+        i = -1
+        while i + 1 < steps:
+            if settle and waited < self.cfg.align_settle_max and not self._arm_still():
+                waited += 1
+                tgt = np.array([c_xy[0], c_xy[1], z]) + corr
+                ps, Rs = self.site_for_part(tgt, Rp)
+                dq, _ep, _er = self.arm.step_toward(self.q, ps, Rs, 0.05, 0.5)
+                yield from self._emit(dq, 0.0)
+                continue
+            i += 1
             pp, _R = self.pose(name)
             ref = pp
             off = np.zeros(3)
@@ -2090,7 +2116,8 @@ class Teacher:
             pre = np.array([*xy(), pre[2]])
             yield from self.move(lambda: self.site_for_part(pre, Rp), self.cfg.v_near, grip=0.0, tol_p=0.0015,
                                  tol_r=0.01, settle=0.01, max_steps=40)
-        yield from self.align_part_xy(name, xy(), pre[2], Rp, steps=10)
+        yield from self.align_part_xy(name, xy(), pre[2], Rp, steps=10,
+                                      settle=self.cfg.align_settle_washer and track_xy is None)
         self.src.hint(Hint.PLACE_PRE, name, self.step)
         self._set_phase(f"insert:{name}")
 
@@ -2102,7 +2129,7 @@ class Teacher:
             yield from self.move(tgt, self.cfg.v_fine, grip=0.0, tol_p=0.001, tol_r=0.01, settle=0.01, max_steps=120)
             # the live wrist lags / sags behind the command at the bottom: servo the measured part onto the centre
             yield from self.align_part_xy(name, xy(), c[2], Rp, steps=self.cfg.flat_align_steps,
-                                          tol=self.cfg.align_tol_hole)
+                                          tol=self.cfg.align_tol_hole, settle=self.cfg.align_settle_washer)
         else:
             # over a shank (2 mm play): watch for a stall on the shank tip, then back up and try offsets around it
             tries = [(0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0015, 0.003)
