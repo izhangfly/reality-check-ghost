@@ -44,7 +44,10 @@ image = (
                  if GPU is None else None)
     .pip_install("mujoco==4.0.1", "numpy==2.5.5", "opencv-python-headless==5.1.0.95", "pillow==13.0.0",
                  "scipy==1.18.1", "pyyaml==6.0.4", "ultralytics==8.4.216")
-    .env({"RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
+    # The pack marker sits beside engine/ and does not travel in the /engine mount.
+    .env({"RC_ENGINE_PUBLISHED_FROM": (ENGINE.parent / "PUBLISHED_FROM").read_text().strip()
+                                      if (ENGINE.parent / "PUBLISHED_FROM").is_file() else os.environ.get("RC_ENGINE_PUBLISHED_FROM", ""),
+          "RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
           "MUJOCO_GL": "egl" if GPU else "osmesa", "PYOPENGL_PLATFORM": "egl" if GPU else "osmesa",
           "YOLO_OFFLINE": "1", "RC_TEACHER_LEAN_S": os.environ.get("RC_TEACHER_LEAN_S", "175"),
           "RC_TEACHER_HOLD_S": os.environ.get("RC_TEACHER_HOLD_S", "250")})     # judge-timing x5 (#122)
@@ -221,6 +224,7 @@ def main(spec: str = "", cfg: str = "", out: str = "", eval_fast: bool = False, 
     """--jobs-file: JSON list of [pack, profile, task, seed] (instead of --spec). --arms "A:k=v,k=v;B:" runs every
     job once per arm in the SAME chunk (paired A/B in one container; arm overrides apply on top of --cfg)."""
     sys.path.insert(0, str(ROOT))
+    from tools.eval_fast import mapped_results, require_complete_collection
     from tools.fastener_pack import pack_ids
     jobs, packs = [], []
     if jobs_file:
@@ -256,14 +260,10 @@ def main(spec: str = "", cfg: str = "", out: str = "", eval_fast: bool = False, 
     print(f"[sweep-packed] {len(jobs)} episodes in {len(chunks)} chunks of <= {size}, packs={packs}, "
           f"gpu={GPU or 'cpu'} x procs={PROCS} (max {MAX_CONTAINERS} containers), eval_fast={eval_fast}, "
           f"deterministic={deterministic}, app={APP_NAME}, weights={WEIGHTS.name}", flush=True)
-    t0, rows = time.time(), []
+    t0, rows, errors = time.time(), [], []
     with jpath.open("w") as jf:
-        for res in batch.map(chunks, kwargs={"packs": packs, "cfg": cfg, "procs": PROCS, "eval_fast": eval_fast,
-                                             "deterministic": deterministic}, order_outputs=False,
-                             return_exceptions=True):
-            if isinstance(res, Exception):
-                print(f"[sweep-packed] container error: {res!r}", flush=True)
-                continue
+        options = {"packs": packs, "cfg": cfg, "procs": PROCS, "eval_fast": eval_fast, "deterministic": deterministic}
+        for res in mapped_results(batch, chunks, options, errors):
             for r in res["rows"]:
                 rows.append(r)
                 jf.write(json.dumps(r, default=str) + "\n")
@@ -272,6 +272,10 @@ def main(spec: str = "", cfg: str = "", out: str = "", eval_fast: bool = False, 
             print(f"[sweep-packed] {len(rows)}/{len(jobs)} done, {ok} ok, "
                   f"mean {sum(float(r.get('points') or 0) for r in rows) / max(len(rows), 1):.1f} pts, "
                   f"{time.time() - t0:.0f}s", flush=True)
+    planned = ({"pack": j[0], "profile": j[1], "task": j[2], "seed": j[3],
+                "arm": j[4].split(":", 1)[0] if len(j) > 4 else ""} for j in jobs)
+    require_complete_collection(path, planned, rows, errors)
+
     ok = sum(bool(r.get("success")) for r in rows)
     print(f"TOTAL {ok}/{len(rows)} of {len(jobs)}, mean {sum(float(r.get('points') or 0) for r in rows) / max(len(rows), 1):.1f} "
           f"pts, {time.time() - t0:.0f}s")
