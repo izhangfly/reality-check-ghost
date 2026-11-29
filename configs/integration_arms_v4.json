@@ -293,6 +293,88 @@
    "cfg": "look_cap=3,wd_replace_max=2,wd_replace_tol=0.005",
    "parent": "P181_off",
    "note": "both"
+  },
+  {
+   "name": "S14A",
+   "pkg": "S13",
+   "base": "aefae99",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": null,
+   "note": "A = build-sub13 aefae99 as is"
+  },
+  {
+   "name": "S14B",
+   "base": "aefae99",
+   "merge": [
+    "cherry-pick eaf13c3^..a09452d (#169 gated)"
+   ],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "cfg": "wob_skip_inhand_look=true,wob_press=true,wob_max_bolt_len=0.055",
+   "parent": "S14A",
+   "note": "B = A + gated #169 (wob_skip_inhand_look, wob_press, wob_max_bolt_len 0.055)"
+  },
+  {
+   "name": "S14C",
+   "base": "aefae99",
+   "merge": [
+    "cherry-pick eaf13c3^..a09452d",
+    "cherry-pick 13f2852^..007dba8 (#136, 2 hand-resolved hunks each)"
+   ],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "cfg": "wob_skip_inhand_look=true,wob_press=true,wob_max_bolt_len=0.055,flange_vmax=0.56,tray_release_wait=2,tray_drop=0.02,look_tray_steps=3",
+   "parent": "S14B",
+   "note": "C = B + PR #136 tray flags (flange_vmax 0.56, tray_release_wait 2, tray_drop 0.02, look_tray_steps 3)"
+  },
+  {
+   "name": "S14DB",
+   "base": "aefae99",
+   "merge": [
+    "#169 gated cherry-picks",
+    "f69ce7e (#184)"
+   ],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "cfg": "wob_skip_inhand_look=true,wob_press=true,wob_max_bolt_len=0.055,sub_size_guard=true",
+   "parent": "S14B",
+   "note": "D(B) = B + PR #184 sub_size_guard=True"
+  },
+  {
+   "name": "S14DC",
+   "base": "aefae99",
+   "merge": [
+    "#169 gated",
+    "#136",
+    "f69ce7e (#184)"
+   ],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "cfg": "wob_skip_inhand_look=true,wob_press=true,wob_max_bolt_len=0.055,flange_vmax=0.56,tray_release_wait=2,tray_drop=0.02,look_tray_steps=3,sub_size_guard=true",
+   "parent": "S14C",
+   "note": "D(C) = C + PR #184 sub_size_guard=True"
   }
  ]
 }

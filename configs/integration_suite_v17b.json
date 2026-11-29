@@ -1,0 +1,164 @@
+{
+ "suite": "integration_suite_v17b_decoy_washers",
+ "issue": 58,
+ "tasks": [
+  {
+   "task": "s6_09_tray_washer_m12",
+   "pack": "b4s",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_10_tray_washer_m16",
+   "pack": "b4s",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_11_tray_washer_m20",
+   "pack": "b4s",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_12_tray_washer_m33",
+   "pack": "b4s",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_22_over_washer_m20_bore_m16",
+   "pack": "b4s",
+   "weight": 1.0
+  },
+  {
+   "task": "s6_36_size_washer",
+   "pack": "b4s",
+   "weight": 1.0
+  }
+ ],
+ "jobs": [
+  [
+   "s6_11_tray_washer_m20",
+   9710421,
+   "eval"
+  ],
+  [
+   "s6_09_tray_washer_m12",
+   3100,
+   "eval"
+  ],
+  [
+   "s6_09_tray_washer_m12",
+   3101,
+   "eval"
+  ],
+  [
+   "s6_09_tray_washer_m12",
+   3102,
+   "eval"
+  ],
+  [
+   "s6_09_tray_washer_m12",
+   3103,
+   "eval"
+  ],
+  [
+   "s6_10_tray_washer_m16",
+   3110,
+   "eval"
+  ],
+  [
+   "s6_10_tray_washer_m16",
+   3111,
+   "eval"
+  ],
+  [
+   "s6_10_tray_washer_m16",
+   3112,
+   "eval"
+  ],
+  [
+   "s6_10_tray_washer_m16",
+   3113,
+   "eval"
+  ],
+  [
+   "s6_11_tray_washer_m20",
+   3120,
+   "eval"
+  ],
+  [
+   "s6_11_tray_washer_m20",
+   3121,
+   "eval"
+  ],
+  [
+   "s6_11_tray_washer_m20",
+   3122,
+   "eval"
+  ],
+  [
+   "s6_11_tray_washer_m20",
+   3123,
+   "eval"
+  ],
+  [
+   "s6_12_tray_washer_m33",
+   3130,
+   "eval"
+  ],
+  [
+   "s6_12_tray_washer_m33",
+   3131,
+   "eval"
+  ],
+  [
+   "s6_12_tray_washer_m33",
+   3132,
+   "eval"
+  ],
+  [
+   "s6_12_tray_washer_m33",
+   3133,
+   "eval"
+  ],
+  [
+   "s6_22_over_washer_m20_bore_m16",
+   3140,
+   "eval"
+  ],
+  [
+   "s6_22_over_washer_m20_bore_m16",
+   3141,
+   "eval"
+  ],
+  [
+   "s6_22_over_washer_m20_bore_m16",
+   3142,
+   "eval"
+  ],
+  [
+   "s6_22_over_washer_m20_bore_m16",
+   3143,
+   "eval"
+  ],
+  [
+   "s6_36_size_washer",
+   3150,
+   "eval"
+  ],
+  [
+   "s6_36_size_washer",
+   3151,
+   "eval"
+  ],
+  [
+   "s6_36_size_washer",
+   3152,
+   "eval"
+  ],
+  [
+   "s6_36_size_washer",
+   3153,
+   "eval"
+  ]
+ ],
+ "seeds": "s6_11 seed 9710421 (Pony 5's stall; wall-clock dependent) + decoy-heavy washer stand-ins (sweep b4_standins acb3f84: s6_09/10/11/12 tray washers, s6_22 over-washer, s6_36 size washer) x4, all on the pack's eval.json (sweep 'wide')"
+}
