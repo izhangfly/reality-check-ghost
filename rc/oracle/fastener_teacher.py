@@ -115,6 +115,25 @@ class GraspMemory:
         return ("relook", "cell", "strategy")[(max(k, 1) - 1) % 3]
 
 
+def release_pad_clearance(ps: np.ndarray, Rs: np.ndarray, open_gap: float, reach: float, pad_half,
+                          others: list[tuple[np.ndarray, float, float]]) -> float:
+    """Smallest clearance (m) between the two pad boxes, opened to `open_gap` at site pose (ps, Rs), and the parts in
+    `others`, each an upright cylinder (xy centre, radius, top z). A pad point above a part's top is clear by its
+    height over it. +inf with no parts."""
+    hx, hz, hy = (float(v) for v in pad_half)
+    best = float("inf")
+    for side in (-1.0, 1.0):
+        cy = side * (0.5 * open_gap + hy)
+        for sx in (-1.0, 0.0, 1.0):
+            for sy in (-1.0, 1.0):
+                for sz in (-1.0, 0.0, 1.0):
+                    pt = ps + Rs @ np.array([sx * hx, cy + sy * hy, reach + sz * hz])
+                    for xy, rad, top in others:
+                        d = max(float(np.hypot(pt[0] - xy[0], pt[1] - xy[1])) - rad, float(pt[2]) - top)
+                        best = min(best, d)
+    return best
+
+
 @dataclass
 class TeacherConfig:
     v_fast: float = 0.55        # m/s free-space site speed
@@ -553,6 +572,11 @@ class TeacherConfig:
                                         # M33-on-M30 reps stalled; 0 = no gate)
     wob_settle_steps: int = 12      # ... with the in-hand look skipped (this flag or wob_tip_look): hold still this many
                                     # steps over the tip instead (the held washer stops swinging), then settle the joints
+    # release_part_gap (flag, default 0 = off; m, e.g. 0.006): placing next to parts already placed, prefer a hand
+    # heading whose OPEN pads at the let-go pose stay this far from them (an opening pad can push a seated nut or
+    # bolt off its seat); when no checked heading keeps the gap, the plain search runs as before.
+    release_part_gap: float = 0.0
+    release_part_near: float = 0.15     # m: only placed parts this close (xy) to the part being placed count
     press_seat: bool = False    # after a bolt is let go in its bore: closed pads press its head press_depth down
     press_depth: float = 0.0015
     # (flag, default off) loss audit #6, camera sources: the same press, only where it can seat the bolt: the head
@@ -1286,8 +1310,18 @@ class Teacher:
             hard_s = min(hard_s, left)
             soft_s = min(soft_s, hard_s)
         try:
+            self._rel_others = self._release_others(p_part) if self.cfg.release_part_gap > 0 else []
+            if self._rel_others:
+                got = self._orient_search(cands, seeds, w, q_cur, p_part, check_down, t0, soft_s, hard_s)
+                self._rel_others = []
+                if got is not None:
+                    return got
+                self.trace.events.append(f"{self.step}: release: no heading keeps "
+                                         f"{1000 * self.cfg.release_part_gap:.0f} mm from the placed parts")
+                t0 = time.perf_counter()
             return self._orient_search(cands, seeds, w, q_cur, p_part, check_down, t0, soft_s, hard_s)
         finally:
+            self._rel_others = []
             if self.cfg.plan_step_s > 0:
                 self._orient_spent += time.perf_counter() - t0
 
@@ -1336,6 +1370,9 @@ class Teacher:
                         q_dn, ok_dn = self.arm.solve(q, ps - np.array([0, 0, dn]), Rs, iters=80)
                         if not ok_dn or not self._box_ok(q_dn) or self.r.collisions(q_dn, self.held):
                             continue
+                    if getattr(self, "_rel_others", None) and not self._release_gap_ok(
+                            ps - np.array([0, 0, max(float(dn), 0.0)]), Rs):
+                        continue
                     best, best_cost = (Rp, Rs, q), cost
             if best is not None or out_of_time:
                 break
@@ -1343,6 +1380,34 @@ class Teacher:
             return None
         self.plan_q = best[2]
         return best[0], best[1]
+
+    def _release_others(self, p_part: np.ndarray) -> list[tuple[np.ndarray, float, float]]:
+        """(release_part_gap) the parts already placed near `p_part`, as (xy, radius, top z) cylinders."""
+        out = []
+        for n, (_step, pp, _Rp) in self.placed.items():
+            part = self.s.parts.get(n)
+            if n == self.held or part is None:
+                continue
+            pp = np.asarray(pp, float)
+            if float(np.hypot(pp[0] - p_part[0], pp[1] - p_part[1])) > self.cfg.release_part_near:
+                continue
+            k = part.kit
+            af = float(getattr(k, "across_flats", 0.0) or 0.0)
+            rad = 0.5 * max(af * 2.0 / math.sqrt(3.0), float(getattr(k, "outer_diameter", 0.0) or 0.0),
+                            float(getattr(k, "diameter", 0.0) or 0.0))
+            if getattr(k, "shape", "") == "bolt":
+                up = max(abs(float(getattr(k, "tip_x", 0.0) or 0.0)),
+                         abs(float(getattr(k, "under_head_x", 0.0) or 0.0)) + float(getattr(k, "head_height", 0.0) or 0.0))
+            else:
+                up = 0.5 * float(getattr(k, "thickness", 0.0) or 0.0)
+            out.append((pp[:2].copy(), rad, float(pp[2]) + up))
+        return out
+
+    def _release_gap_ok(self, ps: np.ndarray, Rs: np.ndarray) -> bool:
+        """(release_part_gap) the pads, opened for the release at site pose (ps, Rs), keep the gap from _rel_others."""
+        open_gap = float(self.r.gap()) + self.cfg.release_margin
+        return release_pad_clearance(ps, Rs, open_gap, self.r.reach_for_gap(open_gap), self.r.pad_half,
+                                     self._rel_others) >= self.cfg.release_part_gap
 
     def _box_ok(self, q: np.ndarray) -> bool:
         """Arm pose q inside the safety box and the J1 / J3 ranges with the governor's margins."""
