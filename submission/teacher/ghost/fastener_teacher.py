@@ -450,6 +450,26 @@ class TeacherConfig:
                                 # straddle the shank and press the washer down to the bearing face (PR #84 port: a washer
                                 # let go tilted binds part-way down the shank). A rep ends 6 steps after its goals are
                                 # met, so this only acts when the washer did NOT reach the face
+    # (flag) washer onto a standing bolt: the descent and release per shank length (truth replay, cov3 s2214001 with
+    # wob_tip_look: aligned 0.6 mm over the tip, the descent's sideways admittance (comply_gain, up to 6 mm) walked the
+    # washer 5 mm off the axis before the tip, it landed on the tip, knocked the bolt 17 deg and jammed 20 mm up the
+    # shank at 28 deg). On: no admittance over a shank (a standing bolt deflects instead of guiding), and let go
+    # wob_rel_short above the bearing face on a short shank (sliding the whole shank held lands it against one side)
+    # or with the washer wob_rel_thread onto a long one (carried further it rubs and drags the bolt). False = unchanged.
+    wob_rel_port: bool = True
+    wob_rel_comply: float = 0.0      # admittance gain over the shank with wob_rel_port (comply_gain is the off value)
+    wob_rel_short: float = 0.015     # m: washer centre this far above (bearing face + half thickness); < 0 = as before
+                                     # (+2 mm). Camera A/B (M16, 96 paired reps): 0.008 +7.8, 0.015 +10.5, 0.022 +9.5,
+                                     # 0.030 +7.8 over the 045688c base; admittance kept on (0.5) erases it (-1.2)
+    wob_rel_thread: float = -1.0     # m: long shank, washer centre this far below the tip; < 0 = as before (carried
+                                     # down the shank). Camera A/B 29 Nov (det_op_v1, 3300000-19): 0.004 lost 22-30
+                                     # points on M33-over-M30 (the camera tip height is not good to 4 mm); 0.015 -5.6,
+                                     # 0.030 / 0.060 null
+    wob_rel_long: float = 0.075      # m: shanks longer than this are "long"
+    wob_rel_guided: bool = False     # ... and let go through the guided crack (release_guided) over the shank too
+    wob_rel_unload: bool = False     # ... and pull the command back to the live wrist first (release_unload)
+    wob_rel_pady: float = 0.0        # m: the descent over the shank shifts the site this far along -tool Y (sim pads
+                                     # are asymmetric: a gripped part sits ~0.68 mm along tool +Y of the grasp pose)
     wob_low_release: bool = False   # washer onto a standing bolt, camera: aim the descent lower by the washer's in-hand
                                     # height bias (census 28 Nov: the held washer sits 7-10 mm above the in-hand model, so
                                     # it was let go 10-15 mm above the bearing face and landed cocked on the head); a
@@ -2614,6 +2634,12 @@ class Teacher:
         tip = b.point(bk.tip_x)
         c = np.array([under[0], under[1], float(under[2]) + 0.5 * g.thickness + 0.002])
         pre_z = float(tip[2]) + 0.5 * g.thickness + 0.015
+        if self.cfg.wob_rel_port:
+            if bk.length <= self.cfg.wob_rel_long + 1e-6:
+                if self.cfg.wob_rel_short >= 0:
+                    c[2] = float(under[2]) + 0.5 * g.thickness + self.cfg.wob_rel_short
+            elif self.cfg.wob_rel_thread >= 0:
+                c[2] = float(tip[2]) - self.cfg.wob_rel_thread
         if self.cfg.wob_low_release and not self.inhand_reliable:
             c[2] -= self.cfg.wob_low_dz_thin if g.thickness < 0.004 else self.cfg.wob_low_dz_thick
 
@@ -2732,13 +2758,18 @@ class Teacher:
             # over a shank (2 mm play): watch for a stall on the shank tip, then back up and try offsets around it
             tries = [(0.0, 0.0)] + [(r * math.cos(a), r * math.sin(a)) for r in (0.0015, 0.003)
                                     for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+            if self.cfg.wob_rel_port and self.cfg.wob_rel_pady:
+                ys = (Rp @ self.T_sp[1].T)[:, 1]
+                tries = [(ox - self.cfg.wob_rel_pady * float(ys[0]), oy - self.cfg.wob_rel_pady * float(ys[1]))
+                         for ox, oy in tries]
             for k, (ox, oy) in enumerate(tries):
                 dxy = np.array([ox, oy, 0.0])
                 if k:
                     yield from self.move(lambda: self.site_for_part(self._corrected(pre) + dxy, Rp), self.cfg.v_near,
                                          grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
                 yield from self.descend_watch(
-                    lambda: self.site_for_part(self._corrected(np.array([*xy(), c[2]])) + dxy, Rp), self.cfg.v_fine)
+                    lambda: self.site_for_part(self._corrected(np.array([*xy(), c[2]])) + dxy, Rp), self.cfg.v_fine,
+                    comply_gain=self.cfg.wob_rel_comply if (self.cfg.wob_rel_port and base) else None)
                 if self.last_descend:
                     break
                 if float(self.pose(name)[0][2]) < pre[2] - 0.02:   # past the shank tip: it is on, let go
@@ -2747,10 +2778,11 @@ class Teacher:
                 if self.out_of_time():
                     self.trace.events.append(f"{self.step}: {name} out of steps: let go on the shank")
                     break
-        if self.cfg.release_unload and track_xy is None and not base:
+        wob = bool(self.cfg.wob_rel_port and base)
+        if self.cfg.release_unload and ((track_xy is None and not base) or (wob and self.cfg.wob_rel_unload)):
             yield from self._unload()
         yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait,
-                                guided=track_xy is None and not base)
+                                guided=(track_xy is None and not base) or (wob and self.cfg.wob_rel_guided))
 
     def _unload(self) -> Iterator[Action]:
         """(release_unload) The commanded site pose is held far from the live wrist by a contact (the pads on the block):
