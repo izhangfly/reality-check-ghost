@@ -303,6 +303,9 @@ class Estimator:
         if event in ("grasped", "released") or event.startswith("expect:"):
             self._touched = getattr(self, "_touched", set())
             self._touched.add(part)
+        if event == "released":
+            self._jump_guard_off = True          # RC_STANDING_JUMP_GUARD=2: only until the first release (contact can
+                                                 # really move the base bolt afterwards: a washer press nudges it)
         if event in ("grasped", "released"):
             self._empty_washer = None
         if event.startswith("expect:"):
@@ -336,11 +339,12 @@ class Estimator:
             self._expect = {}
             self._relook_r = {}
             self._open_claim = None
-            self._touched, self._jump_cand = set(), {}
+            self._touched, self._jump_cand, self._jump_guard_off = set(), {}, False
             if EPISODE_RESET:
                 self._reset_episode()
             self._full(obs, step, first=True)
-        guard = STANDING_JUMP_GUARD or os.environ.get("RC_STANDING_JUMP_GUARD", "0") == "1"
+        gmode = "1" if STANDING_JUMP_GUARD else os.environ.get("RC_STANDING_JUMP_GUARD", "0")
+        guard = gmode == "1" or (gmode == "2" and not getattr(self, "_jump_guard_off", False))
         prev = ({n: (p.pos.copy(), p.cls(), p.shape) for n, p in self.state.parts.items()}
                 if guard and not new_episode and self.state is not None else None)
         subject = None
