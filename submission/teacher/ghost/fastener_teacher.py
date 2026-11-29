@@ -821,6 +821,12 @@ class TeacherConfig:
     prec_washer_m16: str = "-0.0007,0,0"   # in-hand tool x -0.77 +-0.34 mm (n=4); the shank play is 0.5 mm
     prec_nut_pocket: str = "0.0004,0.0003,0"  # final nut-in-pocket centre, tool frame (+0.41, +0.35) mm (M24 + M30)
     prec_btw_m30: str = "0,-0.0008,-0.0006"   # M30 head-gripped through a washer: final (-1.10, -0.82) tool y / z
+    # tray_spread (RC_TRAY_SPREAD=1, default OFF = bit-identical): with two or more tray goals, each part goes to its
+    # own slot along the tray's long side (the fixture's y), slot = its index among the tray goals, the layout the
+    # goal image shows. Off: every part is lowered at the tray centre, the 2nd / 3rd one onto the first.
+    tray_spread: bool = field(default_factory=lambda: os.environ.get("RC_TRAY_SPREAD", "1").strip() == "1")
+    tray_spread_frac: float = 0.8     # fraction of the engine's slot offset (keeps parts off the end walls)
+    tray_spread_wall: float = 0.004   # m kept between the part's end and the tray wall
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -2787,9 +2793,40 @@ class Teacher:
         k = self.s.parts[name].kit
         return (k.shape == "washer" and k.thickness < 0.004) or (k.shape == "nut" and k.across_flats < 0.02)
 
+    def tray_slot_xy(self, name: str, seat, pose: str = "") -> np.ndarray:
+        """`tray_spread`: where in the tray this part goes. One tray goal (or the flag off): the tray centre. More:
+        the part's slot along the tray's local y, clamped so the part's end stays `tray_spread_wall` off the wall."""
+        xy0 = np.array([float(seat.xy[0]), float(seat.xy[1])])
+        cfg = self.cfg
+        half_y = float(seat.half[1]) if len(tuple(getattr(seat, "half", ()) or ())) > 1 else 0.0
+        if not cfg.tray_spread or half_y <= 0.0:
+            return xy0
+        goals = [g2 for g2 in (getattr(self.s, "goals", ()) or ())
+                 if g2.seat and g2.seat in self.s.seats and self.s.seats[g2.seat].kind == TRAY]
+        alias = getattr(self, "alias", {}) or {}
+        idx = [i for i, g2 in enumerate(goals) if name in (g2.part, alias.get(g2.part, g2.part))]
+        if len(goals) < 2 or not idx:
+            return xy0
+        g = self.s.parts[name].kit
+        if g.shape == "bolt" and pose != "standing":
+            ext = 0.5 * (float(g.length) + float(g.head_height))        # lying along the tray's y
+        elif g.shape == "bolt":
+            ext = 0.5 * float(g.across_flats) / math.cos(math.pi / 6)   # standing on its head: the head's corners
+        else:
+            ext = 0.5 * float(getattr(g, "width", 0.03))
+        room = max(0.0, half_y - ext - cfg.tray_spread_wall)
+        v = cfg.tray_spread_frac * (-half_y + (idx[0] + 0.5) * 2.0 * half_y / len(goals))
+        v = float(np.clip(v, -room, room))
+        if abs(v) < 1e-9:
+            return xy0
+        self.trace.events.append(f"{self.step}: {name} tray slot {idx[0] + 1}/{len(goals)}: {1000 * v:+.0f} mm along "
+                                 f"the tray")
+        return np.asarray(seat.world((0.0, v)), float)
+
     def place_tray(self, name: str, seat, pose: str = "", last: bool = True) -> Iterator[Action]:
         g = self.s.parts[name].kit
         self.measure_hold(name)
+        txy = self.tray_slot_xy(name, seat, pose)
         fy = np.array([-math.sin(seat.yaw), math.cos(seat.yaw), 0.0])
         Rp_now = self.pose(name)[1]
         self._set_phase(f"carry:{name}")
@@ -2811,7 +2848,7 @@ class Teacher:
                 # edge, the pads hold it on edge either way) and lower the site to its grasp height over the floor
                 ps_now, Rs_now = self.r.site_live()
                 pp_now, Rp_now2 = self.part_from_site(ps_now, Rs_now)
-                c2 = np.array([seat.xy[0], seat.xy[1],
+                c2 = np.array([txy[0], txy[1],
                                seat.floor_z + self._held_onedge_h + 0.006 + float(pp_now[2] - ps_now[2])])
                 yield from self.carry_to(c2, Rp_now2, Rs_now, approach_up=0.06)
                 self._set_phase(f"lower:{name}")
@@ -2819,7 +2856,7 @@ class Teacher:
                                      tol_p=0.002, tol_r=0.02, settle=0.01, max_steps=80)
                 yield from self.release(g.width, back=-0.08 * Rs_now[:, 2])
                 return
-        centre = np.array([seat.xy[0], seat.xy[1], z])
+        centre = np.array([txy[0], txy[1], z])
         ch = self.orient_part(body_axis, axis_opts, zpref, centre, n_roll=36)
         if ch is None and g.shape == "bolt" and getattr(self, "_picked_state", "") == "tilted":
             # side-held (it was leaning): lay it down clear of the fixture, the next attempt grasps it lying
