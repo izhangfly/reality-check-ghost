@@ -544,6 +544,8 @@ class TeacherConfig:
     #   speed_waits  after a bolt / nut placement: hold 2 steps (was 6) before the lift (washers keep 6)
     #   speed_probe_v probe slides at 2x probe_v (2 mm/step); the contact lag / stall tests are unchanged
     #   speed_centre1 one centre squeeze for a nut to a pocket (was centre_nut = 2; the pocket probe centres it after)
+    #   speed_w3     orient_part (place / carry heading): add the joint-step time of the move (slowest joint at its
+    #                per-step limit; wrist 3 was the binding joint on ~25% of b&n steps) and a 0.6 rad wrist-3 margin
     #   speed_look   camera hover look before a grasp: 6 steps (was 12)
     #   speed_verify no verify look after a placement whose touch probe found the seat's walls in this placement
     #                (the part is between them; the probe already set its fixture offset)
@@ -555,6 +557,8 @@ class TeacherConfig:
     speed_look: bool = os.environ.get("RC_SPEED_LOOK", "0") == "1"
     speed_verify: bool = os.environ.get("RC_SPEED_VERIFY", "0") == "1"
     speed_centre1: bool = os.environ.get("RC_SPEED_CENTRE1", "0") == "1"
+    speed_w3: bool = os.environ.get("RC_SPEED_W3", "0") == "1"
+    speed_w3_k: float = 0.03          # speed_w3 cost per joint-limited step
 
 
 @dataclass
@@ -1120,6 +1124,13 @@ class Teacher:
                     if not ok:
                         continue
                     cost = 3.0 * zc + 0.15 * float(np.sum(w * np.abs(q - q_cur))) + 2.0 * max(0.0, abs(q[2]) - 2.4)
+                    if self.cfg.speed_w3:
+                        # speed_w3: the move is as long as its slowest joint at the per-step limit (wrist 3 turns of
+                        # pi cost ~20 steps); keep the last wrist joint >= 0.6 rad from its limits
+                        cost += self.cfg.speed_w3_k * float(np.max(np.abs(q - q_cur) / STEP_SAFE))
+                        m5 = min(float(q[5]) - float(self.arm.lo[5]), float(self.arm.hi[5]) - float(q[5]))
+                        if m5 < 0.6:
+                            cost += 2.0 * (0.6 - m5)
                     if cost >= best_cost:
                         continue
                     if not self._box_ok(q) or self.r.collisions(q, self.held):
