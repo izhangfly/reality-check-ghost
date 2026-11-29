@@ -727,6 +727,12 @@ class TeacherConfig:
     # unconditional skip (0) cut 9 steps/pair but lost quality (the verify look also refreshes the fixture / seat
     # estimates the next goals insert against): 48 multi pairs -0.41 [-0.94,+0.12]
     mg_verify_budget: int = field(default_factory=lambda: int(os.environ.get("RC_MG_VERIFY_BUDGET", "450") or 0))
+    # (flag, default off; env RC_LOOP_CAP=1) multi-goal: after loop_cap_misses grasp misses in a row on one part
+    # while another goal is still unmet, that part waits and the other goals go first (the rounds come back to it
+    # with a fresh look). Traces (sort_three_bolts / sort_bolt_two_nuts / multi2o): 5 misses at the same cell cost
+    # 250-490 steps before goal_step_cap moved on, and the last goal ran out of steps at 1200.
+    loop_cap: bool = field(default_factory=lambda: os.environ.get("RC_LOOP_CAP", "0").strip() == "1")
+    loop_cap_misses: int = 2
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -3879,7 +3885,16 @@ class Teacher:
             return                                     # still reported where grasps found nothing: later
         prior = self.trace.attempts.get(name, 0)
         t_goal = self.step
+        self._lc_misses = 0
         for attempt in range(self.cfg.max_attempts):
+            if self.cfg.loop_cap and self._lc_misses >= self.cfg.loop_cap_misses and self.held is None and \
+                    len(self.s.goals) > 1 and name not in getattr(self, "_lc_capped", set()) and \
+                    any(g2.part != goal.part and not self._goal_done(g2) for g2 in self.s.goals):
+                # loop_cap: the same grasp keeps missing: the other goals get their turn, the rounds come back
+                self._lc_capped = getattr(self, "_lc_capped", set()) | {name}
+                self.trace.events.append(f"{self.step}: {name} loop_cap: {self._lc_misses} grasp misses in a row "
+                                         f"({self.step - t_goal} steps): the other goals first")
+                return
             if self.cfg.goal_step_cap > 0 and attempt >= 2 and self.held is None and \
                     self.step - t_goal > self.cfg.goal_step_cap and len(self.s.goals) > 1 and \
                     name not in getattr(self, "_capped", set()):
@@ -3984,6 +3999,7 @@ class Teacher:
                 yield from self.pick_washer(name, wall=seat is None and bool(goal.on))
             if not self.grasped(name):
                 self.trace.events.append(f"{self.step}: {name} grasp missed")
+                self._lc_misses = getattr(self, "_lc_misses", 0) + 1
                 if g.shape == WASHER and os.environ.get("RC_WASHER_SUPPORT_PLANE", "1") == "1":
                     self._report_empty_washer_close(name)
                 if name in self._reopened:
@@ -4198,6 +4214,7 @@ class Teacher:
                 yield from self.hold(8)
                 continue
             self._hold_read = self._reading()          # hold_check: the reading a secure hold gives
+            self._lc_misses = 0                        # loop_cap counts misses in a row
             self._reopened.pop(name, None)             # really held: the re-open was right
             # -------- place
             if self.cfg.laydown_not_placed:
