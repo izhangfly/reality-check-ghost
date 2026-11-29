@@ -722,6 +722,16 @@ class TeacherConfig:
     # unconditional skip (0) cut 9 steps/pair but lost quality (the verify look also refreshes the fixture / seat
     # estimates the next goals insert against): 48 multi pairs -0.41 [-0.94,+0.12]
     mg_verify_budget: int = field(default_factory=lambda: int(os.environ.get("RC_MG_VERIFY_BUDGET", "450") or 0))
+    # (flag, default off; env RC_PRECISION=1) camera source: per-class corrective offsets of the held part's frame in
+    # the site (tool) frame, applied once per grasp when the placement starts, from the truth census of 29 Nov
+    # (tools/precision_hooks.py, SUB27 f8985f8, true minus estimated pose at the release, base-z corrected). The pad
+    # asymmetry along tool Y is already in pad_mid_y (residual +0.06..+0.13 mm on flat parts), so it is not added.
+    # Values in m, "x,y,z" in the site frame; the part is believed this much further along each axis.
+    precision: bool = field(default_factory=lambda: os.environ.get("RC_PRECISION", "0").strip() == "1")
+    prec_washer_m33: str = "-0.0004,0,0"   # in-hand tool x -0.40 +-0.34 mm (n=29): the centring drag overshoots
+    prec_washer_m16: str = "-0.0007,0,0"   # in-hand tool x -0.77 +-0.34 mm (n=4); the shank play is 0.5 mm
+    prec_nut_pocket: str = "0.0004,0.0003,0"  # final nut-in-pocket centre, tool frame (+0.41, +0.35) mm (M24 + M30)
+    prec_btw_m30: str = "0,-0.0008,-0.0006"   # M30 head-gripped through a washer: final (-1.10, -0.82) tool y / z
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -1211,6 +1221,37 @@ class Teacher:
                 tR = frame(z=np.array([0.0, 0.0, zsign]), x=x)
         self.T_sp = (tp, tR)
         self.held = name
+
+    def prec_offset(self, name: str, kind: str, on: str = "") -> np.ndarray | None:
+        """RC_PRECISION: the site-frame correction (m) for this held part and placement kind ("washer", "pocket",
+        "hole"), or None. Pure lookup (no state), so it can be unit-tested."""
+        if not self.cfg.precision or self.inhand_reliable or name not in self.s.parts:
+            return None
+        k = self.s.parts[name].kit
+        txt = ""
+        if kind == "washer" and k.shape == "washer":
+            txt = {"washer_m33": self.cfg.prec_washer_m33, "washer_m16": self.cfg.prec_washer_m16}.get(k.kit_id, "")
+        elif kind == "pocket" and k.shape == "nut":
+            txt = self.cfg.prec_nut_pocket
+        elif kind == "hole" and on and k.kit_id == "bolt_m30x100" and getattr(self, "grasp_kind", "") == "head":
+            txt = self.cfg.prec_btw_m30
+        if not txt:
+            return None
+        v = np.array([float(x) for x in txt.split(",")], float)
+        return v if v.shape == (3,) and np.any(v) else None
+
+    def apply_prec(self, name: str, kind: str, on: str = "") -> None:
+        """RC_PRECISION: shift the held part's site-frame position by `prec_offset`, once per grasp."""
+        v = self.prec_offset(name, kind, on)
+        if v is None or self.T_sp is None or self.held != name or getattr(self, "_prec_tsp", None) is self.T_sp:
+            return
+        old = self.T_sp
+        tp, tR = old
+        self.T_sp = (np.asarray(tp, float) + v, tR)
+        self._prec_tsp = self.T_sp
+        if getattr(self, "_btwz_tsp", None) is old:     # btw_inhand_z already shifted this grasp: keep it once
+            self._btwz_tsp = self.T_sp
+        self.trace.events.append(f"{self.step}: {name} precision offset {np.round(1000 * v, 2).tolist()} mm ({kind})")
 
     def site_for_part(self, p_part: np.ndarray, R_part: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Site pose that puts the held part at (p_part, R_part)."""
@@ -2633,6 +2674,7 @@ class Teacher:
                 self._btwz_tsp = self.T_sp      # once per grasp (a new grasp makes a new T_sp)
                 self.trace.events.append(f"{self.step}: {name} held offset {1000 * self.cfg.btw_inhand_z:+.1f} mm "
                                          f"along the site z (through-washer head grip)")
+            self.apply_prec(name, "hole", on)
         press = self._head_press_ok(name, seat, on)
         m30_low = bool(getattr(self, "_m30_low", False) and getattr(self, "grasp_kind", "") == "head" and not on)
         if self.cfg.shank_inhand_y and g.kit_id == "bolt_m30x100" and not on \
@@ -3157,6 +3199,7 @@ class Teacher:
         """Washer flat on the block top, centred on the hole axis (WASHER_CENTRE_TOL 5 mm)."""
         g = self.s.parts[name].kit
         self.measure_hold(name)
+        self.apply_prec(name, "washer")
         c = np.array([seat.xy[0], seat.xy[1], seat.top_z + 0.5 * g.thickness + 0.0015])
         yield from self._place_flat(name, c, release_up=0.06)
 
@@ -3164,6 +3207,7 @@ class Teacher:
         """Washer over the shank of a bolt standing on its head, down onto the head's bearing face."""
         g = self.s.parts[name].kit
         self.measure_hold(name)
+        self.apply_prec(name, "washer")
         b = self.s.parts[base]
         bk = b.kit
         under = b.point(bk.under_head_x)
@@ -3345,6 +3389,7 @@ class Teacher:
     def place_pocket(self, name: str, seat) -> Iterator[Action]:
         g = self.s.parts[name].kit
         self.measure_hold(name)
+        self.apply_prec(name, "pocket")
         Rp_now = self.pose(name)[1]
         yaw_now = math.atan2(Rp_now[1, 0], Rp_now[0, 0])
         k = round((seat.flat_normal_yaw - yaw_now) / (math.pi / 3))
