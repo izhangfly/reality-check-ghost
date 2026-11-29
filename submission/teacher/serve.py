@@ -25,7 +25,8 @@ What differs, and only this:
     drains a well-formed Content-Length body; a request whose body cannot be delimited (bad or negative
     Content-Length, Transfer-Encoding) is answered as before and then the connection is closed
     ("Connection: close"); this never happens with the runner's client;
-  * one "[serve] connection #N" log line per accepted TCP connection (the keep-alive evidence).
+  * one "[rc_runtime] [serve] connection #N" log line per accepted TCP connection (the keep-alive evidence;
+    the [rc_runtime] prefix keeps it, like the per-request lines, out of the dashboard policy log).
 """
 from __future__ import annotations
 
@@ -248,7 +249,7 @@ class KeepAliveServer(PolicyHTTPServer):
         with self._count_lock:
             self.connections += 1
             n = self.connections
-        print(f"[serve] connection #{n} from {addr[0]}:{addr[1]}", flush=True)
+        print(f"[rc_runtime] [serve] connection #{n} from {addr[0]}:{addr[1]}", flush=True)  # dashboard strips [rc_runtime]
         return sock, addr
 
     def _load(self) -> None:
