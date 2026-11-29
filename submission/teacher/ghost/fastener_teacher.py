@@ -708,6 +708,12 @@ class TeacherConfig:
     #   speed_look   camera hover look before a grasp: 6 steps (was 12)
     #   speed_verify no verify look after a placement whose touch probe found the seat's walls in this placement
     #                (the part is between them; the probe already set its fixture offset)
+    # descend_stall (RC_DESCEND_STALL=n, default 0 = OFF, bit-identical): a grasp descent whose command has reached its
+    # target while the live joints have stood still for n steps in a row ends there (the same exit as its 120-step
+    # cap, earlier). stack-13 truth census, b7a stand-ins: 8 washer descents in 67 public reps sat 0.010-0.030 rad
+    # off the command with joint speed < 0.001 rad/s (the wrist turn held by a contact) -- outside the 5 x settle
+    # 'stopped against contact' exit, so each waited ~108 steps for the cap; one rep lost to five of them.
+    descend_stall: int = field(default_factory=lambda: int(os.environ.get("RC_DESCEND_STALL", "0") or 0))
     speed_probe: bool = os.environ.get("RC_SPEED_PROBE", "1") == "1"
     speed_centre: bool = os.environ.get("RC_SPEED_CENTRE", "1") == "1"
     speed_carry: bool = os.environ.get("RC_SPEED_CARRY", "0") == "1"
@@ -1134,6 +1140,8 @@ class Teacher:
         `settle`: also wait until the live joints are within this (rad) of the command."""
         w = self.cfg.w_fast if w is None else w
         g = self.grip if grip is None else grip
+        stall_n = self.cfg.descend_stall if settle is not None and self.phase.startswith("descend") else 0
+        idle = 0
         for _ in range(max_steps):
             p, R = target() if callable(target) else target
             dq, ep, er = self.arm.step_toward(self.q, p, R, v, w)
@@ -1144,6 +1152,14 @@ class Teacher:
                 still = float(np.max(np.abs(self.r.joint_vel()))) < 0.01
                 if qerr < settle or (still and qerr < 5 * settle):   # settled, or stopped against contact/sag
                     return
+                if stall_n > 0:
+                    idle = idle + 1 if still else 0
+                    if idle >= stall_n:
+                        self.trace.events.append(f"{self.step}: descend_stall: live joints still for {idle} steps "
+                                                 f"{qerr:.3f} rad off the command ({self.phase}): move on")
+                        return
+            else:
+                idle = 0
             if stop is not None and stop():
                 return
             yield from self._emit(dq, g)
