@@ -2392,7 +2392,7 @@ class Teacher:
         the lift reading is a head hold (0.405) and the fingers are empty two steps later (cov_bolt_nut_washer
         eval s2214000 and 5 cm s2214003, step ~145). Slowing that rise still drops it. The flag lays the bolt
         down instead and the next attempt grasps the shank."""
-        if os.environ.get("RC_HEAD_CARRY_SLOW", "1") != "1":
+        if os.environ.get("RC_HEAD_CARRY_SLOW", "0") != "1":
             return False
         if getattr(self, "grasp_kind", "") != "head" or self.held not in getattr(self.s, "parts", {}):
             return False
