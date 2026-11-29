@@ -467,3 +467,64 @@ HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15
 
 ## SUB11n (7da8b55) vs SUB13 (aefae99, = sub12n + #176 ordered_look_first), hl1 only (seed 2013), HF 3e3a6a1, judge timing, 152/152
 hl1 87.9 -> 88.4, paired d +0.46 [+0.0, +1.37]; only one rep differs (tr156_public_like 7.5 -> 77.0); success 146 -> 147; no errors; max /act 3735 / 3266 ms.
+
+## PR #181 (d8a31d5 on build-sub13): OFF / look_cap=3 / wd_replace_max=2 / both, HF 3e3a6a1, suite v16s (hl1 + jl1 + loop cells), judge timing, 294/294
+Guard-fired pairs dropped: 0. Common reps (every arm has them): 294/294 (hl1 152, b&n 32, tray 16).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| P181_off | 87.2 | 84.4 | 84.0 | 106.9 | 281/294 | 0 | 13 | 0 | - | - | - | - | - |
+| P181_lc | 87.9 | 85.3 | 84.3 | 106.9 | 282/294 | 0 | 12 | 0 | +0.7 [+0.0, +1.6] | +0.9 [-0.0, +2.1] | +0.3 [+0.0, +0.8] | - | - |
+| P181_wd | 87.2 | 84.4 | 84.0 | 106.9 | 281/294 | 0 | 13 | 0 | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] | - | - |
+| P181_both | 87.9 | 85.3 | 84.3 | 106.9 | 282/294 | 0 | 12 | 0 | +0.7 [+0.0, +1.6] | +0.9 [-0.0, +2.1] | +0.3 [+0.0, +0.8] | - | - |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- P181_off: 85.8 (n=220) / 87.2 (n=74)
+- P181_lc: 85.8 (n=220) / 88.1 (n=74)
+- P181_wd: 85.8 (n=220) / 87.2 (n=74)
+- P181_both: 85.8 (n=220) / 88.1 (n=74)
+
+Extra cells (jl1), n=46 paired: mean pts / success, paired d vs base [90% CI], episodes with a wrong-size part moved / with est!=true kit at a grasp:
+
+- P181_off: 79.4 / 44/46 | wrong-size moved 0, kit mismatch 0
+- P181_lc: 79.1 / 44/46 | d -0.3 [-0.7, +0.1] | wrong-size moved 0, kit mismatch 0
+- P181_wd: 79.4 / 44/46 | d +0.0 [+0.0, +0.0] | wrong-size moved 0, kit mismatch 0
+- P181_both: 79.1 / 44/46 | d -0.3 [-0.7, +0.1] | wrong-size moved 0, kit mismatch 0
+
+Extra cells (loopcells), n=48 paired: mean pts / success, paired d vs base [90% CI], episodes with a wrong-size part moved / with est!=true kit at a grasp:
+
+- P181_off: 92.7 / 45/48 | wrong-size moved 0, kit mismatch 3
+- P181_lc: 91.4 / 44/48 | d -1.3 [-4.1, +0.2] | wrong-size moved 0, kit mismatch 4
+- P181_wd: 92.7 / 45/48 | d +0.0 [+0.0, +0.0] | wrong-size moved 0, kit mismatch 3
+- P181_both: 91.4 / 44/48 | d -1.3 [-4.1, +0.2] | wrong-size moved 0, kit mismatch 4
+
+Max single /act (ms) per arm over all rows (act_ms_max):
+
+- P181_off: max 9409 ms (n=294)
+- P181_lc: max 9849 ms (n=294)
+- P181_wd: max 8786 ms (n=294)
+- P181_both: max 9895 ms (n=294)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| P181_off | 82.6 | 85.8 | - | - |
+| P181_lc | 83.5 | 86.5 | +0.9 [+0.0, +1.9] | - |
+| P181_wd | 82.6 | 85.8 | +0.0 [+0.0, +0.0] | - |
+| P181_both | 83.5 | 86.5 | +0.9 [+0.0, +1.9] | - |
+```
+paired reps: 294
+P181_off: success 281/294, mean steps on successes 404, step_limit 13, stops 0, errors 0, peak flange max 0.499 m/s (reps > 0.55: 0), events {'wd_replace': 7, 'wd_futile': 0, 'wd_any': 50, 'look_cap': 0, 'grasp_missed': 52, 'laid_down': 54}, wrong-size moved 1, kit mismatch eps 6
+   washer-tray cells n=0: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 0
+P181_lc: success 282/294, mean steps on successes 402, step_limit 12, stops 0, errors 0, peak flange max 0.499 m/s (reps > 0.55: 0), events {'wd_replace': 9, 'wd_futile': 0, 'wd_any': 59, 'look_cap': 96, 'grasp_missed': 56, 'laid_down': 56}, wrong-size moved 1, kit mismatch eps 7
+   washer-tray cells n=0: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 0
+   vs P181_off: flips +2 [('tr063_bolt_through', 2014), ('tr068_bolt_through', 2014)] / -1 [('v4_46_multi2o_2', 2893)]; steps on reps both succeed -1
+P181_wd: success 281/294, mean steps on successes 404, step_limit 13, stops 0, errors 0, peak flange max 0.499 m/s (reps > 0.55: 0), events {'wd_replace': 7, 'wd_futile': 1, 'wd_any': 50, 'look_cap': 0, 'grasp_missed': 52, 'laid_down': 54}, wrong-size moved 1, kit mismatch eps 6
+   washer-tray cells n=0: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 0
+   vs P181_off: flips +0 [] / -0 []; steps on reps both succeed +0
+P181_both: success 282/294, mean steps on successes 402, step_limit 12, stops 0, errors 0, peak flange max 0.499 m/s (reps > 0.55: 0), events {'wd_replace': 10, 'wd_futile': 1, 'wd_any': 61, 'look_cap': 96, 'grasp_missed': 56, 'laid_down': 56}, wrong-size moved 1, kit mismatch eps 7
+   washer-tray cells n=0: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 0
+   vs P181_off: flips +2 [('tr063_bolt_through', 2014), ('tr068_bolt_through', 2014)] / -1 [('v4_46_multi2o_2', 2893)]; steps on reps both succeed -1
+```
