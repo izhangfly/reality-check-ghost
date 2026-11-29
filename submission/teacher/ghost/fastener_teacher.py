@@ -355,7 +355,8 @@ class TeacherConfig:
     wob_drop_above: bool = False    # washer onto a standing bolt, camera: no descent onto the shank; let go with the washer
                                     # wob_drop_up above the tip, centred on the axis, and let it slide down the shank
     wob_drop_up: float = 0.008
-    wover_slide_solo: bool = True   # ... only when no goal puts a bolt through this washer (through-washer cells -1.0)
+    wover_slide_solo: bool = True   # wover_slide / wover_ramp only when no goal puts a bolt through this washer
+                                    # (through-washer cells: slide -1.0, ramp -0.2 / hl1 -2.0)
     wover_crack_steps: int = 8
     wob_tip_look: bool = False  # washer onto a standing bolt, camera: an empty-hand wrist look at the standing bolt
                                 # before the washer pick (with the washer held it hides the tip); the placement aims at
@@ -2102,7 +2103,8 @@ class Teacher:
         under_bolt = any(gl.on and (gl.on == name or alias.get(gl.on) == name) for gl in self.s.goals)
         slide = self.cfg.wover_slide and not self.inhand_reliable and not (self.cfg.wover_slide_solo and under_bolt)
         yield from self._place_flat(name, c, release_up=0.06, crack=self.cfg.wover_crack if slide else None,
-                                    ramp=self.cfg.wover_ramp and not self.inhand_reliable)
+                                    ramp=self.cfg.wover_ramp and not self.inhand_reliable
+                                    and not (self.cfg.wover_slide_solo and under_bolt))
 
     def place_washer_on_bolt(self, name: str, base: str) -> Iterator[Action]:
         """Washer over the shank of a bolt standing on its head, down onto the head's bearing face."""
