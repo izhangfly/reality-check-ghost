@@ -80,6 +80,48 @@ The engine applies one 50 ms action as follows (rc_engine `tabletop._drive`, `em
   (0.5 m/s commanded, 0.49 peak, Pony's audit). Braking earlier without overshooting the target bought 1 step in the
   model study, and the governor never clips a planned stop offset (they are small).
 
-## 4. A/B (camera path, Modal tng4480, paired arms in one app, --deterministic)
+- `pc_settle_lead` (+ `pc_settle_mm`): grasp descents end the settle wait once the model says the arm will be
+  within tolerance `lead` steps later and the site within 1.2 mm. No command changes. Never for small parts: with
+  lead 2 on M12 nuts and washers the grasps missed and looped to the step limit. True state, 24 stand-in reps: descent
+  steps 342 -> 286 at lead 3, Q 0.935 -> 0.936.
 
-(results below)
+## 4. A/B (camera path, Modal tng4480 CPU/OSMesa, paired arms in one app, --deterministic, fresh seeds)
+
+Contest = (tray + b&n + 6 x stand-ins) / 8, stand-ins 3 public : 1 eval-like (b7c_standins / b7c_evalprof,
+4 seeds per form). Pairs with a harness timeout in either arm are left out. Deltas in points per rep, [90 % bootstrap
+CI]. Steps and Q are over reps both arms completed. 0 protective stops in every arm of both rounds.
+
+**Round 1: build-sub11 3f96344 + HF 2b16b2e, 1,200 + 996 rows, seeds 9850001+.**
+
+| arm | contest | b&n (n=21-22) | public stand-ins (n=181-184) | eval-like stand-ins (n=172-178) |
+|---|---|---|---|---|
+| pc_probe | +0.64 [-0.17, +1.60] | **+4.63 [+0.95, +11.5]**, steps 595 -> 550, Q 0.967 -> 0.975 | -0.18, steps 293 -> 285, Q 0.857 -> 0.839 | +0.86 [-0.09, +1.99] |
+| pc_stop | -1.01 [-2.42, +0.42] | +3.0 | **-2.30 [-4.31, -0.44]** | -0.62 |
+| pc_contact | +0.11 [-0.61, +0.85] | +0.07 | -0.09 | +0.78 |
+| pc_contact + pc_stop | -1.15 [-2.64, +0.37] | +3.1 | -2.47 | -0.86 |
+
+By form (round 1, pc_probe): the probe forms save about 21-23 steps per rep (hex nut, bore bolt) at about -0.03 Q;
+b&n saves 45 steps per rep.
+
+**Round 2: build-sub13 aefae99 + HF 3e3a6a1, seeds 9860001+, stopped at 892 + 528 rows for the budget.**
+
+| arm | contest | b&n (n=13-15) | public stand-ins (n=132-139) | eval-like stand-ins (n=97-107) |
+|---|---|---|---|---|
+| pc_probe | -0.19 [-0.77, +0.22] | **+1.05 [+0.70, +1.42]**, steps 643 -> 593, 14 better / 1 worse | -0.65 [-1.72, +0.05], Q 0.861 -> 0.842 | +0.20 [-0.21, +0.61] |
+| pc_settle_lead=3 | -0.36 [-1.21, +0.33] | -0.73 | -0.68 | **+0.82 [+0.22, +1.49]** |
+| pc_probe + settle_lead | -0.25 [-1.22, +0.62] | +0.36 | -0.69 | +0.69 |
+| + pc_contact | -0.06 [-0.89, +0.75] | -0.03 | -0.39 | **+1.06 [+0.31, +1.86]** |
+
+**Verdict.** No flag is positive on the contest total, so none goes in a build.
+- `pc_probe` reliably speeds up b&n (+4.6 and +1.0 in two rounds, 45-50 fewer steps), but it costs about 0.02 Q on
+  probe-centred stand-in placements: the earlier, less loaded wall reads centre slightly worse. b&n is 1/8 of the
+  score, so this nets out to about zero.
+- `pc_stop` loses Q: grasping right after an overshoot stop.
+- `pc_settle_lead` and `pc_contact` help the eval-like stand-ins in round 2 but not the public ones. That is worth a
+  bigger run if budget allows, since both only change when the next phase starts.
+- The speed lever the servo model can reach is small. The arm already cruises at the governor cap, and the waits it
+  can cut (descent settle about 2 steps per grasp, probe holds about 20 steps per centring) trade against grasp and
+  centring precision.
+
+Spend: about $61 billed for both rounds (CPU containers, after the L40S requests got no capacity), plus round 2's
+last partial hour.
