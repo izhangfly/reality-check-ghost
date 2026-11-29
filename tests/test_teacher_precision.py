@@ -49,6 +49,7 @@ def test_offsets_per_class():
     assert Teacher.prec_offset(_fake(c, "bolt_m30x100", "head"), "p", "hole") is None     # no washer
     assert Teacher.prec_offset(_fake(c, "bolt_m16x50", "head"), "p", "hole", on="w") is None
     assert Teacher.prec_offset(_fake(c, "nut_m24"), "p", "washer") is None
+    assert Teacher.prec_offset(_fake(c, "nut_m36"), "p", "pocket") is None        # unmeasured size: unchanged
 
 
 def test_applied_once_per_grasp():
