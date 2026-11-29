@@ -429,3 +429,38 @@ HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15
 |---|---|---|---|---|
 | S10 | 79.7 | 83.9 | - | - |
 | S11n | 79.9 | 84.0 | +0.2 [+0.0, +0.5] | - |
+
+## SUB11n (7da8b55) vs SUB12n (a9a74c1), HF 3e3a6a1, suite v12s (+48 thin-washer, +48 small-nut cells), judge timing, 296/296
+Guard-fired pairs dropped: 0. Common reps (every arm has them): 296/296 (hl1 152, b&n 32, tray 16).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S11n | 90.1 | 88.1 | 84.7 | 107.4 | 281/296 | 0 | 15 | 0 | - | - | - | - | - |
+| S12n | 90.1 | 88.1 | 84.7 | 107.4 | 288/296 | 0 | 8 | 0 | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] | - | - |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- S11n: 89.6 (n=229) / 91.0 (n=67)
+- S12n: 93.3 (n=229) / 91.8 (n=67)
+
+Extra cells (smallnut), n=48 paired: mean pts / success, paired d vs base [90% CI], episodes with a wrong-size part moved / with est!=true kit at a grasp:
+
+- S11n: 94.4 / 44/48 | wrong-size moved 0, kit mismatch 1
+- S12n: 102.6 / 46/48 | d +8.2 [+1.3, +15.2] | wrong-size moved 0, kit mismatch 1
+
+Extra cells (thinwasher), n=48 paired: mean pts / success, paired d vs base [90% CI], episodes with a wrong-size part moved / with est!=true kit at a grasp:
+
+- S11n: 88.9 / 42/48 | wrong-size moved 1, kit mismatch 0
+- S12n: 99.7 / 47/48 | d +10.9 [+2.9, +19.0] | wrong-size moved 0, kit mismatch 0
+
+Max single /act (ms) per arm over all rows (act_ms_max):
+
+- S11n: max 3057 ms (n=296)
+- S12n: max 2283 ms (n=296)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| S11n | 86.4 | 88.8 | - | - |
+| S12n | 86.4 | 88.8 | +0.0 [+0.0, +0.0] | - |
