@@ -139,6 +139,7 @@ def _worker_cell(pack: str):
     if "cell" not in _W:
         for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
             os.environ.setdefault(k, "1")
+        import torch  # noqa: F401  before the GL context: importing it afterwards segfaults under GLFW
         from rc.sim.tabletop_env import TabletopCell
         from tools.fastener_pack import register_pack
         register_pack(str(ROOT / pack))
@@ -293,7 +294,8 @@ def cmd_train(a) -> dict:
             spec["init_from"] = f"/store/runs/{prev['name']}/checkpoints/last/pretrained_model"
         sh(["modal", "run", "rc/train/modal_act.py", "--spec-json", json.dumps(spec)],
            log=rdir(a.name, a.round) / "train.log")
-        sh(["modal", "volume", "get", "ghost-store", f"runs/{run}/checkpoints/last/pretrained_model",
+        (out / "checkpoints" / "last").mkdir(parents=True, exist_ok=True)     # `last` on the volume is a symlink
+        sh(["modal", "volume", "get", "ghost-store", f"runs/{run}/checkpoints/{steps:06d}/pretrained_model",
             out / "checkpoints" / "last", "--force"])
         sh(["modal", "volume", "get", "ghost-store", f"runs/{run}/ghost_train_result.json", out, "--force"])
         res = json.loads((out / "ghost_train_result.json").read_text())
