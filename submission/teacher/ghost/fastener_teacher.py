@@ -84,6 +84,13 @@ class TeacherConfig:
     head_grasp_low_max_len: float = 0.055   # ... for short (light) bolts only: the M24 slips on the head strip
     head_grasp_low_gap: float = 0.001
     head_grasp_max_len: float = 0.08 # ... only for bolts up to this length (m)
+    # (flag, default off) release height of the M30x100 into its 35 mm bore: held by the shank (45 mm below the head)
+    # the pads must stay above the block, so the bolt is let go ~61 mm above its rest and moves 2-3 mm in xy while it
+    # falls through the bore (sub13 camera: Q 0.45-0.49, 85% of reps under 0.95). Grasp it by the head like the
+    # shorter bolts (no low-pad variant: tested, no better): let go ~30 mm above its rest. With the flag off
+    # head_grasp_max_len stays the limit.
+    head_grasp_long: bool = False
+    head_grasp_long_len: float = 0.105   # m: bolts up to this length (the M30x100) when the flag is on
     look_steps: int = 0
     phantom_bolt_reach: bool = True   # sub7b-build: on. camera: a released-in-bore bolt seen further than its length + 2 cm
                                       # from the seat is a phantom (trust the placement, no re-grasp)
@@ -2685,7 +2692,8 @@ class Teacher:
                     # by the head (let go nearer the seat) unless the bolt is long: a long bolt held at its head
                     # pivots in the pads when it is turned upright
                     on_head = (self.cfg.head_grasp and seat is not None and seat.kind == HOLE
-                               and g.length <= self.cfg.head_grasp_max_len + 1e-6
+                               and g.length <= (self.cfg.head_grasp_long_len if self.cfg.head_grasp_long
+                                                else self.cfg.head_grasp_max_len) + 1e-6
                                and not (self.cfg.head_miss_fallback and name in self.head_missed))
                     if on_head:
                         self.grasp_kind = "head"
