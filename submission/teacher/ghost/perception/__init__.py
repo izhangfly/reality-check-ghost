@@ -260,35 +260,8 @@ class Estimator:
         elif event == "released" or (event == "hover" and part == self.held):
             self.held = None                     # re-approaching a part means the last grasp didn't hold it
 
-    def _reset_episode(self) -> None:
-        """Audit #15 (default on; RC_EST_EPISODE_RESET=0 restores the old partial reset): the judge keeps one
-        Estimator for every episode, so a rep that ended holding a part, with a hint queued or a follow-up look due,
-        handed them to the next rep (no refreshes while 'held', a stale 'released' claim, an old wrist image, the last
-        plan's missing-goal counts). A successful rep leaks too: the teacher sends 'released' only after the gripper
-        opened and waited, and the engine ends the rep on success, so 'held' (no periodic refresh) or a queued
-        ('released', pK) (the next rep's step-1 claim writes pK, a reused name, onto the home palm xy) survive. Fires on
-        step 0 and on a changed episode id (the runner's warm-up calls come first). Clear every per-episode field,
-        as the dev harness's fresh Estimator has them."""
-        self.state = None
-        self.fixture_info = None
-        self.last_full = -10**9
-        self.pending = []
-        self.held = None
-        self._last_wrist = None
-        self.followup = None
-        self.log = []                    # diagnostics only, but unbounded across a server's episodes
-        for k in ("_plan_missing", "_plan_missing_kinds", "_plan_instr", "_order_cue", "relook_along", "cams0"):
-            self.__dict__.pop(k, None)
-
     def update(self, obs: dict[str, Any], step: int):
-        ep_id = obs.get("episode_id") if isinstance(obs, dict) else None
-        new_ep_id = ep_id is not None and ep_id != getattr(self, "_episode_id", ep_id)
         new_episode = self.state is None or step == 0 or step < getattr(self.state, "step", 0)
-        if (new_episode or new_ep_id) and not _flag_off("RC_EST_EPISODE_RESET"):
-            self._reset_episode()
-            new_episode = True
-        if ep_id is not None:
-            self._episode_id = ep_id
         if new_episode:
             self._rest_free = set()
             self._approached = {}
