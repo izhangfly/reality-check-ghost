@@ -667,6 +667,11 @@ class TeacherConfig:
     speed_look: bool = os.environ.get("RC_SPEED_LOOK", "0") == "1"
     speed_verify: bool = os.environ.get("RC_SPEED_VERIFY", "0") == "1"
     speed_centre1: bool = os.environ.get("RC_SPEED_CENTRE1", "0") == "1"
+    # (flag, default off; env RC_MG_SKIP_VERIFY=1) multi-goal: no verify look after a bolt that dropped into its bore
+    # or a nut that seated in its pocket without a stall, while another goal is still unmet, when the hand's own
+    # estimate already counts it as placed. Saves the 40-80 step rise to 22 cm over the seat on every non-last goal
+    # (sort/multi reps spend 300-480 steps per bolt and run out at 1200); the rounds and the watchdog still re-check.
+    mg_skip_verify: bool = field(default_factory=lambda: os.environ.get("RC_MG_SKIP_VERIFY", "").strip() == "1")
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -4062,6 +4067,8 @@ class Teacher:
                      and not getattr(self, "_insert_stalled", {}).get(name, True))
             if clean:
                 self.trace.events.append(f"{self.step}: {name} went in on the first try: no verify look")
+            if self._mg_verify_skip(goal, name, g, seat):
+                return
             if not clean and not self.inhand_reliable and seat is not None and self.cfg.verify_steps:
                 yield from self.verify_look(name, seat)
                 if self.cfg.verify_seat:
@@ -4070,6 +4077,25 @@ class Teacher:
             if sc or (sc is None and self.seat_ok(goal)):
                 self._gm_forget(goal)
                 return
+
+    def _mg_verify_skip(self, goal, name: str, g, seat) -> bool:
+        """mg_skip_verify: skip the verify look after a clean insertion (bolt into a bore, nut into a pocket, no stall)
+        that the hand's own estimate counts as placed, while another goal of a multi-goal task is still unmet."""
+        if not self.cfg.mg_skip_verify or self.inhand_reliable or seat is None or name not in self.placed:
+            return False
+        if not ((g.shape == "bolt" and seat.kind == HOLE) or (g.shape == "nut" and seat.kind == POCKET)):
+            return False
+        if self._insert_stalled.get(name, True):
+            return False
+        goals = list(getattr(self.s, "goals", ()) or ())
+        if len(goals) < 2 or not any(g2.part != goal.part and not self._goal_done(g2) for g2 in goals):
+            return False
+        if not (self.seat_ok(goal) or self.trust_own_placement(goal)):
+            return False
+        self.trace.events.append(f"{self.step}: {name} clean insertion, own estimate placed: no verify look "
+                                 f"({self._ep_left()} steps left, other goals unmet)")
+        self._gm_forget(goal)
+        return True
 
     def _place(self, goal, name: str, g, seat) -> Iterator[Action]:
         if seat is None:
