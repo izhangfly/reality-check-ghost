@@ -1686,12 +1686,158 @@ class Teacher:
         yield from self.move((hi, R1), self.cfg.v_fast, w=self.cfg.w_fast, grip=grip, tol_p=0.005, tol_r=0.03,
                              max_steps=150)
 
+    # ---------------------------------------------------------------- RC_BLEND_MOTION (default off)
+    def _blend_motion_on(self) -> bool:
+        """RC_BLEND_MOTION=1: the carry of a held part to above its seat runs as ONE joint-space path instead of
+        rise / turn / across / down: the straight joint line to the end pose, lifted so the site follows a rise -
+        cruise - fall height profile while the slow joints (wrist 3 turns up to 2.8 rad, the base) keep turning the
+        whole way, and slowing over its last RC_BLEND_DECEL (4) steps. Falls back to the plain carry when no clear
+        path is found; thin washers, small nuts and coaxial bolt grasps always take the plain (slow) carry.
+        RC_BLEND_APPROACH=1 (off: no gain, the plain approach already turns the wrist on the way) does the same for
+        the empty-hand approach to a grasp hover. Contact phases are untouched."""
+        return os.environ.get("RC_BLEND_MOTION", "0") == "1"
+
+    def _others_clear(self, q: np.ndarray, ignore: tuple = (), margin: float = 0.03) -> bool:
+        """The hand (site, 3 cm sphere) and the held part at arm pose q stay `margin` above every other loose part
+        they are over (the judge-time collision check only knows the table and the fixture)."""
+        ps, Rs = self.arm.fk(q)
+        pts = [(ps, 0.03)]
+        if self.held is not None and self.T_sp is not None and self.held in self.s.parts:
+            k = self.s.parts[self.held].kit
+            pp, Rp = self.part_from_site(ps, Rs)
+            if k.shape == "bolt":
+                pts += [(pp + x * Rp[:, 0], 0.5 * k.across_flats) for x in (k.tip_x, 0.5 * k.tip_x, 0.0, k.head_x)]
+            else:
+                pts.append((pp, 0.5 * k.width))
+        for n, o in self.s.parts.items():
+            if n == self.held or n in ignore:
+                continue
+            k = o.kit
+            if k.shape == "bolt":
+                half = 0.5 * (k.length + k.head_height)
+                rb, up = half, abs(float(o.R[2, 0])) * half + 0.5 * k.across_flats
+            else:
+                rb = 0.5 * k.width
+                up = 0.5 * k.thickness + rb * math.sqrt(max(0.0, 1.0 - float(o.R[2, 2]) ** 2))
+            top = float(o.pos[2]) + up
+            for pt, rad in pts:
+                if float(np.linalg.norm(pt[:2] - o.pos[:2])) < rb + rad + margin and pt[2] - rad < top + margin:
+                    return False
+        return True
+
+    def _blend_plan(self, q_goal: np.ndarray, vz: float, frac: float, ignore: tuple = ()) -> list | None:
+        """Joint path (list of q, first = the commanded target, last = q_goal) for a blended free-space move, or None
+        when no clear one is found. Sample k of the joint line q0 -> q_goal keeps its xy and orientation and is
+        lifted to z = min(z0 + rise, cruise, z1 + fall): rise / fall at `vz`, cruise at transit height, or lower
+        (a triangle) when the joint line is shorter than the rise and the fall and the lower path is clear."""
+        q0 = np.asarray(self.q, float).copy()
+        q_goal = np.asarray(q_goal, float)
+        lim = frac * (self.cfg.step_safe or STEP_SAFE)
+        n_joint = float(np.max(np.abs(q_goal - q0) / lim))
+        p0, _ = self.arm.fk(q0)
+        p1, _ = self.arm.fk(q_goal)
+        z0, z1 = float(p0[2]), float(p1[2])
+        dz = vz * 0.05
+        zc = max(self.transit_z, z0, z1)
+        n_full = (zc - z0) / dz + (zc - z1) / dz
+        tries = [(max(n_joint, n_full), zc)]
+        if n_joint < n_full:
+            n_tri = max(n_joint, abs(z1 - z0) / dz + 4.0)        # at least ~3 cm over the higher end
+            tries.insert(0, (n_tri, zc))
+        for n_tot, cap in tries:
+            K = int(min(48, max(6, math.ceil(n_tot / 2.0))))
+            path, ok = [q0], True
+            for i in range(1, K + 1):
+                t = i / K
+                q_lin = q0 + t * (q_goal - q0)
+                if i == K:
+                    path.append(q_goal.copy())
+                    break
+                p, R = self.arm.fk(q_lin)
+                z = min(z0 + t * n_tot * dz, cap, z1 + (1.0 - t) * n_tot * dz)
+                q = q_lin
+                if z > float(p[2]) + 1e-3:
+                    q, ok = self.arm.solve(q_lin, np.array([p[0], p[1], z]), R, iters=60)
+                    ok = ok and float(np.max(np.abs(q - q_lin))) < 1.0       # same IK branch as the joint line
+                if not ok or not self._box_ok(q) or not self._held_clear(q) or len(self.r.collisions(q, self.held)) > 0 \
+                        or not self._others_clear(q, ignore):
+                    ok = False
+                    break
+                if self.cfg.safety and not path_safe(path[-1], q, 3, self.cfg.box_margin, self.cfg.joint_margin_deg):
+                    ok = False
+                    break
+                path.append(np.asarray(q, float))
+            if ok and (not self.cfg.safety or path_safe(path[-2], path[-1], 3, self.cfg.box_margin,
+                                                         self.cfg.joint_margin_deg)):
+                return path
+        return None
+
+    def _blend_follow(self, path: list, frac: float, grip: float, decel: int = 0) -> Iterator[Action]:
+        """Follow a joint path without stopping at its samples: every step goes to the furthest point of the path
+        whose joints are all within frac x the per-step limit of the commanded target (the governor still caps the
+        flange speed; a step it shortens is simply continued from where the command ended up).
+        `decel` > 0: the step shrinks linearly over the last `decel` full-speed steps of the path (down to 30 %), so
+        a held part arrives over its seat slowly."""
+        lim_full = frac * (self.cfg.step_safe or STEP_SAFE)
+        i, u = 0, 0.0              # on segment path[i] -> path[i + 1] at fraction u
+        n_seg = len(path) - 1
+        cost = [float(np.max(np.abs(path[k + 1] - path[k]) / lim_full)) for k in range(n_seg)]
+        budget = int(sum(cost) * 2.0) + 20 + 3 * decel
+        for _ in range(budget):
+            q = np.asarray(self.q, float)
+            lim = lim_full
+            if decel > 0 and i < n_seg:
+                left = (1.0 - u) * cost[i] + sum(cost[i + 1:])
+                lim = lim_full * min(1.0, max(0.3, (left + 1.0) / (decel + 1.0)))
+            elif decel > 0:
+                lim = 0.3 * lim_full
+            while i < n_seg and float(np.max(np.abs(path[i + 1] - q) / lim)) <= 1.0:
+                i, u = i + 1, 0.0
+            if i >= n_seg:
+                tgt = path[-1]
+            else:
+                a, b = path[i], path[i + 1]
+                lo, hi = u, 1.0
+                for _b in range(12):
+                    mid = 0.5 * (lo + hi)
+                    lo, hi = (mid, hi) if float(np.max(np.abs(a + mid * (b - a) - q) / lim)) <= 1.0 else (lo, mid)
+                u = lo
+                tgt = a + u * (b - a)
+            dq = tgt - q
+            k = float(np.max(np.abs(dq) / lim))
+            if i >= n_seg and k < 1e-3:
+                return
+            if k > 1.0:
+                dq = dq / k
+            yield from self._emit(dq, grip)
+
+    def _blend_move(self, q_goal: np.ndarray, vz: float, frac: float, grip: float, ignore: tuple = (),
+                    decel: int = 0) -> Iterator[Action]:
+        """Plan and run one blended free-space move to q_goal; self._blend_ok says whether it ran."""
+        self._blend_ok = False
+        path = self._blend_plan(q_goal, vz, frac, ignore)
+        if path is None:
+            return
+        self._blend_ok = True
+        self.trace.events.append(f"{self.step}: blend motion, {len(path) - 1} segments, joint change "
+                                 f"{np.round(path[-1] - path[0], 2).tolist()}")
+        yield from self._blend_follow(path, frac, grip, decel)
+
     def go_high(self, grip: float, p_next: np.ndarray | None = None, R_next: np.ndarray | None = None
                 ) -> Iterator[Action]:
         """Rise to transit height (if low) and travel above the next pose."""
         cfg = self.cfg
         p, R = self.site_cmd()
         far = p_next is not None and float(np.linalg.norm(p_next[:2] - p[:2])) > 0.08
+        if far and self._blend_motion_on() and os.environ.get("RC_BLEND_APPROACH", "0") == "1" and \
+                self.held is None and R_next is not None:
+            q_next, ok_n = self.arm.solve(self.q, np.asarray(p_next, float), R_next, iters=200)
+            near = [n for n, o in self.s.parts.items() if float(np.linalg.norm(o.pos[:2] - p_next[:2])) < 0.08]
+            if ok_n and self._box_ok(q_next) and float(np.max(np.abs(q_next - self.q))) < 2.6:
+                yield from self._blend_move(q_next, cfg.v_fast, cfg.carry_frac, grip, ignore=tuple(near))
+                if self._blend_ok:
+                    return
+            p, R = self.site_cmd()
         if far and cfg.approach_line and self.held is None and R_next is not None and \
                 float(p[2]) >= self.s.table_z + 0.15:
             hi = np.array([p_next[0], p_next[1], float(p_next[2]) + cfg.approach_line_drop])
@@ -2316,6 +2462,20 @@ class Teacher:
         gentle = getattr(self, "grasp_kind", "") == "coaxial"     # a long bolt held at its tip swings
         heavy_bolt = self.held is not None and self.s.parts[self.held].shape == "bolt"
         small = self.held is not None and self._small(self.held)
+        if self._blend_motion_on() and self.held is not None and not gentle and not small and \
+                float(np.linalg.norm(above[:2] - p[:2])) > 0.08:
+            seed_b = self.plan_q if getattr(self, "plan_q", None) is not None else self.q
+            q_m, ok_m = self.arm.solve(seed_b, np.array([above[0], above[1], max(self.transit_z, above[2])]), Rs,
+                                       iters=200)
+            q_ab, ok_a = self.arm.solve(q_m, above, Rs, iters=150) if ok_m else (None, False)
+            if ok_a and self._box_ok(q_ab):
+                yield from self._blend_move(q_ab, cfg.v_near, cfg.carry_frac_bolt if heavy_bolt else cfg.carry_frac,
+                                            0.0, decel=int(os.environ.get("RC_BLEND_DECEL", "4")))
+                if self._blend_ok:
+                    yield from self.move((above, Rs), cfg.v_near, grip=0.0, tol_p=0.003, tol_r=0.02)
+                    self.measure_hold(self.held)
+                    return
+            p, R = self.site_cmd()
         if cfg.carry_blend and not gentle and not small and float(np.linalg.norm(above[:2] - p[:2])) > 0.08:
             yield from self._blend_path(p, R, above, Rs, cfg.carry_blend_rise, cfg.carry_blend_drop, 0.0,
                                         cfg.carry_frac_bolt if heavy_bolt else cfg.carry_frac)
