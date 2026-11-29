@@ -558,6 +558,16 @@ class TeacherConfig:
                                         # M33-on-M30 reps stalled; 0 = no gate)
     wob_settle_steps: int = 12      # ... with the in-hand look skipped (this flag or wob_tip_look): hold still this many
                                     # steps over the tip instead (the held washer stops swinging), then settle the joints
+    # wob_quick (RC_WOB_QUICK=1, default OFF = bit-identical): washer onto a standing bolt, step trim. With the in-hand
+    # look skipped, hold wob_quick_settle steps over the tip instead of wob_settle_steps and align wob_quick_align
+    # steps instead of 10; let go with a ramp (pads cracked wob_quick_crack past the ring for wob_quick_ramp steps,
+    # then the full opening) and wait wob_quick_wait steps instead of release_wait before the back-off.
+    wob_quick: bool = field(default_factory=lambda: os.environ.get("RC_WOB_QUICK", "0").strip() == "1")
+    wob_quick_settle: int = 2
+    wob_quick_align: int = 3
+    wob_quick_crack: float = 0.003
+    wob_quick_ramp: int = 3
+    wob_quick_wait: int = 2
     press_seat: bool = False    # after a bolt is let go in its bore: closed pads press its head press_depth down
     press_depth: float = 0.0015
     # (flag, default off) loss audit #6, camera sources: the same press, only where it can seat the bolt: the head
@@ -3340,9 +3350,10 @@ class Teacher:
         skip_look = base and not self.inhand_reliable and (
             (self.cfg.wob_skip_inhand_look and self._wob_short(base))
             or (self.cfg.wob_tip_look and base in self._base_look))
+        quick = bool(self.cfg.wob_quick and base and track_xy is not None)
         if skip_look and self.cfg.wob_settle_steps:
             # the held washer stops swinging before the descent (the in-hand look's hold, without its look)
-            yield from self.hold(self.cfg.wob_settle_steps, 0.0)
+            yield from self.hold(self.cfg.wob_quick_settle if quick else self.cfg.wob_settle_steps, 0.0)
             pre = np.array([*xy(), pre[2]])
             yield from self.move(lambda: self.site_for_part(pre, Rp), self.cfg.v_near, grip=0.0, tol_p=0.0015,
                                  tol_r=0.01, settle=0.01, max_steps=40)
@@ -3354,7 +3365,7 @@ class Teacher:
             pre = np.array([*xy(), pre[2]])
             yield from self.move(lambda: self.site_for_part(pre, Rp), self.cfg.v_near, grip=0.0, tol_p=0.0015,
                                  tol_r=0.01, settle=0.01, max_steps=40)
-        yield from self.align_part_xy(name, xy(), pre[2], Rp, steps=10)
+        yield from self.align_part_xy(name, xy(), pre[2], Rp, steps=self.cfg.wob_quick_align if (quick and skip_look) else 10)
         self.src.hint(Hint.PLACE_PRE, name, self.step)
         self._set_phase(f"insert:{name}")
 
@@ -3394,7 +3405,10 @@ class Teacher:
         wob = bool(self.cfg.wob_rel_port and base)
         if self.cfg.release_unload and ((track_xy is None and not base) or (wob and self.cfg.wob_rel_unload)):
             yield from self._unload()
-        yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait,
+        if quick and self.cfg.wob_quick_ramp:
+            yield from self.hold(self.cfg.wob_quick_ramp, self.r.grip_for_gap(g.width + self.cfg.wob_quick_crack))
+        yield from self.release(g.width, back=np.array([0, 0, release_up]),
+                                n_wait=self.cfg.wob_quick_wait if quick else self.cfg.release_wait,
                                 guided=(track_xy is None and not base) or (wob and self.cfg.wob_rel_guided))
 
     def _unload(self) -> Iterator[Action]:
