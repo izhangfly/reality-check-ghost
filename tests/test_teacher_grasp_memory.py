@@ -2,6 +2,7 @@
 miss escalates re-look -> different cell -> different strategy, and nothing changes while no grasp has missed."""
 from __future__ import annotations
 
+import pytest
 import inspect
 from types import SimpleNamespace
 
@@ -300,3 +301,9 @@ def test_hooks_sit_where_the_retries_are_chosen():
     assert 'not (g.shape == "nut" and name not in self.pushed)' in src
     assert '_gm_fail(name, "dropped on the lift")' in src and '_gm_fail(name, "dropped in the carry")' in src
     assert "_gm_commit" in inspect.getsource(ft.Teacher._grasp_at)
+
+
+@pytest.fixture(autouse=True)
+def _fast_contact_off(monkeypatch):
+    # these mocks have no q_cmd; RC_FAST_CONTACT (stack default on) is pinned off here
+    monkeypatch.setenv("RC_FAST_CONTACT", "0")

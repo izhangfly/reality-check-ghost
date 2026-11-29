@@ -57,7 +57,7 @@ def _part(name: str, kit_id: str, pose_class: str = "flat") -> PartState:
 
 def test_default_off_and_env_toggle(monkeypatch):
     monkeypatch.delenv("RC_FAST_CONTACT", raising=False)
-    assert TeacherConfig().fast_contact is False
+    assert TeacherConfig().fast_contact is True     # stack-13: default on
     monkeypatch.setenv("RC_FAST_CONTACT", "0")
     assert TeacherConfig().fast_contact is False
     monkeypatch.setenv("RC_FAST_CONTACT", "")
@@ -68,11 +68,11 @@ def test_default_off_and_env_toggle(monkeypatch):
     monkeypatch.syspath_prepend(str(SUB))
     import ghost.fastener_teacher as gft
     importlib.reload(gft)
-    monkeypatch.delenv("RC_FAST_CONTACT", raising=False)
+    monkeypatch.setenv("RC_FAST_CONTACT", "0")
     assert gft.TeacherConfig().fast_contact is False
     monkeypatch.setenv("RC_FAST_CONTACT", "1")
     assert gft.TeacherConfig().fast_contact is True
-    monkeypatch.delenv("RC_FAST_CONTACT", raising=False)
+    monkeypatch.setenv("RC_FAST_CONTACT", "0")
 
 
 def test_scope_bolts_and_flat_nuts_only():

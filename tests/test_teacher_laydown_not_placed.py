@@ -6,6 +6,7 @@ The flag-off chain this reproduces: grasp ok -> place_hole lays the bolt down (r
 lay-down spot) -> verify look -> _verify_seat (on a stall flag left by an earlier insertion) sees it lying 7 cm off and
 sets the lay-down pose aside in _reopened -> next grasp misses -> 'nothing where the re-open look put it: placed' ->
 _misread -> trust_own_placement says the goal is done with the bolt on the table."""
+import pytest
 import types
 
 import numpy as np
@@ -185,3 +186,9 @@ def test_flag_on_keeps_offset_learned_earlier():
     t._fix_corr = np.array([0.004, 0.0])
     _run(t, goal)
     assert np.allclose(t._fix_corr, [0.004, 0.0]) and t._learned_from is earlier
+
+
+@pytest.fixture(autouse=True)
+def _fast_contact_off(monkeypatch):
+    # these mocks have no q_cmd; RC_FAST_CONTACT (stack default on) is pinned off here
+    monkeypatch.setenv("RC_FAST_CONTACT", "0")
