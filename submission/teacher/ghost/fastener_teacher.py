@@ -797,6 +797,13 @@ class Teacher:
         self.force_flat: set[str] = set()     # nuts read on edge after pushes that should have laid them flat
         self._touch_edge: dict[str, int] = {}  # touch_onedge pushes per part
         self._edge_abort: dict[str, int] = {}  # onedge_abort: aborted flat grasps per part
+        # RC_REACQUIRE=1 (default off): after any miss / drop / slip / lost re-grip, never grasp again at the old
+        # estimate: a fresh re-detection (wrist look from a hover over the last spot, then every camera, then a
+        # widening spiral of wrist looks) gives the new pose, or the goal is skipped. Also backs the hand off and
+        # re-approaches from above when a travel move stalls on the fixture block.
+        self.reacq_on = os.environ.get("RC_REACQUIRE", "0") == "1" and not self.inhand_reliable
+        self.reacq_stats = {"events": 0, "found_wrist": 0, "found_scan": 0, "found_spiral": 0, "lost": 0,
+                            "block_backoff": 0}
         self._base_look: dict[str, np.ndarray] = {}   # wob_tip_look: standing-bolt axis xy from the empty-hand look
         self._pressed: set[str] = set()               # wob_press: washers already pressed once
         self._grasp_abort: str | None = None   # part whose grasp _grasp_at aborted at the hover (onedge_abort)
@@ -1134,8 +1141,34 @@ class Teacher:
         `settle`: also wait until the live joints are within this (rad) of the command."""
         w = self.cfg.w_fast if w is None else w
         g = self.grip if grip is None else grip
+        travel = getattr(self, "reacq_on", False) and tol_p >= 0.005 and stop is None and settle is None
+        stuck, backoffs = 0, 0
         for _ in range(max_steps):
             p, R = target() if callable(target) else target
+            if travel and backoffs < 2:
+                stuck = stuck + 1 if self._block_contact() else 0
+                if stuck >= 6:
+                    # RC_REACQUIRE: the live arm lags the command near the fixture block (the hand or the held part
+                    # caught on it): back off straight up clear of the block, then re-approach from above
+                    stuck, backoffs = 0, backoffs + 1
+                    self.reacq_stats["block_backoff"] += 1
+                    self.trace.events.append(f"{self.step}: rq: stall near the fixture block: back off up")
+                    self.q = self.r.joint_pos().copy()
+                    pc, Rc = self.site_cmd()
+                    up = np.array([pc[0], pc[1], max(float(pc[2]) + 0.06, self.s.fixture.block_top_z + 0.14,
+                                                     self.transit_z if self.held is not None else 0.0)])
+                    for _k in range(60):
+                        dq2, ep2, er2 = self.arm.step_toward(self.q, up, Rc, self.cfg.v_near, w)
+                        if ep2 < 0.01:
+                            break
+                        yield from self._emit(dq2, g)
+                    over = np.array([p[0], p[1], max(float(p[2]), float(up[2]))])
+                    for _k in range(120):
+                        dq2, ep2, er2 = self.arm.step_toward(self.q, over, R, v, w)
+                        if ep2 < 0.01 and er2 < 0.1:
+                            break
+                        yield from self._emit(dq2, g)
+                    continue
             dq, ep, er = self.arm.step_toward(self.q, p, R, v, w)
             if ep < tol_p and er < tol_r:
                 if settle is None:
@@ -1147,6 +1180,23 @@ class Teacher:
             if stop is not None and stop():
                 return
             yield from self._emit(dq, g)
+
+    def _block_contact(self) -> bool:
+        """RC_REACQUIRE: is the live arm held back from its command (> 0.12 rad on a joint, nearly still) with the
+        hand or the held part low over or beside the fixture block?"""
+        try:
+            qerr = float(np.max(np.abs(self.r.joint_pos() - self.q)))
+            if qerr < 0.12 or float(np.max(np.abs(self.r.joint_vel()))) > 0.05:
+                return False
+            ps, _R = self.arm.fk(self.r.joint_pos())
+            fx = self.s.fixture
+            c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+            dx, dy = float(ps[0]) - fx.x, float(ps[1]) - fx.y
+            lx, ly = c * dx + sn * dy, -sn * dx + c * dy
+            near = abs(lx) < fx.half_footprint[0] + 0.08 and abs(ly) < fx.half_footprint[1] + 0.08
+            return bool(near and float(ps[2]) < fx.block_top_z + 0.20)
+        except Exception:
+            return False
 
     def move_path(self, waypoints: list[tuple[np.ndarray, np.ndarray, float]], grip: float | None = None,
                   tol_p: float = 0.01, tol_r: float = 0.08) -> Iterator[Action]:
@@ -3864,6 +3914,69 @@ class Teacher:
         self.src.hint(Hint.HOVER, name, self.step)
         yield from self.hold(max(self.cfg.look_steps, 12))
 
+    def _reacq_fresh(self, name: str, s0: int, old: np.ndarray) -> bool:
+        ps = self.s.parts.get(name)
+        return ps is not None and int(ps.stamp) > s0
+
+    def reacquire(self, name: str, why: str) -> Iterator[Action]:
+        """RC_REACQUIRE: the part was missed / dropped / slipped / pushed. Open, rise clear, then look for it again
+        with a fresh detection; the old estimate is never acted on. Returns True when a look re-stamped the part
+        (its new pose is the one the next grasp uses), False when it was not found (the caller skips the goal)."""
+        if name not in self.s.parts:
+            return False
+        self.reacq_stats["events"] += 1
+        g = self.s.parts[name].kit
+        old = np.array(self.pose(name)[0], float)
+        s0 = self.step
+        self.trace.events.append(f"{self.step}: rq: {name} {why} at ({1000 * old[0]:.0f}, {1000 * old[1]:.0f}): "
+                                 f"re-detect")
+        yield from self.gripper(self.preshape(g.width), max_steps=16)
+        p, _R = self.site_cmd()
+        if float(p[2]) < self.s.table_z + 0.10:
+            yield from self.lift(0.08)
+        key = (getattr(self, "_round", 0), self.alias.get(name, name))
+        self.__dict__.setdefault("_look_n", {}).pop(key, None)       # the look cap does not block a re-detection
+        z = float(old[2])
+        # 1. wrist look from a hover above the last known spot (the source matches the part near there)
+        self.src.hint(f"radius:{0.12:.3f}", name, self.step)
+        yield from self.relook(name, force=True, at=np.array([old[0], old[1], z]))
+        if self._reacq_fresh(name, s0, old):
+            self.reacq_stats["found_wrist"] += 1
+            return (yield from self._reacq_done(name, old, "wrist look"))
+        # 2. every camera from the start pose (a drop or a flick can send it anywhere on the table)
+        s1 = self.step
+        yield from self.rescan(name)
+        if self._reacq_fresh(name, s0, old):
+            self.reacq_stats["found_scan"] += 1
+            return (yield from self._reacq_done(name, old, "full re-detection"))
+        # 3. widening spiral of wrist looks around the last spot
+        for i, (r, a) in enumerate(((0.06, 0.0), (0.11, 2.1), (0.16, 4.2))):
+            xy = old[:2] + r * np.array([math.cos(a), math.sin(a)])
+            if not (0.30 < math.hypot(*xy) < 0.98):
+                xy = old[:2] - r * np.array([math.cos(a), math.sin(a)])
+            self.__dict__.setdefault("_look_n", {}).pop(key, None)
+            self.src.hint(f"radius:{min(0.30, 0.12 + r):.3f}", name, self.step)
+            self.src.hint(f"expect:{xy[0]:.4f},{xy[1]:.4f}", name, self.step)
+            yield from self.relook(name, force=True, at=np.array([xy[0], xy[1], z]))
+            if self._reacq_fresh(name, s0, old):
+                self.reacq_stats["found_spiral"] += 1
+                return (yield from self._reacq_done(name, old, f"spiral look {i + 1}"))
+        self.reacq_stats["lost"] += 1
+        self.suspect[name] = np.array(old[:2], float)
+        self._suspect_step[name] = self.step
+        self.trace.events.append(f"{self.step}: rq: {name} not found after {why} (wrist, scan, 3 spiral looks): "
+                                 f"next goal")
+        return False
+
+    def _reacq_done(self, name: str, old: np.ndarray, how: str) -> Iterator[Action]:
+        new = np.array(self.pose(name)[0], float)
+        self.suspect.pop(name, None)
+        self.trace.events.append(f"{self.step}: rq: {name} found by {how}: "
+                                 f"{1000 * float(np.linalg.norm(new[:2] - old[:2])):.0f} mm from the old spot, "
+                                 f"{self.s.parts[name].cls()}")
+        return True
+        yield  # generator
+
     def rescan(self, name: str) -> Iterator[Action]:
         """Hook (from #103, 50-stale-track-sub4): back to the start pose (the step-0 views, arm out of the tripod
         images) and hint VERIFY there, so the source runs a full re-detection with every camera; ~30-60 steps of
@@ -4026,6 +4139,14 @@ class Teacher:
                 self.trace.events.append(f"{self.step}: {name} grasp missed")
                 if g.shape == WASHER and os.environ.get("RC_WASHER_SUPPORT_PLANE", "1") == "1":
                     self._report_empty_washer_close(name)
+                if self.reacq_on and name not in self._reopened and not (g.shape == "nut" and name not in self.pushed):
+                    if self.grasp_kind == "head":
+                        self.head_missed.add(name)
+                    self._gm_fail(name, "grasp missed")
+                    self.miss_spots.setdefault(name, []).append(np.array(self.pose(name)[0][:2], float))
+                    if not (yield from self.reacquire(name, "grasp missed")):
+                        return
+                    continue
                 if name in self._reopened:
                     # verify_seat re-opened it on a look that put it off the seat, and nothing is there: that look
                     # was a misread (a seated M16 re-associated to a detection 13 cm away). Placed after all.
@@ -4219,6 +4340,10 @@ class Teacher:
                 if not self.grasped(name):
                     self.trace.events.append(f"{self.step}: {name} lost when the pads re-gripped: grasp again")
                     self._gm_fail(name, "lost at the re-grip")
+                    if self.reacq_on:
+                        if not (yield from self.reacquire(name, "lost at the re-grip")):
+                            return
+                        continue
                     if self._gm_on() and name in self._gm and self._gm[name].n_fail >= 2:
                         self.__dict__.setdefault("_look_n", {}).pop((getattr(self, "_round", 0), self.alias.get(name, name)), None)
                     yield from self.gripper(self.preshape(g.width), max_steps=16)
@@ -4233,6 +4358,11 @@ class Teacher:
                 self.held, self.T_sp = None, None
                 self.trace.events.append(f"{self.step}: {name} dropped on lift")
                 self._gm_fail(name, "dropped on the lift")
+                if self.reacq_on:
+                    yield from self.hold(8)
+                    if not (yield from self.reacquire(name, "dropped on the lift")):
+                        return
+                    continue
                 if self._gm_on() and name in self._gm and self._gm[name].n_fail >= 2:
                     self.__dict__.setdefault("_look_n", {}).pop((getattr(self, "_round", 0), self.alias.get(name, name)), None)
                 yield from self.hold(8)
@@ -4253,6 +4383,11 @@ class Teacher:
                 self._gm_fail(name, "dropped in the carry")
                 self.held, self.T_sp = None, None
                 self.placed.pop(name, None)
+                if self.reacq_on:
+                    yield from self.hold(8)
+                    if not (yield from self.reacquire(name, "dropped in the carry")):
+                        return
+                    continue
                 yield from self.gripper(self.preshape(g.width), max_steps=16)
                 stamp0 = self.s.parts[name].stamp if name in self.s.parts else -1
                 multi = self._gm_on() and name in self._gm and self._gm[name].n_fail >= 2
