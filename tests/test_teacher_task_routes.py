@@ -1,0 +1,58 @@
+"""Task routes: per-task_id TeacherConfig overrides from a JSON table. No table = None (the default config path);
+`default` then the task's entry; unknown names and wrong-kind values are dropped, never raised."""
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("ghost_task_routes", ROOT / "submission/teacher/policy/task_routes.py")
+tr = importlib.util.module_from_spec(spec)
+sys.modules["ghost_task_routes"] = tr
+spec.loader.exec_module(tr)
+
+from rc.oracle.fastener_teacher import TeacherConfig  # noqa: E402
+
+TABLE = {"default": {"release_wait": 3},
+         "routes": {"bolt_to_tray": {"carry_blend": True, "release_wait": 1},
+                    "2": {"press_depth": 2, "no_such_setting": 1, "approach_blend": "yes", "release_wait": 2.5}}}
+
+
+def test_no_table_is_none(monkeypatch, tmp_path):
+    monkeypatch.delenv("RC_TASK_ROUTES", raising=False)
+    assert tr.load(tmp_path, force=True) == {}
+    assert tr.cfg_for("bolt_to_tray", TeacherConfig) is None
+    assert tr.cfg_for(None, TeacherConfig, {}) is None
+
+
+def test_default_then_task_entry():
+    base = TeacherConfig()
+    other = tr.cfg_for("bolt_and_nut_to_fixture", TeacherConfig, TABLE)
+    assert other.release_wait == 3 and other.carry_blend == base.carry_blend
+    tray = tr.cfg_for("bolt_to_tray", TeacherConfig, TABLE)
+    assert tray.carry_blend is True and tray.release_wait == 1
+    import dataclasses
+    assert dataclasses.replace(tray, carry_blend=base.carry_blend, release_wait=base.release_wait) == base
+
+
+def test_bad_entries_dropped(capsys):
+    base = TeacherConfig()
+    c = tr.cfg_for(2, TeacherConfig, TABLE)                 # an int id matches the "2" key
+    assert c.press_depth == 2.0 and isinstance(c.press_depth, float)
+    assert c.approach_blend == base.approach_blend          # "yes" is not a bool
+    assert c.release_wait == 3                              # 2.5 is not an int: the default entry's 3 stays
+    out = capsys.readouterr().out
+    assert "no_such_setting" in out and "approach_blend" in out
+    assert tr.cfg_for("x", TeacherConfig, {"routes": {"x": {"no_such_setting": 1}}}) is None
+
+
+def test_sources(monkeypatch, tmp_path):
+    (tmp_path / "task_routes.json").write_text(json.dumps({"routes": {"1": {"release_wait": 5}}}))
+    monkeypatch.delenv("RC_TASK_ROUTES", raising=False)
+    assert tr.cfg_for("1", TeacherConfig, tr.load(tmp_path, force=True)).release_wait == 5
+    monkeypatch.setenv("RC_TASK_ROUTES", '{"routes": {"1": {"release_wait": 7}}}')
+    assert tr.cfg_for("1", TeacherConfig, tr.load(tmp_path, force=True)).release_wait == 7
+    monkeypatch.setenv("RC_TASK_ROUTES", "{broken")
+    assert tr.cfg_for("1", TeacherConfig, tr.load(tmp_path, force=True)).release_wait == 5   # falls through
+    monkeypatch.delenv("RC_TASK_ROUTES")
+    tr.load(None, force=True)

@@ -73,6 +73,16 @@ class TeacherPolicy(Policy):
         self.restarts = 0               # this episode's controller restarts after a teacher exception
         self._tr: dict[str, Any] = {}   # RC_GHOST_TRACE state for this episode
 
+    def _task_cfg(self, obs: dict[str, Any]):
+        """TeacherConfig for this task from the task-routes table; None (the default config) without a table."""
+        try:
+            from ghost.fastener_teacher import TeacherConfig
+            from policy import task_routes
+            task_routes.load(weights_dir())
+            return task_routes.cfg_for(obs.get("task_id"), TeacherConfig)
+        except Exception:  # noqa: BLE001  a bad table never costs an episode
+            return None
+
     # ------------------------------------------------------------ trace (public task ids only)
     def _say(self, text: str) -> None:
         try:
@@ -311,7 +321,7 @@ class TeacherPolicy(Policy):
                 # would park forever): goals exist now, so start it again
                 self.ctrl = None
             if self.ctrl is None and self._make_controller is not None and self.state is not None:
-                self.ctrl = self._make_controller(self.view, self.state,
+                self.ctrl = self._make_controller(self.view, self.state, self._task_cfg(obs),
                                                   hint_fn=getattr(self._perception, "hint", None))
             if self.ctrl is not None:
                 dq, grip = self.ctrl.step(self.state, self.view)
