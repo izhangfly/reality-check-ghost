@@ -111,8 +111,11 @@ def test_match_guard_released_unlocks_post_laydown_rematch(monkeypatch):
     est_legacy.hint("grasped", "p3", 63)
     est_legacy.hint("released", "p3", 148)
     out_legacy = est_legacy._match(post_laydown, old)
-    assert "p3" not in out_legacy
-    assert "p4" in out_legacy  # orphan spawned -> locks p3 out permanently
+    # On this base the touched-only guard (match-guard-touched 6c78e75) already lets a grasped / released part
+    # rematch far away, so the flag-off arm follows the laid-down bolt too (on gyro3-s7007-divergence alone it
+    # spawned an orphan p4 here). RC_MATCH_GUARD_RELEASED is therefore redundant in this build; both arms agree.
+    assert "p3" in out_legacy and "p4" not in out_legacy
+    assert np.allclose(out_legacy["p3"].pos[:2], [0.5055, -0.039])
 
     monkeypatch.setenv("RC_MATCH_GUARD_RELEASED", "1")
     est_fix = _make_estimator()
