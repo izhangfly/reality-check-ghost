@@ -1120,14 +1120,27 @@ class Teacher:
     def move(self, target: Callable[[], tuple[np.ndarray, np.ndarray]] | tuple[np.ndarray, np.ndarray],
              v: float, w: float | None = None, grip: float | None = None, tol_p: float = 0.002,
              tol_r: float = 0.02, max_steps: int = 200, settle: float | None = None,
-             stop: Callable[[], bool] | None = None) -> Iterator[Action]:
+             stop: Callable[[], bool] | None = None, stall: int = 0) -> Iterator[Action]:
         """Drive the commanded site pose to `target` (a pose, or a callable re-evaluated every step).
-        `settle`: also wait until the live joints are within this (rad) of the command."""
+        `settle`: also wait until the live joints are within this (rad) of the command.
+        `stall` > 0: end the move when the pose error has not come down by 1 mm (or 0.02 rad) for this many steps
+        in a row (a pose the arm cannot reach: the command chatters on one joint until max_steps otherwise)."""
         w = self.cfg.w_fast if w is None else w
         g = self.grip if grip is None else grip
+        best_err, n_stall = None, 0
         for _ in range(max_steps):
             p, R = target() if callable(target) else target
             dq, ep, er = self.arm.step_toward(self.q, p, R, v, w)
+            if stall > 0:
+                err = ep + 0.05 * er
+                if best_err is None or err < best_err - 0.001:
+                    best_err, n_stall = err, 0
+                else:
+                    n_stall += 1
+                    if n_stall >= stall:
+                        self.trace.events.append(f"{self.step}: move stalled {ep * 1000:.0f} mm / {er:.2f} rad from "
+                                                 f"its target: ended")
+                        return
             if ep < tol_p and er < tol_r:
                 if settle is None:
                     return
@@ -1831,11 +1844,11 @@ class Teacher:
             p, R = self.site_cmd()
         if far and p[2] < self.transit_z - 0.02:
             yield from self.move((np.array([p[0], p[1], self.transit_z]), R), cfg.v_fast, grip=grip,
-                                 tol_p=0.02, tol_r=0.2)
+                                 tol_p=0.02, tol_r=0.2, stall=self._organic_stall())
         if p_next is not None and far:
             z = max(self.transit_z, float(p_next[2]))
             yield from self.move((np.array([p_next[0], p_next[1], z]), R_next), cfg.v_fast, grip=grip,
-                                 tol_p=0.02, tol_r=0.15)
+                                 tol_p=0.02, tol_r=0.15, stall=self._organic_stall())
 
     def lift(self, dz: float = 0.10, v: float | None = None, back: np.ndarray | None = None) -> Iterator[Action]:
         p, R = self.site_cmd()
@@ -2238,6 +2251,12 @@ class Teacher:
                 return
         yield from self._grasp_at(name, ps, Rs, width=g.diameter, approach=Rs[:, 2], hover=0.08, track=pose)
 
+    def _organic_stall(self) -> int:
+        """RC_ORGANIC=1: the free-space moves of go_high and carry_to end after 8 steps without progress. A hover or
+        transit pose the arm cannot reach (a tilted bolt next to the base: elbow at its range) otherwise chatters
+        joint 3 back and forth to the 200-step cap (b&n eval s9310000: 150 + 175 of 846 steps)."""
+        return 8 if os.environ.get("RC_ORGANIC", "0") == "1" else 0
+
     def _side_grasp_sign(self, name: str, ps: np.ndarray, Rs: np.ndarray) -> float:
         """RC_ORGANIC=1 (default off). The side grasp of a tilted bolt holds it the same with the hand turned half a
         turn about its approach axis (the pads straddle the shank either way), and the approach is as long as its
@@ -2254,10 +2273,10 @@ class Teacher:
             return out
         Rf = Rs @ np.diag([-1.0, -1.0, 1.0])
         plain, turned = reach(Rs), reach(Rf)
-        if turned is None:
+        if turned is None or plain is None:     # no IK for the plain grasp: the out-of-reach handling as before
             return 1.0
         d_turn = float(np.max(np.abs(turned[0] - self.q)))
-        d_plain = float(np.max(np.abs(plain[0] - self.q))) if plain is not None else 1e9
+        d_plain = float(np.max(np.abs(plain[0] - self.q)))
         lo_ok = self.pad_low_z_free(ps, Rf, self.s.parts[name].kit.diameter) >= self.s.table_z + 0.004
         if lo_ok and d_turn < d_plain - 0.5:
             self.trace.events.append(f"{self.step}: {name} side grasp turned half a turn: largest joint change "
@@ -2564,7 +2583,7 @@ class Teacher:
         v_sc = cfg.v_fast if cfg.speed_carry and not (gentle or small) else cfg.v_near   # speed_carry
         if p[2] < self.transit_z - 0.02:
             yield from self.move((np.array([p[0], p[1], self.transit_z]), R), v_sc, grip=0.0, tol_p=0.01,
-                                 tol_r=0.3)
+                                 tol_r=0.3, stall=self._organic_stall())
         mid = np.array([above[0], above[1], max(self.transit_z, above[2])])
         seed = self.plan_q if getattr(self, "plan_q", None) is not None else self.q
         q_mid, ok = self.arm.solve(seed, mid, Rs, iters=200)
@@ -2593,7 +2612,7 @@ class Teacher:
             yield from self.move_joint(q_mid, frac=0.3 if gentle else cfg.carry_frac_small if small else (
                 self.cfg.carry_frac_bolt if heavy_bolt else self.cfg.carry_frac), grip=0.0)
         yield from self.move((mid, Rs), cfg.v_near if gentle or small else cfg.v_fast, w=cfg.w_fast, grip=0.0,
-                             tol_p=0.005, tol_r=0.03, max_steps=150)
+                             tol_p=0.005, tol_r=0.03, max_steps=150, stall=self._organic_stall())
         if gentle:
             yield from self.hold(4, 0.0)
         yield from self.move((above, Rs), v_sc, grip=0.0, tol_p=0.003, tol_r=0.02)
