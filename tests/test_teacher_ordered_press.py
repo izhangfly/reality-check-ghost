@@ -8,7 +8,7 @@ from rc.oracle.fastener_teacher import Teacher, TeacherConfig
 
 def test_defaults_off():
     c = TeacherConfig()
-    assert c.ordered_look_first is False
+    assert c.ordered_look_first is True          # sub13 build: on (#176)
     assert c.press_chamfer is False and c.press_seat is False
     assert c.ordered_look_max == 2 and c.ordered_survey_max == 4
     assert c.press_chamfer_v == 0.015 and c.press_chamfer_depth == 0.0015 and c.press_chamfer_max_step == 850
@@ -42,7 +42,7 @@ def test_look_first_unmoved_or_unseen():
 
 def test_look_first_scope_and_bound():
     kw = dict(parts={"p0": (0.30, 0.10, 0.0)}, pos0={"p0": (0.30, 0.10, 0.0)})
-    assert not _teacher(**kw)._look_first(GOAL)                                  # flag off
+    assert not _teacher(**kw, ordered_look_first=False)._look_first(GOAL)         # flag off
     assert not _teacher(**kw, ordered_look_first=True, goals=3)._look_first(GOAL)    # 2-goal tasks only
     assert not _teacher(**kw, ordered_look_first=True, reliable=True)._look_first(GOAL)   # camera sources only
     t = _teacher(**kw, ordered_look_first=True, ordered_look_max=2)

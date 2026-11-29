@@ -270,7 +270,7 @@ class TeacherConfig:
     # (the source's "replan" hint), at most ordered_look_max looks. (2) Under a soft order the later goal used to go
     # first whenever the first goal came back unmet, also when its part had not moved from its step-0 spot: full
     # re-detection, verdicts cleared and the first goal again, at most ordered_look_max times per goal.
-    ordered_look_first: bool = False
+    ordered_look_first: bool = True  # sub13: on (#176);
     ordered_look_max: int = 2
     ordered_look_unmoved: float = 0.02   # the part counts as unmoved within this of its step-0 xy (m)
     ordered_look_h: float = 0.22         # wrist height over the table for the survey looks (m)
