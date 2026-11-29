@@ -2173,6 +2173,8 @@ class Teacher:
         to_fix = np.array([fx.x - p0[0], fx.y - p0[1], 0.0])
         to_fix /= max(1e-9, float(np.linalg.norm(to_fix)))
 
+        side_sign = [1.0]
+
         def pose():
             p, R = self.pose(name)
             a = R[:, 0]
@@ -2180,7 +2182,7 @@ class Teacher:
             if np.linalg.norm(z) < 0.2:
                 z = DOWN - (DOWN @ a) * a
             z /= np.linalg.norm(z)
-            Rs = frame(z=z, x=a)
+            Rs = frame(z=z, x=side_sign[0] * a)
             reach_tip = self.r.reach_for_gap(g.diameter) + float(self.r.pad_half[1])
             depth = 0.012                      # bolt axis this far in from the pad tips
             best = None
@@ -2199,6 +2201,9 @@ class Teacher:
             return best[1], Rs
 
         ps, Rs = pose()
+        if os.environ.get("RC_ORGANIC", "0") == "1":
+            side_sign[0] = self._side_grasp_sign(name, ps, Rs)
+            ps, Rs = pose()
         if self.cfg.lean_topdown and not self._pose_reachable(ps, Rs, 0.08):
             # the side pose (hand beyond the bolt, reaching back at the block) is out of the arm's reach: the moves
             # toward it run to their step caps (public b&n seed 7002: 412 steps of approach, the close 12 mm short).
@@ -2232,6 +2237,33 @@ class Teacher:
                 yield from self._grasp_at(name, pt, Rt, width=g.diameter, approach=Rt[:, 2], hover=0.08, track=pose_top)
                 return
         yield from self._grasp_at(name, ps, Rs, width=g.diameter, approach=Rs[:, 2], hover=0.08, track=pose)
+
+    def _side_grasp_sign(self, name: str, ps: np.ndarray, Rs: np.ndarray) -> float:
+        """RC_ORGANIC=1 (default off). The side grasp of a tilted bolt holds it the same with the hand turned half a
+        turn about its approach axis (the pads straddle the shank either way), and the approach is as long as its
+        largest joint change: from the start pose wrist 3 turns ~2.5 rad one way (52-56 steps) and ~0.6 rad the
+        other. Returns -1 when the turned hand is reachable, inside the safety box and clear at the grasp and at its
+        hover, and its largest joint change is at least 0.5 rad smaller; else +1 (the grasp as before)."""
+        def reach(R):
+            out = []
+            for back in (0.08, 0.0):
+                q, ok = self.arm.solve(self.q if not out else out[-1], ps - back * R[:, 2], R, iters=200)
+                if not ok or not self._box_ok(q) or len(self.r.collisions(q, None)) > 0:
+                    return None
+                out.append(q)
+            return out
+        Rf = Rs @ np.diag([-1.0, -1.0, 1.0])
+        plain, turned = reach(Rs), reach(Rf)
+        if turned is None:
+            return 1.0
+        d_turn = float(np.max(np.abs(turned[0] - self.q)))
+        d_plain = float(np.max(np.abs(plain[0] - self.q))) if plain is not None else 1e9
+        lo_ok = self.pad_low_z_free(ps, Rf, self.s.parts[name].kit.diameter) >= self.s.table_z + 0.004
+        if lo_ok and d_turn < d_plain - 0.5:
+            self.trace.events.append(f"{self.step}: {name} side grasp turned half a turn: largest joint change "
+                                     f"{d_turn:.2f} rad instead of {d_plain:.2f}")
+            return -1.0
+        return 1.0
 
     def _pose_reachable(self, ps: np.ndarray, Rs: np.ndarray, hover: float) -> bool:
         """Does the arm's IK reach the grasp pose and its hover pose (backed off along the site z)?"""
