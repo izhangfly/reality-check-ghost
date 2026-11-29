@@ -45,7 +45,7 @@ RESTART = os.environ.get("RC_TEACHER_RESTART", "1") == "1"
 RESTART_MAX = 12
 # RC_GHOST_TRACE=1: compact stdout lines for the PUBLIC task ids only (a scene line, one roll-up line per
 # TRACE_EVERY steps, every exception, an end line). Budget: <= ~16 lines and ~4 KiB per repetition.
-TRACE = os.environ.get("RC_GHOST_TRACE", "1") == "1"
+TRACE = os.environ.get("RC_GHOST_TRACE", "0") == "1"
 TRACE_TASKS = ("bolt_to_tray", "bolt_and_nut_to_fixture")
 TRACE_EVERY = 100
 GOAL_VIEWS = os.environ.get("RC_GOAL_VIEWS", "1") == "1"     # ghost/goal_views.py cross-check (on since sub6; RC_GOAL_VIEWS=0 turns it off)
@@ -267,6 +267,12 @@ class TeacherPolicy(Policy):
                 self._tr = {"on": self._trace_on(obs), "ep": str(ep)[:48], "err0": self.errors}
             self.ep_compute, self.lean = 0.0, False
             self.restarts = 0
+            try:        # a new estimator: nothing of the last repetition or the warm-up calls reaches this one
+                fresh = getattr(getattr(self, "_perception", None), "new_episode", None)
+                if fresh is not None:
+                    fresh()
+            except Exception:  # noqa: BLE001  the estimator's own step-0 reset still runs
+                self.errors += 1
         else:
             self.view.update(proprio)
         dq, grip = np.zeros(6), self.view.grip_cmd if self.ctrl is not None else 1.0

@@ -46,6 +46,8 @@ _REPO = os.environ.get("CG_REPO", "")
 _WEIGHTS = os.environ.get("CG_WEIGHTS", "")
 _IMAGE = os.environ.get("CG_IMAGE", "ghcr.io/lucasucal/rc-policy:missing-CG_IMAGE")
 _TASK_PACKS = os.environ.get("CG_TASK_PACKS", "")
+# CG_POL_<NAME>=value: extra env for the policy server only (A/B flags; never set for a real gate)
+_POLICY_ENV = {k: v for k, v in os.environ.items() if k.startswith("CG_POL_")}
 _GPU = [g.strip() for g in os.environ.get("CG_GPU", "RTX-PRO-6000,L40S").split(",") if g.strip()]
 
 R_PACK, R_ART, R_TP = "/opt/rc-pack", "/opt/cg", "/opt/cg-task-packs"
@@ -176,7 +178,7 @@ def _pct(xs: list[float], q: float) -> float | None:
 # ------------------------------------------------------------------------------------------------ replica
 @app.function(image=img, gpu=_GPU, cpu=8.0, memory=65536, timeout=3600)
 def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_timeout: float = 10.0,
-            task_packs: bool = False) -> dict:
+            task_packs: bool = False, policy_env: dict | None = None) -> dict:
     """plan = [{"task": id, "seed": n, "profile": "public"|"eval"}, ...], run in order on one engine + policy."""
     sys.path[:0] = [f"{R_PACK}/runner", f"{R_PACK}/checks/rc_checks"]
     out: dict = {"started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rows": [], "errors": []}
@@ -219,7 +221,7 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
     run_as = {"user": 10001, "group": 10001, "extra_groups": []} if os.getuid() == 0 else {}
     out["policy_uid"] = 10001 if run_as else os.getuid()
     base_env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
-    pol_env = {**base_env, **dict(launch.POLICY_ENV)}
+    pol_env = {**base_env, **dict(launch.POLICY_ENV), **{k[7:]: v for k, v in (policy_env or {}).items()}}
 
     t0 = time.time()
     sc = subprocess.run([sys.executable, "-I", "-m", "rc_runtime", "--selfcheck", "--submission", str(sub)],
@@ -237,9 +239,13 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
                                 cwd=f"{R_PACK}/engine", env=eng_env, stdout=eng_log, stderr=subprocess.STDOUT)
     pol_log = open("/tmp/policy.log", "w")
     t_pol = time.monotonic()
-    policy_p = subprocess.Popen([sys.executable, "-m", "rc_runtime", "--submission", str(sub), "--port",
+
+    def _start_policy():
+        return subprocess.Popen([sys.executable, "-m", "rc_runtime", "--submission", str(sub), "--port",
                                  str(POLICY_PORT)], cwd="/scratch", env=pol_env, stdout=pol_log,
                                 stderr=subprocess.STDOUT, **run_as)
+
+    policy_p = _start_policy()
     mem = MemSampler(policy_p.pid, gpu_base)
     mem.start()
 
@@ -288,6 +294,19 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
         for item in plan:
             task, seed, prof = by_id[item["task"]], int(item["seed"]), item.get("profile", "public")
             ordinal += 1
+            if item.get("restart") and ordinal > 1:
+                # judged-like: the policy process is started again (per task in judging; per rep for a
+                # fresh-process comparator), then warmed up on this rep's task as startup_and_warmup does
+                policy.close()
+                _stop(policy_p)
+                pol_log.write(f"\n[gate] ---- policy restart before rep {ordinal} ----\n")
+                pol_log.flush()
+                t_pol = time.monotonic()
+                policy_p = _start_policy()
+                policy = PolicyClient(f"http://127.0.0.1:{POLICY_PORT}", act_timeout=act_timeout,
+                                      connect_timeout=5.0, retries=0, container_alive=lambda: policy_p.poll() is None)
+                P.startup_and_warmup(engine, policy, task_id=task["task_id"], acts=warmup_acts, ready_timeout=1200.0,
+                                     alive=lambda: policy_p.poll() is None, started=t_pol)
             t1 = time.monotonic()
             stops.clear()
             try:
@@ -309,7 +328,8 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
                    "protective_stop": stops[0] if stops else None,
                    "held": dict(r.held), "clamps": {k: dict(v) for k, v in r.clamps.items()},
                    "act": {**P.act_timing(r.act_ms), "max_ms": round(max(r.act_ms), 1) if r.act_ms else None},
-                   "safety_peaks": dict(r.safety_peaks), "wall_s": round(time.monotonic() - t1, 1)}
+                   "safety_peaks": dict(r.safety_peaks), "wall_s": round(time.monotonic() - t1, 1),
+                   "restart": bool(item.get("restart")), "tag": item.get("tag")}
             out["rows"].append(row)
             print(f"[gate] rep {ordinal} {json.dumps(row, default=str)}", flush=True)
             if policy_p.poll() is not None:
@@ -336,7 +356,7 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
         eng_log.close()
     out["act_overall"] = {"calls": len(all_ms), "p50_ms": _pct(all_ms, 50), "p95_ms": _pct(all_ms, 95),
                           "max_ms": round(max(all_ms), 1) if all_ms else None}
-    out["policy_log_tail"] = Path("/tmp/policy.log").read_text(errors="replace")[-60_000:]
+    out["policy_log_tail"] = Path("/tmp/policy.log").read_text(errors="replace")[-400_000:]
     out["engine_log_tail"] = Path("/tmp/engine.log").read_text(errors="replace")[-6000:]
     out["finished"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     return out
@@ -350,7 +370,7 @@ def main(plan: str = "", act_budget_s: float = 60.0, warmup_acts: int = 3, out: 
     calls = {}
     for name, items in slices.items():
         calls[name] = replica.spawn(plan=items, act_budget_s=act_budget_s, warmup_acts=warmup_acts,
-                                    task_packs=bool(_TASK_PACKS))
+                                    task_packs=bool(_TASK_PACKS), policy_env=_POLICY_ENV)
     res: dict = {"slices": {}}
     for name, c in calls.items():
         try:

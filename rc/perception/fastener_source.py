@@ -183,6 +183,11 @@ ONEDGE_FG_BRIGHTER = os.environ.get("RC_ONEDGE_FG_BRIGHTER", "1") != "0"   # for
 ONEDGE_TO_EDGE_MARGIN, ONEDGE_TO_FLAT_MARGIN = 0.10, 0.05
 
 
+# RC_EPISODE_RESET (default on; 0 = the pre-sub16 behaviour, for A/B only): Estimator._reset_episode at every new
+# episode, so a repetition never reads hints / the held part / the plan left by the one before it (audit #15).
+EPISODE_RESET = os.environ.get("RC_EPISODE_RESET", "1") != "0"
+
+
 def _decode(img) -> np.ndarray | None:
     if img is None:
         return None
@@ -240,6 +245,25 @@ class Estimator:
         self._rest_free: set = set()     # id(pos) of lying bolts lowered by RC_LYING_REST (tripod xy off along the ray)
         self._approached: dict[str, int] = {}   # part -> HOVER hints this episode (RC_MATCH_GUARD)
 
+    def _reset_episode(self) -> None:
+        """Everything a repetition leaves behind that the next one would read (audit #15). The judged runner plays a
+        task's repetitions (and 3 warm-up calls before them) through ONE policy process, and the engine ends a
+        repetition the moment it succeeds: usually between the GRASPED hint and the RELEASED one (so `held` stayed
+        set: no periodic refresh in the next repetition until its first grasp) or right after RELEASED (so the hint
+        was still queued: at step 1 of the next repetition the part of that name was moved to the palm's xy at
+        home). Dev harnesses build a new Estimator per episode and never saw either."""
+        self.pending = []
+        self.held = None
+        self.followup = None
+        self._last_wrist = None
+        self.last_full = -10**9
+        self.fixture_info = None
+        self.log = []
+        self.cams0 = {}
+        self._order_cue = ""
+        self._plan_missing, self._plan_missing_kinds, self._plan_instr = 0, [], ""
+        self.relook_along = None
+
     # ----------------------------------------------------------------- public
     def hint(self, event: str, part: str, step: int) -> None:
         if event.startswith("expect:"):
@@ -268,6 +292,8 @@ class Estimator:
             self._edge_axis = {}
             self._expect = {}
             self._open_claim = None
+            if EPISODE_RESET:
+                self._reset_episode()
             self._full(obs, step, first=True)
         elif self.pending:
             ev, part, _ = self.pending.pop(0)
@@ -1276,6 +1302,24 @@ def load(weights_dir: str | None = None) -> None:
     try:
         _EST.D.warmup_detector()
     except Exception:  # noqa: BLE001  the classical pipeline still runs without the detector
+        pass
+
+
+def new_episode() -> None:
+    """The policy calls this when a request starts a new episode (new episode_id, or step 0). The estimator is built
+    again, so nothing of the last repetition (or of the runner's warm-up calls) can reach this one, whatever fields
+    are added later (audit #15; Estimator.__init__ loads no weights: the models are module-level caches). The
+    per-episode vision caches are emptied too. RC_EPISODE_RESET=0 turns it off (A/B only)."""
+    global _EST
+    if _EST is None or not EPISODE_RESET:
+        return
+    old = _EST
+    _EST = Estimator(refresh=old.refresh, match_radius=old.match_radius)
+    try:
+        _EST.V._HINT_CACHE.clear()
+        _EST.V._TRIPOD_CACHE.clear()
+        _EST.D._PRED_MEMO = None
+    except Exception:  # noqa: BLE001
         pass
 
 
