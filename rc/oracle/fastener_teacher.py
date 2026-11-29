@@ -92,6 +92,15 @@ class TeacherConfig:
     align_tol_pocket: float = 0.0004  # ... over a pocket
     align_steps_pocket: int = 20
     flat_align_steps: int = 10        # washer over a hole: servo steps at the release height
+    # issue #182 (flag, default off), camera sources: a flat part (washer) hovering over a bore / pocket asks the
+    # source for ONE wrist look at the seat's mouth (hint "seat_mouth", the seat id as the part) and holds
+    # seat_mouth_steps; a source that measures the mouth answers in state.extra["seat_mouth"][seat] =
+    # {"xy": [x, y], "conf": c, "step": s} (the frame of state.seats). A fresh, confident reading within
+    # seat_mouth_max of the seat's current xy replaces the release xy; anything else keeps the old xy.
+    seat_mouth_look: bool = False
+    seat_mouth_steps: int = 12          # steps held at the hover for the look
+    seat_mouth_conf: float = 0.5        # readings below this confidence are not used
+    seat_mouth_max: float = 0.010       # readings further than this from the seat's xy are not believed (m)
     verify_steps: int = 6       # camera sources: wrist above the seat after a release, hint("verify"), wait
     # seatcheck_v1 (camera sources, default off): the VERIFY look also asks perception for its learned seated /
     # near-miss / empty verdict on the wrist view (hint "verify_sc"; state.extra["seat_filled"][seat]). p_seated above
@@ -2051,7 +2060,7 @@ class Teacher:
         g = self.s.parts[name].kit
         self.measure_hold(name)
         c = np.array([seat.xy[0], seat.xy[1], seat.top_z + 0.5 * g.thickness + 0.0015])
-        yield from self._place_flat(name, c, release_up=0.06)
+        yield from self._place_flat(name, c, release_up=0.06, seat=seat.seat_id)
 
     def place_washer_on_bolt(self, name: str, base: str) -> Iterator[Action]:
         """Washer over the shank of a bolt standing on its head, down onto the head's bearing face."""
@@ -2067,8 +2076,39 @@ class Teacher:
                                     track_xy=lambda: self.s.parts[base].point(bk.tip_x)[:2] * 0.5
                                     + self.s.parts[base].point(bk.under_head_x)[:2] * 0.5)
 
+    def _seat_mouth_look(self, name: str, seat: str, c_xy: np.ndarray):
+        """Issue #182 (cfg.seat_mouth_look): held part hovering over `seat`, ask the source for one wrist look at
+        the seat's mouth and wait seat_mouth_steps. Returns the mouth's xy, or None (keep the old xy) when the source
+        gave no reading for this look, an unconfident one, or one further than seat_mouth_max from c_xy."""
+        cfg, t0 = self.cfg, self.step
+        self.src.hint("seat_mouth", seat, t0)
+        yield from self.hold(max(1, int(cfg.seat_mouth_steps)), 0.0)
+        r = ((getattr(self.s, "extra", None) or {}).get("seat_mouth") or {}).get(seat)
+        why = "no reading"
+        if isinstance(r, dict) and int(r.get("step", -1)) >= t0:
+            try:
+                m = np.asarray(r.get("xy"), float).reshape(-1)[:2]
+                conf = float(r.get("conf", 0.0))
+            except (TypeError, ValueError):
+                m, conf = np.zeros(0), 0.0
+            if len(m) != 2 or not np.all(np.isfinite(m)):
+                why = "bad reading"
+            elif not conf >= cfg.seat_mouth_conf:
+                why = f"confidence {conf:.2f}"
+            else:
+                m = m + (self._fix_corr if cfg.fixture_corr else 0.0)      # the frame self.s.seats are shifted to
+                d = float(np.linalg.norm(m - np.asarray(c_xy, float)[:2]))
+                if d <= cfg.seat_mouth_max:
+                    self.trace.events.append(f"{self.step}: {name} seat mouth {seat}: release xy moved "
+                                             f"{1000 * d:.1f} mm (conf {conf:.2f})")
+                    return m
+                why = f"{1000 * d:.1f} mm from the seat"
+        self.trace.events.append(f"{self.step}: {name} seat mouth {seat}: {why}, release xy kept")
+        return None
+
     def _place_flat(self, name: str, c: np.ndarray, pre_z: float | None = None, release_up: float = 0.06,
-                    track_xy: Callable[[], np.ndarray] | None = None, base: str = "") -> Iterator[Action]:
+                    track_xy: Callable[[], np.ndarray] | None = None, base: str = "",
+                    seat: str = "") -> Iterator[Action]:
         """Carry a flat-held part (axis along the site z) to centre c, lowering straight down from pre_z."""
         g = self.s.parts[name].kit
         Rp_now = self.pose(name)[1]
@@ -2083,6 +2123,11 @@ class Teacher:
                              tol_r=0.01, settle=0.01, max_steps=60)
         self._xy_corr = np.zeros(3)
         xy = (lambda: track_xy()) if track_xy is not None else (lambda: c[:2])
+        if self.cfg.seat_mouth_look and seat and track_xy is None and not self.inhand_reliable:
+            m_xy = yield from self._seat_mouth_look(name, seat, c[:2])
+            if m_xy is not None:                  # the wrist's reading of the mouth is the release xy
+                c = np.array([m_xy[0], m_xy[1], c[2]])
+                pre = np.array([m_xy[0], m_xy[1], pre[2]])
         if base and not self.inhand_reliable:     # the base part has had no close look yet: look at it now
             self.src.hint(Hint.HOVER, base, self.step)
             yield from self.hold(12, 0.0)

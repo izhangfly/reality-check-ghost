@@ -235,6 +235,8 @@ class Estimator:
                     self._wrist_relook(obs, step, part)
                 if ev == "verify_sc":                           # teacher flag `seatcheck`: the learned verdict too
                     self._seatcheck(obs, step, part)
+            elif ev == "seat_mouth" and part in self.state.seats:
+                self._seat_mouth(obs, step, part)
             elif ev == "released":
                 self.last_full = -10**9          # tripods again next update: the part's pose class may have changed
                 before = set(self.state.parts)
@@ -295,6 +297,64 @@ class Estimator:
         self.state = replace(st, extra={**(st.extra or {}), "seat_filled": filled})
         self.log.append({"step": step, "kind": "seatcheck", "part": part, "seat": goal.seat, "kind_seat": kind,
                          "p": filled[goal.seat]["p"]})
+
+    def _seat_mouth(self, obs: dict, step: int, sid: str) -> None:
+        """#182 PROTOTYPE: the seat's mouth rim in the wrist view (exact camera pose) -> extra["seat_mouth"][sid]."""
+        V, D = self.V, self.D
+        img = _decode((obs.get("images") or {}).get("wrist"))
+        if img is None:
+            return
+        seat = self.state.seats[sid]
+        try:
+            h, w = img.shape[:2]
+            cam = D.make_wrist_camera(proprio=obs.get("proprio") or {}, width=w, height=h)
+            if seat.kind == "hole_vertical":
+                r0 = 0.5 * float(seat.diameter)
+                radii = [r0, r0 + float(seat.chamfer)] if seat.chamfer else [r0]
+            elif seat.kind == "hex_pocket":
+                radii = [0.5245 * float(seat.across_flats)]
+            else:
+                return
+            G = V._grad_mag(img)
+            phi = np.linspace(0, 2 * math.pi, 72, endpoint=False)
+            c0 = np.asarray(seat.xy, float)
+            res = []
+            for r in radii:
+                best = (-1.0, c0, 0.0, 0.0)
+                for centre, span, st in ((c0, 0.010, 0.001), (None, 0.002, 0.00025)):
+                    cc = best[1] if centre is None else centre
+                    ax = np.arange(-span, span + 1e-9, st)
+                    gx, gy = np.meshgrid(cc[0] + ax, cc[1] + ax, indexing="ij")
+                    cand = np.stack([gx.ravel(), gy.ravel()], 1)
+                    pts = np.concatenate([cand[:, None, 0:1] + r * np.cos(phi)[None, :, None],
+                                          cand[:, None, 1:2] + r * np.sin(phi)[None, :, None],
+                                          np.full((len(cand), len(phi), 1), seat.top_z)], 2).reshape(-1, 3)
+                    u, v, _d = cam.project(pts)
+                    inside = ((u >= 1) & (u < w - 2) & (v >= 1) & (v < h - 2)).reshape(len(cand), -1).mean(1)
+                    sc = V._sample_bilinear(G, u, v).reshape(len(cand), len(phi)).mean(1)
+                    k = int(np.argmax(sc))
+                    if centre is not None:
+                        z = float((sc[k] - sc.mean()) / (sc.std() + 1e-9))
+                        best = (float(sc[k]), cand[k].copy(), z, float(inside[k]))
+                    elif sc[k] > best[0]:
+                        best = (float(sc[k]), cand[k].copy(), best[2], float(inside[k]))
+                res.append((r,) + best)
+            r, sc, c, z, vis = max(res, key=lambda x: x[3])
+            conf = float(np.clip((z - 2.0) / 3.0, 0.0, 1.0)) * (1.0 if vis > 0.95 else 0.0)
+        except Exception as exc:  # noqa: BLE001
+            self.log.append({"step": step, "kind": "seat_mouth_error", "seat": sid, "error": repr(exc)})
+            return
+        xy = c - self._base_world()[:2]
+        sm = dict((self.state.extra or {}).get("seat_mouth", {}))
+        sm[sid] = {"xy": [float(xy[0]), float(xy[1])], "conf": conf, "step": int(step), "z": z, "vis": vis, "r": r}
+        self.state = replace(self.state, extra={**(self.state.extra or {}), "seat_mouth": sm})
+        self.log.append({"step": step, "kind": "seat_mouth", "seat": sid, **sm[sid]})
+        dd = os.environ.get("RC_SEAT_MOUTH_DUMP")
+        if dd:
+            np.savez_compressed(os.path.join(dd, f"{obs.get('episode_id')}_{step}_{sid}.npz"), img=img, c0=c0, c=c,
+                                z=z, vis=vis, r=r, top=seat.top_z, sc=sc,
+                                rim=np.stack(cam.project(np.stack([c[0] + r * np.cos(phi), c[1] + r * np.sin(phi),
+                                                                   np.full(len(phi), seat.top_z)], 1))[:2], 1))
 
     def _out(self, st):
         """The state the teacher reads is in the OBSERVATION frame (the engine's robot-base frame on the real cell,
