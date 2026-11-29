@@ -115,6 +115,30 @@ class GraspMemory:
         return ("relook", "cell", "strategy")[(max(k, 1) - 1) % 3]
 
 
+# verify_release (RC_VERIFY_RELEASE=1, default off): closed loop after a washer-on-bolt release (Teacher.verify_release)
+VR_ON_AXIS = 0.003      # washer centre within this of the wrist-verified bolt axis (and not at table height): on
+VR_MAX_CORR = 0.045     # largest bolt-axis correction taken from one confident wrist look at a standing bolt
+VR_MIN_CONF = 0.5       # ... confident: the part's confidence after the look
+VR_MAX_DRIFT = 0.020    # the verified bolt axis moved this far since its first verify: stop pushing at it
+VR_MAX_RETRY = 2        # corrected retries per washer
+
+
+def verify_release_on() -> bool:
+    return os.environ.get("RC_VERIFY_RELEASE", "0") == "1"
+
+
+def vr_decide(seen: bool, off: float, low: bool, drift: float, n_retry: int) -> str:
+    """verify_release verdict: 'unseen' (washer not found: the normal retry path), 'ok' (on the shank), 'retry' (re-pick
+    and place at the corrected axis) or 'stop' (bolt drifting or retries spent: end the goal, stop pushing)."""
+    if not seen:
+        return "unseen"
+    if off <= VR_ON_AXIS and not low:
+        return "ok"
+    if drift > VR_MAX_DRIFT or n_retry >= VR_MAX_RETRY:
+        return "stop"
+    return "retry"
+
+
 @dataclass
 class TeacherConfig:
     v_fast: float = 0.55        # m/s free-space site speed
@@ -2619,6 +2643,9 @@ class Teacher:
         def axis_xy():
             bb = self.s.parts[base]
             xy = bb.point(bk.tip_x)[:2] * 0.5 + bb.point(bk.under_head_x)[:2] * 0.5
+            vr = self.__dict__.get("_vr_axis", {}).get(base)
+            if vr is not None:               # verify_release: the wrist-verified axis wins over later tripod refreshes
+                return vr.copy()
             seen = self._base_look.get(base) if self.cfg.wob_tip_look else None
             if seen is not None and float(np.linalg.norm(seen - xy)) < self.cfg.wob_look_keep:
                 return seen.copy()
@@ -2681,6 +2708,59 @@ class Teacher:
         yield from self.move((np.array([p_now[0], p_now[1], max(float(p_now[2]), float(above[2])) + 0.03]), R_now),
                              cfg.v_near, grip=g, tol_p=0.004, tol_r=0.05, max_steps=60)
 
+    def _vr_look(self, part: str) -> Iterator[Action]:
+        """verify_release: one forced wrist look at `part` (the look cap is reopened for it)."""
+        self.__dict__.setdefault("_look_n", {}).pop((getattr(self, "_round", 0), self.alias.get(part, part)), None)
+        yield from self.relook(part, force=True)
+
+    def verify_release(self, goal, name: str) -> Iterator[Action]:
+        """RC_VERIFY_RELEASE: after a washer-on-bolt release (and press), with the hand clear, a wrist look at the bolt
+        and at the washer. Washer off the shank: take the wrist bolt axis (corrections up to VR_MAX_CORR for a
+        confidently seen standing bolt), forget the placement so the next attempt re-picks the washer where it lies,
+        and aim the retry at the corrected axis. Returns True to end the goal (stop-loss). One trace line per verify."""
+        base = goal.on
+        if base not in self.s.parts or name not in self.s.parts:
+            return False
+        bk = self.s.parts[base].kit
+
+        def axis() -> np.ndarray:
+            b = self.s.parts[base]
+            return 0.5 * (b.point(bk.under_head_x)[:2] + b.point(bk.tip_x)[:2])
+
+        vr_axis = self.__dict__.setdefault("_vr_axis", {})
+        ref = self.__dict__.setdefault("_vr_ref", {})
+        n_retry = self.__dict__.setdefault("_vr_n", {})
+        old = vr_axis.get(base, axis()).copy()
+        t0 = self.step
+        yield from self._vr_look(base)
+        b = self.s.parts.get(base)
+        bolt_seen = b is not None and b.stamp >= t0 and b.cls() == "standing" and float(b.confidence) >= VR_MIN_CONF
+        new = axis() if b is not None else old
+        corr = float(np.linalg.norm(new - old))
+        if bolt_seen and corr <= VR_MAX_CORR:
+            vr_axis[base] = new.copy()
+        bolt_xy = vr_axis.get(base, old)
+        ref.setdefault(base, bolt_xy.copy())          # first wrist-verified position: the drift reference
+        drift = float(np.linalg.norm(bolt_xy - ref[base]))
+        yield from self._vr_look(name)
+        w = self.s.parts.get(name)
+        w_seen = w is not None and w.stamp >= t0
+        off = float(np.linalg.norm(w.pos[:2] - bolt_xy)) if w is not None else float("nan")
+        bk_head = float(bk.head_height)
+        low = w is not None and float(w.pos[2]) < self.s.table_z + 0.5 * bk_head + 0.5 * float(w.kit.thickness)
+        action = vr_decide(w_seen, off, low, drift, n_retry.get(name, 0))
+        if action == "retry":
+            n_retry[name] = n_retry.get(name, 0) + 1
+            self.placed.pop(name, None)               # not on the shank: the next attempt picks it where it lies
+            self._pressed.discard(name)               # the press at the verified axis gets its turn
+        elif action == "stop":
+            self.__dict__.setdefault("_vr_stop", set()).add(name)
+        self.trace.events.append(
+            f"{self.step}: verify_release: {name} washer_off_axis={1000 * off:.1f}mm low={int(low)} "
+            f"seen={int(w_seen)}/{int(bolt_seen)} bolt_corr={1000 * corr:.1f}mm drift={1000 * drift:.1f}mm "
+            f"retries={n_retry.get(name, 0)} action={action}")
+        return action == "stop"
+
     def _place_flat(self, name: str, c: np.ndarray, pre_z: float | None = None, release_up: float = 0.06,
                     track_xy: Callable[[], np.ndarray] | None = None, base: str = "") -> Iterator[Action]:
         """Carry a flat-held part (axis along the site z) to centre c, lowering straight down from pre_z."""
@@ -2736,8 +2816,10 @@ class Teacher:
                 if k:
                     yield from self.move(lambda: self.site_for_part(self._corrected(pre) + dxy, Rp), self.cfg.v_near,
                                          grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
+                # verify_release: a corrected retry descends onto the shank at half speed (no push on the bolt)
+                v_dn = self.cfg.v_fine * (0.5 if base in self.__dict__.get("_vr_axis", {}) else 1.0)
                 yield from self.descend_watch(
-                    lambda: self.site_for_part(self._corrected(np.array([*xy(), c[2]])) + dxy, Rp), self.cfg.v_fine)
+                    lambda: self.site_for_part(self._corrected(np.array([*xy(), c[2]])) + dxy, Rp), v_dn)
                 if self.last_descend:
                     break
                 if float(self.pose(name)[0][2]) < pre[2] - 0.02:   # past the shank tip: it is on, let go
@@ -3216,6 +3298,8 @@ class Teacher:
         if name in self.suspect and name in self.s.parts and getattr(self, "_round", 0) < 1 and \
                 float(np.linalg.norm(self.pose(name)[0][:2] - self.suspect[name])) < 0.01:
             return                                     # still reported where grasps found nothing: later
+        if name in self.__dict__.get("_vr_stop", ()):
+            return                                     # verify_release stop-loss: no more pushing at this bolt
         prior = self.trace.attempts.get(name, 0)
         t_goal = self.step
         for attempt in range(self.cfg.max_attempts):
@@ -3574,6 +3658,10 @@ class Teacher:
                 continue
             yield from self.hold(6)
             yield from self.lift(0.05)
+            if seat is None and goal.on and g.shape == "washer" and verify_release_on() and not self.inhand_reliable:
+                stop = yield from self.verify_release(goal, name)
+                if stop:
+                    return
             if not self.inhand_reliable and seat is not None and self.cfg.verify_steps:
                 yield from self.verify_look(name, seat)
                 if self.cfg.verify_seat:
