@@ -33,6 +33,7 @@ def test_perception_expect_hint_is_not_queued():
     from rc.perception.fastener_source import Estimator
     e = Estimator.__new__(Estimator)
     e.pending, e.held, e._expect = [], None, {}
+    e._approached, e._rest_free = {}, set()     # built via __new__: the per-episode fields __init__ would set
     e.hint("expect:0.6123,-0.2500", "p3", 10)
     assert e.pending == [] and np.allclose(e._expect["p3"], [0.6123, -0.25])
     e.hint("expect:bad", "p4", 11)            # malformed: ignored
