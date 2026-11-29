@@ -29,10 +29,20 @@ FREEZE = os.environ.get("RC_TEACHER_FREEZE", "1") != "0"
 class _LatestState:
     """StateSource for the teacher: the latest perception state; hints go on to perception (wrist re-looks)."""
 
-    def __init__(self, state, hint_fn=None) -> None:
+    def __init__(self, state, hint_fn=None, wrist_fn=None) -> None:
         self.state = state
         self.hints: list = []
         self.hint_fn = hint_fn
+        self.wrist_fn = wrist_fn
+
+    def wrist_view(self):
+        """The last wrist re-look (img, cam, base_world, step) for the teacher's learned_grasp, or None."""
+        if self.wrist_fn is None:
+            return None
+        try:
+            return self.wrist_fn()
+        except Exception:  # noqa: BLE001
+            return None
 
     def observe(self, step: int):
         return self.state
@@ -125,8 +135,9 @@ class DescentFreeze:
 
 
 class TeacherController:
-    def __init__(self, view, state, cfg: TeacherConfig | None = None, seed: int = 0, hint_fn=None) -> None:
-        self.src = _LatestState(state, hint_fn)
+    def __init__(self, view, state, cfg: TeacherConfig | None = None, seed: int = 0, hint_fn=None,
+                 wrist_fn=None) -> None:
+        self.src = _LatestState(state, hint_fn, wrist_fn)
         self.robot = JudgeRobot(view, lambda: self.src.state)
         self.teacher = Teacher(self.src, self.robot, cfg, rng=np.random.default_rng(seed + 7919))
         self.gen = self.teacher.actions()
@@ -157,5 +168,5 @@ class TeacherController:
         return self.src.hints
 
 
-def make_controller(view, state, cfg: TeacherConfig | None = None, hint_fn=None) -> TeacherController:
-    return TeacherController(view, state, cfg, hint_fn=hint_fn)
+def make_controller(view, state, cfg: TeacherConfig | None = None, hint_fn=None, wrist_fn=None) -> TeacherController:
+    return TeacherController(view, state, cfg, hint_fn=hint_fn, wrist_fn=wrist_fn)
