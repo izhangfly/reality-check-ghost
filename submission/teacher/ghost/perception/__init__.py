@@ -1255,6 +1255,24 @@ def load(weights_dir: str | None = None) -> None:
         pass
 
 
+def new_episode() -> None:
+    """The policy calls this when a request starts a new episode (new episode_id, or step 0). The estimator is built
+    again, so nothing of the last repetition (or of the runner's warm-up calls) can reach this one, whatever fields
+    are added later (audit #15; Estimator.__init__ loads no weights: the models are module-level caches). The
+    per-episode vision caches are emptied too. RC_EPISODE_RESET=0 turns it off (A/B only)."""
+    global _EST
+    if _EST is None or not EPISODE_RESET:
+        return
+    old = _EST
+    _EST = Estimator(refresh=old.refresh, match_radius=old.match_radius)
+    try:
+        _EST.V._HINT_CACHE.clear()
+        _EST.V._TRIPOD_CACHE.clear()
+        _EST.D._PRED_MEMO = None
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def estimate(obs: dict[str, Any], prev_state: Any = None):
     """FastenerState for this request. Cheap except at step 0, after a hint, and every `refresh` steps."""
     global _EST
