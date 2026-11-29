@@ -108,3 +108,22 @@ def test_plausible_parts_keeps_last_estimate_above_table():
     src.z = -0.06                                  # the phantom: 6 cm under the table
     p = w.observe(2).parts["w"]
     assert p.pos[2] == 0.01 and p.stamp == 1 and any("under the table" in e for e in tr.events)
+
+
+def test_seat_supervise_runs_truth():
+    """seat_supervise=True: washer-on-bolt and nut-in-pocket episodes run to completion on truth state (the
+    supervisor's correction generators must not corrupt the held-part bookkeeping or crash the round loop)."""
+    import sys
+    from pathlib import Path
+    ROOT = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(ROOT / "tools"))
+    import pytest
+    try:
+        import eval_teacher_submission as E
+        E._init("truth", "configs/fastener_tasks_v3", False, "official", cfg="seat_supervise=true")
+    except SystemExit as e:                       # no engine on this box
+        pytest.skip(f"engine unavailable: {e}")
+    for task, seed in (("cov_washer_on_bolt", 100), ("cov_nut_m24_pocket", 100)):
+        r = E.run_one((task, seed, True))
+        assert isinstance(r, dict) and r.get("end_reason"), r
+        assert not r.get("protective_stop") and not r.get("error"), r
