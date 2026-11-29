@@ -202,7 +202,7 @@ def cmd_check(a):
     print("DATASET OK")
 
 
-def make_policy(cfg: dict):
+def make_policy(cfg: dict, device: str = "cpu"):
     from lerobot.configs.types import FeatureType, PolicyFeature
     from lerobot.policies.act.configuration_act import ACTConfig
     from lerobot.policies.act.modeling_act import ACTPolicy
@@ -212,7 +212,7 @@ def make_policy(cfg: dict):
         output_features={"action": PolicyFeature(FeatureType.ACTION, (ACT_DIM,))},
         chunk_size=cfg["chunk"], n_action_steps=cfg["chunk"], dim_model=cfg["dim"], n_heads=4,
         dim_feedforward=4 * cfg["dim"], n_encoder_layers=cfg["enc"], n_decoder_layers=cfg["dec"],
-        use_vae=False, dropout=0.0, device="cpu")
+        use_vae=False, dropout=0.0, device=device)
     return ACTPolicy(conf)
 
 
@@ -220,40 +220,41 @@ def cmd_train(a):
     import torch
     torch.manual_seed(a.seed)
     torch.set_num_threads(a.threads)
+    dev = ("cuda" if torch.cuda.is_available() else "cpu") if a.device == "auto" else a.device
     ds = [np.load(p) for p in a.data.split(",")]
     state, env, action, lens = (np.concatenate([d[k] for d in ds]) for k in ("state", "env", "action", "lengths"))
     starts = np.concatenate([[0], np.cumsum(lens)[:-1]])
     ends = starts + lens
     ep_end = np.repeat(ends, lens)                       # per frame: end index of its episode
     stats = {k: (v.mean(0), np.maximum(v.std(0), 1e-4)) for k, v in (("state", state), ("env", env), ("action", action))}
-    S = torch.tensor((state - stats["state"][0]) / stats["state"][1], dtype=torch.float32)
-    E = torch.tensor((env - stats["env"][0]) / stats["env"][1], dtype=torch.float32)
-    A = torch.tensor((action - stats["action"][0]) / stats["action"][1], dtype=torch.float32)
-    ep_end_t = torch.tensor(ep_end)
+    S = torch.tensor((state - stats["state"][0]) / stats["state"][1], dtype=torch.float32, device=dev)
+    E = torch.tensor((env - stats["env"][0]) / stats["env"][1], dtype=torch.float32, device=dev)
+    A = torch.tensor((action - stats["action"][0]) / stats["action"][1], dtype=torch.float32, device=dev)
+    ep_end_t = torch.tensor(ep_end, device=dev)
     cfg = {"chunk": a.chunk, "dim": a.dim, "enc": a.enc, "dec": a.dec}
-    policy = make_policy(cfg)
+    policy = make_policy(cfg, dev).to(dev)
     policy.train()
     n_params = sum(p.numel() for p in policy.parameters())
     opt = torch.optim.AdamW(policy.parameters(), lr=a.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=a.lr, total_steps=a.steps, pct_start=0.05)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    offs = torch.arange(a.chunk)
-    print(f"{len(lens)} episodes, {len(S)} frames, {n_params / 1e6:.2f} M params, chunk {a.chunk}", flush=True)
+    offs = torch.arange(a.chunk, device=dev)
+    print(f"{len(lens)} episodes, {len(S)} frames, {n_params / 1e6:.2f} M params, chunk {a.chunk}, device {dev}", flush=True)
     t0, run = time.time(), 0.0
 
     def save():
-        torch.save({"model": policy.state_dict(), "cfg": cfg,
+        torch.save({"model": {k: v.cpu() for k, v in policy.state_dict().items()}, "cfg": cfg,
                     "stats": {k: [m.tolist(), s.tolist()] for k, (m, s) in stats.items()},
                     "data": str(a.data), "steps": step}, out / "act_wob.pt")
 
     for step in range(1, a.steps + 1):
-        idx = torch.randint(0, len(S), (a.batch,))
+        idx = torch.randint(0, len(S), (a.batch,), device=dev)
         j = idx[:, None] + offs[None]
         pad = j >= ep_end_t[idx][:, None]
         j = torch.minimum(j, ep_end_t[idx][:, None] - 1)
-        batch = {"observation.state": S[idx] + a.state_noise * torch.randn(a.batch, STATE_DIM),
-                 "observation.environment_state": E[idx] + a.state_noise * torch.randn(a.batch, ENV_DIM),
+        batch = {"observation.state": S[idx] + a.state_noise * torch.randn(a.batch, STATE_DIM, device=dev),
+                 "observation.environment_state": E[idx] + a.state_noise * torch.randn(a.batch, ENV_DIM, device=dev),
                  "action": A[j], "action_is_pad": pad}
         loss, _ = policy.forward(batch)
         opt.zero_grad()
@@ -362,7 +363,7 @@ def cmd_eval(a):
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         Path(a.out).write_text(json.dumps({"summary": summary, "rows": sorted(rows, key=lambda r: (r["who"], r["task"], r["seed"])),
-                                           "args": vars(a)}, indent=1))
+                                           "args": vars(a)}, indent=1, default=str))
         print("wrote", a.out)
 
 
@@ -389,6 +390,7 @@ def main():
     t.add_argument("--dec", type=int, default=1)
     t.add_argument("--state-noise", type=float, default=0.0, help="Gaussian noise on normalised inputs")
     t.add_argument("--threads", type=int, default=6)
+    t.add_argument("--device", default="auto")
     t.add_argument("--seed", type=int, default=0)
     t.add_argument("--log", type=int, default=200)
     t.add_argument("--save", type=int, default=1000)
