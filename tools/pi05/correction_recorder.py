@@ -35,13 +35,16 @@ from fastener_pack import register_pack  # noqa: E402
 CAMS = ("wrist", "left", "right")
 
 
-def record_one_mixed(cell, task, seed, dataset, policy, max_policy_steps, freeze_window) -> dict:
+def record_one_mixed(cell, task, seed, dataset, policy, processors, max_policy_steps, freeze_window) -> dict:
     from eval_fastener import _actions
     from eval_teacher_submission import _TruthPerception
     from policy.teacher import TeacherPolicy
     from rc.common.types import obs_to_envelope
     from rc_engine.embodiment import HOME_Q
 
+    if policy is not None:
+        # chunked policy: flush leftover queued actions from the previous episode
+        policy.reset()
     pol = TeacherPolicy()
     pol.load()
     cell._get(task).profile = "public"
@@ -75,8 +78,16 @@ def record_one_mixed(cell, task, seed, dataset, policy, max_policy_steps, freeze
             batch = {f"observation.images.{c}": torch.from_numpy(frame_images[c]).permute(2, 0, 1)[None].float() / 255.0
                      for c in CAMS if c in frame_images}
             batch["observation.state"] = torch.from_numpy(state)[None]
+            pre, post = processors
+            device = next(policy.parameters()).device
+            batch = {k: (v.to(device) if isinstance(v, torch.Tensor) else v) for k, v in batch.items()}
+            if pre is not None:
+                batch = pre(batch)
             with torch.no_grad():
-                pred = policy.select_action(batch)[0].cpu().numpy()
+                pred = policy.select_action(batch)
+            if post is not None:
+                pred = post(pred)
+            pred = pred[0].cpu().numpy() if pred.ndim == 2 else pred.cpu().numpy()
             # absolute target -> delta vs tracked command (starter example clips absolutes; wrong)
             dq = np.clip(pred[:6].astype(float) - q_tracked, -0.05, 0.05)
             q_tracked = q_tracked + dq
@@ -141,6 +152,8 @@ def main() -> None:
     ap.add_argument("--repo-id", default="ghost/pi05-corrections")
     ap.add_argument("--max-policy-steps", type=int, default=500)
     ap.add_argument("--freeze-window", type=int, default=60)
+    ap.add_argument("--stats-root", default=None,
+                    help="merged training corpus root; meta/stats.json feeds the pi05 preprocessor")
     args = ap.parse_args()
 
     from rc.sim.tabletop_env import TabletopCell
@@ -153,11 +166,26 @@ def main() -> None:
         else:
             seeds.append(int(part))
 
-    policy = None
+    policy, processors = None, (None, None)
     if args.policy:
+        import json as _json
+        import torch
         from lerobot.policies.pi05.modeling_pi05 import PI05Policy
-        policy = PI05Policy.from_pretrained(args.policy)
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        policy = PI05Policy.from_pretrained(args.policy).to(device)
         policy.eval()
+        # the checkpoint's own normalization pipeline; bypassing it silently
+        # shifts inputs/actions vs training distribution
+        try:
+            from lerobot.policies.factory import make_pre_post_processors
+            stats = None
+            if args.stats_root:
+                stats = _json.load(open(Path(args.stats_root) / "meta" / "stats.json"))
+            processors = make_pre_post_processors(
+                policy_cfg=policy.config, pretrained_path=args.policy,
+                dataset_stats=stats)
+        except Exception as exc:  # noqa: BLE001
+            print(json.dumps({"warning": f"pre/postprocessors unavailable: {exc!r}; running raw"}), flush=True)
 
     from lerobot.datasets.lerobot_dataset import LeRobotDataset
     features = {
@@ -176,7 +204,7 @@ def main() -> None:
         for seed in seeds:
             t0 = time.time()
             try:
-                r = record_one_mixed(cell, task, seed, dataset, policy,
+                r = record_one_mixed(cell, task, seed, dataset, policy, processors,
                                      args.max_policy_steps, args.freeze_window)
                 r["wall_s"] = round(time.time() - t0, 1)
                 rows.append(r)

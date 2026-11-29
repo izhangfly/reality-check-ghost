@@ -42,6 +42,23 @@ def main() -> None:
             a = (a * 255).round().astype(np.uint8)
         return a
 
+    INDEX_COLS = {"timestamp", "frame_index", "episode_index", "index", "task_index"}
+
+    def frame_dict(item):
+        # carry every data feature (e.g. action_delta from import_episodes shards);
+        # dropping one breaks LeRobot validation at save_episode, and index
+        # columns are recomputed by the dataset itself
+        frame = {}
+        for name, spec in features.items():
+            if name in INDEX_COLS or name not in item:
+                continue
+            if spec.get("dtype") == "video":
+                frame[name] = hwc_uint8(item[name])
+            else:
+                frame[name] = np.asarray(item[name], dtype=np.float32)
+        frame["task"] = item["task"]
+        return frame
+
     n_eps = 0
     for shard in args.inputs:
         ds = LeRobotDataset(repo_id="shard", root=shard)
@@ -51,13 +68,7 @@ def main() -> None:
                 continue
             lo, hi = int(ep_row["dataset_from_index"]), int(ep_row["dataset_to_index"])
             for i in range(lo, hi):
-                item = ds[i]
-                merged.add_frame({
-                    **{c: hwc_uint8(item[c]) for c in CAMS},
-                    "observation.state": np.asarray(item["observation.state"], dtype=np.float32),
-                    "action": np.asarray(item["action"], dtype=np.float32),
-                    "task": item["task"],
-                })
+                merged.add_frame(frame_dict(ds[i]))
             merged.save_episode()
             n_eps += 1
             print(f"merged episode {n_eps} ({shard} ep {ep_row['episode_index']})", flush=True)
