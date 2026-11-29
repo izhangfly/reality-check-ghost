@@ -424,6 +424,8 @@ def _hls(d: dict, keys: list, cells: dict) -> float:
 
 def _paired_hls(da, db, keys, cells, n_boot=4000):
     ks = [k for k in keys if k in da and k in db and k[0] in cells]
+    if not ks:
+        return 0.0, 0.0, 0.0
     est = _hls(da, ks, cells) - _hls(db, ks, cells)
     rng = random.Random(1)
     bs = []
@@ -434,7 +436,7 @@ def _paired_hls(da, db, keys, cells, n_boot=4000):
         for k in s:
             by.setdefault(cells[k[0]], []).append(float(da[k].get("points") or 0) - float(db[k].get("points") or 0))
         tot = sum(HLS_MASS[c] for c in by)
-        bs.append(sum(HLS_MASS[c] * sum(v) / len(v) for c, v in by.items()) / tot)
+        bs.append(sum(HLS_MASS[c] * sum(v) / len(v) for c, v in by.items()) / tot if tot else 0.0)
     bs.sort()
     return est, bs[int(0.05 * n_boot)], bs[int(0.95 * n_boot) - 1]
 

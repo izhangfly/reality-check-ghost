@@ -618,3 +618,71 @@ S14DC: success 24/25, mean steps on successes 131, step_limit 1, stops 0, errors
 [exited with code 0]
 ```
 Verdict: A->B PASS (contest +0.0 [+0.0, +0.0], washer-on-bolt +9.4 [+1.3, +17.4]); B->C FAIL (-0.6 [-2.2, +1.0], b&n -0.3); D(B) == B on main, removes the s6_11 s3120 decoy placement but the rep still stalls (no violation).
+
+## #197 place_sup vs #201 seat_supervise (on SUB13b), HF 3e3a6a1, targeted suite v18t (158 jobs), judge timing
+Supervisor fires: #197 0 (all four message types 0); #201 1 (v4_18_hex_nut_m36 s3280 'yaw-swept re-drop on the pocket', rep ended done 77.4). P197_on == P201_on on 157/158 reps; their common deltas vs OFF (onbolt -2.6, tall +0.2, one fewer success) come from reps where no supervisor fired.
+Guard-fired pairs dropped: 0. Common reps (every arm has them): 158/158 (hl1 0, b&n 16, tray 8).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| P197_off | nan | nan | 84.1 | 108.2 | 141/158 | 0 | 17 | 0 | - | - | - | - | - |
+| P197_on | nan | nan | 84.1 | 108.2 | 140/158 | 0 | 18 | 0 | - | - | - | - | - |
+| P201_on | nan | nan | 84.1 | 108.2 | 140/158 | 0 | 18 | 0 | - | - | - | - | - |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- P197_off: 78.9 (n=92) / 77.5 (n=66)
+- P197_on: 78.9 (n=92) / 76.2 (n=66)
+- P201_on: 78.9 (n=92) / 76.2 (n=66)
+
+Extra cells (jl1), n=30 paired: mean pts / success, paired d vs base [90% CI], episodes with a wrong-size part moved / with est!=true kit at a grasp:
+
+- P197_off: 71.4 / 26/30 | wrong-size moved 0, kit mismatch 0
+- P197_on: 71.4 / 26/30 | d +0.0 [+0.0, +0.0] | wrong-size moved 0, kit mismatch 0
+- P201_on: 71.4 / 26/30 | d +0.0 [+0.0, +0.0] | wrong-size moved 0, kit mismatch 0
+
+Extra cells (nutpocket), n=36 paired: mean pts / success, paired d vs base [90% CI], episodes with a wrong-size part moved / with est!=true kit at a grasp:
+
+- P197_off: 94.7 / 36/36 | wrong-size moved 0, kit mismatch 0
+- P197_on: 94.7 / 36/36 | d +0.0 [+0.0, +0.0] | wrong-size moved 0, kit mismatch 0
+- P201_on: 94.7 / 36/36 | d +0.0 [+0.0, +0.0] | wrong-size moved 0, kit mismatch 0
+
+Extra cells (onbolt), n=36 paired: mean pts / success, paired d vs base [90% CI], episodes with a wrong-size part moved / with est!=true kit at a grasp:
+
+- P197_off: 66.9 / 29/36 | wrong-size moved 0, kit mismatch 9
+- P197_on: 64.3 / 28/36 | d -2.6 [-6.3, -0.0] | wrong-size moved 0, kit mismatch 9
+- P201_on: 64.3 / 28/36 | d -2.6 [-6.3, -0.0] | wrong-size moved 0, kit mismatch 9
+
+Extra cells (onbolt_tall (hl1 tasks, extra seeds)), n=32 paired: mean pts / success, paired d vs base [90% CI], episodes with a wrong-size part moved / with est!=true kit at a grasp:
+
+- P197_off: 68.9 / 26/32 | wrong-size moved 0, kit mismatch 4
+- P197_on: 69.2 / 26/32 | d +0.2 [-6.1, +6.8] | wrong-size moved 0, kit mismatch 4
+- P201_on: 69.2 / 26/32 | d +0.2 [-6.1, +6.8] | wrong-size moved 0, kit mismatch 4
+
+Max single /act (ms) per arm over all rows (act_ms_max):
+
+- P197_off: max 3574 ms (n=158)
+- P197_on: max 3417 ms (n=158)
+- P201_on: max 3434 ms (n=158)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| P197_off | nan | nan | - | - |
+| P197_on | nan | nan | +0.0 [+0.0, +0.0] | - |
+| P201_on | nan | nan | +0.0 [+0.0, +0.0] | - |
+```
+paired reps: 158
+P197_off: success 141/158, mean steps on successes 378, step_limit 17, stops 0, errors 0, peak flange max 0.532 m/s (reps > 0.55: 0), events {'wd_replace': 6, 'wd_futile': 0, 'wd_any': 48, 'look_cap': 0, 'grasp_missed': 101, 'laid_down': 28, 'sup_perched_rim': 0, 'sup_hung_press': 0, 'sup_hung_unsafe': 0, 'sup_perched_miss': 0, 'ss_any': 0, 'ss_seated': 0, 'ss_verify': 1, 'ss_regrip_missed': 0}, wrong-size moved 1, kit mismatch eps 13
+   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): 13 reps / 96 events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): 1 reps
+   washer-tray cells n=0: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 0
+P197_on: success 140/158, mean steps on successes 375, step_limit 18, stops 0, errors 0, peak flange max 0.532 m/s (reps > 0.55: 0), events {'wd_replace': 6, 'wd_futile': 0, 'wd_any': 54, 'look_cap': 0, 'grasp_missed': 109, 'laid_down': 28, 'sup_perched_rim': 0, 'sup_hung_press': 0, 'sup_hung_unsafe': 0, 'sup_perched_miss': 0, 'ss_any': 0, 'ss_seated': 0, 'ss_verify': 1, 'ss_regrip_missed': 0}, wrong-size moved 1, kit mismatch eps 13
+   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): 13 reps / 50 events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): 1 reps
+   washer-tray cells n=0: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 0
+   vs P197_off: flips +2 [('tr077_washer_on_bolt', 3443), ('tr087_washer_on_bolt', 3420)] / -3 [('c_onb_st_w16b16', 3293), ('tr077_washer_on_bolt', 3440), ('tr077_washer_on_bolt', 3441)]; steps on reps both succeed +2
+P201_on: success 140/158, mean steps on successes 375, step_limit 18, stops 0, errors 0, peak flange max 0.532 m/s (reps > 0.55: 0), events {'wd_replace': 6, 'wd_futile': 0, 'wd_any': 54, 'look_cap': 0, 'grasp_missed': 109, 'laid_down': 28, 'sup_perched_rim': 0, 'sup_hung_press': 0, 'sup_hung_unsafe': 0, 'sup_perched_miss': 0, 'ss_any': 1, 'ss_seated': 0, 'ss_verify': 1, 'ss_regrip_missed': 0}, wrong-size moved 1, kit mismatch eps 13
+   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): 13 reps / 50 events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): 1 reps
+   washer-tray cells n=0: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 0
+   vs P197_off: flips +2 [('tr077_washer_on_bolt', 3443), ('tr087_washer_on_bolt', 3420)] / -3 [('c_onb_st_w16b16', 3293), ('tr077_washer_on_bolt', 3440), ('tr077_washer_on_bolt', 3441)]; steps on reps both succeed +2
+```
