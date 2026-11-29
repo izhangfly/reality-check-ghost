@@ -88,7 +88,7 @@ class NoisyTruthSource:
 
     def hint(self, event: str, part: str, step: int) -> None:
         self.hints.append((step, event, part))
-        if event == Hint.HOVER and part:
+        if event in (Hint.HOVER, Hint.GRASP_HOVER) and part:
             self.near.add(part)
             self._draw(part, near=True)
         elif event == Hint.GRASPED:

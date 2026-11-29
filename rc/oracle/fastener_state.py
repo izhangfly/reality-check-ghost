@@ -200,7 +200,8 @@ class FastenerState:
 
 class Hint:
     """Events the teacher reports to its state source (a perception source may re-look on them)."""
-    HOVER = "hover"            # site above the part, wrist camera looking down at it, before the final descent
+    HOVER = "hover"            # request a close wrist relook
+    GRASP_HOVER = "grasp_hover"  # wrist is above a washer at the start of an actual grasp
     GRASPED = "grasped"        # gripper closed on the part, lifted a little: re-measure the part in the hand
     RELEASED = "released"      # part let go in/near its seat: check where it ended
     VERIFY = "verify"          # wrist camera ~22 cm above the seat, looking down, part just placed: re-measure it

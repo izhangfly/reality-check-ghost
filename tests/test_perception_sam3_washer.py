@@ -17,6 +17,8 @@ sys.path.insert(0, str(SUB / "ghost" / "perception"))
 
 from ghost import fastener_state as FS  # noqa: E402
 from ghost import perception as P  # noqa: E402
+from ghost.controller import TeacherController  # noqa: E402
+from ghost.runtime_view import RuntimeView  # noqa: E402
 from ghost.perception import sam3_washer as SAM  # noqa: E402
 from vlm_local.classical.vision import Camera  # noqa: E402
 
@@ -188,11 +190,11 @@ def test_packaged_hover_runs_once_and_followup_handles_motion(monkeypatch, detec
     monkeypatch.setattr(P, "refine_washer_xy", measure)
     est.hint("verify", "target", 4)
     stock_xy = est.update(obs, 5).parts["target"].pos[:2]
-    est.hint("hover", "decoy", 6)
+    est.hint("grasp_hover", "decoy", 6)
     est.update(obs, 7)
     assert not corrections
 
-    est.hint("hover", "target", 9)
+    est.hint("grasp_hover", "target", 9)
     first = est.update(obs, 10).parts["target"].pos
     np.testing.assert_allclose(first[:2], stock_xy + [0.004, 0.0])
     assert first[2] == 0.0025
@@ -203,7 +205,7 @@ def test_packaged_hover_runs_once_and_followup_handles_motion(monkeypatch, detec
     assert followup["retained"] is retains
     np.testing.assert_allclose(later_xy, first[:2] if retains else stock_xy + [detector_motion_m, 0.0])
 
-    est.hint("hover", "target", 19)
+    est.hint("grasp_hover", "target", 19)
     est.update(obs, 20)
     assert len(corrections) == 1
 
@@ -221,7 +223,7 @@ def test_packaged_flag_off_or_missing_weights_uses_stock_detector(monkeypatch, e
     monkeypatch.setattr(P, "load_washer_segmenter", missing)
     est.hint("verify", "target", 4)
     stock = est.update(obs, 5).parts["target"].pos.copy()
-    est.hint("hover", "target", 9)
+    est.hint("grasp_hover", "target", 9)
     np.testing.assert_array_equal(est.update(obs, 10).parts["target"].pos, stock)
     entries = [row for row in est.log if row["kind"] == "sam3_washer"]
     if enabled:
@@ -276,3 +278,102 @@ def test_warmup_does_one_cached_boxed_forward(monkeypatch):
     segmenter.warmup()
     segmenter.warmup()
     assert calls == [((64, 64, 3), (16.0, 16.0, 48.0, 48.0))]
+
+
+def test_teacher_distinguishes_washer_pick_from_generic_relook(monkeypatch):
+    est, _, _, _ = _estimator(monkeypatch)
+    controller = TeacherController(RuntimeView(), est.state, hint_fn=est.hint)
+    teacher = controller.teacher
+    teacher.s = est.state
+    teacher.platform = "sim"
+    for method in ("go_high", "move", "gripper", "hold"):
+        monkeypatch.setattr(teacher, method, lambda *_, **__: iter(()))
+
+    list(teacher.relook("target", force=True))
+    list(teacher.pick_washer("target"))
+
+    assert [ev for _, ev, _ in controller.hints] == ["hover", "grasp_hover"]
+
+
+def test_generic_hover_or_verify_cannot_start_washer_segmentation(monkeypatch):
+    est, _, _, obs = _estimator(monkeypatch)
+    calls = []
+    est._sam3_washer_segmenter = lambda *_: calls.append(True) or []
+
+    est.hint("hover", "target", 2)
+    est.update(obs, 3)
+    est.update(obs, 11)
+    est.hint("verify", "target", 12)
+    est.update(obs, 13)
+
+    assert calls == []
+
+
+@pytest.mark.parametrize("interrupt", [False, True])
+def test_scheduled_valid_washer_view_requires_live_grasp_authority(monkeypatch, interrupt):
+    est, camera, det, obs = _estimator(monkeypatch)
+    xy = np.array([0.60, 0.02])
+    mask = _ring(camera, xy)
+    x, y, w, h = cv2.boundingRect(mask)
+    valid = np.array([x, y, x + w, y + h])
+    calls, est._sam3_washer_segmenter = _crop_predictions(obs["images"]["wrist"], valid, mask)
+    det.xyxy = (1, *valid[1:])
+    est.hint("grasp_hover", "target", 9)
+    initial = est.update(obs, 10).parts["target"].pos[:2]
+    assert est.log[-2]["reason"] == "invalid_box" and calls == []
+
+    det.xyxy = valid
+    if interrupt:
+        est.hint("verify", "target", 13)
+        est.update(obs, 14)
+    followup = est.update(obs, 18).parts["target"].pos[:2]
+    assert len(calls) == int(not interrupt)
+    if interrupt:
+        np.testing.assert_array_equal(followup, initial)
+    else:
+        assert est.log[-2]["reason"] == "accepted"
+        assert np.linalg.norm(followup - xy) < np.linalg.norm(initial - xy)
+
+    est.hint("grasp_hover", "target", 19)
+    est.update(obs, 20)
+    est.update(obs, 28)
+    assert len(calls) == int(not interrupt)
+
+
+def test_two_invalid_views_are_not_retried_for_the_same_target(monkeypatch):
+    est, _, det, obs = _estimator(monkeypatch)
+    valid = det.xyxy
+    det.xyxy = (1, *valid[1:])
+    calls = []
+    est._sam3_washer_segmenter = lambda *_: calls.append(True) or []
+    est.hint("grasp_hover", "target", 9)
+    est.update(obs, 10)
+    est.update(obs, 18)
+    assert [row["reason"] for row in est.log if row["kind"] == "sam3_washer"] == ["invalid_box", "invalid_box"]
+
+    det.xyxy = valid
+    est.hint("grasp_hover", "target", 19)
+    est.update(obs, 20)
+    est.update(obs, 28)
+    assert calls == []
+
+
+def test_scheduled_second_views_share_the_two_forward_episode_cap(monkeypatch):
+    est, _, det, obs = _estimator(monkeypatch)
+    for name in ("second", "third"):
+        est.state.parts[name] = replace(est.state.parts["target"], name=name)
+        est.state.goals.append(FS.GoalState(name, "tray"))
+    calls = []
+    est._sam3_washer_segmenter = lambda *_: calls.append(True) or []
+    valid = det.xyxy
+
+    for name, step in zip(("target", "second", "third"), (5, 15, 25)):
+        det.xyxy = (1, *valid[1:])
+        est.hint("grasp_hover", name, step - 1)
+        est.update(obs, step)
+        det.xyxy = valid
+        est.update(obs, step + 8)
+
+    assert len(calls) == 2
+    assert [(row["step"], row["part"]) for row in est.log if row.get("reason") == "no_usable_mask"] == [
+        (13, "target"), (23, "second")]
