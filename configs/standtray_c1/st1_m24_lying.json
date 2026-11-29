@@ -1,0 +1,51 @@
+{
+ "task_id": "st1_m24_lying",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Stand-in: m24 bolt from lying to standing on its head in the tray.",
+ "instructions": [
+  "Stand the bolt on its head in the tray.",
+  "Put the bolt in the tray standing on its head.",
+  "Set the bolt head down in the tray, standing upright."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.15
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30,
+    "pose": {
+     "lying": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "tray",
+   "pose": "standing"
+  }
+ ],
+ "decoys": [],
+ "ordered": false,
+ "spawn_swap": false,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "nut_m12"
+  }
+ ],
+ "notes": "Stand-in (not organiser content): standing-bolt census, scratchpad gen_standtray.py."
+}
