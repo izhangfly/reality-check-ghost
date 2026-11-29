@@ -528,3 +528,93 @@ P181_both: success 282/294, mean steps on successes 402, step_limit 12, stops 0,
    washer-tray cells n=0: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 0
    vs P181_off: flips +2 [('tr063_bolt_through', 2014), ('tr068_bolt_through', 2014)] / -1 [('v4_46_multi2o_2', 2893)]; steps on reps both succeed -1
 ```
+
+## SUB14 A/B: A = sub13 aefae99, B = SUB13b 68a44f9 (gated #169), C = B + #136 tray flags, D(B)/D(C) = + #184 sub_size_guard; HF 3e3a6a1, suite v17s + side v17b (sweep b4 eval profile), judge timing
+```
+01:04
+== main v17s
+Guard-fired pairs dropped: 0. Common reps (every arm has them): 386/386 (hl1 172, b&n 64, tray 32).
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S14A | 88.4 | 86.0 | 84.1 | 107.2 | 353/386 | 0 | 33 | 0 | - | - | - | - | - |
+| S14B | 88.4 | 86.0 | 84.1 | 107.2 | 359/386 | 0 | 27 | 0 | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] | - | - |
+| S14C | 87.8 | 84.9 | 83.9 | 109.0 | 356/386 | 0 | 30 | 0 | -0.6 [-2.2, +1.0] | -1.0 [-3.2, +1.1] | -0.3 [-0.7, +0.2] | S14B: -0.6 [-2.2, +1.0] | -0.3 [-0.7, +0.2] |
+| S14DB | 88.4 | 86.0 | 84.1 | 107.2 | 359/386 | 0 | 27 | 0 | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] | S14B: +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] |
+| S14DC | 87.8 | 84.9 | 83.9 | 109.0 | 356/386 | 0 | 30 | 0 | -0.6 [-2.2, +1.0] | -1.0 [-3.2, +1.1] | -0.3 [-0.7, +0.2] | S14C: +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] |
+Profile split (mean pts over common reps): public / eval-like
+- S14A: 83.2 (n=271) / 75.4 (n=115)
+- S14B: 85.2 (n=271) / 76.4 (n=115)
+- S14C: 85.0 (n=271) / 76.4 (n=115)
+- S14DB: 85.2 (n=271) / 76.4 (n=115)
+- S14DC: 85.0 (n=271) / 76.4 (n=115)
+Extra cells (jl1), n=46 paired: mean pts / success, paired d vs base [90% CI], episodes with a wrong-size part moved / with est!=true kit at a grasp:
+- S14A: 85.4 / 46/46 | wrong-size moved 0, kit mismatch 0
+- S14B: 85.4 / 46/46 | d +0.0 [+0.0, +0.0] | wrong-size moved 0, kit mismatch 0
+- S14C: 83.3 / 45/46 | d -2.0 [-6.0, +0.8] | wrong-size moved 0, kit mismatch 0
+- S14DB: 85.4 / 46/46 | d +0.0 [+0.0, +0.0] | wrong-size moved 0, kit mismatch 0
+- S14DC: 83.3 / 45/46 | d -2.0 [-6.0, +0.8] | wrong-size moved 0, kit mismatch 0
+Extra cells (onbolt), n=72 paired: mean pts / success, paired d vs base [90% CI], episodes with a wrong-size part moved / with est!=true kit at a grasp:
+- S14A: 51.1 / 46/72 | wrong-size moved 1, kit mismatch 22
+- S14B: 60.5 / 52/72 | d +9.4 [+1.3, +17.4] | wrong-size moved 1, kit mismatch 14
+- S14C: 62.8 / 54/72 | d +11.7 [+2.8, +20.9] | wrong-size moved 1, kit mismatch 13
+- S14DB: 60.5 / 52/72 | d +9.4 [+1.3, +17.4] | wrong-size moved 1, kit mismatch 14
+- S14DC: 62.8 / 54/72 | d +11.7 [+2.8, +20.9] | wrong-size moved 1, kit mismatch 13
+Max single /act (ms) per arm over all rows (act_ms_max):
+- S14A: max 7294 ms (n=386)
+- S14B: max 7316 ms (n=386)
+- S14C: max 9705 ms (n=386)
+- S14DB: max 7337 ms (n=386)
+- S14DC: max 9786 ms (n=386)
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| S14A | 85.8 | 88.2 | - | - |
+| S14B | 85.8 | 88.2 | +0.0 [+0.0, +0.0] | - |
+| S14C | 84.9 | 87.8 | -0.9 [-2.5, +0.7] | S14B: -0.9 [-2.5, +0.7] |
+| S14DB | 85.8 | 88.2 | +0.0 [+0.0, +0.0] | S14B: +0.0 [+0.0, +0.0] |
+| S14DC | 84.9 | 87.8 | -0.9 [-2.5, +0.7] | S14C: +0.0 [+0.0, +0.0] |
+paired reps: 386
+S14A: success 353/386, mean steps on successes 381, step_limit 33, stops 0, errors 0, peak flange max 0.509 m/s (reps > 0.55: 0), events {'wd_replace': 1, 'wd_futile': 0, 'wd_any': 110, 'look_cap': 0, 'grasp_missed': 278, 'laid_down': 33}, wrong-size moved 2, kit mismatch eps 29
+   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): 29 reps / 97 events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): 2 reps
+   washer-tray cells n=0: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 0
+S14B: success 359/386, mean steps on successes 369, step_limit 27, stops 0, errors 0, peak flange max 0.509 m/s (reps > 0.55: 0), events {'wd_replace': 0, 'wd_futile': 0, 'wd_any': 86, 'look_cap': 0, 'grasp_missed': 183, 'laid_down': 33}, wrong-size moved 2, kit mismatch eps 21
+   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): 21 reps / 75 events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): 2 reps
+   washer-tray cells n=0: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 0
+   vs S14A: flips +14 [('c_onb_st_w16b16', 2903), ('c_onb_st_w16b16', 2904), ('c_onb_st_w16b16', 2905), ('c_onb_st_w16b16', 2907)] / -8 [('c_onb_st_w16b16', 2901), ('c_onb_st_w20b16_decoy', 2933), ('c_onb_st_w20b16_decoy', 2934), ('c_onb_st_w20b16_decoy', 2935)]; steps on reps both succeed -4
+S14C: success 356/386, mean steps on successes 368, step_limit 30, stops 0, errors 0, peak flange max 0.528 m/s (reps > 0.55: 0), events {'wd_replace': 0, 'wd_futile': 0, 'wd_any': 100, 'look_cap': 0, 'grasp_missed': 233, 'laid_down': 33}, wrong-size moved 4, kit mismatch eps 22
+   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): 22 reps / 90 events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): 4 reps
+   washer-tray cells n=0: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 0
+   vs S14A: flips +19 [('c_onb_st_w16b16', 2900), ('c_onb_st_w16b16', 2903), ('c_onb_st_w16b16', 2904), ('c_onb_st_w16b16', 2905)] / -16 [('c_onb_st_w16b16', 2901), ('c_onb_st_w20b16_decoy', 2931), ('c_onb_st_w20b16_decoy', 2934), ('c_onb_st_w20b16_decoy', 2936)]; steps on reps both succeed -9
+S14DB: success 359/386, mean steps on successes 369, step_limit 27, stops 0, errors 0, peak flange max 0.509 m/s (reps > 0.55: 0), events {'wd_replace': 0, 'wd_futile': 0, 'wd_any': 86, 'look_cap': 0, 'grasp_missed': 183, 'laid_down': 33}, wrong-size moved 2, kit mismatch eps 21
+   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): 21 reps / 75 events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): 2 reps
+   washer-tray cells n=0: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 0
+   vs S14A: flips +14 [('c_onb_st_w16b16', 2903), ('c_onb_st_w16b16', 2904), ('c_onb_st_w16b16', 2905), ('c_onb_st_w16b16', 2907)] / -8 [('c_onb_st_w16b16', 2901), ('c_onb_st_w20b16_decoy', 2933), ('c_onb_st_w20b16_decoy', 2934), ('c_onb_st_w20b16_decoy', 2935)]; steps on reps both succeed -4
+S14DC: success 356/386, mean steps on successes 368, step_limit 30, stops 0, errors 0, peak flange max 0.528 m/s (reps > 0.55: 0), events {'wd_replace': 0, 'wd_futile': 0, 'wd_any': 100, 'look_cap': 0, 'grasp_missed': 233, 'laid_down': 33}, wrong-size moved 4, kit mismatch eps 22
+   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): 22 reps / 90 events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): 4 reps
+   washer-tray cells n=0: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 0
+   vs S14A: flips +19 [('c_onb_st_w16b16', 2900), ('c_onb_st_w16b16', 2903), ('c_onb_st_w16b16', 2904), ('c_onb_st_w16b16', 2905)] / -16 [('c_onb_st_w16b16', 2901), ('c_onb_st_w20b16_decoy', 2931), ('c_onb_st_w20b16_decoy', 2934), ('c_onb_st_w20b16_decoy', 2936)]; steps on reps both succeed -9
+== side v17b (sweep b4 decoy washers)
+paired reps: 25
+S14A: success 24/25, mean steps on successes 160, step_limit 1, stops 0, errors 0, peak flange max 0.498 m/s (reps > 0.55: 0), events {'wd_replace': 6, 'wd_futile': 0, 'wd_any': 21, 'look_cap': 0, 'grasp_missed': 0, 'laid_down': 0}, wrong-size moved 1, kit mismatch eps 0
+   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): 1 reps / 2 events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): 1 reps
+   washer-tray cells n=17: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 1
+S14B: success 24/25, mean steps on successes 160, step_limit 1, stops 0, errors 0, peak flange max 0.498 m/s (reps > 0.55: 0), events {'wd_replace': 6, 'wd_futile': 0, 'wd_any': 21, 'look_cap': 0, 'grasp_missed': 0, 'laid_down': 0}, wrong-size moved 1, kit mismatch eps 0
+   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): 1 reps / 2 events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): 1 reps
+   washer-tray cells n=17: 1200-step stalls WITHOUT a violation 0 [], decoy/wrong-size moved 1
+   vs S14A: flips +0 [] / -0 []; steps on reps both succeed +0
+S14C: success 24/25, mean steps on successes 131, step_limit 1, stops 0, errors 0, peak flange max 0.525 m/s (reps > 0.55: 0), events {'wd_replace': 0, 'wd_futile': 0, 'wd_any': 3, 'look_cap': 0, 'grasp_missed': 7, 'laid_down': 0}, wrong-size moved 0, kit mismatch eps 0
+   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): 0 reps / 0 events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): 0 reps
+   washer-tray cells n=17: 1200-step stalls WITHOUT a violation 1 [('s6_11_tray_washer_m20', 3120)], decoy/wrong-size moved 0
+   vs S14A: flips +0 [] / -0 []; steps on reps both succeed -29
+S14DB: success 24/25, mean steps on successes 160, step_limit 1, stops 0, errors 0, peak flange max 0.498 m/s (reps > 0.55: 0), events {'wd_replace': 0, 'wd_futile': 0, 'wd_any': 9, 'look_cap': 0, 'grasp_missed': 5, 'laid_down': 0}, wrong-size moved 0, kit mismatch eps 0
+   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): 0 reps / 0 events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): 0 reps
+   washer-tray cells n=17: 1200-step stalls WITHOUT a violation 1 [('s6_11_tray_washer_m20', 3120)], decoy/wrong-size moved 0
+   vs S14A: flips +0 [] / -0 []; steps on reps both succeed +0
+S14DC: success 24/25, mean steps on successes 131, step_limit 1, stops 0, errors 0, peak flange max 0.525 m/s (reps > 0.55: 0), events {'wd_replace': 0, 'wd_futile': 0, 'wd_any': 3, 'look_cap': 0, 'grasp_missed': 7, 'laid_down': 0}, wrong-size moved 0, kit mismatch eps 0
+   wrong-part APPROACHES (grasp phase aimed within 2 cm of a non-goal part): 0 reps / 0 events; wrong-part PLACEMENTS (non-goal same-shape part moved > 3 cm): 0 reps
+   washer-tray cells n=17: 1200-step stalls WITHOUT a violation 1 [('s6_11_tray_washer_m20', 3120)], decoy/wrong-size moved 0
+   vs S14A: flips +0 [] / -0 []; steps on reps both succeed -29
+
+[exited with code 0]
+```
+Verdict: A->B PASS (contest +0.0 [+0.0, +0.0], washer-on-bolt +9.4 [+1.3, +17.4]); B->C FAIL (-0.6 [-2.2, +1.0], b&n -0.3); D(B) == B on main, removes the s6_11 s3120 decoy placement but the rep still stalls (no violation).
