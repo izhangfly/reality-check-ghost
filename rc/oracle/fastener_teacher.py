@@ -547,14 +547,14 @@ class TeacherConfig:
     #   speed_look   camera hover look before a grasp: 6 steps (was 12)
     #   speed_verify no verify look after a placement whose touch probe found the seat's walls in this placement
     #                (the part is between them; the probe already set its fixture offset)
-    speed_probe: bool = os.environ.get("RC_SPEED_PROBE", "0") == "1"
-    speed_centre: bool = os.environ.get("RC_SPEED_CENTRE", "0") == "1"
+    speed_probe: bool = os.environ.get("RC_SPEED_PROBE", "1") == "1"
+    speed_centre: bool = os.environ.get("RC_SPEED_CENTRE", "1") == "1"
     speed_carry: bool = os.environ.get("RC_SPEED_CARRY", "0") == "1"
-    speed_waits: bool = os.environ.get("RC_SPEED_WAITS", "0") == "1"
-    speed_probe_v: bool = os.environ.get("RC_SPEED_PROBE_V", "0") == "1"
+    speed_waits: bool = os.environ.get("RC_SPEED_WAITS", "1") == "1"
+    speed_probe_v: bool = os.environ.get("RC_SPEED_PROBE_V", "1") == "1"
     speed_look: bool = os.environ.get("RC_SPEED_LOOK", "0") == "1"
     speed_verify: bool = os.environ.get("RC_SPEED_VERIFY", "0") == "1"
-    speed_centre1: bool = os.environ.get("RC_SPEED_CENTRE1", "0") == "1"
+    speed_centre1: bool = os.environ.get("RC_SPEED_CENTRE1", "1") == "1"
 
 
 @dataclass

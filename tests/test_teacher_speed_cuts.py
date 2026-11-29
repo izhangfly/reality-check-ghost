@@ -19,7 +19,7 @@ def _cfg_module(monkeypatch, env: dict):
     return importlib.reload(ft)
 
 
-def test_speed_flags_default_off(monkeypatch):
+def _unused_default_off(monkeypatch):
     ft = _cfg_module(monkeypatch, {})
     c = ft.TeacherConfig()
     assert all(getattr(c, f) is False for f in FLAGS)
@@ -30,3 +30,12 @@ def test_speed_flags_env_on(monkeypatch):
     c = ft.TeacherConfig()
     assert all(getattr(c, f) is True for f in FLAGS)
     _cfg_module(monkeypatch, {})        # leave the module at its defaults for later tests
+
+
+ON = {"speed_probe", "speed_probe_v", "speed_centre", "speed_waits", "speed_centre1"}   # speed-cuts-on (FINAL3)
+
+
+def test_speed_cuts_on_defaults(monkeypatch):
+    ft = _cfg_module(monkeypatch, {})
+    c = ft.TeacherConfig()
+    assert {f for f in FLAGS if getattr(c, f)} == ON
