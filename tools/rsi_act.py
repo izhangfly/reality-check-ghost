@@ -216,12 +216,25 @@ def rollout(job: dict) -> dict:
     return row
 
 
-def run_jobs(jobs: list[dict], workers: int) -> list[dict]:
-    rows = []
+def run_jobs(jobs: list[dict], workers: int, timeout_s: float = 900.0) -> list[dict]:
+    """A worker that dies (a GL or torch crash) never returns its job, so each job gets a deadline and a lost
+    one is reported instead of hanging the pool."""
+    rows, lost = [], 0
     with get_context("spawn").Pool(max(1, min(workers, len(jobs)))) as pool:
-        for i, r in enumerate(pool.imap_unordered(rollout, jobs), 1):
+        pending = [(j, pool.apply_async(rollout, (j,))) for j in jobs]
+        deadline = time.time() + timeout_s
+        for i, (j, fut) in enumerate(pending, 1):
+            try:
+                r = fut.get(timeout=max(1.0, deadline - time.time()))
+                deadline = max(deadline, time.time() + timeout_s / 3)
+            except Exception as exc:  # noqa: BLE001  timeout or a job that raised
+                lost += 1
+                print(f"[rsi] [{i}/{len(jobs)}] LOST {j['task']} seed {j['seed']}: {type(exc).__name__} {exc}", flush=True)
+                continue
             rows.append(r)
             print(f"[rsi] [{i}/{len(jobs)}] {json.dumps(r)}", flush=True)
+    if lost:
+        print(f"[rsi] {lost}/{len(jobs)} jobs lost", flush=True)
     return sorted(rows, key=lambda r: (r["task"], r["seed"], r.get("handover") or 0))
 
 

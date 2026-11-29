@@ -17,6 +17,7 @@ with val_loss / val_l1 on the held-out episodes. Fetch: modal volume get ghost-s
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -36,7 +37,8 @@ image = (
     .uv_pip_install("lerobot[dataset]==0.7.0", "transformers==5.22.2", "mujoco==4.0.1", "accelerate", "httpx",
                     "pyyaml", "huggingface_hub")
     # bake the ACT vision backbone: 8 ranks fetching it at start is a race one of them can lose (connection reset)
-    .run_commands("python -c \"import torchvision; torchvision.models.resnet18(weights='IMAGENET1K_V1')\"")
+    .run_commands("TORCH_HOME=/opt/torch python -c "
+                  "\"import torchvision; torchvision.models.resnet18(weights='IMAGENET1K_V1')\"")
     .env({"PYTHONPATH": "/repo", "RC_STORE": "/tmp/rc", "TOKENIZERS_PARALLELISM": "false"})
     .add_local_dir(str(ROOT / "rc"), "/repo/rc", ignore=["**/__pycache__", "**/*.pyc"])
 )
@@ -100,6 +102,8 @@ def train_act(spec: dict) -> dict:
     t0 = time.time()
     shutil.copytree(src, local)
     print(f"[act] dataset copied in {time.time() - t0:.0f} s", flush=True)
+    # rc.train setup_env points TORCH_HOME at $RC_STORE/torch, so the baked backbone has to be there
+    shutil.copytree("/opt/torch", Path(os.environ["RC_STORE"]) / "torch", dirs_exist_ok=True)
     n = int(spec["num_gpus"])
     entry = {k: v for k, v in spec.items() if k not in ("dataset_volume_path", "name", "num_gpus")}
     entry["dataset_root"] = str(local)
