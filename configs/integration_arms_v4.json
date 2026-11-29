@@ -195,6 +195,32 @@
    },
    "parent": "S10",
    "note": "SUB11n build-sub11n 7da8b55 = sub10 + #171 perf + #172 seatcheck (no #169), HF 3e3a6a1"
+  },
+  {
+   "name": "S12n",
+   "base": "a9a74c11",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": "S11n",
+   "note": "rebuilt SUB12 a9a74c11 = sub11n + #167 soft_final_depth + #175 onedge_grasp, HF 3e3a6a1"
+  },
+  {
+   "name": "S13",
+   "base": "aefae99",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": "S12n",
+   "note": "SUB13 build-sub13 aefae99 = sub12n + #176 ordered_look_first, HF 3e3a6a1"
   }
  ]
 }
