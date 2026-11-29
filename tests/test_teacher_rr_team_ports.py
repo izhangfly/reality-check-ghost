@@ -9,8 +9,8 @@ from rc.oracle.fastener_teacher import KIT, QUICK_GRASP_PARTS, Teacher, TeacherC
 
 def test_defaults_off():
     c = TeacherConfig()
-    assert c.wob_tip_drop < 0 and c.wash_ring_close == 0 and not c.tray_no_settle
-    assert c.quick_grasp_settle == 0
+    assert c.wob_tip_drop < 0 and c.wash_ring_close == 0 and c.tray_no_settle
+    assert c.quick_grasp_settle == 4
 
 
 def test_env_flags(monkeypatch):

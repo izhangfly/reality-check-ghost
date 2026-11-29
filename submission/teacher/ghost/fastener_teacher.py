@@ -557,11 +557,11 @@ class TeacherConfig:
     wash_ring_close: float = field(default_factory=lambda: float(os.environ.get("RC_WASH_RING_CLOSE", "0") or 0))
     # tray_no_settle (RC_TRAY_NO_SETTLE=1): no wait for the joints to settle at the bottom of a tray placement before
     # the pads open (their RC_TRAY_PLACE_SETTLE=0, part of the tray fast set: 148.6 -> 128.4 steps on their side).
-    tray_no_settle: bool = field(default_factory=lambda: os.environ.get("RC_TRAY_NO_SETTLE", "0").strip() == "1")
+    tray_no_settle: bool = field(default_factory=lambda: os.environ.get("RC_TRAY_NO_SETTLE", "1").strip() == "1")
     # quick_grasp_settle (RC_QUICK_GRASP_SETTLE, steps, 0 = off): heavy parts (their QUICK_GRASP_PARTS: M24 / M30 bolts,
     # M24+ nuts) wait at most this many steps for the joints to settle at the bottom of the grasp descent (their
     # RC_TRAY_PICK_SETTLE=4 instead of 25; light parts keep the full wait: "knocked or dropped by a faster descent").
-    quick_grasp_settle: int = field(default_factory=lambda: int(os.environ.get("RC_QUICK_GRASP_SETTLE", "0") or 0))
+    quick_grasp_settle: int = field(default_factory=lambda: int(os.environ.get("RC_QUICK_GRASP_SETTLE", "4") or 0))
     wob_low_release: bool = False   # washer onto a standing bolt, camera: aim the descent lower by the washer's in-hand
                                     # height bias (census 28 Nov: the held washer sits 7-10 mm above the in-hand model, so
                                     # it was let go 10-15 mm above the bearing face and landed cocked on the head); a
