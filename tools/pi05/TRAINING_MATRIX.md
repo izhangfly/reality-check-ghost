@@ -70,3 +70,14 @@ a checkpoint into `/weights`, set in the policy config:
 Actions are ABSOLUTE joint targets + absolute gripper (delta_absolute_dims=[-1]
 convention). Deployment emits joint_delta = pred - tracked_q_cmd (see
 tools/pi05/correction_recorder.py for the reference conversion + 0.05 clip).
+
+## Launch procedure (Astra-reviewed, 29 Nov 00:05)
+
+1. Merge staged shards into one root: `merge_shards.py --in /store/lerobot/fastener_corpus_v1_a4979fc_shards/* --out /store/lerobot/fastener_corpus_merged` (CPU container; quantiles recomputed). Verify meta/info.json + stats q01/q99 + a video decodes.
+2. Smoke run first: gpus:8, steps:50, save_freq:25 — must complete optimizer steps without error; then reload the checkpoint through rc/policy/backends/pi05.py (camera_map wrist/left/right) and confirm select_action returns finite actions on a recorded frame batch.
+3. Round-1 real run spec:
+   {"name":"pi05_r1","dataset_volume_path":"lerobot/fastener_corpus_merged","gpus":16,"gpu_type":"H200","steps":5000,"batch_per_gpu":32,"save_freq":500}
+   Fallbacks: H100 if H200 allocation queues; gpus:8 if the cluster rendezvous fails.
+4. Evaluate checkpoints 500/1000/2500/5000 on the probe pack via correction_recorder.py rollout mode before choosing a champion; RSI round 2 records corrections from the best checkpoint's failures (":correction" labels) and retrains with init_from.
+
+Tokenizer: /store/hf/paligemma-tokenizer passed as policy.text_tokenizer_name (offline; gated upstream).
