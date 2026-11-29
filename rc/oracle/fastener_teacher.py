@@ -379,6 +379,12 @@ class TeacherConfig:
     pc_stop_over: float = 0.001  # m: the planned live site never further than this past the goal along the approach
     pc_model_tol: float = 0.0015  # rad: a joint this far from the model's one-step prediction (contact, model miss):
                                   # drop the plan, hold the goal and settle as before
+    pc_settle_lead: int = 0     # grasp descents: end the settle wait once the model says the live arm will be within the
+                                # settle tolerance this many steps from now (the close takes ~1.5 steps to reach the part;
+                                # e.g. 2). No command changes: only when the next phase starts. 0 = off
+    pc_settle_mm: float = 0.0012    # ... and the gripper site within this of the goal from one step before then on
+                                    # (the error the plain settle test leaves); never for small parts (M12 nut / washer
+                                    # grasps miss and loop)
     pc_contact: bool = False    # moves that wait for the live arm to settle: one that keeps missing the model's
                                 # free-motion prediction (held off the command by a contact) ends the wait; before, a
                                 # contact offset over 5x the settle tolerance waited out max_steps (up to 120 steps)
@@ -772,7 +778,8 @@ class Teacher:
         cfg = self.cfg
         w = cfg.w_fast if w is None else w
         g = self.grip if grip is None else grip
-        predict = settle is not None and (cfg.pc_contact or (shape and cfg.pc_stop))
+        lead = cfg.pc_settle_lead if shape and getattr(self, "_pc_lead_ok", True) else 0
+        predict = settle is not None and (cfg.pc_contact or (shape and (cfg.pc_stop or lead > 0)))
         self._pc_pred, self._pc_off, self._pc_held = None, False, 0
         goal_q = None
         for _ in range(max_steps):
@@ -788,6 +795,8 @@ class Teacher:
                     if qerr < settle or (still and qerr < 5 * settle):   # settled, or stopped against contact/sag
                         return
                     if cfg.pc_contact and self._pc_held_off(q_live, qerr):
+                        return
+                    if lead > 0 and self._pc_settles(q_live, self.q, settle, lead):
                         return
                     if shape and cfg.pc_stop:
                         goal_q = self.q.copy()
@@ -808,6 +817,23 @@ class Teacher:
                 yield from self._emit(dq, g)
             if goal_q is not None and getattr(self, "_pc_last", False):
                 return
+
+    def _pc_settles(self, q_live: np.ndarray, goal_q: np.ndarray, settle: float, lead: int) -> bool:
+        """(pc_settle_lead) The servo model says the live joints will be within `settle` of `goal_q` (held) `lead` steps
+        from now and stay there: the next phase (a gripper close takes ~1.5 steps to reach the part) can start now.
+        Only while the live arm follows the model (no contact)."""
+        pred = self._pc_pred
+        if pred is None or float(np.max(np.abs(q_live - pred))) > self.cfg.pc_model_tol:
+            return False
+        M = fastener_servo.mass_matrix(q_live)
+        if fastener_servo.settle_in(self._qf, q_live, self.r.joint_vel(), self.q, goal_q, settle, 12, M) > lead:
+            return False
+        # the pads: within pc_settle_mm of the goal site (height included: a thin washer needs them at full depth)
+        qs = fastener_servo.rollout(self._qf, q_live, self.r.joint_vel(), self.q,
+                                    np.broadcast_to(goal_q, (lead + 3, 6)), M)
+        p_goal = self.arm.fk(goal_q)[0]
+        return all(float(np.linalg.norm(self.arm.fk(qk)[0] - p_goal)) < self.cfg.pc_settle_mm
+                   for qk in qs[max(lead - 1, 0):])
 
     def _pc_held_off(self, q_live: np.ndarray, qerr: float, extra: int = 0) -> bool:
         """(pc_contact) The live arm missed the servo model's free-motion prediction `pc_contact_steps` (+ `extra`)
@@ -841,6 +867,8 @@ class Teacher:
         if on_goal:
             still = float(np.max(np.abs(qd))) < 0.01
             if qerr < settle or (still and qerr < 5 * settle):
+                return None
+            if cfg.pc_settle_lead > 0 and self._pc_settles(q_live, goal_q, settle, cfg.pc_settle_lead):
                 return None
         if cfg.pc_contact and self._pc_held_off(q_live, qerr):
             if on_goal:
@@ -1161,6 +1189,8 @@ class Teacher:
             frozen = tgt()
             tgt = lambda: frozen  # noqa: E731
             self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
+        # small parts (thin washers, nuts under 20 mm) need the pads at full depth before they close: no settle lead
+        self._pc_lead_ok = name not in self.s.parts or not self._small(name)
         yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120,
                              shape=True)
         self._set_phase(f"close:{name}")
