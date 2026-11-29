@@ -23,7 +23,7 @@ from typing import Any, Callable
 
 import numpy as np
 
-from ..common.types import (CAMERA_ALIASES, EPISODE_STEPS, HOME_Q, THIRD_PERSON, Grounding, JointDelta,
+from ..common.types import (CAMERA_ALIASES, EPISODE_STEPS, FASTENER_EPISODE_STEPS, HOME_Q, THIRD_PERSON, Grounding, JointDelta,
                             Proprio, chunk_to_json, decode_jpeg_b64, validate_action)
 from .backends import Prediction, make_backend
 from .chunker import Chunker, gripper_switch_index
@@ -359,7 +359,8 @@ class RCPolicy(_PolicyBase):
         goal = self._goal(ep, obs)
 
         # grasp-confirm hold short-circuits the model (cheap reply while the gripper settles)
-        hold_n = self.safety.grasp_hold(ep, step, proprio)
+        episode_steps = FASTENER_EPISODE_STEPS if obs.get("schema_version") == 3 else EPISODE_STEPS
+        hold_n = self.safety.grasp_hold(ep, step, proprio, episode_steps)
         grounding: Grounding | None = None
         phase, src, aux = "gripper_event", "grasp_confirm", {}
         if hold_n:
@@ -407,7 +408,7 @@ class RCPolicy(_PolicyBase):
             phase, src = self.chunker.phase(ep, proprio, aux, targets)
             if ep.slip and phase not in ("gripper_event",):
                 phase, src = "pre_grasp", "slip"
-            h = self.chunker.horizon(phase, aux, step, len(targets))
+            h = self.chunker.horizon(phase, aux, step, len(targets), episode_steps)
             k = gripper_switch_index(targets[:h], float(ep.gripper_cmd))
             if k is not None:
                 h = min(h, k + 1)
@@ -419,8 +420,7 @@ class RCPolicy(_PolicyBase):
 
         # commit
         n = len(plan.actions)
-        n = min(n, max(1, EPISODE_STEPS - step))
-        actions = plan.actions[:n]
+        actions = plan.actions
         ep.q_cmd = np.array(ep.q_cmd, dtype=np.float64) + np.sum([a.values for a in actions], axis=0)
         ep.gripper_cmd = float(actions[-1].gripper)
         ep.prev_step, ep.prev_ee, ep.prev_gripper = step, ee, float(proprio.gripper)

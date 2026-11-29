@@ -24,5 +24,8 @@ class SmolVLABackend(LeRobotBackend):
         pcfg.load_vlm_weights = False
 
     def preprocessor_overrides(self, pcfg: Any, root: Path, cfg: Any, device: str) -> dict[str, Any]:
-        return {"device_processor": {"device": device},
-                "tokenizer_processor": {"tokenizer_name": pcfg.vlm_model_name}}
+        overrides = {"device_processor": {"device": device}}
+        # LeRobot resolves the saved tokenizer artifact relative to the checkpoint.
+        if not (root / "tokenizer" / "tokenizer_config.json").is_file():
+            overrides["tokenizer_processor"] = {"tokenizer_name": pcfg.vlm_model_name}
+        return overrides

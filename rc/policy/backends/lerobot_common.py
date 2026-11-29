@@ -115,7 +115,11 @@ class LeRobotBackend(Backend):
         c, h, w = self.image_shape[key]
         if img is None:
             return torch.zeros(c, h, w, dtype=torch.float32)
-        t = torch.from_numpy(np.ascontiguousarray(np.asarray(img, dtype=np.uint8).transpose(2, 0, 1))).float() / 255.0
+        img = np.asarray(img, dtype=np.uint8)
+        if img.shape[:2] != (h, w) and self.cfg.model.image_resize == "pillow_bilinear":
+            from PIL import Image
+            img = np.asarray(Image.fromarray(img).resize((w, h), Image.Resampling.BILINEAR))
+        t = torch.from_numpy(np.ascontiguousarray(img.transpose(2, 0, 1))).float() / 255.0
         if tuple(t.shape[1:]) != (h, w):
             t = torch.nn.functional.interpolate(t[None], size=(h, w), mode="bilinear", align_corners=False)[0]
         return t
