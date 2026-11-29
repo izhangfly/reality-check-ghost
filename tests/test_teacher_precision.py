@@ -25,7 +25,7 @@ def test_flag_off_by_default(monkeypatch):
     monkeypatch.delenv("RC_PRECISION", raising=False)
     c = TeacherConfig()
     assert c.precision is False
-    t = _fake(c, "washer_m33")
+    t = _fake(c, "washer_m16")
     assert Teacher.prec_offset(t, "p", "washer") is None
     Teacher.apply_prec(t, "p", "washer")
     assert np.all(t.T_sp[0] == 0)
@@ -38,7 +38,9 @@ def test_env_turns_it_on(monkeypatch):
 
 def test_offsets_per_class():
     c = TeacherConfig(precision=True)
-    assert np.allclose(Teacher.prec_offset(_fake(c, "washer_m33"), "p", "washer"), [-0.0004, 0, 0])
+    assert Teacher.prec_offset(_fake(c, "washer_m33"), "p", "washer") is None      # measured, but off (A/B)
+    assert np.allclose(Teacher.prec_offset(_fake(TeacherConfig(precision=True, prec_washer_m33="-0.0004,0,0"),
+                                                 "washer_m33"), "p", "washer"), [-0.0004, 0, 0])
     assert np.allclose(Teacher.prec_offset(_fake(c, "washer_m16"), "p", "washer"), [-0.0007, 0, 0])
     assert np.allclose(Teacher.prec_offset(_fake(c, "nut_m24"), "p", "pocket"), [0.0003, 0.0004, 0])
     assert np.allclose(Teacher.prec_offset(_fake(c, "bolt_m30x100", "head"), "p", "hole", on="w"),
@@ -70,6 +72,6 @@ def test_keeps_btw_inhand_z_single():
 
 def test_not_held_is_a_no_op():
     c = TeacherConfig(precision=True)
-    t = _fake(c, "washer_m33", held=False)
+    t = _fake(c, "washer_m16", held=False)
     Teacher.apply_prec(t, "p", "washer")
     assert np.all(t.T_sp[0] == 0)
