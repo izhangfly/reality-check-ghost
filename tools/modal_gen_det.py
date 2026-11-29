@@ -56,7 +56,8 @@ except ImportError:     # `extract` runs anywhere, without modal installed
 
 # ------------------------------------------------------------------ tar shards (no modal needed)
 def _files(out: Path) -> list[Path]:
-    return sorted(p for sub in ("images", "labels") for p in (out / sub).rglob("*") if p.is_file())
+    return sorted(p for sub in ("images", "labels", "meta") if (out / sub).is_dir()
+                  for p in (out / sub).rglob("*") if p.is_file())
 
 
 def sha_manifest(root: Path) -> dict[str, str]:
@@ -339,6 +340,9 @@ if modal is not None:
         eval-cap profile (tools/det_mix.py), seeds from --seed0 (must be >= 7,000,000).
         --mix edge_nuts (gen): det_small_v2, ~5 frames per scene: on-edge M12-M24 nuts partly cut by the image border
         (tripod side edges, far side x 0.80-0.90, wrist top edge), seeds >= 7,200,000 (gen_det_data.scene_edge).
+        --mix leaning (gen): det_small_v3, parts leaning on the fixture block / propped on edge against it or against
+        parts (partly or fully hidden), visible-mask labels, per-frame visibility in meta/ (gen_det_data.scene_lean),
+        seeds >= 7,400,000.
         mode verify: base vs fast at each k in --ks in one container (+ cpu override). mode coldread: --run."""
         assert run, "--run NAME is required (folder on the volume)"
         if mode == "coldread":
@@ -349,9 +353,12 @@ if modal is not None:
         sys.path.insert(0, str(ROOT / "tools"))
         from gen_det_data import TASKS
         if mix:
-            assert mix in ("smallparts", "edge_nuts") and mode == "gen", "--mix smallparts|edge_nuts, mode gen only"
+            assert mix in ("smallparts", "edge_nuts", "leaning") and mode == "gen", "--mix smallparts|edge_nuts|leaning, mode gen only"
             import det_mix
-            if mix == "edge_nuts":      # --scenes = total scenes (~5 frames each); on-edge nuts cut by the frame border
+            if mix == "leaning":        # det_small_v3: --scenes = total scenes (~5 frames each)
+                rows = det_mix.plan_lean(scenes, seed0)
+                jobs = det_mix.jobs_from_plan(rows, close, rand, "leaning")
+            elif mix == "edge_nuts":      # --scenes = total scenes (~5 frames each); on-edge nuts cut by the frame border
                 rows = det_mix.plan_edge(scenes, seed0)
                 jobs = det_mix.jobs_from_plan(rows, close, rand, "edge_nuts")
             else:

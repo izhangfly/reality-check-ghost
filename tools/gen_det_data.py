@@ -75,7 +75,8 @@ def _keypoints_world(env, name: str) -> tuple[str, np.ndarray] | None:
     return part.part_id, pos + local @ R.T
 
 
-def _label_rows(env, masks: dict, cam: str, w: int, h: int, min_px: int, fast: bool = False) -> list[str]:
+def _label_rows(env, masks: dict, cam: str, w: int, h: int, min_px: int, fast: bool = False,
+                visible_kp_only: bool = False) -> list[str]:
     import cv2
     rows = []
     cm = masks[cam]
@@ -99,6 +100,9 @@ def _label_rows(env, masks: dict, cam: str, w: int, h: int, min_px: int, fast: b
             else:
                 on = dil[iv, iu]
             vis = 2 if on else 1
+            if vis == 1 and visible_kp_only:      # leaning scenes: a keypoint off the visible mask is absent
+                k += [0.0, 0.0, 0]
+                continue
             k += [u / w, v / h, vis]
         k += [0.0, 0.0, 0] * (6 - len(kw))
         cx, cy, bw, bh = (x0 + x1) / 2 / w, (y0 + y1) / 2 / h, (x1 - x0) / w, (y1 - y0) / h
@@ -212,7 +216,7 @@ def scene_fast(job: tuple) -> dict:
     import mujoco
     from PIL import Image
     if len(job) > 8 and job[8]:
-        return scene_edge(job)
+        return (scene_lean if job[8] == "leaning" else scene_edge)(job)
     task, seed, out, n_close, n_rand = _prepare(job)
     env = _W["env"]
     rng = random.Random(seed * 7 + len(task))
@@ -416,6 +420,231 @@ def scene_edge(job: tuple) -> dict:
         return {"task": task, "seed": seed, "images": n_img, "cut": n_cut}
     except Exception as exc:  # noqa: BLE001
         return {"task": task, "seed": seed, "images": n_img, "error": f"{type(exc).__name__}: {exc}"}
+
+
+# ------------------------------------------------------------------ leaning scenes (job[8] == "leaning")
+LEAN_BOLTS = ("bolt_m16x50", "bolt_m24x70", "bolt_m30x100")
+LEAN_HOVERS = 3
+
+
+def _face(spec: dict, pose, k: int, u: float):
+    """fixture.lean_face for block face k (0..3 = +x, +y, -x, -y in fixture coordinates): world xy of the point u
+    along it, horizontal unit normal INTO the face (xy), and the face's extent in u."""
+    from rc_engine.tasks.fixture import MM
+    out = np.array([(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)][k])
+    (x0, x1), (y0, y1) = ((v * MM for v in spec["block"][a]) for a in ("x", "y"))
+    depth = (x1, y1, -x0, -y0)[k]
+    span = (y0, y1) if k % 2 == 0 else (x0, x1)
+    local = depth * out + u * np.abs(out[::-1])
+    return pose.to_world(local), -pose.to_world(out) + pose.to_world((0.0, 0.0)), span
+
+
+def _quat(x, y, z) -> np.ndarray:
+    import mujoco
+    q = np.empty(4)
+    mujoco.mju_mat2Quat(q, np.column_stack([x, y, z]).ravel())
+    return q
+
+
+def _lean_bolt_pose(part, point, n2, theta: float, skew: float):
+    """Bolt on its head leaning theta from vertical against a wall (face point, inward normal n2): engine
+    tabletop.lean_pose geometry for any face, then turned `skew` about the vertical through the tip's contact."""
+    gap = 0.0005
+    n = np.append(n2, 0.0)
+    up = np.array([0.0, 0.0, 1.0])
+    c, s = math.cos(theta), math.sin(theta)
+    x = -c * up - s * n
+    z = (n + s * x) / c
+    full = part.length + part.head_height
+    out = s * full - c * 0.5 * (part.across_flats - part.diameter) + gap
+    edge = np.append(point, 0.0) - out * n + gap * up
+    pos = edge - 0.5 * full * x - 0.5 * part.across_flats * z
+    y = np.cross(z, x)
+    cs, sn = math.cos(skew), math.sin(skew)
+    rot = np.array([[cs, -sn, 0], [sn, cs, 0], [0, 0, 1.0]])
+    p0 = np.append(point, 0.0)
+    pos = p0 + rot @ (pos - p0)
+    return pos, _quat(rot @ x, rot @ y, rot @ z), (rot @ x)
+
+
+def _prop_pose(radius: float, wall_xy, n2, phi: float, psi: float):
+    """Nut / washer standing on its rim, leaning phi from vertical with its top rim on a vertical wall at wall_xy
+    (unit n2 points into the wall); psi turns it in its own plane. Body z = the hole axis."""
+    nn = np.append(n2, 0.0)
+    up = np.array([0.0, 0.0, 1.0])
+    d = up * math.cos(phi) + nn * math.sin(phi)
+    zb = -nn * math.cos(phi) + up * math.sin(phi)
+    t = np.cross(up, nn)
+    xb = math.cos(psi) * t + math.sin(psi) * d
+    yb = np.cross(zb, xb)
+    c = np.append(np.asarray(wall_xy, float) - n2 * radius * math.sin(phi), radius * math.cos(phi))
+    return c, _quat(xb, yb, zb)
+
+
+def _clear_of(env, name: str, pts, clear: float, skip=()) -> bool:
+    e = env.env
+    for n in e.part_body:
+        if n == name or n in skip:
+            continue
+        p = e.part_pose(n)[0]
+        if p[2] > -0.1 and any(np.hypot(p[0] - q[0], p[1] - q[1]) < clear for q in pts):
+            return False
+    return True
+
+
+def _amodal(env, cam: str, bodies: dict) -> dict:
+    """name -> HxW bool mask of each body alone (everything else hidden), same camera and size as env.masks."""
+    import mujoco
+    e, m = env.env, env.env.model
+    h, w = env.mask_size
+    saved = m.geom_group.copy()
+    bod = np.asarray(m.geom_bodyid)
+    m.geom_group[(saved < 3) & ~np.isin(bod, list(bodies.values()))] = 4
+    try:
+        r = e._renderer(w, h)
+        r.enable_segmentation_rendering()
+        r.update_scene(e.data, camera=cam, scene_option=mujoco.MjvOption())
+        seg = r.render()
+        r.disable_segmentation_rendering()
+    finally:
+        m.geom_group[:] = saved
+    gid = seg[..., 0].astype(np.int64)
+    body = np.where((seg[..., 1] == int(mujoco.mjtObj.mjOBJ_GEOM)) & (gid >= 0), bod[np.clip(gid, 0, m.ngeom - 1)], -1)
+    return {n: body == b for n, b in bodies.items()}
+
+
+def scene_lean(job: tuple) -> dict:
+    """Parts LEANING against the fixture block (any of its four faces, tilts 15-70 deg for bolts, yaw skew) or propped
+    on their rim against the block / against other parts, so they are partly or fully hidden in some cameras.
+    Views: both tripods and the wrist from HOME, then wrist hovers above a leaning part (tripods render too: the
+    arm changes the occlusion). Labels: the usual ones, from the VISIBLE mask only (fully hidden = no box), keypoints
+    off the visible mask absent. meta/<split>/<stem>.json has, per moved part, visible_px, amodal_px (the part alone
+    in the frame) and visible_frac. Frames written: any with a moved part under 90% visible or fully hidden, plus
+    1 in 3 of the rest."""
+    import mujoco
+    from PIL import Image
+    from rc_engine.tasks.fixture import FIXTURE_SPEC
+    from rc_engine.tasks.tabletop import SPAWN_X, SPAWN_Y
+    from vlm_local.classical.kinematics import HOME_Q, BoundedDampedIK, down_mat  # type: ignore
+    task, seed, out, n_close, n_rand = _prepare(job)
+    env = _W["env"]
+    rng = random.Random(seed * 7 + len(task) + 777)
+    n_img = n_occ = 0
+    try:
+        env.reset(task, seed, nudge=rng.random() < 0.2)
+        e = env.env
+        spec = e.task.fixture_spec or FIXTURE_SPEC
+        pose = e.fixture_pose
+        act = [n for n in e.part_body if e.part_pose(n)[0][2] > -0.1]
+        kind = {n: e._parts[n].part.part_id for n in act}
+        bolts = [n for n in act if kind[n] in LEAN_BOLTS]
+        flats = [n for n in act if kind[n].startswith(("nut_", "washer_"))]
+        moved: dict[str, dict] = {}
+        picks = (rng.sample(bolts, min(len(bolts), rng.choice((1, 1, 2)))) if bolts else []) + \
+            rng.sample(flats, min(len(flats), rng.choice((1, 2, 3))))
+        for name in picks:
+            part = e._parts[name].part
+            for _ in range(25):
+                if kind[name] in LEAN_BOLTS:
+                    k, theta = rng.randrange(4), math.radians(rng.uniform(15, 70))
+                    lo, hi = None, None
+                    pt0, n2, span = _face(spec, pose, k, 0.0)
+                    u = rng.uniform(span[0] + 0.03, span[1] - 0.03)
+                    pt, n2, _ = _face(spec, pose, k, u)
+                    skew = math.radians(rng.uniform(-35, 35))
+                    pos, quat, ax = _lean_bolt_pose(part, pt, n2, theta, skew)
+                    full = part.length + part.head_height
+                    tip = pos + ax * (part.tip_x if hasattr(part, "tip_x") else 0.5 * full)
+                    pts = [pos[:2], pos[:2] + ax[:2] * 0.5 * full, pos[:2] - ax[:2] * 0.5 * full]
+                    top = pose_top(spec)
+                    ok = tip[2] <= top + 0.005 and all(
+                        SPAWN_X[0] <= q[0] <= SPAWN_X[1] + 0.05 and SPAWN_Y[0] <= q[1] <= SPAWN_Y[1] for q in pts) \
+                        and _clear_of(env, name, pts, 0.05, tuple(moved)) and pose.distance(pos[:2]) > 0.01
+                    meta = {"mode": "lean_block", "face": k, "tilt_deg": round(math.degrees(theta), 1),
+                            "skew_deg": round(math.degrees(skew), 1)}
+                else:
+                    R = (0.5 * part.outer_diameter if part.shape == "washer" else part.across_flats / math.sqrt(3))
+                    phi, psi = math.radians(rng.uniform(8, 38)), rng.uniform(0, 2 * math.pi)
+                    others = [n for n in act if n != name and n not in moved]
+                    if rng.random() < 0.5 or not others:
+                        k = rng.randrange(4)
+                        _, _, span = _face(spec, pose, k, 0.0)
+                        pt, n2, _ = _face(spec, pose, k, rng.uniform(span[0] + 0.03, span[1] - 0.03))
+                        meta = {"mode": "prop_block", "face": k, "tilt_deg": round(math.degrees(phi), 1)}
+                    else:
+                        o = rng.choice(others)
+                        po, Ro = e.part_pose(o)
+                        ax = Ro[:2, 0]
+                        ax = ax / max(np.linalg.norm(ax), 1e-6) if np.linalg.norm(ax) > 0.3 else np.array([1.0, 0.0])
+                        side = rng.choice((-1.0, 1.0))
+                        n2 = side * np.array([-ax[1], ax[0]])      # from the prop toward the part
+                        rad = float(e._parts[o].part.lying_radius)
+                        pt = po[:2] - n2 * rad + ax * rng.uniform(-0.02, 0.02)
+                        meta = {"mode": "prop_part", "against": kind[o], "tilt_deg": round(math.degrees(phi), 1)}
+                    pos, quat = _prop_pose(R, pt, n2, phi, psi)
+                    ok = _clear_of(env, name, [pos[:2]], 0.04, tuple(moved) + (meta.get("against") and o or "",)) \
+                        and SPAWN_X[0] <= pos[0] <= SPAWN_X[1] + 0.05 and SPAWN_Y[0] <= pos[1] <= SPAWN_Y[1]
+                if ok:
+                    e._set_part(e.data, name, pos, quat)
+                    moved[name] = {"cls": kind[name], **meta}
+                    break
+        if not moved:
+            return {"task": task, "seed": seed, "images": 0}
+        ik = BoundedDampedIK()
+        home = np.asarray(HOME_Q, float)
+        e.data.qpos[:6] = home
+        e.data.qvel[:] = 0
+        mujoco.mj_forward(e.model, e.data)
+        ids = {n: int(e.part_body[n]) for n in moved}
+        wanted = {"fixture", *e.part_body}
+        tag = {"bolt_to_tray": "tray", "bolt_and_nut_to_fixture": "fixt"}.get(task, task.replace("cov_", ""))
+        split = "val" if seed % 10 == 0 else "train"
+        Path(f"{out}/meta/{split}").mkdir(parents=True, exist_ok=True)
+        views = [("home", home, ["left", "right", "wrist"])]
+        for j in range(LEAN_HOVERS):
+            t = np.asarray(e.part_pose(rng.choice(list(moved)))[0], float)
+            p = np.array([t[0] + rng.uniform(-0.04, 0.04), t[1] + rng.uniform(-0.04, 0.04), t[2] + rng.uniform(0.15, 0.35)])
+            q = np.asarray(ik.solve(p, down_mat(rng.uniform(-math.pi, math.pi)), home).q, float)
+            views.append((f"hover{j}", q, ["wrist", "left", "right"]))
+        for vi, (vname, q, cams) in enumerate(views):
+            e.data.qpos[:6] = q
+            e.data.qvel[:] = 0
+            mujoco.mj_forward(e.model, e.data)
+            images = {c.name: e._grab(e.data, c.name, (c.width, c.height)) for c in e.spec.cameras if c.name in cams}
+            masks = env.masks(cams=cams, names=wanted, shared_renderer=True)
+            for cam in cams:
+                if vi > 0 and cam != "wrist" and rng.random() < 0.6:
+                    continue
+                img = np.asarray(images[cam])
+                h, w = img.shape[:2]
+                am = _amodal(env, cam, ids)
+                vis = []
+                for n in moved:
+                    a, v = int(am[n].sum()), int(masks[cam][n].sum()) if n in masks[cam] else 0
+                    if a >= 20:
+                        vis.append({"part": n, **moved[n], "visible_px": v, "amodal_px": a,
+                                    "visible_frac": round(min(1.0, v / a), 3), "labelled": v >= 40})
+                occ = any(x["visible_frac"] < 0.9 for x in vis)
+                if not vis or (not occ and rng.random() > 1 / 3) or (
+                        not any(x["labelled"] for x in vis) and rng.random() > 1 / 3):
+                    continue          # nothing of the moved parts left to label: keep only 1 in 3 such frames
+                rows = _label_rows(env, masks, cam, w, h, 40, fast=True, visible_kp_only=True)
+                n_occ += occ
+                stem = f"{tag}_{seed}_{vi}_{cam}"
+                Image.fromarray(img).save(f"{out}/images/{split}/{stem}.jpg", quality=90, subsampling=0)
+                Path(f"{out}/labels/{split}/{stem}.txt").write_text("\n".join(rows) + ("\n" if rows else ""))
+                Path(f"{out}/meta/{split}/{stem}.json").write_text(json.dumps(
+                    {"task": task, "seed": seed, "view": vname, "cam": cam, "moved": vis}))
+                n_img += 1
+        return {"task": task, "seed": seed, "images": n_img, "occluded": n_occ}
+    except Exception as exc:  # noqa: BLE001
+        import traceback
+        return {"task": task, "seed": seed, "images": n_img, "error": f"{type(exc).__name__}: {exc} {traceback.format_exc()[-300:]}"}
+
+
+def pose_top(spec: dict) -> float:
+    from rc_engine.tasks.fixture import FIXTURE_ORIGIN, MM
+    return FIXTURE_ORIGIN[2] + spec["block"]["top_z"] * MM
 
 
 def write_meta(out: Path, classes_path: str) -> dict:

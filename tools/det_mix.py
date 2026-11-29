@@ -74,8 +74,9 @@ def plan(budget: int, seed0: int, root: Path = ROOT) -> list[dict]:
 
 
 def jobs_from_plan(rows: list[dict], close: int, rand: int, bias: str = "") -> list[tuple]:
+    pdir = "configs/det_profiles/eval_lean" if bias == "leaning" else PROFILE_DIR
     return [(r["task"], r["seed0"] + i, close, rand, r["pack"], r["profile"],
-             PROFILE_DIR if r["profile"] == "eval" else "", *((bias,) if bias else ()))
+             pdir if r["profile"] == "eval" else "", *((bias,) if bias else ()))
             for r in rows for i in range(r["scenes"])]
 
 
@@ -121,3 +122,32 @@ if __name__ == "__main__":
     print(json.dumps({"tasks": len({r["task"] for r in rows}), "scenes": sum(r["scenes"] for r in rows)}))
     for r in rows[:len(rows) // 2]:
         print(f'{r["weight"]:4.1f} {r["scenes"]:4d} {r["task"]}')
+
+
+def plan_lean(budget: int, seed0: int, root: Path = ROOT) -> list[dict]:
+    """`--mix leaning` (det_small_v3): every task of the train-like packs (+ the two public tasks), weight
+    1 + 2 per bolt + 1 per nut/washer among its parts, half public / half eval-lean profile (camera +-5 cm).
+    Each scene is rendered by gen_det_data.scene_lean. Seeds >= 7,400,000."""
+    assert seed0 >= 7_400_000, "det_small_v3 renders use seeds >= 7,400,000"
+    skip = champion_ids(root)
+    rows = []
+    for pack in PACKS:
+        d = root / pack
+        if not d.is_dir():
+            continue
+        for f in sorted(d.glob("*.json")):
+            for e in _entries(f):
+                tid = e["task_id"]
+                if tid in skip or tid.startswith(FORBIDDEN_PREFIX):
+                    continue
+                w = 1.0 + sum(2 if p["part"].startswith("bolt") else 1 for p in e.get("parts", []))
+                rows.append({"task": tid, "pack": pack, "weight": w})
+    rows += [{"task": t, "pack": "", "weight": 3.0} for t in PUBLIC_TASKS]
+    total = sum(r["weight"] for r in rows)
+    out, nxt = [], seed0
+    for prof in ("public", "eval"):
+        for r in rows:
+            n = max(1, round(budget * 0.5 * r["weight"] / total))
+            out.append({**r, "profile": prof, "scenes": n, "seed0": nxt})
+            nxt += n + 10
+    return out

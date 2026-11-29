@@ -1,0 +1,45 @@
+{
+  "profile": "eval",
+  "light": {
+    "azimuth_deg": 50,
+    "elevation_deg": [
+      48,
+      80
+    ],
+    "intensity": [
+      0.75,
+      1.25
+    ],
+    "kelvin": [
+      4300,
+      7200
+    ],
+    "ambient": [
+      0.85,
+      1.15
+    ]
+  },
+  "table_tint": 0.09,
+  "fixture_shade": 0.09,
+  "part_shade": 0.06,
+  "camera_jitter": {
+    "pos_m": 0.05,
+    "rot_deg": 3.0
+  },
+  "sky_rotation": true,
+  "rooms": [
+    "workshop",
+    "office",
+    "industrial_bay",
+    "real_cell"
+  ],
+  "fixture_pose": {
+    "xy_m": 0.06,
+    "yaw_deg": 35
+  },
+  "clutter": {
+    "max": 4,
+    "touching": true
+  },
+  "notes": "det_small_v3 leaning-parts profile: eval_cap with tripod jitter widened to +-5 cm (the engine's bound); fixture +-6 cm / +-35 deg, up to 4 clutter parts, some touching."
+}
