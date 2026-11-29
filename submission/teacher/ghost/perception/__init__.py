@@ -150,6 +150,10 @@ def _match_near_first() -> bool:   # RC_MATCH_GUARD (issue #187, default off): s
     return os.environ.get("RC_MATCH_GUARD", "1") == "1"  # sub15: default on (#187)
 
 
+def _match_guard_released() -> bool:  # RC_MATCH_GUARD_RELEASED (default off): allow far rematch after arm released it
+    return os.environ.get("RC_MATCH_GUARD_RELEASED", "0") == "1"
+
+
 def _lying_rest_on() -> bool:      # read per call (eval harnesses flip it between arms in one process)
     return os.environ.get("RC_LYING_REST", "1") == "1"  # sub15: default on (#187)
 
@@ -258,6 +262,9 @@ class Estimator:
         if event == "grasped":
             self.held = part
         elif event == "released" or (event == "hover" and part == self.held):
+            if event == "released" and _match_guard_released():
+                # the robot just carried and released `part` (e.g. lay-down for re-grasp): it legitimately moved >8 cm
+                self._approached[part] = max(self._approached.get(part, 0), 2)
             self.held = None                     # re-approaching a part means the last grasp didn't hold it
 
     def update(self, obs: dict[str, Any], step: int):
