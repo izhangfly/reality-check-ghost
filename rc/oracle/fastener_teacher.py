@@ -543,6 +543,7 @@ class TeacherConfig:
     #                is small or held at its tip
     #   speed_waits  after a placement: hold 2 steps (was 6) before the lift
     #   speed_probe_v probe slides at 2x probe_v (2 mm/step); the contact lag / stall tests are unchanged
+    #   speed_centre1 one centre squeeze for a nut to a pocket (was centre_nut = 2; the pocket probe centres it after)
     #   speed_look   camera hover look before a grasp: 6 steps (was 12)
     #   speed_verify no verify look after a placement whose touch probe found the seat's walls in this placement
     #                (the part is between them; the probe already set its fixture offset)
@@ -553,6 +554,7 @@ class TeacherConfig:
     speed_probe_v: bool = os.environ.get("RC_SPEED_PROBE_V", "0") == "1"
     speed_look: bool = os.environ.get("RC_SPEED_LOOK", "0") == "1"
     speed_verify: bool = os.environ.get("RC_SPEED_VERIFY", "0") == "1"
+    speed_centre1: bool = os.environ.get("RC_SPEED_CENTRE1", "0") == "1"
 
 
 @dataclass
@@ -3326,7 +3328,7 @@ class Teacher:
             elif g.shape == "nut":
                 tip = (seat.top_z - seat.floor_z + 0.003) if seat is not None and seat.kind == POCKET else 0.004
                 if seat is not None and seat.kind == POCKET:
-                    self._centre_plan = (self.cfg.centre_nut, 60.0)
+                    self._centre_plan = (1 if self.cfg.speed_centre1 else self.cfg.centre_nut, 60.0)
                 self._grasp_abort = None
                 yield from self.pick_flat_nut(name, tip)
                 if self._grasp_abort == name:
