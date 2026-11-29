@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import ipaddress
+import hashlib
 import json
 import math
 import os
@@ -125,8 +126,17 @@ def published_from(pack: Path) -> str:
 
 
 def _tree_files(root: Path) -> dict[str, bytes]:
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*"))
-            if p.is_file() and "__pycache__" not in p.parts and ".venv" not in p.parts}
+    files = {}
+    if not root.is_dir():
+        return files
+    for directory, dirs, names in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in {"__pycache__", ".pytest_cache", ".venv"}]
+        for name in names:
+            path = Path(directory) / name
+            if name != ".DS_Store" and path.is_file():
+                with path.open("rb") as source:
+                    files[path.relative_to(root).as_posix()] = hashlib.file_digest(source, "sha256").digest()
+    return files
 
 
 def changed_dirs(a: Path, b: Path) -> list[str]:
@@ -154,7 +164,6 @@ def stage_pack(work: Path, pack_arg: Path | None, *, expect_digest: str | None,
         st = _stage(False)
         st["reasons"].append(f"freshness check failed (fail closed): {e}")
         return st, None
-    use = fresh
     st = _stage(True, published_from=latest, fresh_pack=str(fresh))
     if pack_arg is not None:
         try:
@@ -164,15 +173,17 @@ def stage_pack(work: Path, pack_arg: Path | None, *, expect_digest: str | None,
             st["reasons"].append(str(e))
             return st, None
         st["local_pack"], st["local_published_from"] = str(pack_arg), local
-        if local != latest:
+        changed = changed_dirs(pack_arg, fresh)
+        if local != latest or changed:
             st["ok"] = False
-            st["changed_code_dirs"] = changed_dirs(pack_arg, fresh)
-            st["reasons"].append(f"STALE PACK: {pack_arg} is {local[:10]}, the published pack is {latest[:10]} "
-                                 f"(code dirs changed: {st['changed_code_dirs'] or 'none, docs only'}); "
+            st["changed_code_dirs"] = changed
+            reason = (f"STALE PACK: {pack_arg} is {local[:10]}, the published pack is {latest[:10]}"
+                      if local != latest else f"MODIFIED PACK: {pack_arg} has the published stamp {latest[:10]}")
+            st["reasons"].append(f"{reason} (code dirs changed: {changed or 'none'}); "
                                  "rerun without --pack to test on the fresh one")
-        use = pack_arg
+            return st, None
     try:
-        st["release"] = release_info(use)
+        st["release"] = release_info(fresh)
     except GateError as e:
         st["ok"] = False
         st["reasons"].append(str(e))
@@ -181,8 +192,9 @@ def stage_pack(work: Path, pack_arg: Path | None, *, expect_digest: str | None,
         st["ok"] = False
         st["reasons"].append(f"IMAGE MISMATCH: pack release {st['release']['release_id']} "
                              f"{st['release']['manifest_digest']} != --expect-digest {expect_digest}")
-    st["pack_used"] = str(use)
-    return st, use
+        return st, None
+    st["pack_used"] = str(fresh)
+    return st, fresh
 
 
 # ------------------------------------------------------------------------------------------------ 2. fetch
@@ -686,6 +698,9 @@ def main(argv: list[str] | None = None) -> int:
                 if a.skip_replica:
                     rec["stages"]["replica"] = _stage(False, skipped=True)
                     rec["stages"]["replica"]["reasons"].append("--skip-replica: no end-to-end run, cannot be GO")
+                elif not all(stage["ok"] for stage in rec["stages"].values()):
+                    rec["stages"]["replica"] = _stage(False, skipped=True)
+                    rec["stages"]["replica"]["reasons"].append("GPU replica skipped after failed static checks")
                 else:
                     say("5/5 official runner on Modal GPU in the judged image")
                     tp = a.standins.resolve() if a.standins else None
