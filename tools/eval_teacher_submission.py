@@ -120,7 +120,7 @@ class _TruthPerception:
 
 def _phase_error(cell, teacher, phase: str, step: int) -> dict | None:
     """Pose error of the phase's target part as the teacher sees it (`teacher.pose`: the state, or for the held
-    part the palm x grasp frame) vs the nearest true part of the same kit."""
+    part the palm x grasp frame) vs its nearest same-kit instance and any unambiguous goal instance."""
     import math
 
     import numpy as np
@@ -138,14 +138,33 @@ def _phase_error(cell, teacher, phase: str, step: int) -> dict | None:
     except Exception:  # noqa: BLE001
         pass
     env = cell.env
+    # Perception and TruthSource both return poses in the observation (robot-base)
+    # frame. The engine exposes rigid-body poses in the simulator world frame.
+    try:
+        base = np.asarray(env.data.xpos[env.model.body("base_link").id], float)
+    except (KeyError, AttributeError):
+        base = np.zeros(3)
+    world_pos = p.pos + base
+    out = {"step": step, "phase": phase.split(":")[0], "kit": p.kit_id, "cls": p.cls()}
+    # A policy track ID and an engine instance ID belong to different namespaces.
+    # A single distinct physical goal and a matching planned track (including its
+    # substitute) identify the intended instance without relying on pose proximity.
+    goal_parts = {g.part for g in env.task.goals}
+    tracks = {teacher.alias.get(g.part, g.part) for g in state.goals}
+    if len(goal_parts) == 1 and tracks == {name}:
+        target = next(iter(goal_parts))
+        target_pos, _ = env.part_pose(target)
+        target_distance = np.linalg.norm(world_pos[:2] - np.asarray(target_pos)[:2])
+        out.update(intended_part=target, intended_xy_mm=round(1000 * float(target_distance), 1))
     cands = [(n, env.part_pose(n)) for n in env.part_body if env._parts[n].part.part_id == p.kit_id]
     if not cands:
-        return {"step": step, "phase": phase.split(":")[0], "kit": p.kit_id, "cls": p.cls(), "wrong_kit": True}
-    n, (tp, tR) = min(cands, key=lambda t: float(np.linalg.norm(np.asarray(t[1][0]) - p.pos)))
+        return {**out, "wrong_kit": True}
+    n, (tp, tR) = min(cands, key=lambda t: float(np.linalg.norm(np.asarray(t[1][0]) - world_pos)))
     tp, tR = np.asarray(tp, float), np.asarray(tR, float)
-    d = p.pos - tp
-    out = {"step": step, "phase": phase.split(":")[0], "kit": p.kit_id, "cls": p.cls(),
-           "xy_mm": round(float(np.linalg.norm(d[:2])) * 1000, 1), "z_mm": round(float(d[2]) * 1000, 1)}
+    d = world_pos - tp
+    xy_mm = round(float(np.linalg.norm(d[:2])) * 1000, 1)
+    out.update(nearest_same_kit_part=n, nearest_same_kit_xy_mm=xy_mm,
+               xy_mm=xy_mm, z_mm=round(float(d[2]) * 1000, 1))
     if p.shape == "bolt":
         out["along_mm"] = round(float(d @ tR[:, 0]) * 1000, 1)
         out["axis_deg"] = round(math.degrees(math.acos(max(-1.0, min(1.0, float(p.R[:, 0] @ tR[:, 0]))))), 1)
@@ -269,14 +288,14 @@ def phase_error_table(rows: list[dict]) -> dict:
             if e["phase"] not in ("approach", "descend", "close", "push", "insert", "release"):
                 continue
             k = f"{e['kit']}/{e['cls']}/{e['phase']}"
-            for m in ("xy_mm", "z_mm", "along_mm", "axis_deg", "yaw60_deg"):
+            for m in ("xy_mm", "nearest_same_kit_xy_mm", "intended_xy_mm", "z_mm", "along_mm", "axis_deg", "yaw60_deg"):
                 if m in e:
                     acc[k][m].append(abs(e[m]))
             acc[k]["n"].append(1)
     out = {}
     for k in sorted(acc):
         d = acc[k]
-        out[k] = {"n": len(d.pop("n"))}
+        out[k] = {"n": len(d.pop("n")), "intended_n": len(d.get("intended_xy_mm", []))}
         for m, v in d.items():
             out[k][m] = f"{np.median(v):.1f}/{np.percentile(v, 90):.1f}"
     return out
