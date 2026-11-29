@@ -56,3 +56,13 @@ def test_sources(monkeypatch, tmp_path):
     assert tr.cfg_for("1", TeacherConfig, tr.load(tmp_path, force=True)).release_wait == 5   # falls through
     monkeypatch.delenv("RC_TASK_ROUTES")
     tr.load(None, force=True)
+
+
+def test_unknown_id_is_identical_and_known_id_applies():
+    table = {"routes": {"bolt_to_tray": {"release_wait": 4}}}
+    for tid in ("3", "hidden", "", None, "bolt_and_nut_to_fixture"):
+        assert tr.cfg_for(tid, TeacherConfig, table) is None      # None = the controller's own TeacherConfig()
+    got = tr.cfg_for("bolt_to_tray", TeacherConfig, table)
+    assert got.release_wait == 4 and got != TeacherConfig()
+    import dataclasses
+    assert dataclasses.replace(got, release_wait=TeacherConfig().release_wait) == TeacherConfig()
