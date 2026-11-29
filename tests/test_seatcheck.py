@@ -75,10 +75,10 @@ def test_seat_kind():
 
 def _teacher_stub(entry, placed_step=100, on=True):
     from rc.oracle.fastener_teacher import Teacher, TeacherConfig
-    cfg = TeacherConfig(seatcheck=on)
+    cfg = TeacherConfig(seatcheck=on, trust_seated=False)   # stub has no trust_seated state
     s = SimpleNamespace(extra={"seat_filled": {"hex_m30": entry}} if entry else {})
     t = SimpleNamespace(cfg=cfg, inhand_reliable=False, s=s, placed={"nut": (placed_step, None, None)}, step=150,
-                        trace=SimpleNamespace(events=[]))
+                        trace=SimpleNamespace(events=[]), _ts_clean_seated=lambda g: False)
     goal = SimpleNamespace(part="nut", seat="hex_m30")
     return lambda: Teacher._seatcheck(t, goal), t
 
