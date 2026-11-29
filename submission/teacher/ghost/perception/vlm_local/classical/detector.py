@@ -1481,11 +1481,14 @@ def reconstruct_parts(
         fg_chunks: list[np.ndarray] = []
         uv_by_view: dict[str, list[float]] = {}
         box_by_view: dict[str, list[float]] = {}   # RC_RAY_TABLE: the blob's bottom edge per view
+        kpt_by_view: dict[str, list[list[float]]] = {}
         for vname, det in cmap.items():
             cam = cams[vname]
             u_v, v_v = det.anchor_uv(cam.width, cam.height)
             uv_by_view[vname] = [float(u_v), float(v_v)]
             box_by_view[vname] = [float(v) for v in det.xyxy]
+            kpt_by_view[vname] = [[float(det.kpts_xy[k, 0]), float(det.kpts_xy[k, 1]), float(det.kpts_conf[k])]
+                                  for k in range(min(3, len(det.kpts_xy)))]
             im_v = imgs_rgb.get(vname)
             if isinstance(im_v, np.ndarray):
                 px = estimate_crop_features(im_v, det.xyxy, kind)
@@ -1521,6 +1524,7 @@ def reconstruct_parts(
                 "views": sorted(cmap.keys()),
                 "uv_by_view": uv_by_view,
                 "box_by_view": box_by_view,
+                "kpt_by_view": kpt_by_view,
                 **({"sh": sh_info, "sh_axis_ok": bool(sh_info.get("axis_ok"))} if sh_info else {}),
             }
         )
@@ -1866,6 +1870,7 @@ def estimate_scene_from_detector(obs: dict[str, Any]) -> dict[str, Any] | None:
                 "views": list(p.get("views", [])),
                 "uv_by_view": dict(p.get("uv_by_view") or {}),
                 "box_by_view": dict(p.get("box_by_view") or {}),
+                "kpt_by_view": dict(p.get("kpt_by_view") or {}),
                 **({"sh": p["sh"]} if p.get("sh") else {}),
             }
         )

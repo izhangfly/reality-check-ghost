@@ -146,6 +146,7 @@ MEASURE_WASHER_SIZE = False   # fraction of a lying bolt's full length its wrist
 # fit only when it wins by a margin (below); a nut read on edge is never re-sized from the flat-hexagon
 # across-flats reading; and the tripod refreshes keep the measured axis while the nut stays where it was measured.
 RAY_TABLE = os.environ.get("RC_RAY_TABLE", "0") == "1"   # default off: ray-table depth for a washer-on-bolt base
+RAY_TABLE_SRC = os.environ.get("RC_RAY_TABLE_SRC", "box")   # box: blob bottom on the table; head: head kpt at mid-head
 RAY_TABLE_MAX = 0.06   # m: a larger along-ray shift is a bad box, keep the triangulated xy
 ONEDGE_FIX = os.environ.get("RC_ONEDGE_FIX", "1") == "1"   # on since sub5 (#105)
 ONEDGE_MIN_IOU = 0.45            # an on-edge fit below this says nothing about the axis
@@ -884,12 +885,22 @@ class Estimator:
         if pos is None or kit is None or kit.shape != "bolt":
             return None
         best = None
-        for v, box in (r.get("box_by_view") or {}).items():
+        head = RAY_TABLE_SRC == "head"
+        src = (r.get("kpt_by_view") if head else r.get("box_by_view")) or {}
+        for v, box in src.items():
             cam = cams.get(v)
-            if v not in ("left", "right") or cam is None or not box or len(box) < 4:
+            if v not in ("left", "right") or cam is None or not box:
                 continue
             try:
-                o, d = cam.unproject_ray(0.5 * (float(box[0]) + float(box[2])), float(box[3]))
+                if head:
+                    if len(box) < 2 or float(box[1][2]) < 0.3:
+                        continue
+                    uv = (float(box[1][0]), float(box[1][1]))
+                else:
+                    if len(box) < 4:
+                        continue
+                    uv = (0.5 * (float(box[0]) + float(box[2])), float(box[3]))
+                o, d = cam.unproject_ray(*uv)
             except Exception:  # noqa: BLE001
                 continue
             o, d = np.asarray(o, float), np.asarray(d, float)
@@ -900,9 +911,10 @@ class Estimator:
         if best is None:
             return None
         o, d, v = best
-        hit = o + (0.0 - o[2]) / d[2] * d
+        z0 = 0.5 * float(kit.head_height) if head else 0.0
+        hit = o + (z0 - o[2]) / d[2] * d
         h = d[:2] / max(1e-9, float(np.linalg.norm(d[:2])))
-        r_near = 0.5 * float(kit.across_flats or kit.diameter * 1.5) * 1.05     # hex head: between flat and corner
+        r_near = 0.0 if head else 0.5 * float(kit.across_flats or kit.diameter * 1.5) * 1.05   # hex: flat..corner
         axis = hit[:2] + r_near * h
         p = np.asarray(pos, float)[:2]
         along = float(np.dot(axis - p, h))
