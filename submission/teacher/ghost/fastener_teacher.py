@@ -730,6 +730,15 @@ class TeacherConfig:
     # fast_contact (RC_FAST_CONTACT=1, default OFF = bit-identical): overlap gripper close/open with arm motion and
     # speed up try-0 contact phases for bolts and flat (non-small) nuts only (washers, soft-closed & on-edge nuts untouched).
     fast_contact: bool = field(default_factory=lambda: os.environ.get("RC_FAST_CONTACT", "1").strip() == "1")
+    # wash_ramp_close (RC_WASH_RAMP_CLOSE, m of pad gap per step, 0 = off = bit-identical): a washer is closed on
+    # in a ramp instead of the pads thrown shut from fully open: to (OD + wash_ramp_pre) for wash_ramp_wait steps,
+    # then the gap narrows this much per step down to (OD - 2 mm), then the usual close. rr-stephens port from
+    # EddieSemenov/cre-a-team-policy policy/picker.py _staged_close / WASHER_CLOSE_RAMP (their number: 0.0012; their
+    # truth on 16 washers: in-hand tilt 0.3 deg mean / 1.1 max, against 1.2 / 3.4 at 3 mm per step and one 8 deg
+    # outlier in 120). Costs about (wash_ramp_pre + 2 mm) / rate + wash_ramp_wait steps per washer grasp (28 at 0.0012).
+    wash_ramp_close: float = field(default_factory=lambda: float(os.environ.get("RC_WASH_RAMP_CLOSE", "0") or 0))
+    wash_ramp_pre: float = 0.027
+    wash_ramp_wait: int = 4
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -1123,6 +1132,18 @@ class Teacher:
                 break
             last = gap
 
+    def _ramp_close(self, width: float) -> Iterator[Action]:
+        """`wash_ramp_close`: bring the pads in to just past the part and then narrow the gap a fixed amount per
+        step until they press, so a flat ring is not knocked or tilted by fingers thrown shut."""
+        cfg = self.cfg
+        lo = max(0.0, width - 0.002)
+        pre = max(lo, min(width + cfg.wash_ramp_pre, float(self.r.gap())))
+        for _ in range(cfg.wash_ramp_wait):
+            yield from self._emit(np.zeros(6), self.r.grip_for_gap(pre))
+        n = int(math.ceil((pre - lo) / cfg.wash_ramp_close))
+        for i in range(1, n + 1):
+            yield from self._emit(np.zeros(6), self.r.grip_for_gap(pre + (lo - pre) * i / n))
+
     def site_cmd(self) -> tuple[np.ndarray, np.ndarray]:
         return self.arm.fk(self.q)
 
@@ -1510,6 +1531,8 @@ class Teacher:
                           max(0.0, width - cfg.soft_close_nut)
                           if cfg.soft_close_nut > 0 and k.shape == "nut" and k.across_flats < 0.02 else None)
         self._soft_close = self.r.grip_for_gap(self._soft_gap) if self._soft_gap is not None else None
+        if cfg.wash_ramp_close > 0 and k.shape == "washer":
+            yield from self._ramp_close(width)
         yield from self.gripper(0.0, max_steps=30)
         yield from self.hold(2, 0.0)
         self._centred = False
