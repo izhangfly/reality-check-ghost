@@ -30,6 +30,7 @@ VENDOR = {
     "rc/oracle/fastener_teacher.py": "fastener_teacher.py",
     "rc/planner/fastener_planner.py": "planner.py",
     "rc/perception/fastener_source.py": "perception/__init__.py",
+    "rc/perception/sam3_washer.py": "perception/sam3_washer.py",
     "rc/seatcheck/model.py": "perception/seatcheck.py",
 }
 # Whole folders (Ian's perception): source dir -> ghost/ dir. ghost/perception is put on sys.path by the policy so
