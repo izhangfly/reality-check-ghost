@@ -52,7 +52,7 @@ R_PACK, R_ART, R_TP = "/opt/rc-pack", "/opt/cg", "/opt/cg-task-packs"
 ENGINE_PORT, POLICY_PORT = 8090, 8080
 _IGN = ["**/__pycache__", "**/.venv", ".venv"]
 
-app = modal.App("ghost-champion-gate")
+app = modal.App(os.environ.get("CG_APP", "ghost-champion-gate"))
 
 img = (
     modal.Image.from_registry(_IMAGE, setup_dockerfile_commands=["USER root", "ENTRYPOINT []"])
@@ -174,10 +174,14 @@ def _pct(xs: list[float], q: float) -> float | None:
 
 
 # ------------------------------------------------------------------------------------------------ replica
-@app.function(image=img, gpu=_GPU, cpu=8.0, memory=65536, timeout=3600)
+@app.function(image=img, gpu=_GPU, cpu=8.0, memory=65536, timeout=3600,
+             max_containers=int(os.environ.get("CG_MAX", "8")))
 def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_timeout: float = 10.0,
-            task_packs: bool = False) -> dict:
-    """plan = [{"task": id, "seed": n, "profile": "public"|"eval"}, ...], run in order on one engine + policy."""
+            task_packs: bool = False, bolt_first: str = "") -> dict:
+    """plan = [{"task": id, "seed": n, "profile": "public"|"eval"}, ...], run in order on one engine + policy.
+    bolt_first "1" sets RC_BOLT_FIRST_PRESS for this slice only (default empty: the flag stays off)."""
+    if bolt_first == "1":
+        os.environ["RC_BOLT_FIRST_PRESS"] = "1"
     sys.path[:0] = [f"{R_PACK}/runner", f"{R_PACK}/checks/rc_checks"]
     out: dict = {"started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rows": [], "errors": []}
     try:
@@ -346,11 +350,14 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
 def main(plan: str = "", act_budget_s: float = 60.0, warmup_acts: int = 3, out: str = ""):
     if not (_PACK and _REPO and _WEIGHTS and _IMAGE.startswith("ghcr.io/")):
         raise SystemExit("set CG_PACK, CG_REPO, CG_WEIGHTS, CG_IMAGE (tools/champion_gate.py does)")
-    slices = json.loads(Path(plan).read_text())["slices"]
+    doc = json.loads(Path(plan).read_text())
+    slices = doc["slices"]
+    meta = doc.get("meta") or {}
     calls = {}
     for name, items in slices.items():
+        m = meta.get(name) or {}
         calls[name] = replica.spawn(plan=items, act_budget_s=act_budget_s, warmup_acts=warmup_acts,
-                                    task_packs=bool(_TASK_PACKS))
+                                    task_packs=bool(_TASK_PACKS), bolt_first=str(m.get("bolt_first", "")))
     res: dict = {"slices": {}}
     for name, c in calls.items():
         try:

@@ -2430,6 +2430,18 @@ class Teacher:
         yield from self.release(rel_w, back=-0.06 * Rs[:, 2], n_wait=self.cfg.release_wait + 2)
         if self.cfg.press_seat and not self.inhand_reliable and tip_z < top - 0.02:
             yield from self.press_head(name, np.asarray(self._corrected(tgt)[:2], float), rest_uh + g.head_height)
+        elif self._bolt_first_press() and not self.inhand_reliable and tip_z < top - 0.02:
+            # RC_BOLT_FIRST_PRESS: the episode latches 6 settled steps after every goal is met, released and at
+            # rest, and contact resets that hold. A press after the LAST goal never runs. order_goals puts this
+            # bolt ahead of a still-open nut, so the press starts while that goal is open.
+            if self._bolt_press_open(name, on, sink):
+                self.trace.events.append(f"{self.step}: {name} bolt-first press {1000 * self.cfg.press_chamfer_depth:.1f} mm "
+                                         f"(sink {1000 * sink:.1f} mm{', on a washer' if on else ''})")
+                yield from self.press_head(name, np.asarray(self._corrected(tgt)[:2], float),
+                                           rest_uh + g.head_height, v=self.cfg.press_chamfer_v,
+                                           depth=self.cfg.press_chamfer_depth, slow_from=0.004)
+            else:
+                self.trace.events.append(f"{self.step}: {name} no bolt-first press (last open goal, flat face, or late)")
         elif self.cfg.press_chamfer and not self.inhand_reliable and tip_z < top - 0.02:
             now = self.cfg.step_budget - self._ep_left()
             if not (on or sink >= self.cfg.press_chamfer_min_sink):
@@ -3657,18 +3669,48 @@ class Teacher:
             return False
         return float(k.outer_diameter) <= float(seat.diameter) + 2.0 * float(seat.chamfer) + 0.004
 
+    def _bolt_first_press(self) -> bool:
+        """RC_BOLT_FIRST_PRESS (default off): bolt-into-hole before a later nut, and press the head while that
+        goal is still open. Unset leaves order_goals and place_hole on the previous path."""
+        return os.environ.get("RC_BOLT_FIRST_PRESS") == "1"
+
+    def _bolt_press_open(self, name: str, on: str, sink: float) -> bool:
+        """The head can be seated (chamfer sink, or resting on a washer) and some other goal is still open, so
+        the press is not after the last goal. A late press (past press_chamfer_max_step) is skipped."""
+        if not (on or sink >= self.cfg.press_chamfer_min_sink):
+            return False
+        if self.step > self.cfg.press_chamfer_max_step:
+            return False
+        for g in self.s.goals:
+            if getattr(g, "part", None) == name:
+                continue
+            try:
+                done = self._goal_done(g)
+            except (KeyError, ValueError, AttributeError):
+                done = False
+            if not done:
+                return True
+        return False
+
     def order_goals(self) -> list:
         goals = list(self.s.goals)
         if self.s.ordered:
             return goals
-        # unordered: holes before pockets (a nut in place never blocks a bolt), then tray
+        # unordered: holes before pockets (a nut in place never blocks a bolt), then tray.
+        # Flag off: a goal that rests on another (g.on) stays last (+5), the previous order.
+        # RC_BOLT_FIRST_PRESS: a bolt through a washer sits just after that washer and before pockets,
+        # so its press runs while the nut is still open. A hard-ordered plan is returned above, unchanged.
+        bolt_first = self._bolt_first_press()
         rank = {HOLE: 0, POCKET: 1, TRAY: 2}
 
         def key(g):
             kind = self.s.seats[g.seat].kind if g.seat else TRAY
             base = rank.get(kind, 3)
             if g.on:                   # after the goal of the part it rests on
-                base += 5
+                if bolt_first and kind == HOLE:
+                    base = 0.5
+                else:
+                    base += 5
             return base
         return sorted(goals, key=key)
 
