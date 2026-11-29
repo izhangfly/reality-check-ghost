@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import math
 import os
 import re
@@ -70,6 +71,30 @@ BLOCK_TOP_Z, BLOCK_X, HALF_FOOTPRINT = 0.115, (-0.026, 0.125), (0.125, 0.115)
 # Recalibrated 28 Nov 15:50 for the 157.5 deg tool mount (current engine, det_real_v3, 26 stand-ins x seeds 0-3):
 # the old values (nut 3.9/2.4, washer 3.8/0 mm) were fitted to the unrotated wrist view and added 5-6 mm.
 WRIST_BIAS_M = {"nut": (-0.0018, -0.0003), "washer": (-0.0009, -0.0042)}
+# RC_WRIST_BIAS selects the table applied in _wrist_relook (read per call): "legacy" (default, the 15:50 det_real_v3
+# fit above), "off" (no correction: the raw detector estimate), "refit" (WRIST_BIAS_REFIT_M, measured for the shipped
+# det_alex_v1 by tools/wrist_bias_measure.py). RC_WRIST_BIAS_JSON='{"nut": [dx, dy], "washer": [dx, dy]}' (metres)
+# overrides the refit table.
+# Refit 29 Nov 01:10 (det_alex_v1, 2,707 looks at 0.12-0.22 m + 1,276 at grasp hover 0.03-0.10 m): per shape the
+# residual is ~0 (washer +0.11/+0.22 mm, nut +0.04/-0.13 mm), so "refit" = "off" except the two largest flat parts at
+# grasp hover (0.04-0.10 m: washer_m33 +1.88/+1.67 mm, nut_m36 +2.27/+1.29 mm; ~0 at 0.12-0.22 m). Keys: kit id first,
+# then shape.
+WRIST_BIAS_REFIT_M = {"washer_m33": (-0.0019, -0.0017), "nut_m36": (-0.0023, -0.0013)}
+
+
+def wrist_bias_table() -> dict:
+    mode = os.environ.get("RC_WRIST_BIAS", "legacy").strip().lower()
+    if mode in ("off", "0", "none"):
+        return {}
+    if mode == "refit":
+        raw = os.environ.get("RC_WRIST_BIAS_JSON", "").strip()
+        if raw:
+            try:
+                return {k: (float(v[0]), float(v[1])) for k, v in json.loads(raw).items()}
+            except (ValueError, TypeError, IndexError, AttributeError):
+                pass
+        return WRIST_BIAS_REFIT_M
+    return WRIST_BIAS_M
 # A wrist re-look moves a part only when it disagrees with the current estimate by more than this: since the step-0
 # estimate (both tripods + the home wrist view, det_real_v3) is 1.4-6 mm and a single re-look is noisier (sd 3-8 mm),
 # the re-look is a change detector (pushed parts, missed grasps), not a refinement. Orientation updates still apply.
@@ -98,6 +123,14 @@ LYING_BOLT_ALONG_BIAS_KIT = {"bolt_m16x50": 0.005, "bolt_m24x70": -0.072, "bolt_
 # det_real_v3, seeds 0-19; Alex's audit): the estimate sits toward the tip, worst on the M30 (rim fails, lay-down loop).
 STEP0_LYING_ALONG_M = {"bolt_m16x50": -0.0016, "bolt_m24x70": -0.0045, "bolt_m30x100": -0.0055}
 BOLT_ALONG_FIX = os.environ.get("RC_BOLT_ALONG_FIX", "1") != "0"
+# RC_LYING_ALONG_BIAS=legacy (default) | off: the per-kit re-look along-axis correction (LYING_BOLT_ALONG_BIAS_KIT;
+# off = no shift). RC_STEP0_LYING_ALONG=legacy (default) | off: the step-0 correction (STEP0_LYING_ALONG_M).
+# RC_LYING_ALONG_KEEP=legacy (default) | off | m30: keep the current along coordinate unless a re-look moves it more
+# than LYING_ALONG_MOVE_M (legacy), take the re-look's (off), or keep only for the M30x100 (m30). All fitted for det_real_v3; read per call (tools/wrist_bias_measure.py --bolts measures them).
+
+
+def _flag_off(name: str) -> bool:
+    return os.environ.get(name, "legacy").strip().lower() in ("off", "0", "none")
 # After a release, the detection at the release point (within this radius of the palm) is the released part, whatever
 # its label (RC_RELEASE_CLAIM=0 turns it off); and re-looks at raised parts use raised planes (RC_RAISED_PLANES=0).
 RELEASE_CLAIM = os.environ.get("RC_RELEASE_CLAIM", "1") != "0"
@@ -603,7 +636,8 @@ class Estimator:
         cls = {"lying": FS.LYING if shape == "bolt" else FS.FLAT, "standing": FS.STANDING, "leaning": FS.TILTED,
                "on_edge": FS.ON_EDGE}.get(pose, "")
         sh_axis = bool((raw.get("sh") or {}).get("axis_ok"))   # statehead fused head / tip: no YOLO along-axis bias
-        if BOLT_ALONG_FIX and shape == "bolt" and cls == FS.LYING and kit in STEP0_LYING_ALONG_M and not sh_axis:
+        if (BOLT_ALONG_FIX and shape == "bolt" and cls == FS.LYING and kit in STEP0_LYING_ALONG_M and not sh_axis
+                and not _flag_off("RC_STEP0_LYING_ALONG")):
             a = np.array([R[0, 0], R[1, 0], 0.0])
             if np.linalg.norm(a) > 0.5:
                 pos = pos - STEP0_LYING_ALONG_M[kit] * a / np.linalg.norm(a)     # undo the toward-the-tip bias
@@ -954,6 +988,7 @@ class Estimator:
                     dz = 0.5 * (kit.across_flats - kit.thickness) * (1.0 if cls == FS.ON_EDGE else -1.0)
                     zs = [z + dz for z in zs]
                     pts = {k: hit(d, k) for k in (0, 1, 2)}
+        bolt_dbg = {}
         if cur.shape == "bolt" and cls == FS.LYING:
             H, T = pts[1], pts[2]
             if H is not None and T is not None and np.linalg.norm(H[:2] - T[:2]) > 0.3 * (kit.length + kit.head_height):
@@ -965,17 +1000,26 @@ class Estimator:
                 origin = 0.5 * (H + T) + 0.25 * kit.head_height * a
                 # residual measured bias: ~4.5% of the full length toward the head (pooled seeds 20-59)
                 frac = LYING_BOLT_ALONG_BIAS_KIT.get(cur.kit_id, LYING_BOLT_ALONG_BIAS) if BOLT_ALONG_FIX else LYING_BOLT_ALONG_BIAS
+                if _flag_off("RC_LYING_ALONG_BIAS"):
+                    frac = 0.0
+                bolt_dbg = {"bolt_raw_xy": [round(float(origin[0]), 5), round(float(origin[1]), 5)], "bolt_frac": frac,
+                            "bolt_cur_xy": [round(float(cur.pos[0]), 5), round(float(cur.pos[1]), 5)], "bolt_branch": "ht"}
                 origin = origin - frac * (kit.length + kit.head_height) * a
                 pos = np.array([origin[0], origin[1], cur.pos[2]])
 
             elif pts[0] is not None:
                 k0 = -0.75 * kit.head_height                            # shank_axis_centre in body x
                 pos = np.array([pts[0][0] - k0 * R[0, 0], pts[0][1] - k0 * R[1, 0], cur.pos[2]])
+                bolt_dbg = {"bolt_raw_xy": [round(float(pos[0]), 5), round(float(pos[1]), 5)], "bolt_frac": 0.0,
+                            "bolt_cur_xy": [round(float(cur.pos[0]), 5), round(float(cur.pos[1]), 5)], "bolt_branch": "shank"}
             # The along-axis coordinate of one close look is unreliable on the rotated wrist (M30 residual -17 to -20
             # mm, sd ~14 mm: at hover height the 119 mm bolt overflows the image, so an end keypoint is missing and the
             # shank anchor is used): keep the current (multi-view) along coordinate unless the look says the bolt moved
             # more than LYING_ALONG_MOVE_M along its axis. Across-axis position and the axis still update.
-            if BOLT_ALONG_FIX:
+            # RC_LYING_ALONG_KEEP=off trusts the re-look's along coordinate (det_alex_v1, grasp hover: along p90 1.7 mm
+            # M16, 4.2 mm M24, but 20 mm on the M30, which overflows the image); =m30 keeps it for the M30 only.
+            keep = os.environ.get("RC_LYING_ALONG_KEEP", "legacy").strip().lower()
+            if BOLT_ALONG_FIX and keep not in ("off", "0", "none") and (keep != "m30" or cur.kit_id == "bolt_m30x100"):
                 ax = np.array([R[0, 0], R[1, 0]])
                 if np.linalg.norm(ax) > 0.5:
                     ax = ax / np.linalg.norm(ax)
@@ -1031,7 +1075,9 @@ class Estimator:
         # Measured camera-frame bias of the detector's centre keypoint for flat nuts and washers (pack engine, wrist at
         # 0.14-0.22 m, random gripper yaw, tools/test_fastener_source.py --random-yaw): the estimate sits ~3.9 mm
         # toward image-left (and ~2.4 mm image-down for nuts). Undo it in the camera frame so it follows the gripper.
-        bias = WRIST_BIAS_M.get(cur.shape) if cls in (FS.FLAT, "") else None
+        tbl = wrist_bias_table()
+        bias = tbl.get(cur.kit_id, tbl.get(cur.shape)) if cls in (FS.FLAT, "") else None
+        raw_xy = [round(float(pos[0]), 5), round(float(pos[1]), 5)]
         if bias is not None:
             right, up = np.asarray(cam.mat, float)[:, 0].copy(), np.asarray(cam.mat, float)[:, 1].copy()
             right[2] = up[2] = 0.0
@@ -1061,6 +1107,7 @@ class Estimator:
                              "goals": [(g.part, g.seat) for g in goals]})
         self.state = replace(self.state, parts=parts, goals=goals)
         self.log.append({"step": step, "kind": "relook", "part": name, "moved_m": round(float(np.linalg.norm(pos[:2] - cur.pos[:2])), 4),
+                         "raw_xy": raw_xy, "kp0": pts[0] is not None, "cls": str(cls), **bolt_dbg,
                          "wrist_cls": d.class_name, "wrist_conf": round(float(d.conf), 3), "kit": cur.kit_id,
                          **({"fit": {"edge_iou": round(fit["edge_iou"], 3), "flat_iou": round(fit["flat_iou"], 3),
                                      "axis": [round(float(v), 3) for v in fit["axis"]]}} if fit is not None else {})})
