@@ -353,6 +353,19 @@ class TeacherConfig:
     search_line: bool = False   # ... bolts held from the side: first along the one line a pivot in the pads can move
                                 # the tip (the approach direction), 6 / 12 / 18 mm each way
     search_learn: bool = True   # ... that last part (off: search only; the offset can include a hand-frame error)
+    # (flag, default off) release precision, washer over a hole (the largest low-Q washer cell, M33 over the bores).
+    # Let go from the full opening (washer width + release_margin, 6 mm a side) the ring is still ~4 mm (truth) to
+    # ~10 mm (camera, stale wrist bias) above the block, lands tilted and slides, and the engine's success hold starts
+    # on the first sample inside the 2 mm height tolerance, mid-settle: sub13 camera, bias off, 33 of 48 M33 placements
+    # are height-limited. Crack the pads open to the ring's outer diameter + release_guide_gap first: it drops flat
+    # between them, centred on the hand, and they keep it there for release_guide_wait steps while it settles; then
+    # the normal full opening and back-off (so a washer that is not the last goal still gets its retreat).
+    # staged_release (crack, rise 1 cm, then open; measured -3.7) is a different thing: the pads never rise here.
+    # Camera A/B: notes in the PR. Only the hole path of _place_flat (a washer over a standing bolt is #169's).
+    release_guided: bool = False
+    release_guide_gap: float = 0.0015    # m of pad gap over the ring's outer diameter in the first opening
+                                         # (truth lab: 1.25-2 mm best, 0.7 mm and less pinches it, 2.5 mm and more loses it)
+    release_guide_wait: int = 3          # steps held there before the full opening
     staged_release: bool = False    # washers and nuts under 20 mm: crack the pads open, rise 1 cm, then open fully
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
     # washer forms on a camera source (issue #155; all off = the code path is unchanged)
@@ -1695,10 +1708,16 @@ class Teacher:
         yield from self.hold(10)
 
     # ================================================================ skills: placing
-    def release(self, width: float, back: np.ndarray, n_wait: int = 6) -> Iterator[Action]:
+    def release(self, width: float, back: np.ndarray, n_wait: int = 6, guided: bool = False) -> Iterator[Action]:
         g = self.r.grip_for_gap(width + self.cfg.release_margin)
         self._set_phase(f"release:{self.held}")
         staged = None
+        if guided and self.cfg.release_guided and self.held in self.s.parts:
+            # release_guided: let it settle between the barely open pads before they spring wide
+            staged = self.part_from_site(*self.r.site_live())
+            gg = self.r.grip_for_gap(width + self.cfg.release_guide_gap)
+            yield from self.gripper(gg, max_steps=16)
+            yield from self.hold(self.cfg.release_guide_wait, gg)
         if self.cfg.staged_release and self.held in self.s.parts and (
                 self.s.parts[self.held].shape == "washer" or self._small(self.held)):
             # a light part flicks off a pad that springs fully open: crack the pads just past it, rise 1 cm slowly
@@ -2328,7 +2347,8 @@ class Teacher:
                 if self.out_of_time():
                     self.trace.events.append(f"{self.step}: {name} out of steps: let go on the shank")
                     break
-        yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait)
+        yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait,
+                                guided=track_xy is None and not base)
 
     def out_of_time(self) -> bool:
         """True when another insertion retry would not finish inside the step budget (`endgame_release`)."""
