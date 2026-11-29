@@ -149,6 +149,11 @@ class TeacherConfig:
     hover_look_n: int = 0  # speed-port: off (bolts-only 3 steps: b&n -8 steps but 2 tray/wide first-grasp miss loops)
     hover_look_first_only: bool = False   # hover_look_n only on a part's first attempt with no failed grasp
     hover_look_shapes: str = "bolt"   # speed-port: bolts only; comma list of part shapes hover_look_n applies to ("" = every shape)
+    # tray_quick_look (woh-tray-port): one-goal tray tasks, camera: the grasp-hover look holds 1 step (washers 3) instead
+    # of 12; not for 'upright in the tray' goals (one cov2_stand_m16_tray rep lost its grasps), not in multi-goal plans
+    # (two v4_44 / v4_45 reps lost a nut on a misread on-edge push). Paired A/Bs on 045688c, one-goal tray:
+    # +1.21 / +0.86 / +1.10 / +1.07 points, about -10 steps per rep.
+    tray_quick_look: bool = False
     # carry_blend: carry_to rises only carry_blend_rise above the grasp and comes down to carry_blend_drop over the
     # approach pose (instead of up to transit_z and back down at v_near), when the straight joint line between those
     # two poses is clear (held part over table / fixture, robot vs scene, safety box); else the plain carry.
@@ -1437,6 +1442,9 @@ class Teacher:
                     name not in self.suspect
             if short:
                 look = int(cfg.hover_look_n)
+            if cfg.tray_quick_look and not self.inhand_reliable and getattr(self, "_goal_kind", "") == TRAY and \
+                    getattr(self, "_goal_pose", "") != "standing" and len(self.s.goals) <= 1:
+                look = 3 if self.s.parts[name].shape == "washer" else 1
             if look:        # a camera source re-looks (twice) from here: track its estimate while hovering
                 yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
             if short:
@@ -3866,6 +3874,8 @@ class Teacher:
         name = goal.part
         seat = self.s.seats[goal.seat] if goal.seat else None
         g = self.s.parts[name].kit
+        self._goal_kind = "" if seat is None else seat.kind          # tray_quick_look
+        self._goal_pose = getattr(goal, "pose", "") or ""
         if self.touch_kit.get(name, want) != want:
             return                                     # touch already ruled this part out and nothing replaced it
         if name in self.suspect and name in self.s.parts and getattr(self, "_round", 0) < 1 and \
