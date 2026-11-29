@@ -276,6 +276,7 @@ class TeacherConfig:
     ordered_look_unmoved: float = 0.02   # the part counts as unmoved within this of its step-0 xy (m)
     ordered_look_h: float = 0.22         # wrist height over the table for the survey looks (m)
     ordered_survey_max: int = 4          # at most this many wrist looks for a missing goal part, after the tripod look
+    ordered_sparse_survey: bool = False  # two wider wrist looks if the local survey found no part of the missing kind
     push_max_unchanged: int = 2 # pushes that leave a part's reported state unchanged before grasping it as is
     # grasp-miss loops (hc-loop; camera sources; all off = the previous behaviour)
     miss_refutes_push_pred: bool = True   # sub7b-build: on. a grasp that missed while aimed at a pushed nut's predicted landing spot
@@ -3123,6 +3124,23 @@ class Teacher:
             self.trace.events.append(f"{self.step}: ordered: wrist look {k + 1} at {np.round(spot, 3).tolist()}: "
                                      f"unresolved {n1} -> {n2}, {len(self.s.goals)} goal(s)")
             n1 = n2
+        if n1 and self.cfg.ordered_sparse_survey and self.cfg.ordered_survey_max > 0:
+            yield from self._wide_ordered_survey()
+
+    def _wide_ordered_survey(self) -> Iterator[Action]:
+        """View two separated sectors when local looks are clustered around a single detection."""
+        wanted = set(self.s.extra.get("plan_missing_kinds") or ())
+        if not wanted or len(self.s.parts) > 2 or any(p.shape in wanted for p in self.s.parts.values()):
+            return
+        f = self.s.fixture
+        for xy in (np.array([min(f.x + 0.25, 0.86), f.y - 0.38]),
+                   np.array([f.x + 0.10, f.y - 0.23])):
+            n0 = self._plan_missing()
+            if n0 == 0 or self._ep_left() < 600:
+                return
+            yield from self._survey_look(xy)
+            self.trace.events.append(f"{self.step}: ordered: wide wrist look at {np.round(xy, 3).tolist()}: "
+                                     f"unresolved {n0} -> {self._plan_missing()}")
 
     def _missing_spot(self, k: int):
         """xy to look at for the k-th wrist look: unclaimed parts of the missing kind (least confident first), then
