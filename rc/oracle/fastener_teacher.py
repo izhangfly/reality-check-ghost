@@ -729,6 +729,15 @@ class TeacherConfig:
     # fast_contact (RC_FAST_CONTACT=1, default OFF = bit-identical): overlap gripper close/open with arm motion and
     # speed up try-0 contact phases for bolts and flat (non-small) nuts only (washers, soft-closed & on-edge nuts untouched).
     fast_contact: bool = field(default_factory=lambda: os.environ.get("RC_FAST_CONTACT", "1").strip() == "1")
+    # tray_direct (RC_TRAY_DIRECT=1, default OFF = bit-identical): a tray goal without a pose has no quality
+    # measure, so the carry ends at the release pose itself (the part tray_direct_drop above its resting height,
+    # washers tray_direct_drop_washer) instead of stopping 6 cm above and lowering with a settle; the hold after
+    # opening is release_wait while other goals are open, and the back-off is tray_direct_back.
+    tray_direct: bool = field(default_factory=lambda: os.environ.get("RC_TRAY_DIRECT", "0").strip() == "1")
+    tray_direct_drop: float = field(default_factory=lambda: float(os.environ.get("RC_TRAY_DIRECT_DROP", "0.012")))
+    tray_direct_drop_washer: float = field(
+        default_factory=lambda: float(os.environ.get("RC_TRAY_DIRECT_DROP_W", "0.025")))
+    tray_direct_back: float = field(default_factory=lambda: float(os.environ.get("RC_TRAY_DIRECT_BACK", "0.03")))
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -2596,6 +2605,12 @@ class Teacher:
         k = self.s.parts[name].kit
         return (k.shape == "washer" and k.thickness < 0.004) or (k.shape == "nut" and k.across_flats < 0.02)
 
+    def _tray_direct_ok(self, name: str, pose: str = "") -> bool:
+        """RC_TRAY_DIRECT scope: tray goals without a pose, parts that are not small (thin washers and small nuts
+        keep the lowered, staged release) and not held coaxially (a long bolt held at its tip swings)."""
+        return bool(self.cfg.tray_direct and not pose and name in self.s.parts and not self._small(name)
+                    and getattr(self, "grasp_kind", "") != "coaxial")
+
     def place_tray(self, name: str, seat, pose: str = "") -> Iterator[Action]:
         g = self.s.parts[name].kit
         self.measure_hold(name)
@@ -2638,6 +2653,13 @@ class Teacher:
             self.trace.events.append(f"{self.step}: no collision-free tray pose, unchecked")
             ch = self.orient_part(body_axis, axis_opts, zpref, centre, check_ik=False)
         Rp, Rs = ch
+        if self._tray_direct_ok(name, pose):
+            up = self.cfg.tray_direct_drop_washer if g.shape == "washer" else self.cfg.tray_direct_drop
+            yield from self.carry_to(centre + np.array([0.0, 0.0, max(0.0, up - 0.005)]), Rp, Rs, approach_up=0.0)
+            self.trace.events.append(f"{self.step}: {name} tray direct release {1000 * up:.0f} mm up")
+            wait = self.cfg.release_wait if self._has_other_open_goals(name) else 6
+            yield from self.release(g.width, back=-self.cfg.tray_direct_back * Rs[:, 2], n_wait=wait)
+            return
         yield from self.carry_to(centre, Rp, Rs, approach_up=0.06)
         if pose == "standing" and float(np.linalg.norm(rot_err(self.site_for_part(centre, Rp)[1], Rs))) > math.radians(2):
             ch2 = self.orient_part(body_axis, axis_opts, zpref, centre, n_roll=36)
