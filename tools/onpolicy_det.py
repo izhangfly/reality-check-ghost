@@ -44,6 +44,8 @@ def install(m, out: str, classes_path: str) -> None:
             h, w = img.shape[:2]
             rows = base._label_rows(cell, masks, cam, w, h, 40)
             stem = f"op_{task}_{seed}_{step:04d}_{tag}_{cam}".replace("/", "_")
+            (root / "images" / split).mkdir(parents=True, exist_ok=True)
+            (root / "labels" / split).mkdir(parents=True, exist_ok=True)
             Image.fromarray(img).save(root / "images" / split / f"{stem}.jpg", quality=90, subsampling=0)
             (root / "labels" / split / f"{stem}.txt").write_text("\n".join(rows) + ("\n" if rows else ""))
             _S["n"] = _S.get("n", 0) + 1

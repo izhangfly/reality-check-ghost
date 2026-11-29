@@ -225,7 +225,8 @@ def _ship_frames(container: str) -> dict:
     with tarfile.open(dst / name, "w") as tf:
         for f in files:
             tf.add(f, arcname=str(f.relative_to(src)))
-    shutil.rmtree(src, ignore_errors=True)
+    for f in files:                 # keep the folders: the pool workers keep writing into them
+        f.unlink(missing_ok=True)
     VOL.commit()
     return {"files": len(files), "tar": str(dst / name)}
 
