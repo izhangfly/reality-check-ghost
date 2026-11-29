@@ -16,6 +16,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PACK = ROOT / "configs" / "fastener_tasks"
+SCENE_PROFILES = {"public": "public", "wide": "eval", "eval": "eval"}
+
+
+def normalize_scene_profile(profile: str) -> str:
+    """Return the engine preset for a named evaluator scene profile."""
+    if not isinstance(profile, str) or profile not in SCENE_PROFILES:
+        raise ValueError(f"unknown scene profile {profile!r}; expected public, wide, or eval")
+    return SCENE_PROFILES[profile]
 
 
 def _engine():
