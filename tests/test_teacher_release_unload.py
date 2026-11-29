@@ -29,7 +29,7 @@ def _teacher(live_z, cmd_z=0.0, **cfg):
 
 def test_defaults_off():
     c = TeacherConfig()
-    assert c.release_unload is False and c.release_unload_min == 0.003
+    assert c.release_unload is True and c.release_unload_min == 0.003
 
 
 def test_small_error_no_motion():

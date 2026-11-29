@@ -88,7 +88,7 @@ class TeacherConfig:
     # falls through the bore (sub13 camera: Q 0.45-0.49, 85% of reps under 0.95). Grasp it by the head like the
     # shorter bolts (no low-pad variant: tested, no better): let go ~30 mm above its rest. With the flag off
     # head_grasp_max_len stays the limit.
-    head_grasp_long: bool = False
+    head_grasp_long: bool = True  # sub16: on (#226, M30 bolt-in-bore +2.38 [+0.30,+4.43])
     head_grasp_long_len: float = 0.105   # m: bolts up to this length (the M30x100) when the flag is on
     look_steps: int = 0
     phantom_bolt_reach: bool = True   # sub7b-build: on. camera: a released-in-bore bolt seen further than its length + 2 cm
@@ -262,7 +262,7 @@ class TeacherConfig:
                                 # this returns once, so the other goals are tried before its later attempts
     lean_topdown: bool = True   # (flag, default off) a leaning bolt whose side-grasp pose the arm cannot reach is gripped
                                 # from straight above instead (then laid down / carried as any side-held bolt)
-    probe_gate: float = 0.005    # (flag, default off; m, e.g. 0.005) camera sources: a bolt whose bore probe finds no wall,
+    probe_gate: float = 0.0  # sub16: off (LOO +0.43 [+0.03,+0.82]; audit #1 stale-seat gate)    # (flag, default off; m, e.g. 0.005) camera sources: a bolt whose bore probe finds no wall,
                                 # or a bore centre further than this from the camera's, is not in its bore (64+16 b&n
                                 # reps: every seated bolt probed <= 2.8 mm; the two beside the bore: no wall, 11.2 mm):
                                 # not let go there and counted as placed, but laid down and grasped again from a fresh look
@@ -368,7 +368,7 @@ class TeacherConfig:
     # the normal full opening and back-off (so a washer that is not the last goal still gets its retreat).
     # staged_release (crack, rise 1 cm, then open; measured -3.7) is a different thing: the pads never rise here.
     # Camera A/B: notes in the PR. Only the hole path of _place_flat (a washer over a standing bolt is #169's).
-    release_guided: bool = False
+    release_guided: bool = True  # sub16: on (#224, washer over bore +2.26 legacy bias)
     release_guide_gap: float = 0.0015    # m of pad gap over the ring's outer diameter in the first opening
                                          # (truth lab: 1.25-2 mm best, 0.7 mm and less pinches it, 2.5 mm and more loses it)
     release_guide_wait: int = 3          # steps held there before the full opening
@@ -376,7 +376,7 @@ class TeacherConfig:
     # and the hand stalls with its command up to 31 mm below the live wrist (sweep: 45 of 60 low-Q M20 cases, truth
     # state too). Opening the pads releases that stored error: the hand drops onto the ring and shoves it (position
     # 2-4 mm, tilt 3 deg). Pull the command back to the live pose (no preload), pads still closed, then open.
-    release_unload: bool = False
+    release_unload: bool = True  # sub16: on (#225, +0.64 on top of #224)
     release_unload_min: float = 0.003    # m: only when the live wrist is this far from its command
     staged_release: bool = False    # washers and nuts under 20 mm: crack the pads open, rise 1 cm, then open fully
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)

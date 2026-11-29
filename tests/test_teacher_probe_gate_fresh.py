@@ -35,11 +35,11 @@ def _learn_then_refresh(t: Teacher, seat):
 
 def test_flag_default_off():
     c = TeacherConfig()
-    assert c.probe_gate_fresh is False and c.probe_gate == 0.005 and c.probe_gate_learned == 0.010
+    assert c.probe_gate_fresh is False and c.probe_gate == 0.0 and c.probe_gate_learned == 0.010
 
 
 def test_stale_seat_double_counts_the_learned_offset():
-    t, seat = _teacher()
+    t, seat = _teacher(probe_gate=0.005)
     _learn_then_refresh(t, seat)
     off, lim = t._probe_gate_offset(seat, RAW + ERR, learned_now=True)
     assert abs(off - 2 * 0.0045) < 1e-9 and lim == 0.005      # 9 mm > 5 mm: a seated bolt is laid down
@@ -47,7 +47,7 @@ def test_stale_seat_double_counts_the_learned_offset():
 
 
 def test_fresh_seat_counts_it_once():
-    t, seat = _teacher(probe_gate_fresh=True)
+    t, seat = _teacher(probe_gate_fresh=True, probe_gate=0.005)
     _learn_then_refresh(t, seat)
     off, lim = t._probe_gate_offset(seat, RAW + ERR, learned_now=True)
     assert off < 1e-9 and lim == 0.010

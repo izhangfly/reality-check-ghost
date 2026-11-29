@@ -34,11 +34,11 @@ def _run(t, guided):
 
 def test_defaults_off():
     c = TeacherConfig()
-    assert c.release_guided is False and c.release_guide_gap == 0.0015 and c.release_guide_wait == 3
+    assert c.release_guided is True and c.release_guide_gap == 0.0015 and c.release_guide_wait == 3
 
 
 def test_flag_off_opens_once_fully():
-    t, grips = _teacher()
+    t, grips = _teacher(release_guided=False)
     _run(t, True)                       # the hole path asks for it, the flag is off
     assert set(grips) == {round(0.060 + t.cfg.release_margin, 6)}
 
