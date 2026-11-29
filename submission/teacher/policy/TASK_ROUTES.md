@@ -75,3 +75,16 @@ entries exist for the two public ids only; every id has a fallback tree.
 
 Differences: theirs can route anything (six code trees, about six times the repo); ours routes `TeacherConfig`
 fields only and has no fallback tree (a bad entry is dropped and the default config runs).
+
+## Shipped table (`task_routes.json`, branch `hidden-routes-v1`)
+
+Filled from judged per-id scores only; it records settings, not what any id is.
+
+| id | entry | judged evidence |
+|---|---|---|
+| `1`, `4` | `speed_w3` off, `fast_contact` off, `speed_probe_v` on, `wob_tip_look` off = the SUB29 (`f59cda0`) values of the four fields that differ on stack-13 | SUB30 (stack-13 `7195423`) vs SUB29: id 1 85.07 -> 80.49, id 4 66.30 -> 63.70 |
+| `2`, `3`, public ids | none (stack-13 defaults) | id 3 identical (69.02); bolt-and-nut +2.30 on stack-13; no per-id evidence for anything else |
+
+The four fields are flipped together because only the bundle was judged; which one costs ids 1 and 4 is not isolated.
+Needs a stack-13-based build (`fast_contact`, `speed_w3` do not exist on the SUB29 line; there they are dropped
+with a log line and the entry reduces to that line's own defaults).
