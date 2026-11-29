@@ -944,8 +944,25 @@ class Estimator:
         self.log.append({"step": 0, "kind": "plan", "goals": [(g.part, g.seat, g.on) for g in goals], "notes": p.notes})
         self._order_cue = getattr(p, "order_cue", "")
         # mentions the planner found no part (or destination) for: "no nut for '20 mm nut'" (ordered_look_first)
-        kinds = [m.group(1) for m in (re.match(r"no (nut|bolt|washer) for '", n) for n in p.notes) if m]
-        self._plan_missing, self._plan_missing_kinds = len(kinds), kinds
+        if os.environ.get("RC_PLANNER_AUDIT", "0").strip().lower() in ("1", "true", "yes", "on"):
+            kinds = []
+            missing = 0
+            for n in p.notes:
+                mm = re.match(r"no (nut|bolt|washer)s? for '", n)
+                if mm:
+                    missing += 1
+                    kinds.append(mm.group(1))
+                    continue
+                md = re.match(r"no destination for '([^']*)'", n)
+                if md:
+                    missing += 1
+                    mk = re.search(r"\b(nut|bolt|washer)s?\b", md.group(1))
+                    if mk:
+                        kinds.append(mk.group(1))
+            self._plan_missing, self._plan_missing_kinds = missing, kinds
+        else:
+            kinds = [m.group(1) for m in (re.match(r"no (nut|bolt|washer) for '", n) for n in p.notes) if m]
+            self._plan_missing, self._plan_missing_kinds = len(kinds), kinds
         self._plan_instr = str(obs.get("instruction") or "")
         return goals, bool(p.ordered)
 

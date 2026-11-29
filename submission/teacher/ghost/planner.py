@@ -107,6 +107,11 @@ _MM = r"\s*-?\s*(?:mm|millimet(?:re|er)s?)"
 _LEN_ADJ = r"(?:(?!(?:bolt|nut|washer|the|a|an|and|or|then|to|into|in|on|it|its|from|of|with|at|by)\b)[\w-]+\s+){0,2}?"
 
 
+def _audit_on() -> bool:
+    """Dynamic per-call gate for TICKET-PLANNER-AUDIT fixes (#6, #7, #8, #9, #20, #21, #22, #24). Default OFF."""
+    return os.environ.get("RC_PLANNER_AUDIT", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
 def _bolt_length_on() -> bool:
     return os.environ.get("RC_BOLT_LENGTH", "1") == "1"
 
@@ -125,7 +130,7 @@ def _bolt_lengths(t: str) -> str:
     return re.sub(rf"\b(\d{{3}}){_MM}\b", r"m\1", t)
 
 
-def _normalize(text: str) -> str:
+def _normalize(text: str, audit: bool = False) -> str:
     """Rewrite wording variants into the forms the grammar below parses. Lower case, same meaning:
     typos in key words ('the blot' -> 'the bolt'), sizes in millimetres or words ('the 16-millimetre nut',
     'thirty-three mm' -> 'm16', 'm33'), 'M 16' / 'M-16' / 'M30 x 100', 'opening' = hole, 'hex recess / slot /
@@ -136,6 +141,9 @@ def _normalize(text: str) -> str:
     t = re.sub(r"[a-z]+", _fix_typo, t)
     for w, d in _NUM_WORDS.items():
         t = re.sub(rf"\b{w}(?=[\s-]*(?:mm|millimet))", d, t)
+    if audit:
+        # elliptical mm sizes ("24 and 30 mm bolts" -> "24 mm and 30 mm bolts") before length/width mapping (#21, #22)
+        t = re.sub(r"\b(\d{2,3})\s+and\s+(\d{2,3})\s*-?\s*(?:mm|millimet(?:re|er)s?)\b", r"\1 mm and \2 mm", t)
     # a seat named by its real width (engine seat table, the same in every pack since 8eda78f): bores 20 / 28 /
     # 35 mm, hex pockets 41 / 51 / 60 mm across flats ("the 20 mm hole" = bore_m16, as in the public task notes);
     # a washer by its outer diameter. The two number sets never overlap with the M sizes they map to.
@@ -146,6 +154,14 @@ def _normalize(text: str) -> str:
     t = re.sub(r"\b(24|30|37|60)\s*-?\s*(?:mm|millimet(?:re|er)s?)((?:\s+(?:wide|diameter|round|flat|outer))*\s+washers?\b)",
                lambda m: _WASHER_OD[m.group(1)] + m.group(2), t)
     if _bolt_length_on():
+        if audit:
+            # coordinated bolt lengths ("50 mm and 70 mm bolts" -> "m16x50 and m24x70 bolts") (#21, #22)
+            _bmod = (r"(?:\s*-?\s*long|\s+length|\s+and\s+(?:50|70|100|m\d+(?:x\d+)?)"
+                     r"\s*(?:-?\s*(?:mm|millimet(?:re|er)s?))?|\s+(?:steel|stainless|brass|nylon|"
+                     r"aluminium|aluminum|gold|golden|yellow|white|plastic|silver|grey|gray|"
+                     r"lying|standing|leaning|upright|horizontal))*")
+            t = re.sub(r"\b(50|70|100)\s*-?\s*(?:mm|millimet(?:re|er)s?)(?:\s*-?\s*long\b)?(?=" + _bmod + r"\s+bolts?\b)",
+                       lambda m: _BOLT_LEN[m.group(1)], t)
         t = _bolt_lengths(t)
     t = re.sub(r"\b(\d{2})\s*-?\s*(?:mm|millimet(?:re|er)s?)\b", r"m\1", t)
     t = re.sub(r"\bm[\s-](\d{2})\b", r"m\1", t)
@@ -281,6 +297,9 @@ class _Mention:
     seatref: bool = False                # names a seat by its part: "the hole that matches the larger bolt"
     anaphor: bool = False                # "that bolt" / "the same bolt": the part named just before
     dest_ref: "._Mention | None" = None  # the seat-ref mention giving this mention's seat size
+    bare_def: bool = False               # audit #6: bare definite noun ("the bolt") with no modifiers
+    coref_merged: bool = False           # audit #6: destination came from coref merge (never back-share)
+    coref_mentions: list["._Mention"] = field(default_factory=list)
 
 
 def _size(kit: str) -> int:
@@ -295,9 +314,53 @@ def _kind(part: dict) -> str:
 _NOUN = re.compile(r"\b(bolts?|nuts?|washers?)\b")
 _PRON = re.compile(r"\b(it|them|this|that one)\b")
 
+# Audit #6 / #7 / #20 / #21 / #24 helpers (active only when RC_PLANNER_AUDIT=1)
+_COORD_SIZES = re.compile(
+    r"(?:(?:the|a|an)\s+)?(m\d+(?:x\d+)?)"
+    r"((?:\s*(?:,\s*and\b|,|\band\b|&)\s*(?:(?:the|a|an)\s+)?m\d+(?:x\d+)?)+)"
+    r"(\s+(?:(?:brass|gold|golden|yellow|nylon|white|plastic|aluminium|aluminum|silver|stainless|steel|grey|gray|"
+    r"lying|standing|upright|horizontal|leaning|tilted)\s+){0,2})?$"
+)
+_ANAPHOR_MOD = (
+    r"(?:smaller|smallest|small|shorter|shortest|thinner|thinnest|little|littlest|tiniest|tiny|narrowest|narrower|"
+    r"larger|largest|large|bigger|biggest|big|longer|longest|thicker|thickest|widest|wider|wide|middle|medium|mid|"
+    r"brass|gold|golden|yellow|nylon|white|plastic|aluminium|aluminum|silver|stainless|steel|grey|gray|"
+    r"lying|standing|upright|vertical|horizontal|fallen|leaning|tilted|propped|m\d+(?:x\d+)?)"
+)
+_AUDIT_ANAPHOR = re.compile(rf"\b(?:that|this|the same|the said)\s+(?:{_ANAPHOR_MOD}\s+){{0,2}}$")
+_LOCATIVE_MOD = re.compile(
+    r"\s*(?:(?:that|which)\s+is\s+|(?:sitting|lying|resting|located|placed)\s+)?"
+    r"(near|next\s+to|beside|close\s+to|by)\s+(?:the\s+)?(tray|robot|fixture|arm|block)\b"
+)
+_PICKUP_VERB = re.compile(r"\b(?:pick\s+up|grab|take|select|get|lift)\s+(?:[\w-]+\s+){0,3}$")
+_LOCATIVE_SEG = re.compile(
+    r"\b(?:(?:that|which)\s+is\s+|(?:sitting|lying|resting|located|placed)\s+)?"
+    r"(?:near|nearer\s+to|nearest\s+to|next\s+to|beside|close\s+to|closer\s+to|closest\s+to|"
+    r"far\s+from|farther\s+from|further\s+from|away\s+from)\s+"
+    r"(?:the\s+)?(?:tray|bin|box|container|basket|dish|fixture|block|robot|arm|hole|bore|pocket|hex\s+pocket)\b"
+)
+_GOAL_PREP = re.compile(r"\b(?:into|in|inside|onto|on\s+top\s+of|on|over|above|to|towards?|through)\b")
+_EXTRA_SEAT_WORD = re.compile(r"\b(?:slot|recess|seats?|fixture|block)s?\b")
+_EXTRA_SEAT_PREP = re.compile(
+    r"\b(?:into|in|inside|onto|on|over|to)\s+"
+    r"(?:(?:the|its|their|a|an|matching|correct|right|appropriate|fitting|corresponding|proper|"
+    r"smallest|smaller|largest|larger|biggest|middle|medium|m\d+(?:x\d+)?|[\w-]+)\s+){0,3}"
+    r"(slot|recess|seats?|fixture|block)s?\b"
+)
+_SEAT_VERB_STRONG = re.compile(r"\b(?:insert|seat|fit|install|mount|slot|socket|press|push)\b")
+_SEAT_VERB_GENERAL = re.compile(r"\b(?:put|place|drop|set|move|position)\b")
+_NEG_VERB = re.compile(r"\b(?:do\s+not|don't|dont|never|not|avoid|avoiding|ignore|ignoring|leave|leaving|keep|keeping)\b")
+_CONT_CUE = re.compile(r"\b(?:and|then|also|next|afterwards?|finally|lastly|too|as\s+well|plus)\b")
+_POST_SPECIFIER = re.compile(r"^\s*(?:on\s+the\s+(?:left|right)|on\s+its\s+(?:edge|side)|(?:standing|lying|leaning|tilted|propped|resting|sitting)\s+on\b)")
+_NEAREST_REL = re.compile(
+    r"\b(on top of|onto|on|over|around|through|into)\s+(?:the\s+|a\s+|an\s+)?"
+    r"(?:(?!(?:on|onto|over|around|through|into)\b)[\w'-]+\s+){0,3}$"
+)
 
-def _parse_mentions(text: str, use_avoid: bool = True) -> list[_Mention]:
+
+def _parse_mentions(text: str, use_avoid: bool = True, audit: bool = False) -> list[_Mention]:
     t = " " + text.lower().replace(",", " , ").replace(".", " . ") + " "
+    locative = os.environ.get("RC_PLAN_LOCATIVE", "1") == "1"
     out: list[_Mention] = []
     for m in _NOUN.finditer(t):
         kind = m.group(1).rstrip("s")
@@ -310,6 +373,35 @@ def _parse_mentions(text: str, use_avoid: bool = True) -> list[_Mention]:
                 words = words[i + 1:]
                 break
         post = t[m.end():m.end() + 40]
+        # Audit #21: elliptical coordination ("the M24 and M30 bolts" -> one mention per size)
+        if audit:
+            cm_coord = _COORD_SIZES.search(pre)
+            if cm_coord:
+                sz_matches = list(re.finditer(r"\bm(\d+)(?:x\d+)?\b", cm_coord.group(0)))
+                if len(sz_matches) >= 2:
+                    pre_base = max(0, m.start() - 60) + cm_coord.start()
+                    quant_all = re.search(r"\b(each|every|all|all the|all of the)\s+(?:\w+\s+){0,2}$",
+                                          t[max(0, pre_base - 25):pre_base])
+                    tail_words = (cm_coord.group(3) or "").split()
+                    mat_shared = None
+                    pose_shared = None
+                    for w in tail_words:
+                        if w in MATERIAL_WORDS:
+                            mat_shared = MATERIAL_WORDS[w]
+                        elif w in POSE_WORDS and kind == "bolt":
+                            pose_shared = POSE_WORDS[w]
+                    if "stainless steel" in pre[-30:]:
+                        mat_shared = "stainless_steel"
+                    for k_sz, sm_item in enumerate(sz_matches):
+                        s_abs = pre_base + sm_item.start()
+                        e_abs = m.end() if k_sz == len(sz_matches) - 1 else (pre_base + sm_item.end())
+                        sz_val = int(sm_item.group(1))
+                        out.append(_Mention(
+                            kind=kind, size=sz_val, material=mat_shared, pose=pose_shared,
+                            text=f"{sm_item.group(0)} {kind}", start=s_abs, end=e_abs,
+                            every=bool(quant_all),
+                        ))
+                    continue
         mt = _Mention(kind=kind, text=(" ".join(words) + " " + m.group(1)).strip(), start=m.start(), end=m.end())
         quant = re.search(r"\b(each|every|all|both|all three|all the|all of the)\s+(?:\w+\s+){0,2}$", t[max(0, m.start() - 30):m.start()])
         mt.every = bool(quant) or m.group(1).endswith("s")
@@ -338,7 +430,7 @@ def _parse_mentions(text: str, use_avoid: bool = True) -> list[_Mention]:
                 mt.rel_size = "large"
             elif w in MATERIAL_WORDS:
                 mt.material = MATERIAL_WORDS[w]
-            elif w in ("other", "second", "remaining"):
+            elif w in ("other", "second", "remaining") or (audit and w == "another"):
                 mt.other = True
             elif w in POSE_WORDS and kind == "bolt":
                 mt.pose = POSE_WORDS[w]
@@ -360,6 +452,14 @@ def _parse_mentions(text: str, use_avoid: bool = True) -> list[_Mention]:
                 mt.near = target
             else:
                 mt.far = target
+        elif audit and locative:
+            # Audit #20: locative modifier ("the nut next to the tray into its pocket") -> near=<target>, not dest
+            lm = _LOCATIVE_MOD.match(post)
+            if lm:
+                rest_sent = t[m.end() + lm.end():].split(".", 1)[0].split(";", 1)[0]
+                if _PICKUP_VERB.search(pre) or _GOAL_PREP.search(rest_sent):
+                    mt.end = m.end() + lm.end()
+                    mt.near = {"arm": "robot", "block": "fixture"}.get(lm.group(2), lm.group(2))
         sm = re.match(r"\s*(m\d+)", post)
         if sm and mt.size is None:
             mt.size = SIZE_OF.get(sm.group(1))
@@ -372,7 +472,16 @@ def _parse_mentions(text: str, use_avoid: bool = True) -> list[_Mention]:
         before = t[max(0, mt.start - 60):mt.start]
         if _SEATREF.search(before) or re.match(r"'s\s+(?:[\w-]+\s+)?(?:hole|bore|hex pocket|pocket)\b", t[mt.end:mt.end + 30]):
             mt.seatref = True
-        mt.anaphor = bool(re.search(r"\b(?:that|this|the same|the said)\s+$", before))
+        if audit:
+            mt.anaphor = bool(_AUDIT_ANAPHOR.search(before))
+            mt.bare_def = bool(
+                not mt.every and mt.size is None and mt.rel_size is None and mt.material is None
+                and mt.near is None and mt.far is None and mt.pose is None and not mt.other
+                and not mt.anaphor and re.search(r"\bthe\s+$", before)
+                and not _POST_SPECIFIER.match(t[mt.end:mt.end + 35])
+            )
+        else:
+            mt.anaphor = bool(re.search(r"\b(?:that|this|the same|the said)\s+$", before))
     # drop mentions that are destinations of a stacking relation ("onto the bolt"): handled in _attach_destinations
     return out
 
@@ -391,9 +500,12 @@ _GOAL_SEAT = re.compile(r"\b(?:into|in|inside|to|onto|over|within|at)\s+(?:[\w'-
                         r"(?:(tray|bin|box|container|basket|dish)\b|(hex|pocket)|(hole|bore))")
 
 
-def _dest_window(seg: str) -> str:
+def _dest_window(seg: str, audit: bool = False) -> str:
     """The segment with locative phrases cut, if a seat word is left; else the segment as it is."""
     cut = _LOCATIVE.sub(" ", seg)
+    if audit:
+        cut = _LOCATIVE_SEG.sub(" ", cut)
+        return cut if cut != seg and (_SEAT_WORD.search(cut) or _EXTRA_SEAT_WORD.search(cut)) else seg
     return cut if cut != seg and _SEAT_WORD.search(cut) else seg
 
 
@@ -405,7 +517,66 @@ def _goal_seat_word(seg: str) -> str | None:
     return "tray" if g.group(1) else "pocket" if g.group(2) else "hole"
 
 
-def _attach_destinations(text: str, mentions: list[_Mention]) -> list[_Mention]:
+def _merge_dest(dst: _Mention, src: _Mention) -> None:
+    """Merge destination info from a coreferent mention into its antecedent (audit #6)."""
+    if dst.dest is None or (src.dest == "through" and dst.dest in (None, "hole")):
+        if src.dest is not None:
+            dst.dest = src.dest
+            dst.coref_merged = True
+        if dst.dest_size is None and src.dest_size is not None:
+            dst.dest_size = src.dest_size
+        if dst.dest_rel is None and src.dest_rel is not None:
+            dst.dest_rel = src.dest_rel
+        if dst.dest_ref is None and src.dest_ref is not None:
+            dst.dest_ref = src.dest_ref
+        if dst.on_mention is None and src.on_mention is not None:
+            dst.on_mention = src.on_mention
+        if not dst.goal_pose and src.goal_pose:
+            dst.goal_pose = src.goal_pose
+
+
+def _resolve_coref(keep: list[_Mention], raw: list[_Mention]) -> list[_Mention]:
+    """Resolve explicit anaphors, bare definite nouns, and restated mentions to earlier mentions in `keep` (#6, #24)."""
+    seatrefs = [r for r in raw if r.seatref and not r.avoid]
+    resolved: list[_Mention] = []
+    for m in keep:
+        prev: _Mention | None = None
+        if m.anaphor and not m.every:
+            cands = [r for r in resolved if r.kind == m.kind]
+            if cands:
+                cand = cands[-1]
+                # if a seatref of the same kind occurred after `cand`, `m` refers to that seatref instead
+                if not any(cand.start < sr.start < m.start and sr.kind == m.kind for sr in seatrefs):
+                    prev = cand
+        elif m.bare_def and not m.every:
+            cands = [r for r in resolved if r.kind == m.kind]
+            if cands:
+                cand = cands[-1]
+                # bare "the <noun>" is coreferent when either the antecedent or the restatement lacks a destination
+                # (e.g. "grab the smaller bolt and insert the bolt into its hole" or "the bolt must go before the nut"),
+                # not when two separate clauses each give a distinct destination ("put the M24 nut in X, then put the nut in Y")
+                if (cand.dest is None or m.dest is None) and not any(
+                    cand.start < sr.start < m.start and sr.kind == m.kind for sr in seatrefs
+                ):
+                    prev = cand
+        elif not m.every and not m.other:
+            key = (m.kind, m.size, m.rel_size, m.material, m.near, m.far, m.pose)
+            if any(v is not None for v in key[1:]):
+                for r in reversed(resolved):
+                    rkey = (r.kind, r.size, r.rel_size, r.material, r.near, r.far, r.pose)
+                    if rkey == key and (m.dest is None or r.dest is None or m.dest == r.dest):
+                        if not any(r.start < sr.start < m.start and sr.kind == m.kind for sr in seatrefs):
+                            prev = r
+                            break
+        if prev is not None:
+            _merge_dest(prev, m)
+            prev.coref_mentions.append(m)
+            continue
+        resolved.append(m)
+    return resolved
+
+
+def _attach_destinations(text: str, mentions: list[_Mention], audit: bool = False) -> list[_Mention]:
     t = " " + text.lower().replace(",", " , ").replace(".", " . ") + " "
     locative = os.environ.get("RC_PLAN_LOCATIVE", "1") == "1"
     keep: list[_Mention] = []
@@ -418,7 +589,9 @@ def _attach_destinations(text: str, mentions: list[_Mention]) -> list[_Mention]:
             continue
         # a mention right after "on/onto/over/through" is the base of a relation, not a part to move
         before = t[max(0, m.start - 30):m.start]
-        rel = re.search(r"\b(on top of|onto|on|over|around|through|into)\s+(?:the\s+|a\s+)?(?:[\w'-]+\s+){0,3}$", before)
+        rel = (_NEAREST_REL if audit else re.compile(
+            r"\b(on top of|onto|on|over|around|through|into)\s+(?:the\s+|a\s+)?(?:[\w'-]+\s+){0,3}$"
+        )).search(before)
         if rel and keep and rel.group(1) in ("on top of", "onto", "on", "over", "around"):
             base = keep[-1]
             if base.dest is None:
@@ -443,9 +616,16 @@ def _attach_destinations(text: str, mentions: list[_Mention]) -> list[_Mention]:
         nxt = mentions[i + 1].start if i + 1 < len(mentions) else len(t)
         seg = t[m.end:nxt]
         if m.dest is None:
-            dseg = _dest_window(seg) if locative else seg
-            ms = re.search(r"\b(m\d+)\s+" + _ADJ + r"(hole|bore|pocket|hex)", dseg)
+            dseg = _dest_window(seg, audit=audit) if locative else seg
             word = _goal_seat_word(dseg) if locative else None
+            if audit and locative and word is None:
+                for gp_m in _GOAL_PREP.finditer(dseg):
+                    tail = dseg[gp_m.start():]
+                    if _EXTRA_SEAT_PREP.search(tail):
+                        dseg = tail
+                        break
+            seat_rx = r"(hole|bore|pocket|hex|slot|recess|seats?)" if audit else r"(hole|bore|pocket|hex)"
+            ms = re.search(r"\b(m\d+)\s+" + _ADJ + seat_rx, dseg)
             if word is not None:
                 m.dest = word
                 if m.dest == "hole" and m.kind == "washer" and re.search(r"\b(over|on|cover|above)\b", seg):
@@ -456,6 +636,8 @@ def _attach_destinations(text: str, mentions: list[_Mention]) -> list[_Mention]:
                 m.dest = "pocket"
             elif re.search(r"\b(hole|bore)", dseg):
                 m.dest = "over_hole" if m.kind == "washer" and re.search(r"\b(over|on|cover|above)\b", seg) else "hole"
+            elif audit and _EXTRA_SEAT_PREP.search(dseg):
+                m.dest = "hole" if m.kind == "bolt" else ("pocket" if m.kind == "nut" else "over_hole")
             elif re.search(r"\bnext to\b|\bbeside\b", dseg):
                 m.dest = "next_to"
             if locative and m.kind == "nut" and m.dest == "hole":
@@ -465,17 +647,55 @@ def _attach_destinations(text: str, mentions: list[_Mention]) -> list[_Mention]:
             lead = t[max(0, m.start - 30):m.start]
             if m.kind == "bolt" and m.dest == "tray" and (_GOAL_STANDING.search(seg) or re.search(r"\bstand\s+(?:\w+\s+){0,3}$", lead)):
                 m.goal_pose = "standing"
-            sup = re.search(r"\b(\w+)\s+" + _SEAT_ADJ + r"(?:hole|bore|hex pocket|pocket)", dseg)
+            sup_rx = r"(?:hole|bore|hex pocket|pocket|slot|recess|seats?)" if audit else r"(?:hole|bore|hex pocket|pocket)"
+            sup = re.search(r"\b(\w+)\s+" + _SEAT_ADJ + sup_rx, dseg)
             if sup and sup.group(1) in SMALL + LARGE + MID:
                 m.dest_rel = _rel_of(sup.group(1))
         keep.append(m)
+    if audit:
+        keep = _resolve_coref(keep, mentions)
     # "Insert the X and the Y into their holes": share a trailing destination backwards
     for i in range(len(keep) - 2, -1, -1):
         if keep[i].dest is None and keep[i + 1].dest in ("hole", "pocket", "tray"):
+            if audit and (keep[i + 1].coref_merged or re.search(r"[.;]", t[keep[i].end:keep[i + 1].start])):
+                continue
             if keep[i + 1].dest == "tray":       # "Place the bolt and the washer in the tray"
                 keep[i].dest = "tray"
+                if audit and keep[i].kind == "bolt" and keep[i + 1].goal_pose and not keep[i].goal_pose:
+                    keep[i].goal_pose = keep[i + 1].goal_pose
             else:
                 keep[i].dest = "hole" if keep[i].kind == "bolt" else ("pocket" if keep[i].kind == "nut" else keep[i + 1].dest)
+    if audit:
+        # Audit #7: default destination by verb + kind, plus forward destination sharing from previous mention
+        for i, m in enumerate(keep):
+            if m.dest is not None:
+                continue
+            prev_end = keep[i - 1].end if i > 0 else 0
+            lead_clause = t[max(prev_end, m.start - 40):m.start]
+            if _NEG_VERB.search(lead_clause):
+                continue
+            if _SEAT_VERB_STRONG.search(lead_clause) and m.kind in ("bolt", "nut"):
+                m.dest = "hole" if m.kind == "bolt" else "pocket"
+            elif i > 0 and keep[i - 1].dest in ("hole", "pocket", "tray", "over_hole"):
+                between = t[keep[i - 1].end:m.start]
+                same_sent = not re.search(r"[.;]", between)
+                cont = bool(_CONT_CUE.search(lead_clause) or _SEAT_VERB_GENERAL.search(lead_clause))
+                if same_sent or (cont and not _PICKUP_VERB.search(lead_clause)):
+                    pd = keep[i - 1].dest
+                    if pd == "tray":
+                        m.dest = "tray"
+                        if m.kind == "bolt" and keep[i - 1].goal_pose:
+                            m.goal_pose = keep[i - 1].goal_pose
+                    elif pd == "over_hole" and m.kind == "bolt":
+                        m.dest = "hole"
+                        if m.dest_size is None and keep[i - 1].dest_size is not None:
+                            m.dest_size = keep[i - 1].dest_size
+                    elif m.kind == "bolt":
+                        m.dest = "hole"
+                    elif m.kind == "nut":
+                        m.dest = "pocket"
+            elif _SEAT_VERB_GENERAL.search(lead_clause) and m.kind in ("bolt", "nut"):
+                m.dest = "hole" if m.kind == "bolt" else "pocket"
     return keep
 
 
@@ -582,11 +802,252 @@ _STRONG_ORDER = re.compile(r"\b(first|firstly|before|only (then|after|once|when)
                            r"same|exactly this) order|must|once|after|step (one|1)|begin (by|with)|start (by|with)"
                            r"|to (start|begin)|when you are done|not until)\b|\b1\)")
 
+# Audit #8: ordinal action tags (excluding part modifiers like "the second bolt") and clause temporal markers
+_ORDINAL_TAG_RX = re.compile(
+    r"(?:"
+    r"\b(?P<r1>firstly|first|step\s+(?:one|1))\b|\b(?P<r1p>1\))"
+    r"|\b(?P<r2>secondly|step\s+(?:two|2))\b|\b(?P<r2p>2\))"
+    r"|\b(?P<r3>thirdly|step\s+(?:three|3))\b|\b(?P<r3p>3\))"
+    r"|\b(?P<r99>lastly|finally)\b"
+    r"|(?<!\bthe\s)(?<!\ba\s)(?<!\ban\s)(?<!\bthis\s)(?<!\bthat\s)(?<!\bits\s)(?<!\btheir\s)"
+    r"\b(?P<bare>second|third|last)\b(?=\s*(?:[.;,:]|$|\band\b|\bthen\b|\bbut\b|\bput\b|\bplace\b|\binsert\b|\bseat\b|\bmove\b|\bdrop\b|\bset\b|\blay\b|\bslide\b|\bpush\b|\bstand\b|\bthe\b|\ba\b|\ban\b))"
+    r")"
+)
+_BARE_ORD_RANK = {"second": 2, "third": 3, "last": 99}
+_FWD_SEQ_SPLIT = re.compile(
+    r"\b(?:and\s+then|then|followed\s+by|subsequently|afterwards?|"
+    r"after\s+(?:that|this|which|it)\b|"
+    r"once\s+(?:that|this|it|done|finished|you\s+are\s+done|you\s+finish)\b|"
+    r"when\s+you\s+are\s+done)\b|\bnext\s*,"
+)
+_BACK_PRECOND_RX = re.compile(
+    r"\b(?:but\s+before\s+(?:that|this|doing\s+(?:that|so))|"
+    r"before\s+(?:that|this|doing\s+(?:that|so))|"
+    r"(?:only\s+)?after(?!\s+(?:that|this|which|it\b|wards?))|"
+    r"(?:only\s+)?once(?!\s+(?:that|this|it|done|finished|you\s+are\s+done|you\s+finish))|"
+    r"only\s+when|"
+    r"when(?!\s+you\s+are\s+done)|"
+    r"not\s+until|"
+    r"until(?!\s+then))\b"
+)
+
+
+def _ordinal_rank_in(span: str) -> int | None:
+    """Return explicit ordinal rank (1/2/3/99) in a clause span, ignoring noun modifiers like 'the second bolt'."""
+    for m in _ORDINAL_TAG_RX.finditer(span):
+        if m.group("r1") or m.group("r1p"):
+            return 1
+        if m.group("r2") or m.group("r2p"):
+            return 2
+        if m.group("r3") or m.group("r3p"):
+            return 3
+        if m.group("r99"):
+            return 99
+        b = m.group("bare")
+        if b:
+            # guard against "<bare> bolt/nut/washer/hole/pocket"
+            after = span[m.end():m.end() + 20]
+            if re.match(r"\s+(?:bolt|nut|washer|hole|bore|pocket|one|part)s?\b", after):
+                continue
+            return _BARE_ORD_RANK[b]
+    return None
+
+
+def _has_ordinal_order(low: str) -> bool:
+    return _ordinal_rank_in(low) is not None
+
+
+def _clause_span_for(t: str, pos: int, all_pos: list[int]) -> tuple[int, int]:
+    """Local clause boundaries around `pos` for ordinal-tag lookup."""
+    seps = [m.end() for m in re.finditer(r"[.;,]|\band\b|\bthen\b|\bbut\b", t[:pos])]
+    left = seps[-1] if seps else 0
+    # step back over a standalone leading ordinal before a comma ("first , put the bolt")
+    if left > 0 and t[:left].rstrip().endswith(","):
+        prev_sep = seps[-2] if len(seps) >= 2 else 0
+        lead_tok = t[prev_sep:left].strip(" ,.;:")
+        if re.fullmatch(r"(?:first|firstly|second|secondly|third|thirdly|last|lastly|finally|1\)|2\)|3\)|step\s+(?:one|two|three|1|2|3))", lead_tok):
+            left = prev_sep
+    # don't cross an earlier goal's mention position
+    prev_goals = [p for p in all_pos if p < pos]
+    if prev_goals and left < prev_goals[-1]:
+        left = prev_goals[-1]
+    nxt_goal = next((p for p in all_pos if p > pos), len(t))
+    m_r = re.search(r"[.;,]|\band\b|\bthen\b|\bbut\b", t[pos:nxt_goal])
+    right = pos + m_r.start() if m_r else nxt_goal
+    # include a trailing adverbial ordinal right before the comma/period ("put the bolt in its hole first ,")
+    return left, right
+
+
+def _reorder_chunk(chunk_text: str, c_start: int, items: list[tuple[int, Goal]]) -> list[tuple[int, Goal]]:
+    """Reorder goals within one forward-sequence chunk for leading 'before' or mid-chunk 'after/once/when/before that'."""
+    if len(items) < 2:
+        return items
+    stripped = chunk_text.lstrip()
+    lead_off = c_start + (len(chunk_text) - len(stripped))
+    if re.match(r"before\s+(?!that\b|this\b|doing\b)", stripped):
+        # Leading "Before <A>, <B>": split at the first comma after the first goal in this chunk
+        first_pos = items[0][0]
+        rel_first = max(0, first_pos - c_start)
+        comma = chunk_text.find(",", rel_first)
+        if comma != -1:
+            split_at = c_start + comma
+            left = [x for x in items if x[0] < split_at]
+            right = [x for x in items if x[0] > split_at]
+            if left and right:
+                return _reorder_chunk(chunk_text[comma + 1:], split_at + 1, right) + left
+    lo, hi = items[0][0], items[-1][0]
+    for m in _BACK_PRECOND_RX.finditer(chunk_text):
+        m_abs = c_start + m.start()
+        if lo < m_abs < hi:
+            # skip leading "after/once/when" at chunk start
+            if m_abs <= lead_off + 2:
+                continue
+            left = [x for x in items if x[0] < m_abs]
+            right = [x for x in items if x[0] > m_abs]
+            if left and right:
+                return _reorder_chunk(chunk_text[m.end():], c_start + m.end(), right) + left
+    return items
+
+
+def _reorder_goals(out: Plan, text: str, chosen: list[tuple[_Mention, int]], raw: list[_Mention]) -> None:
+    """Audit #8: N-goal ordinal tag ordering, clause-level temporal ordering, and restated-clause ordering."""
+    if len(out.goals) < 2:
+        return
+    t = " " + text.lower().replace(",", " , ").replace(".", " . ") + " "
+    # Map each goal part to its primary mention position (and track coreferent mention positions)
+    part_pos: dict[int, int] = {}
+    coref_occ: list[tuple[int, int]] = []
+    for m, i in chosen:
+        if i not in part_pos:
+            part_pos[i] = m.start
+        for cm in m.coref_mentions:
+            coref_occ.append((cm.start, i))
+    # Any synthesized washer goal (from `through` branch) gets its washer mention's start position
+    for m, _i in chosen:
+        if m.on_mention is not None:
+            for g in out.goals:
+                if g.part not in part_pos and g.dest.startswith("over:") and g.mention == m.on_mention.text:
+                    part_pos[g.part] = m.on_mention.start
+    if any(g.part not in part_pos for g in out.goals):
+        return
+
+    # 1. Explicit ordinal tags (first / second / third / last / 1) / 2) / 3) / step 1..3)
+    all_pos = sorted(part_pos[g.part] for g in out.goals)
+    tags: list[int | None] = []
+    for g in out.goals:
+        p = part_pos[g.part]
+        ca, cb = _clause_span_for(t, p, all_pos)
+        tags.append(_ordinal_rank_in(t[ca:cb]))
+    if any(r is not None for r in tags):
+        has_first = any(r == 1 for r in tags)
+        has_second = any(r == 2 for r in tags)
+        default_rank = 1 if (has_second and not has_first) else 50
+        ranked = sorted(enumerate(out.goals), key=lambda kv: (tags[kv[0]] if tags[kv[0]] is not None else default_rank, kv[0]))
+        out.goals = [g for _, g in ranked]
+    else:
+        # 2. Clause-level temporal ordering per sentence and forward-sequence chunk (works for any N goals)
+        # Sort goals by text position within each sentence, reorder chunks, then reassemble
+        sent_spans = []
+        cur = 0
+        for sm in re.finditer(r"[.!?;]+", t):
+            sent_spans.append((cur, sm.start()))
+            cur = sm.end()
+        if cur < len(t):
+            sent_spans.append((cur, len(t)))
+        new_goals: list[Goal] = []
+        placed_parts: set[int] = set()
+        prev_sent_idx: int | None = None
+        for sa, sb in sent_spans:
+            s_items = sorted([(part_pos[g.part], g) for g in out.goals if sa <= part_pos[g.part] < sb and g.part not in placed_parts],
+                             key=lambda x: x[0])
+            if not s_items:
+                continue
+            s_txt = t[sa:sb]
+            # Split sentence into forward-sequence chunks
+            c_cur = 0
+            chunks: list[tuple[int, int]] = []
+            for fm in _FWD_SEQ_SPLIT.finditer(s_txt):
+                chunks.append((sa + c_cur, sa + fm.start()))
+                c_cur = fm.end()
+            chunks.append((sa + c_cur, sb))
+            sent_goals: list[Goal] = []
+            for ca, cb in chunks:
+                c_items = [x for x in s_items if ca <= x[0] < cb]
+                if not c_items:
+                    continue
+                for _, g in _reorder_chunk(t[ca:cb], ca, c_items):
+                    if g.part not in placed_parts:
+                        sent_goals.append(g)
+                        placed_parts.add(g.part)
+            # Cross-sentence "Before that, ...": move this sentence's goals ahead of the preceding sentence's goals
+            if prev_sent_idx is not None and re.match(r"\s*(?:but\s+)?before\s+(?:that|this|doing\s+(?:that|so))\b", s_txt):
+                new_goals[prev_sent_idx:prev_sent_idx] = sent_goals
+                prev_sent_idx += len(sent_goals)
+            else:
+                prev_sent_idx = len(new_goals)
+                new_goals.extend(sent_goals)
+        for g in out.goals:
+            if g.part not in placed_parts:
+                new_goals.append(g)
+        out.goals = new_goals
+
+    # 3. Restated-sentence ordering constraints (e.g. "The nut must go in before the bolt.")
+    if coref_occ:
+        goal_parts = {g.part for g in out.goals}
+        cur = 0
+        sent_spans = []
+        for sm in re.finditer(r"[.!?;]+", t):
+            sent_spans.append((cur, sm.start()))
+            cur = sm.end()
+        if cur < len(t):
+            sent_spans.append((cur, len(t)))
+        for sa, sb in sent_spans:
+            if any(sa <= part_pos[g.part] < sb for g in out.goals):
+                continue
+            occ = sorted([(p, idx) for p, idx in coref_occ if sa <= p < sb and idx in goal_parts], key=lambda x: x[0])
+            # deduplicate preserving order
+            uniq: list[tuple[int, int]] = []
+            seen_u: set[int] = set()
+            for p, idx in occ:
+                if idx not in seen_u:
+                    uniq.append((p, idx))
+                    seen_u.add(idx)
+            if len(uniq) < 2:
+                continue
+            s_txt = t[sa:sb]
+            lo, hi = uniq[0][0] - sa, uniq[-1][0] - sa
+            order_pair: tuple[int, int] | None = None
+            if re.search(r"\bbefore\b(?!\s+(?:that|this|doing)\b)", s_txt[lo:hi]):
+                order_pair = (uniq[0][1], uniq[-1][1])
+            elif _BACK_PRECOND_RX.search(s_txt[lo:hi]) or re.match(r"\s*before\s+(?!that\b|this\b|doing\b)", s_txt):
+                order_pair = (uniq[-1][1], uniq[0][1])
+            if order_pair is not None:
+                a_part, b_part = order_pair
+                ia = next(i for i, g in enumerate(out.goals) if g.part == a_part)
+                ib = next(i for i, g in enumerate(out.goals) if g.part == b_part)
+                if ia > ib:
+                    out.goals.insert(ib, out.goals.pop(ia))
+
+    # 4. Preserve physical invariant: washer over:<bore> always precedes its through:<bore>:<washer> bolt
+    for gb in list(out.goals):
+        if not gb.dest.startswith("through:"):
+            continue
+        try:
+            w = int(gb.dest.split(":")[2])
+        except (IndexError, ValueError):
+            continue
+        gw = next((g for g in out.goals if g.part == w), None)
+        if gw is not None:
+            iw, ib = out.goals.index(gw), out.goals.index(gb)
+            if iw > ib:
+                out.goals.insert(ib, out.goals.pop(iw))
+
 
 def order_cue(instruction: str) -> str:
     """'strong', 'weak' (sequencing words only) or '' (no order word at all)."""
-    low = " " + _normalize(instruction or "").lower() + " "
-    if _STRONG_ORDER.search(low):
+    audit = _audit_on()
+    low = " " + _normalize(instruction or "", audit=audit).lower() + " "
+    if _STRONG_ORDER.search(low) or (audit and _has_ordinal_order(low)):
         return "strong"
     return "weak" if any(w in low for w in ORDER_WORDS) else ""
 
@@ -606,11 +1067,15 @@ def plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tru
 
 
 def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = True) -> Plan:
-    text = _normalize(instruction or "")
+    audit = _audit_on()
+    text = _normalize(instruction or "", audit=audit)
     low = " " + text.lower() + " "
-    raw = _parse_mentions(text, use_avoid)
-    mentions = _attach_destinations(text, raw)
-    out = Plan(ordered=any(w in low for w in ORDER_WORDS))
+    raw = _parse_mentions(text, use_avoid, audit=audit)
+    mentions = _attach_destinations(text, raw, audit=audit)
+    ordered = any(w in low for w in ORDER_WORDS)
+    if audit:
+        ordered = ordered or bool(_STRONG_ORDER.search(low)) or _has_ordinal_order(low)
+    out = Plan(ordered=ordered)
     used: set[int] = set()
     copies = _duplicate_detections(parts)
     if copies:
@@ -671,7 +1136,7 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
         chosen.append((m, i))
         refs.append((m.start, m.kind, i))
     washer_bore = os.environ.get("RC_PLANNER_WASHER_BORE", "1") == "1"
-    through_bore = _through_bolt_bore(text, low, raw, chosen, parts, seats) if washer_bore else None
+    through_bore = _through_bolt_bore(text, low, raw, chosen, parts, seats, audit=audit) if washer_bore else None
     default_over: set[int] = set()              # washers whose over-hole came from the unsized default (audit #9)
     for m, i in chosen:
         dest = None
@@ -724,8 +1189,11 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
             if m.kind != "bolt":
                 continue
             # only the subject of the "through" clause goes through the washer, not every bolt mentioned
-            nxt = next((st for st in starts if st > m.start), len(t2))
-            if "through" not in t2[m.end:nxt] and m.dest != "through":
+            subs = [m, *m.coref_mentions] if audit else [m]
+            if m.dest != "through" and not any(
+                "through" in t2[sub.end:next((st for st in starts if st > sub.start), len(t2))]
+                for sub in subs
+            ):
                 continue
             # the bolt goes into the washer's hole and rests on the washer: dest "through:<seat>:<washer index>"
             dest = f"through:{seat}:{washer}"
@@ -744,17 +1212,21 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
             out.notes.append(f"dropped a second goal for part {g.part}")
         seen_parts.add(g.part)
     _one_per_seat(out, parts)
-    lead = low.strip()
-    if len(out.goals) == 2 and " then " not in low and not any(g.dest.startswith("through:") for g in out.goals):
-        if lead.startswith("before "):
-            out.goals.reverse()                  # "Before seating the nut, put the bolt in" -> bolt first
-        elif re.search(r" after (?!that|this|which|it\b|wards)", low) and not lead.startswith("after "):
-            out.goals.reverse()                  # "Seat the nut after inserting the bolt" -> bolt first
+    if audit:
+        if out.ordered:
+            _reorder_goals(out, text, chosen, raw)
+    else:
+        lead = low.strip()
+        if len(out.goals) == 2 and " then " not in low and not any(g.dest.startswith("through:") for g in out.goals):
+            if lead.startswith("before "):
+                out.goals.reverse()                  # "Before seating the nut, put the bolt in" -> bolt first
+            elif re.search(r" after (?!that|this|which|it\b|wards)", low) and not lead.startswith("after "):
+                out.goals.reverse()                  # "Seat the nut after inserting the bolt" -> bolt first
     return out
 
 
 def _through_bolt_bore(text: str, low: str, raw: list[_Mention], chosen: list, parts: list[dict],
-                       seats: dict) -> str | None:
+                       seats: dict, audit: bool = False) -> str | None:
     """Audit #9: the hole of the bolt sent through the washer ("..., then insert the M24 bolt through it"), found
     the way the "through it" pass finds that bolt. None when no such bolt is named or they need different holes."""
     t2 = " " + text.lower().replace(",", " , ").replace(".", " . ") + " "
@@ -764,8 +1236,15 @@ def _through_bolt_bore(text: str, low: str, raw: list[_Mention], chosen: list, p
     for m, i in chosen:
         if m.kind != "bolt":
             continue
-        nxt = next((st for st in starts if st > m.start), len(t2))
-        if m.dest == "through" or (through_ref and "through" in t2[m.end:nxt]):
+        subs = [m, *m.coref_mentions] if audit else [m]
+        has_through = m.dest == "through" or (
+            through_ref and any(
+                "through" in t2[sub.end:next((st for st in starts if st > sub.start), len(t2))]
+                for sub in subs
+            )
+        )
+        on_washer = audit and m.dest == "on" and m.on_mention is not None and m.on_mention.kind == "washer"
+        if has_through or on_washer:
             b = _bore_for(m, parts[i], seats)
             if b:
                 bores.add(b)
