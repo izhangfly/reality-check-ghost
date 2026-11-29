@@ -393,6 +393,28 @@ class TeacherConfig:
     wd_budget_main: bool = False    # the same budget in the first rounds (before any park)
     wd_search: float = 0.03     # m: re-look viewpoint offset for a part whose grasps missed (0 = off)
     wd_sanity: bool = True      # camera sources: drop part estimates below the table (keep the last plausible one)
+    # speed (issue #206; ideas from team botanical mews' expert, re-implemented: least wrist-3 turn headings, and
+    # free-space legs at the flange cap with no slow-down until something is near). Both default off.
+    # j6_min_turn: among the symmetric grasp headings of a part (lying bolt pi, nut pi/3, washer / coaxial bolt any)
+    # take the one whose Cartesian move from the current command needs the fewest steps (kinematic roll-out of
+    # step_toward: the 0.05 rad / step wrist joints, wrist 3 above all, bound most turns), not the smallest rotation
+    # angle; and in the place search add j6_place_w x (joint-limited steps of the carry) to each candidate's cost.
+    j6_min_turn: bool = False
+    j6_min_gain: int = 3        # steps a heading must save over the default one to be taken
+    j6_yaw_n: int = 8           # headings tried for a part with any heading (coaxial bolt, washer)
+    j6_place_w: float = 0.004   # cost per carry step in the place search (3 x site-z cost + joint travel + this)
+    # stream_moves: the vertical free-space legs of a carry (the rise to the transit height after a grasp, the
+    # descent from it to the approach point over the seat) and a lift run at v_fast (flange-capped by the governor
+    # every step) while the hand and the held part are clear of the scene, and at the usual v_near only near it.
+    # Clear = site (palm) >= stream_palm_table over the table and >= stream_palm_fixture over the fixture block /
+    # tray walls (within its footprint + stream_skirt), pads and held part >= stream_part_clear over both. Not for
+    # coaxial (swinging) or small parts (carried slowly on purpose). Contact phases are unchanged.
+    stream_moves: bool = False
+    stream_v: float = 0.48      # m/s commanded site speed of those legs (vertical, no turn: the flange moves the same)
+    stream_palm_table: float = 0.15
+    stream_palm_fixture: float = 0.10
+    stream_part_clear: float = 0.04
+    stream_skirt: float = 0.05
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -954,6 +976,8 @@ class Teacher:
                     if not ok:
                         continue
                     cost = 3.0 * zc + 0.15 * float(np.sum(w * np.abs(q - q_cur))) + 2.0 * max(0.0, abs(q[2]) - 2.4)
+                    if self.cfg.j6_min_turn:      # the carry's joint-limited steps (it is a joint-space move)
+                        cost += self.cfg.j6_place_w * float(np.max(np.abs(q - q_cur) / STEP_SAFE))
                     if cost >= best_cost:
                         continue
                     if not self._box_ok(q) or self.r.collisions(q, self.held):
@@ -1027,6 +1051,143 @@ class Teacher:
                 if pt[2] - rad < top + margin:
                     return False
         return True
+
+    # ---------------------------------------------------------------- speed (j6_min_turn, stream_moves; #206)
+    def _rollout_steps(self, p: np.ndarray, R: np.ndarray, cap: int = 160) -> tuple[int, np.ndarray]:
+        """Steps move() takes from the commanded pose to (p, R) at v_fast / w_fast, and the arm pose it ends at: a
+        kinematic roll-out of step_toward (per-step joint limits; no governor, no physics, ~0.2 ms per step)."""
+        q = np.asarray(self.q, float).copy()
+        for i in range(cap):
+            dq, ep, er = self.arm.step_toward(q, p, R, self.cfg.v_fast, self.cfg.w_fast)
+            if ep < 0.004 and er < 0.03:
+                return i, q
+            q = q + dq
+        return cap, q
+
+    def _turn_cost(self, p: np.ndarray, R: np.ndarray) -> float:
+        """(j6_min_turn) Roll-out steps to (p, R), plus the wrist-limit margin penalty of _topdown_R and a large one
+        for an end pose outside the safety box."""
+        n, q = self._rollout_steps(p, R)
+        m = min(float(q[5] - self.arm.lo[5]), float(self.arm.hi[5] - q[5]))
+        cost = float(n)
+        if m < 0.6:
+            cost += 20.0 * (0.6 - m) + (200.0 if m < 0.15 else 0.0)
+        if not self._box_ok(q):
+            cost += 200.0
+        return cost
+
+    def _j6_heading(self, p_site: np.ndarray, z: np.ndarray, y0: np.ndarray, what: str) -> np.ndarray | None:
+        """(j6_min_turn) For a part with any heading about the site z: the site y (one of j6_yaw_n turns of y0) whose
+        move from the commanded pose takes the fewest steps; None (keep the default heading) unless that saves
+        j6_min_gain steps over y0."""
+        z = np.asarray(z, float) / float(np.linalg.norm(z))
+        y0 = np.asarray(y0, float) - float(np.asarray(y0, float) @ z) * z
+        if float(np.linalg.norm(y0)) < 1e-6:
+            return None
+        y0 = y0 / float(np.linalg.norm(y0))
+        n = max(2, int(self.cfg.j6_yaw_n))
+        base = best = None
+        for k in range(n):
+            a = 2.0 * math.pi * k / n
+            yk = exp_rot(z * a) @ y0
+            c = self._turn_cost(p_site, frame(z=z, y=yk))
+            if base is None:
+                base = c
+            if best is None or c < best[0]:
+                best = (c, yk, k)
+        if base - best[0] >= self.cfg.j6_min_gain:
+            self.trace.events.append(f"{self.step}: j6 heading for {what}: turn {360.0 * best[2] / n:.0f} deg, "
+                                     f"{base:.0f} -> {best[0]:.0f} steps")
+            return best[1]
+        return None
+
+    def _stream_ok(self) -> bool:
+        """stream_moves applies to the current hand: not a coaxial (swinging) bolt or a small part (carried slowly)."""
+        if not self.cfg.stream_moves:
+            return False
+        if self.held is not None:
+            if getattr(self, "grasp_kind", "") == "coaxial":
+                return False
+            if self.held in self.s.parts and self._small(self.held):
+                return False
+        return True
+
+    def _stream_clear(self, ahead: float = 0.0) -> bool:
+        """(stream_moves) The commanded hand, `ahead` m lower, is clear of the scene: site (palm) stream_palm_table over
+        the table and stream_palm_fixture over the fixture (footprint + skirt), the pads' lowest corner and the held
+        part stream_part_clear over the table, the fixture and any other part's top nearby."""
+        cfg = self.cfg
+        ps, Rs = self.arm.fk(self.q)
+        ps = ps - np.array([0.0, 0.0, ahead])
+        tz = self.s.table_z
+        fx = self.s.fixture
+        trays = [st.top_z for st in self.s.seats.values() if st.kind == TRAY]
+        wall = None if fx is None else (max(trays) if trays else fx.block_top_z)
+
+        def fix_top(pt: np.ndarray, rad: float) -> float | None:
+            """Height of the fixture under pt (block top over the raised block + skirt, else its tray walls)."""
+            if fx is None:
+                return None
+            c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+            dx, dy = pt[0] - fx.x, pt[1] - fx.y
+            lx, ly = c * dx + sn * dy, -sn * dx + c * dy
+            sk = cfg.stream_skirt + rad
+            if abs(lx) < fx.half_footprint[0] + sk and abs(ly) < fx.half_footprint[1] + sk:
+                return fx.block_top_z if fx.block_x[0] - sk < lx < fx.block_x[1] + sk else wall
+            return None
+
+        if ps[2] < tz + cfg.stream_palm_table:
+            return False
+        top = fix_top(ps, 0.0)
+        if top is not None and ps[2] < top + cfg.stream_palm_fixture:
+            return False
+        low_pts: list[tuple[np.ndarray, float]] = []
+        gap = float(self.r.gap())
+        low = self.pad_low_z_free(ps, Rs, max(0.0, gap))
+        low_pts.append((np.array([ps[0], ps[1], low]), 0.5 * gap + 0.03))
+        if self.held is not None and self.T_sp is not None and self.held in self.s.parts:
+            k = self.s.parts[self.held].kit
+            pp, Rp = self.part_from_site(ps, Rs)
+            if k.shape == "bolt":
+                rad = 0.5 * k.across_flats
+                low_pts += [(pp + x * Rp[:, 0] - np.array([0.0, 0.0, rad]), rad)
+                            for x in (k.tip_x, 0.5 * k.tip_x, 0.0, k.head_x)]
+            else:
+                low_pts.append((pp - np.array([0.0, 0.0, 0.5 * k.width]), 0.5 * k.width))
+        others = []
+        for n_, sp in self.s.parts.items():
+            if n_ == self.held:
+                continue
+            kk = sp.kit
+            h = 0.5 * (kk.length + kk.head_height) if kk.shape == "bolt" else 0.5 * kk.width
+            others.append((np.asarray(sp.pos, float), float(sp.pos[2]) + h, h))
+        for pt, rad in low_pts:
+            if pt[2] < tz + cfg.stream_part_clear:
+                return False
+            top = fix_top(pt, rad)
+            if top is not None and pt[2] < top + cfg.stream_part_clear:
+                return False
+            for op, otop, oh in others:
+                if float(np.hypot(pt[0] - op[0], pt[1] - op[1])) < rad + oh + cfg.stream_skirt \
+                        and pt[2] < otop + cfg.stream_part_clear:
+                    return False
+        return True
+
+    def _stream_leg(self, target: tuple[np.ndarray, np.ndarray], v_slow: float, down: bool, **kw
+                    ) -> Iterator[Action]:
+        """(stream_moves) One vertical free-space leg: at stream_v while clear (a descent checks one step ahead), at
+        v_slow for the rest. With the flag off (or a hand it does not apply to): the plain move at v_slow."""
+        if not self._stream_ok():
+            yield from self.move(target, v_slow, **kw)
+            return
+        ahead = self.cfg.stream_v * 0.05 + 0.005 if down else 0.0
+        if down:            # fast while the pose one step lower is clear, then slow into the scene
+            yield from self.move(target, self.cfg.stream_v, stop=lambda: not self._stream_clear(ahead), **kw)
+        else:               # slow until clear, then fast
+            yield from self.move(target, v_slow, stop=lambda: self._stream_clear(), **kw)
+            yield from self.move(target, self.cfg.stream_v, **kw)
+            return
+        yield from self.move(target, v_slow, **kw)
 
     # ================================================================ skills: grasping
     def preshape(self, width: float) -> float:
@@ -1136,6 +1297,10 @@ class Teacher:
     def lift(self, dz: float = 0.10, v: float | None = None, back: np.ndarray | None = None) -> Iterator[Action]:
         p, R = self.site_cmd()
         tgt = p + np.array([0, 0, dz]) + (back if back is not None else 0.0)
+        if v is None and back is None:      # stream_moves: a plain lift goes fast once clear (fine lifts stay slow)
+            yield from self._stream_leg((tgt, R), self.cfg.v_near, down=False, grip=self.grip, tol_p=0.005,
+                                        tol_r=0.05)
+            return
         yield from self.move((tgt, R), v or self.cfg.v_near, grip=self.grip, tol_p=0.005, tol_r=0.05)
 
     def grasped(self, name: str) -> bool:
@@ -1256,6 +1421,7 @@ class Teacher:
                 ck = np.array([math.cos(a) * c[0] - math.sin(a) * c[1], math.sin(a) * c[0] + math.cos(a) * c[1], 0.0])
                 cands.append((-float(ck @ ref), ck))
             return frame(z=DOWN, y=min(cands, key=lambda t: t[0])[1])
+        cands = []
         for k in range(n):
             a = k * 2 * math.pi / n
             ck = np.array([math.cos(a) * c[0] - math.sin(a) * c[1], math.sin(a) * c[0] + math.cos(a) * c[1], 0.0])
@@ -1264,8 +1430,21 @@ class Teacher:
             m = self._wrist_margin(R, p)
             if m < 0.6:          # the site's travel turns the wrist further (base yaw): keep a margin
                 cost += 2.0 * (0.6 - m) + (10.0 if m < 0.15 else 0.0)
+            cands.append((cost, R))
             if best is None or cost < best[0]:
                 best = (cost, R)
+        if self.cfg.j6_min_turn and n > 1:
+            # the heading whose move takes the fewest steps (wrist 3 turns at most 0.05 rad a step), from a point
+            # over the grasp (the hover is ~0.19 m above the part point for top-down grasps)
+            p_site = (np.asarray(p, float) if p is not None else _p) + np.array([0.0, 0.0, 0.19 if p is not None
+                                                                               else 0.0])
+            steps = [self._turn_cost(p_site, R) for _c, R in cands]
+            i_def = next(i for i, (_c, R) in enumerate(cands) if R is best[1])
+            i_min = int(np.argmin(steps))
+            if steps[i_def] - steps[i_min] >= self.cfg.j6_min_gain:
+                self.trace.events.append(f"{self.step}: j6 heading ({self.phase}): {steps[i_def]:.0f} -> "
+                                         f"{steps[i_min]:.0f} steps")
+                best = (cands[i_min][0], cands[i_min][1])
         self._td_cache = {key: best[1][:, 1].copy()}
         return best[1]
 
@@ -1369,10 +1548,18 @@ class Teacher:
         g = self.s.parts[name].kit
         cfg = self.cfg
 
+        fixed: dict = {}
+
         def pose():
             p, R = self.pose(name)
             _p, Rn = self.site_cmd()
-            Rs = self._topdown_R(Rn[:, 1])
+            if self.cfg.j6_min_turn and "y" not in fixed:   # a washer has any heading: the fastest, fixed
+                fixed["y"] = self._j6_heading(np.asarray(p, float) + np.array([0.0, 0.0, 0.19]), DOWN, Rn[:, 1],
+                                              f"{name} washer")
+            if fixed.get("y") is not None:
+                Rs = frame(z=DOWN, y=fixed["y"])
+            else:
+                Rs = self._topdown_R(Rn[:, 1])
             bottom = float(p[2]) - 0.5 * g.thickness
             return self._site_for_pad_tip(p, Rs, g.outer_diameter, max(self.s.table_z + 0.0008, bottom + 0.0008)), Rs
 
@@ -1382,12 +1569,20 @@ class Teacher:
         """Bolt on its head, shank up: pads around the top of the shank, site pointing down the axis."""
         g = self.s.parts[name].kit
 
+        fixed: dict = {}
+
         def pose():
             p, R = self.pose(name)
             tip = p + g.tip_x * R[:, 0]
             axis_down = R[:, 0]               # head direction (down for a bolt on its head)
             _p, Rn = self.site_cmd()
-            Rs = frame(z=axis_down, y=Rn[:, 1])
+            y = Rn[:, 1]
+            if self.cfg.j6_min_turn:          # any heading about the axis: the fastest one, fixed for this grasp
+                if "y" not in fixed:
+                    fixed["y"] = self._j6_heading(tip - 0.19 * axis_down, axis_down, y, f"{name} coaxial")
+                if fixed["y"] is not None:
+                    y = fixed["y"]
+            Rs = frame(z=axis_down, y=y)
             reach = self.r.reach_for_gap(g.diameter) + float(self.r.pad_half[1])
             grip_len = min(0.045, 0.6 * g.length)
             ps = tip - Rs[:, 2] * (reach - grip_len)
@@ -1678,8 +1873,8 @@ class Teacher:
         above = ps + np.array([0, 0, approach_up])
         p, R = self.site_cmd()
         if p[2] < self.transit_z - 0.02:
-            yield from self.move((np.array([p[0], p[1], self.transit_z]), R), cfg.v_near, grip=0.0, tol_p=0.01,
-                                 tol_r=0.3)
+            yield from self._stream_leg((np.array([p[0], p[1], self.transit_z]), R), cfg.v_near, down=False,
+                                        grip=0.0, tol_p=0.01, tol_r=0.3)
         mid = np.array([above[0], above[1], max(self.transit_z, above[2])])
         seed = self.plan_q if getattr(self, "plan_q", None) is not None else self.q
         q_mid, ok = self.arm.solve(seed, mid, Rs, iters=200)
@@ -1705,7 +1900,7 @@ class Teacher:
                              tol_p=0.005, tol_r=0.03, max_steps=150)
         if gentle:
             yield from self.hold(4, 0.0)
-        yield from self.move((above, Rs), cfg.v_near, grip=0.0, tol_p=0.003, tol_r=0.02)
+        yield from self._stream_leg((above, Rs), cfg.v_near, down=True, grip=0.0, tol_p=0.003, tol_r=0.02)
         if small and not self.grasped(self.held):
             raise Dropped(self.held)          # the pads closed on nothing: do not "place" an empty hand
         # the part may have slipped or swung in the hand during the carry: re-measure, the final moves use it
