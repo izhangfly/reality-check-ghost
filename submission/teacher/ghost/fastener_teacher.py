@@ -426,7 +426,7 @@ class TeacherConfig:
     # spot as the first fixed look after same-kind candidates. Step-0 census (b4/b5, det_op_v1): 12 goal parts with ZERO
     # visible pixels in every camera, all wide-profile, all in x 0.84-0.91, y -0.30..-0.50 (out of every frame, or the
     # left one's view blocked).
-    blindspot_survey: bool = False
+    blindspot_survey: bool = True  # stack-15: on (12 unseen-part scenes 1/12 -> 11/12, others bit-identical)
     blindspot_xy: tuple = (0.875, -0.40)
     # audit #3 (flag, default off), camera sources, UNORDERED plan with a mention the step-0 look found no part for
     # (plan_missing > 0): the re-plan above ran only for ordered plans, so a nut hidden at step 0 and seen later was
