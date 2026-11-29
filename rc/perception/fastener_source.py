@@ -934,7 +934,7 @@ class Estimator:
                 continue
             dist = float(np.linalg.norm(anchor[:2] - cur.pos[:2]))
             cost = dist - (0.01 if d.class_name == cur.kit_id else 0.0)
-            if cost >= radius:
+            if not cost < radius:  # also rejects non-finite distances
                 continue
             rank = (cost, -float(d.conf), float(anchor[0]), float(anchor[1]), d.class_name, tuple(d.xyxy))
             if best_rank is None or rank < best_rank:
