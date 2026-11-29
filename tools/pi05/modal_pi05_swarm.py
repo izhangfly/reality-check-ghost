@@ -51,6 +51,8 @@ def _lerobot_args(spec: dict) -> list[str]:
         "--policy.push_to_hub=false",
         f"--policy.pretrained_path={spec.get('pretrained', 'lerobot/pi05_base')}",
         "--policy.dtype=bfloat16",
+        # offline PaliGemma tokenizer staged on ghost-store (vla-pi05 prep)
+        f"--policy.text_tokenizer_name={spec.get('tokenizer', '/store/hf/paligemma-tokenizer')}",
         f"--policy.freeze_vision_encoder={'true' if spec.get('freeze_vision_encoder', True) else 'false'}",
         f"--dataset.root={root}",
         f"--dataset.repo_id=ghost/{spec['name']}",
