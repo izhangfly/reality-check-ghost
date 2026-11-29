@@ -509,6 +509,12 @@ class TeacherConfig:
     release_unload_min: float = 0.003    # m: only when the live wrist is this far from its command
     staged_release: bool = False    # washers and nuts under 20 mm: crack the pads open, rise 1 cm, then open fully
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
+    # tray_quick (botanical's ledger: 3-step release + no retreat on a tray goal that is not the last, 5 cm pick
+    # lift before the cruise): one flag, default off
+    tray_quick: bool = False
+    tq_open_wait: int = 3           # release hold steps on the quick tray release (the plain value is 6)
+    tq_retreat: float = 0.0         # m: back-off after the quick release (0 = none, the next pick lifts from here)
+    tq_lift_h: float = 0.05         # m: pick lift before cruising toward the tray (the plain path rises to transit_z)
     # washer forms on a camera source (issue #155; all off = the code path is unchanged)
     wob_tip_look: bool = True  # on: the step-0 side-camera depth of a standing bolt can be ~3 cm off (cov3 s2214002 truth: 28 mm); the close look finds it within 2 mm  # washer onto a standing bolt, camera: an empty-hand wrist look at the standing bolt
     wob_tip_look_max_d: float = 0.027   # m: the tip look only for standing bolts this thin or thinner (M16/M24; not M30); 0 = all
@@ -2534,9 +2540,11 @@ class Teacher:
         part = self.s.parts[self.held]
         return part.shape == "bolt" and part.kit.length > self.cfg.head_grasp_max_len + 1e-9
 
-    def carry_to(self, p_part: np.ndarray, Rp: np.ndarray, Rs: np.ndarray, approach_up: float) -> Iterator[Action]:
+    def carry_to(self, p_part: np.ndarray, Rp: np.ndarray, Rs: np.ndarray, approach_up: float,
+                 low_cruise: bool = False) -> Iterator[Action]:
         """Lift, move in joint space to above the part's target (on the planned IK branch), come down to
-        `approach_up` above it."""
+        `approach_up` above it. With tray_quick + low_cruise the lift is only tq_lift_h and the cruise runs
+        at that height, but only when the joint lines stay collision-clear; otherwise the transit-high path."""
         cfg = self.cfg
         ps, _ = self.site_for_part(p_part, Rp)
         above = ps + np.array([0, 0, approach_up])
@@ -2553,10 +2561,19 @@ class Teacher:
                 return
             p, R = self.site_cmd()
         v_sc = cfg.v_fast if cfg.speed_carry and not (gentle or small) else cfg.v_near   # speed_carry
+        cruise_z = self.transit_z
         if p[2] < self.transit_z - 0.02:
-            yield from self.move((np.array([p[0], p[1], self.transit_z]), R), v_sc, grip=0.0, tol_p=0.01,
+            if cfg.tray_quick and low_cruise and not gentle:
+                z_try = min(self.transit_z, max(float(p[2]) + cfg.tq_lift_h, float(above[2]) + 0.05))
+                seed0 = self.plan_q if getattr(self, "plan_q", None) is not None else self.q
+                q_up, ok_up = self.arm.solve(seed0, np.array([p[0], p[1], z_try]), R)
+                q_low, ok_low = self.arm.solve(seed0, np.array([above[0], above[1], z_try]), Rs, iters=200)
+                if ok_up and ok_low and self.joint_path_clear(self.q, q_up) \
+                        and self.joint_path_clear(q_up, q_low):
+                    cruise_z = z_try
+            yield from self.move((np.array([p[0], p[1], cruise_z]), R), v_sc, grip=0.0, tol_p=0.01,
                                  tol_r=0.3)
-        mid = np.array([above[0], above[1], max(self.transit_z, above[2])])
+        mid = np.array([above[0], above[1], max(cruise_z, above[2])])
         seed = self.plan_q if getattr(self, "plan_q", None) is not None else self.q
         q_mid, ok = self.arm.solve(seed, mid, Rs, iters=200)
         if ok and not self.joint_path_clear(self.q, q_mid) and self._head_carry_slow():
@@ -2597,7 +2614,7 @@ class Teacher:
         k = self.s.parts[name].kit
         return (k.shape == "washer" and k.thickness < 0.004) or (k.shape == "nut" and k.across_flats < 0.02)
 
-    def place_tray(self, name: str, seat, pose: str = "") -> Iterator[Action]:
+    def place_tray(self, name: str, seat, pose: str = "", last: bool = True) -> Iterator[Action]:
         g = self.s.parts[name].kit
         self.measure_hold(name)
         fy = np.array([-math.sin(seat.yaw), math.cos(seat.yaw), 0.0])
@@ -2639,7 +2656,8 @@ class Teacher:
             self.trace.events.append(f"{self.step}: no collision-free tray pose, unchecked")
             ch = self.orient_part(body_axis, axis_opts, zpref, centre, check_ik=False)
         Rp, Rs = ch
-        yield from self.carry_to(centre, Rp, Rs, approach_up=0.06)
+        quick = self.cfg.tray_quick and not last
+        yield from self.carry_to(centre, Rp, Rs, approach_up=0.06, low_cruise=quick)
         if pose == "standing" and float(np.linalg.norm(rot_err(self.site_for_part(centre, Rp)[1], Rs))) > math.radians(2):
             ch2 = self.orient_part(body_axis, axis_opts, zpref, centre, n_roll=36)
             if ch2 is not None:
@@ -2649,7 +2667,12 @@ class Teacher:
         self._set_phase(f"lower:{name}")
         yield from self.move(lambda: self.site_for_part(centre, Rp), self.cfg.v_near, grip=0.0, tol_p=0.002,
                              tol_r=0.02, settle=0.01, max_steps=80)
-        yield from self.release(g.width, back=-0.08 * Rs[:, 2])
+        if quick:
+            # tray_quick, goal not the last: a 3-step release with no retreat (the next pick lifts from here)
+            back = np.array([0.0, 0.0, float(self.cfg.tq_retreat)])
+            yield from self.release(g.width, back=back, n_wait=self.cfg.tq_open_wait)
+        else:
+            yield from self.release(g.width, back=-0.08 * Rs[:, 2])
 
     def place_hole(self, name: str, seat, on: str = "") -> Iterator[Action]:
         g = self.s.parts[name].kit
@@ -4324,7 +4347,8 @@ class Teacher:
                 raise NotImplementedError(f"{g.shape} with no seat")
             yield from self.place_washer_on_bolt(name, goal.on)
         elif seat.kind == TRAY:
-            yield from self.place_tray(name, seat, goal.pose)
+            others_open = any(g2.part != goal.part and not self._goal_done(g2) for g2 in self.s.goals)
+            yield from self.place_tray(name, seat, goal.pose, last=not others_open)
         elif seat.kind == HOLE and g.shape == "washer":
             yield from self.place_washer_over_hole(name, seat)
         elif seat.kind == HOLE and g.shape == "bolt":
