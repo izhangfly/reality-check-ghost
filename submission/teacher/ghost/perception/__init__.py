@@ -137,11 +137,11 @@ LYING_ALONG_MOVE_M = 0.025
 # lowered by more than LYING_REST_FREE_M takes the wrist re-look's along-axis position too (its tripod xy is off along
 # the ray), not only the across-axis one.
 def _match_near_first() -> bool:   # RC_MATCH_GUARD (issue #187, default off): see Estimator._match
-    return os.environ.get("RC_MATCH_GUARD", "0") == "1"
+    return os.environ.get("RC_MATCH_GUARD", "1") == "1"  # sub15: default on (#187)
 
 
 def _lying_rest_on() -> bool:      # read per call (eval harnesses flip it between arms in one process)
-    return os.environ.get("RC_LYING_REST", "0") == "1"
+    return os.environ.get("RC_LYING_REST", "1") == "1"  # sub15: default on (#187)
 
 
 LYING_REST_MIN_M = 0.008       # only a bolt this much above its rest is lowered
