@@ -310,6 +310,13 @@ class TeacherConfig:
                                      # it onto its edge between the pads); 0 = close fully. #166: 0.002 holds the
                                      # ring across its diameter instead of on its edge (fewer carry slips; camera
                                      # A/B on sub10 in the PR); 0.001 squeezes it out, 0.003-0.004 still pinch the edge
+    washer_grasp_ladder: bool = False  # (#216) after each missed washer grasp, vary the pinch per try: yaw
+                                       # 0/90/45/135/22.5 deg and pad-tip dz 0/-1.2/+1/-0.6/+0.6 mm (thin washers
+                                       # <= 4 mm get +wgl_dz_thin extra) — a re-implementation of Harrishayy's
+                                       # 5-try ladder (rival intel 01:00, idea credited): without it the
+                                       # suspect -> relook -> rescan chain re-aims the identical pinch forever
+                                       # (b6 sweep: 26/513 eps with >= 6 grasp misses, all burning to 1200)
+    wgl_dz_thin: float = 0.0006        # extra pad-tip height for washers <= 4 mm thick on ladder retries
     soft_final_depth: float = 0.002  # sub12n: on (#167); (flag, default 0 = off; m, e.g. 0.002) a thin washer caught by the soft close
                                     # and passed by the touch-size check (both at the calibrated soft_close_depth
                                     # readings): re-grip to this far under the OD for the lift and the carry, across
@@ -1367,13 +1374,25 @@ class Teacher:
     def pick_washer(self, name: str) -> Iterator[Action]:
         g = self.s.parts[name].kit
         cfg = self.cfg
+        # washer_grasp_ladder: after n same-part grasp misses, vary the pinch mechanically (the estimate may be
+        # fine; a 2.5-3 mm washer lying flat is missed by a millimetre in height or by the approach direction).
+        n_miss = len(self.miss_spots.get(name, [])) if cfg.washer_grasp_ladder else 0
+        yaw_deg = (0.0, 90.0, 45.0, 135.0, 22.5)[n_miss % 5]
+        dz = (0.0, -0.0012, 0.001, -0.0006, 0.0006)[n_miss % 5]
+        if n_miss and g.thickness <= 0.004:
+            dz += cfg.wgl_dz_thin
+        if n_miss and yaw_deg:
+            self.trace.events.append(f"{self.step}: {name} washer grasp ladder try {n_miss % 5 + 1}: "
+                                     f"yaw +{yaw_deg:.0f} deg, dz {1000 * dz:+.1f} mm")
 
         def pose():
             p, R = self.pose(name)
             _p, Rn = self.site_cmd()
-            Rs = self._topdown_R(Rn[:, 1])
+            y = rot_z(math.radians(yaw_deg)) @ Rn[:, 1] if yaw_deg else Rn[:, 1]
+            Rs = self._topdown_R(y)
             bottom = float(p[2]) - 0.5 * g.thickness
-            return self._site_for_pad_tip(p, Rs, g.outer_diameter, max(self.s.table_z + 0.0008, bottom + 0.0008)), Rs
+            tip_z = max(self.s.table_z + 0.0004, max(self.s.table_z + 0.0008, bottom + 0.0008) + dz)
+            return self._site_for_pad_tip(p, Rs, g.outer_diameter, tip_z), Rs
 
         yield from self._grasp_at(name, *pose(), width=g.outer_diameter, approach=DOWN, track=pose)
 
