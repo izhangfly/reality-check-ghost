@@ -52,13 +52,28 @@ GOAL_VIEWS = os.environ.get("RC_GOAL_VIEWS", "1") == "1"     # ghost/goal_views.
 # TeacherConfig.act_chunk (> 1): one /act answers up to that many steps as an `action_chunk` (docs/api.md: the
 # runner applies the elements in order, one 20 Hz step each, then calls /act again) while the teacher is in a
 # free-space move. Each further element comes from the teacher stepped on a predicted request: the joint target it
-# tracks itself (RuntimeView.commit, governed step by step from the advancing target) and joint_pos = that target
-# minus the servo lag seen in the last real request; the gripper reading and the perception state are held. The
-# chunk ends before the move's last CHUNK_MARGIN steps, at any phase change, look hint, teacher event, gripper or
-# held-part change, so every contact-sensitive step (descend, close, insert, release, probes, looks) is still
-# computed from a fresh request.
+# tracks itself (RuntimeView.commit, governed step by step from the advancing target) and joint_pos = the teacher's
+# servo setpoint model (fastener_safety.servo_filter_step) minus the setpoint-to-joint offset seen in the last real
+# request; the gripper reading and the perception state are held. A chunk only opens when that real request shows
+# the arm tracking freely (setpoint error under CHUNK_FREE_RAD / CHUNK_FREE_V, no contact excess, governor not in its
+# soft mode) and the phase has had CHUNK_PHASE_AGE real requests already (never the first steps after a release or
+# a grasp). The chunk ends before the move's last CHUNK_MARGIN steps, at any phase change, look hint, teacher event,
+# gripper or held-part change, so every contact-sensitive step (descend, close, insert, release, probes, looks) is
+# still computed from a fresh request.
 CHUNK_MAX = 16
 CHUNK_MARGIN = 2
+CHUNK_FREE_RAD = 0.035       # free motion (truth, 1300 steps): |setpoint - joint_pos| <= 0.029 rad
+CHUNK_FREE_V = 0.20          # ... and the setpoint error's servo-driven flange speed <= 0.16 m/s
+CHUNK_EXCESS = 0.02          # rad beyond the recent steps' lag (fastener_safety.contact_excess; ~0.05 = contact)
+CHUNK_PHASE_AGE = 1
+# Clearance: an unseen contact inside a chunk cannot be reacted to (the governor's contact checks need the measured
+# joints; a verify move snagging the part it just released stored a servo error that snapped to 1.03 m/s, tr118
+# s4174116). Every element starts with the palm this high above the table and above the fixture's top, and a held part
+# this far clear of both (Teacher._held_clear).
+CHUNK_CLEAR_TABLE = 0.15
+CHUNK_CLEAR_FIXTURE = 0.10
+CHUNK_CLEAR_HELD = 0.06
+CHUNK_DEBUG = os.environ.get("RC_CHUNK_DEBUG") == "1"
 CHUNK_PHASES = ("approach", "carry", "lift", "done", "relook", "verify", "rescan", "redetect")   # moves before a look: the look itself (after its hint) is never chunked
 
 
@@ -84,6 +99,7 @@ class TeacherPolicy(Policy):
         self._chunk_n = 1               # TeacherConfig.act_chunk for this episode
         self._cap_s = 0.0               # TeacherConfig.act_call_cap_s for this episode
         self._job = None                # act_call_cap_s: the call still computing in its worker thread
+        self._ph_seen = ("", 0)         # act_chunk: (phase, real requests answered in it)
 
     # ------------------------------------------------------------ trace (public task ids only)
     def _say(self, text: str) -> None:
@@ -395,12 +411,18 @@ class TeacherPolicy(Policy):
                 self._trace_step(obs, step)
             except Exception:  # noqa: BLE001  tracing never changes the action
                 pass
-        lag = self.view.target() - self.view.live_q()      # servo lag in this (real) request
         dq, grip = self.view.commit(dq, grip)
         action = self._wire(dq, grip)
         actions = [action]
         if self._chunk_n > 1 and self.ctrl is not None:
-            actions += self._chunk_more(proprio, lag, grip)
+            t = self.ctrl.teacher
+            ph = getattr(t, "phase", "")
+            self._ph_seen = (ph, self._ph_seen[1] + 1 if self._ph_seen[0] == ph else 1)
+            if self._ph_seen[1] > CHUNK_PHASE_AGE and self._free_tracking(t):
+                t1 = time.perf_counter()
+                actions += self._chunk_more(proprio, grip)
+                self.ep_stats["chunk_ms_max"] = max(self.ep_stats.get("chunk_ms_max", 0.0),
+                                                    round(1000 * (time.perf_counter() - t1), 1))
         self._count(len(actions))
         if len(actions) > 1:
             action = {"type": "action_chunk", "actions": actions}
@@ -411,6 +433,15 @@ class TeacherPolicy(Policy):
     # ------------------------------------------------------------ act_chunk
     def _count(self, n: int) -> None:
         st = self.ep_stats
+        if CHUNK_DEBUG:          # eval-only per-call trace (RC_CHUNK_DEBUG=1)
+            try:
+                t = self.ctrl.teacher
+                live = self.view.live_q()
+                st.setdefault("trace", []).append(
+                    [st.get("steps", 0), t.phase, n, int(t.chunk_left), int(t._soft_left),
+                     round(float(np.max(np.abs(np.asarray(t._qf) - live))), 4), self._ph_seen[1]])
+            except Exception:  # noqa: BLE001
+                pass
         st["calls"] = st.get("calls", 0) + 1
         st["steps"] = st.get("steps", 0) + n
         t = getattr(self.ctrl, "teacher", None)
@@ -429,19 +460,58 @@ class TeacherPolicy(Policy):
             return t.phase == mark[0]
         return ((t.phase or "").split(":")[0] in CHUNK_PHASES and t.phase == mark[0]
                 and int(getattr(t, "chunk_left", 0)) >= CHUNK_MARGIN and getattr(t, "_cal_reads", None) is None
-                and len(self.ctrl.src.hints) == mark[1] and len(t.trace.events) == mark[2] and t.held == mark[3])
+                and len(self.ctrl.src.hints) == mark[1] and len(t.trace.events) == mark[2] and t.held == mark[3]
+                and self._clear_of_scene(t))
 
-    def _chunk_more(self, proprio: dict[str, Any], lag: np.ndarray, grip0: float) -> list:
+    def _clear_of_scene(self, t) -> bool:
+        """The commanded pose (after the last element) is well clear of the table, the fixture and, for a held part,
+        its own clearance."""
+        try:
+            from ghost.kin import fk_pose
+            q = self.view.target()
+            z = float(fk_pose(q)[0][2])
+            s = t.s
+            if z < float(s.table_z) + CHUNK_CLEAR_TABLE:
+                return False
+            fx = getattr(s, "fixture", None)
+            if fx is not None:
+                trays = [st.top_z for st in s.seats.values() if getattr(st, "kind", None) == "tray"]
+                top = max([float(fx.block_top_z)] + [float(x) for x in trays])
+                if z < top + CHUNK_CLEAR_FIXTURE:
+                    return False
+            return t.held is None or bool(t._held_clear(q, margin=CHUNK_CLEAR_HELD))
+        except Exception:  # noqa: BLE001  unknown: no chunk
+            return False
+
+    def _free_tracking(self, t) -> bool:
+        """The real request shows the arm following the servo setpoint model freely (no contact holding it back)."""
+        try:
+            from ghost.fastener_safety import contact_excess, servo_speed
+            live, qf = self.view.live_q(), np.asarray(t._qf, float)
+            if getattr(t, "_soft_left", 0) > 0 or float(np.max(np.abs(qf - live))) > CHUNK_FREE_RAD:
+                return False
+            if servo_speed(live, qf, np.zeros(6)) > CHUNK_FREE_V:
+                return False
+            prev = np.max(np.abs(t._dq_sent), axis=0)
+            return contact_excess(t.q, live, prev) < CHUNK_EXCESS
+        except Exception:  # noqa: BLE001  unknown: no chunk
+            return False
+
+    def _chunk_more(self, proprio: dict[str, Any], grip0: float) -> list:
+        from ghost.fastener_safety import servo_filter_step
         t = self.ctrl.teacher
         mark = (t.phase, len(self.ctrl.src.hints), len(t.trace.events), t.held)
         out: list = []
         base = {k: v for k, v in proprio.items() if k not in ("ee_pos", "ee_quat")}
+        qf = np.asarray(t._qf, float).copy()              # setpoint model at this real request
+        off = qf - self.view.live_q()                      # setpoint -> joint_pos offset, held over the chunk
         try:
             while len(out) + 1 < self._chunk_n and self._chunk_ok(t, mark):
                 if self.ep_compute > EP_HOLD_S:
                     break
+                qf = servo_filter_step(qf, self.view.target())     # the setpoint after the element just sent
                 pred = dict(base)
-                pred["joint_pos"] = [float(x) for x in (self.view.target() - lag)]
+                pred["joint_pos"] = [float(x) for x in (qf - off)]
                 self.view.update(pred)
                 dq, grip = self.ctrl.step(self.state, self.view)
                 dq, grip = self.view.commit(dq, grip)
