@@ -403,3 +403,29 @@ HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15
 |---|---|---|---|---|
 | S11b | 85.1 | 87.9 | - | - |
 | S11c | 85.2 | 87.9 | +0.1 [+0.0, +0.2] | - |
+
+## SUB10 (8b20cf5, HF 2b16b2e) vs SUB11n (7da8b55, HF 3e3a6a1), suite v13s, judge timing, 198/200
+seatcheck loaded (SeatChecker) in 98/198 SUB11n rows; no stops or errors.
+Guard-fired pairs dropped: 0. Common reps (every arm has them): 198/200 (hl1 151, b&n 32, tray 15).
+
+| arm | contest total | hl1 | b&n | tray | success | stops (type: n) | step_limit | exceptions | d total vs base [90% CI] | d hl1 vs base | d b&n vs base | d total vs parent [90% CI] | d b&n vs parent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S10 | 85.4 | 81.8 | 84.0 | 108.6 | 183/198 | 0 | 15 | 0 | - | - | - | - | - |
+| S11n | 85.5 | 81.9 | 84.0 | 108.6 | 183/198 | 0 | 15 | 0 | +0.1 [+0.0, +0.2] | +0.1 [+0.0, +0.3] | +0.0 [+0.0, +0.0] | - | - |
+
+Profile split (mean pts over common reps): public / eval-like
+
+- S10: 85.3 (n=149) / 80.9 (n=49)
+- S11n: 85.4 (n=149) / 80.9 (n=49)
+
+Max single /act (ms) per arm over all rows (act_ms_max):
+
+- S10: max 4934 ms (n=198)
+- S11n: max 1974 ms (n=198)
+
+HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15 on hl1 rows; no phrasing exclusions) and projected total = (tray + b&n + 6 x HLS-lite)/8:
+
+| arm | HLS-lite | projected total | d HLS-lite vs base [90% CI] | d HLS-lite vs parent [90% CI] |
+|---|---|---|---|---|
+| S10 | 79.7 | 83.9 | - | - |
+| S11n | 79.9 | 84.0 | +0.2 [+0.0, +0.5] | - |
