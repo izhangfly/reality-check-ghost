@@ -47,7 +47,9 @@ NPROC = int(os.environ.get("RC_DW_NPROC", "10"))
 BASE = "/vol/team-det"
 PACKS = {"v3": "configs/fastener_tasks_v3", "v4": "configs/fastener_tasks_v4", "cov": "configs/fastener_coverage_v1",
          "g2": "configs/fastener_stress_v1"}
-AUG_DIR = "configs/_det_washer_aug"          # derived copies (extra washer clutter), written by the local entrypoint
+AUG_DIR = "configs/_det_washer_aug"          # derived copies (extra washer clutter), written by `aug`
+AUG_DIR_N = "configs/_det_nut_aug"           # derived copies (small-nut clutter, task small nuts may start on edge)
+SMALL_NUTS = {"nut_m12": 1.5, "nut_m16": 1.5, "nut_m20": 2.0}
 GATE_STANDINS = {"v4_03_tray_nut_m12", "v4_09_tray_washer_m12", "v4_15_bore_bolt_m30x100",
                  "v4_21_over_washer_m33_bore_m30", "v4_26_onbolt_washer_m16_bolt_m16",
                  "v4_28_onbolt_washer_m33_bolt_m30", "v4_44_multi2o_0", "v4_45_multi2o_1"}
@@ -155,10 +157,16 @@ def has_washer(e: dict) -> bool:
         "washer" in c["part"] for c in e.get("clutter", []))
 
 
-def write_aug_pack(rng: random.Random) -> dict:
+def has_small_nut(e: dict) -> bool:
+    return any(p["part"] in SMALL_NUTS for p in e.get("parts", [])) or any(
+        c["part"] in SMALL_NUTS for c in e.get("clutter", []))
+
+
+def write_aug_pack(rng: random.Random, kind: str = "washer") -> dict:
     """configs/_det_washer_aug: a copy of every pool task (`<id>__w`) whose clutter pool has 2-3 extra washers
     (max 4 clutter; the engine still drops any that would make the instruction ambiguous)."""
-    d = ROOT / AUG_DIR
+    d = ROOT / (AUG_DIR if kind == "washer" else AUG_DIR_N)
+    sfx = "__w" if kind == "washer" else "__n"
     d.mkdir(parents=True, exist_ok=True)
     for f in d.glob("*.json"):
         f.unlink()
@@ -170,28 +178,36 @@ def write_aug_pack(rng: random.Random) -> dict:
         if tid in GATE_STANDINS:
             continue
         e = json.loads(json.dumps(e))
-        base = [c for c in e.get("clutter", []) if "washer" not in c["part"]][:1]
-        k = rng.choice((2, 3, 3))
-        ws = rng.choices(list(WASHERS), weights=list(WASHERS.values()), k=k)
-        cl = (base + [{"part": w} for w in ws] + [c for c in e.get("clutter", []) if "washer" in c["part"]])[:4]
-        nid = f"{tid}__w" if len(tid) <= 29 else f"{tid[:24]}{zlib.crc32(tid.encode()) % 100000:05d}__w"
+        if kind == "washer":
+            base = [c for c in e.get("clutter", []) if "washer" not in c["part"]][:1]
+            k = rng.choice((2, 3, 3))
+            ws = rng.choices(list(WASHERS), weights=list(WASHERS.values()), k=k)
+            cl = (base + [{"part": w} for w in ws] + [c for c in e.get("clutter", []) if "washer" in c["part"]])[:4]
+        else:   # small nuts in clutter (+ one washer), and the task's own small nuts may start on a side flat
+            ns = rng.choices(list(SMALL_NUTS), weights=list(SMALL_NUTS.values()), k=rng.choice((2, 3, 3)))
+            cl = ([{"part": n} for n in ns] + [{"part": rng.choices(list(WASHERS), weights=list(WASHERS.values()))[0]}]
+                  + [c for c in e.get("clutter", [])])[:4]
+            for p in e.get("parts", []):
+                if p["part"] in SMALL_NUTS:
+                    p.setdefault("spawn", {})["pose"] = {"lying": 1, "on_edge": 1}
+        nid = f"{tid}{sfx}" if len(tid) <= 29 else f"{tid[:24]}{zlib.crc32(tid.encode()) % 100000:05d}{sfx}"
         e["task_id"] = nid
         e["clutter"] = cl
         e.pop("wire_id", None)
         e["visibility"] = "public"
-        e["notes"] = f"gen_det_washer derived copy of {tid} (extra washer clutter; detector data only)"
+        e["notes"] = f"gen_det_washer derived copy of {tid} ({kind} clutter; detector data only)"
         (d / f"{nid}.json").write_text(json.dumps(e))
         made[nid] = tid
     return made
 
 
-def aug_map() -> dict:
-    """base task id -> derived id (configs/_det_washer_aug/_map.txt)."""
-    f = ROOT / AUG_DIR / "_map.txt"
+def aug_map(d: str = AUG_DIR) -> dict:
+    """base task id -> derived id (<aug dir>/_map.txt)."""
+    f = ROOT / d / "_map.txt"
     out = {}
     for ln in (f.read_text().splitlines() if f.is_file() else []):
         nid, tid = ln.split()
-        if (ROOT / AUG_DIR / f"{nid}.json").is_file():
+        if (ROOT / d / f"{nid}.json").is_file():
             out[tid] = nid
     return out
 
@@ -207,7 +223,7 @@ def _setup(profile: str) -> None:
     import gen_det_data as G
     from eval_fastener import limit_threads
     limit_threads()
-    for p in [*PACKS.values(), AUG_DIR]:
+    for p in [*PACKS.values(), AUG_DIR, AUG_DIR_N]:
         register_pack(p)
     doc = profile_doc(profile)
     if doc is not None:
@@ -278,7 +294,50 @@ def _arm_q(target, h: float, rng: random.Random):
                                               np.asarray(HOME_Q, float)).q, float)
 
 
-def _scene(task: str, seed: int, bench: bool) -> tuple[list, str | None]:
+BORDER_NUTS = ("nut_m12", "nut_m16", "nut_m20", "nut_m24")
+
+
+def _border_edit(e, rng: random.Random) -> list[str]:
+    """Border focus: 1-2 small nuts (M12-M24, task or clutter) moved to the far side (world x 0.80-0.90, p 0.6) and
+    stood on a side flat (p 0.75), then settled. Returns the edited part names."""
+    import math
+
+    import mujoco
+    import numpy as np
+    act = [n for n in e.part_body if e.part_pose(n)[0][2] > -0.1]
+    nuts = [n for n in act if e._parts[n].part.part_id in BORDER_NUTS]
+    rng.shuffle(nuts)
+    fx = np.asarray(e.data.xpos[e.model.body("fixture").id], float)
+    done = []
+    for n in nuts[:rng.choice((1, 2, 2))]:
+        b = int(e.part_body[n])
+        adr = int(e.model.jnt_qposadr[e.model.body_jntadr[b]])
+        pos = np.asarray(e.data.qpos[adr:adr + 3], float).copy()
+        if rng.random() < 0.8:     # world x 0.78-0.92: the left view's left edge, the right view's bottom edge and
+            for _ in range(60):    # the home wrist view's top edge (projection check, b19c5a6 cell)
+                x, y = rng.uniform(0.78, 0.92), rng.uniform(-0.55, -0.05)
+                others = [np.asarray(e.part_pose(o)[0], float) for o in act if o != n]
+                if all(math.hypot(x - o[0], y - o[1]) > 0.06 for o in others) and math.hypot(x - fx[0], y - fx[1]) > 0.16:
+                    pos[0], pos[1] = x, y
+                    break
+        part = e._parts[n].part
+        if rng.random() < 0.75:
+            yaw = rng.uniform(-math.pi, math.pi)
+            qx = np.array([math.cos(math.pi / 4), math.sin(math.pi / 4), 0.0, 0.0])
+            qz = np.array([math.cos(yaw / 2), 0.0, 0.0, math.sin(yaw / 2)])
+            q = np.zeros(4)
+            mujoco.mju_mulQuat(q, qz, qx)
+            pos[2] = 0.5 * float(part.across_flats) + 0.002
+            e.data.qpos[adr + 3:adr + 7] = q
+        e.data.qpos[adr:adr + 3] = pos
+        done.append(n)
+    e.data.qvel[:] = 0
+    mujoco.mj_forward(e.model, e.data)
+    e._settle(300)
+    return done
+
+
+def _scene(task: str, seed: int, bench: bool, focus: str = "washer") -> tuple[list, str | None]:
     import mujoco
     import numpy as np
     from vlm_local.classical.kinematics import HOME_Q  # type: ignore
@@ -291,7 +350,28 @@ def _scene(task: str, seed: int, bench: bool) -> tuple[list, str | None]:
         cell._get(task).profile = "public" if _W["profile"] == "public" else "eval"
         obs = cell.reset(task, seed, nudge=False)
         e = cell.env
-        _emit(sink, cell, obs.images, dict(key, frame="s0"), ["left", "right", "wrist"], 10 if bench else 40)
+        images = obs.images
+        if focus == "border":
+            edited = _border_edit(e, rng)
+            images = {k: np.asarray(v) for k, v in e._obs().images.items()}
+        _emit(sink, cell, images, dict(key, frame="s0"), ["left", "right", "wrist"], 10 if bench else 40)
+        if focus == "border":     # wrist looks that put an edited nut near the image edge (truncated by the border)
+            import math
+            for ci in range(2 if bench else 3):
+                if not edited:
+                    break
+                t = np.asarray(e.part_pose(rng.choice(edited))[0], float)
+                a, r = rng.uniform(-math.pi, math.pi), rng.uniform(0.08, 0.25)
+                off = np.array([t[0] + r * math.cos(a), t[1] + r * math.sin(a), 0.0])
+                e.data.qpos[:6] = _arm_q(off, rng.uniform(0.14, 0.30), rng)
+                e.data.qvel[:] = 0
+                mujoco.mj_forward(e.model, e.data)
+                ims = {k: np.asarray(v) for k, v in e._obs().images.items()}
+                _emit(sink, cell, ims, dict(key, frame=f"b{ci}"),
+                      ["wrist"] + [c for c in ("left", "right") if rng.random() < 0.3], 10 if bench else 40)
+            e.data.qpos[:6] = np.asarray(HOME_Q, float)
+            e.data.qvel[:] = 0
+            mujoco.mj_forward(e.model, e.data)
         if bench:
             return sink, None
         active = [n for n in e.part_body if e.part_pose(n)[0][2] > -0.1]
@@ -320,9 +400,9 @@ def _scene(task: str, seed: int, bench: bool) -> tuple[list, str | None]:
 
 
 def _job(args):
-    task, seed, bench = args
+    task, seed, bench, focus = args
     t0 = time.time()
-    sink, err = _scene(task, int(seed), bool(bench))
+    sink, err = _scene(task, int(seed), bool(bench), focus)
     return sink, err, task, seed, time.time() - t0
 
 
@@ -333,10 +413,11 @@ def _add(tar, name: str, data: bytes) -> None:
 
 
 if modal is not None:
-    @app.function(image=render_image, gpu="L40S", cpu=float(NPROC + 2), memory=4096 * NPROC // 2 + 4096,
+    _RG = os.environ.get("RC_DW_GPU", "L40S,A100,A10G")
+    @app.function(image=render_image, gpu=[g for g in _RG.split(",") if g] if "," in _RG else _RG, cpu=float(NPROC + 2), memory=4096 * NPROC // 2 + 4096,
                   timeout=2 * 3600, volumes={"/vol": VOL}, max_containers=int(os.environ.get("RC_DW_MAX", "4")),
                   retries=1)
-    def render_chunk(name: str, profile: str, jobs: list, shard: str, bench: bool) -> dict:
+    def render_chunk(name: str, profile: str, jobs: list, shard: str, bench: bool, focus: str = "washer") -> dict:
         import shutil
         import tempfile
         from multiprocessing import get_context
@@ -349,7 +430,7 @@ if modal is not None:
         n_img, errs, secs = 0, [], []
         with tarfile.open(local, "w") as tar, get_context("spawn").Pool(NPROC, initializer=_setup,
                                                                            initargs=(profile,)) as pool:
-            for sink, err, task, seed, dt in pool.imap_unordered(_job, [(t, s, bench) for t, s in jobs]):
+            for sink, err, task, seed, dt in pool.imap_unordered(_job, [(t, s, bench, focus) for t, s in jobs]):
                 secs.append(dt)
                 if err:
                     errs.append({"task": task, "seed": seed, "error": err})
@@ -378,12 +459,13 @@ if modal is not None:
 
     @app.local_entrypoint()
     def gen(name: str = "washer_v1", scenes: int = 3500, bench: int = 0, seed0: int = 6_000_000, chunk: int = 50,
-            aug: float = 0.5, washer_boost: float = 3.0, smoke: int = 0):
+            aug: float = 0.5, washer_boost: float = 3.0, smoke: int = 0, focus: str = "washer"):
         """Train set (bench 0) or the frozen step-0 bench (bench 1: natural task mix for half the scenes, so every
         class is measured, the washer-weighted mix for the other half)."""
         sys.path.insert(0, str(ROOT / "tools"))
         rng = random.Random(seed0 + 17)
-        made = aug_map()                                    # `python tools/gen_det_washer.py aug` first
+        made = aug_map(AUG_DIR if focus == "washer" else AUG_DIR_N)   # `python tools/gen_det_washer.py aug` first
+        hit = has_washer if focus == "washer" else has_small_nut       # border: the nut pack (+ M24 edits)
         if not made:
             raise SystemExit(f"no derived tasks in {AUG_DIR}: run `python tools/gen_det_washer.py aug` first")
         pools = {"pub": {t: None for t in PUBLIC}}
@@ -404,7 +486,7 @@ if modal is not None:
             pk = pick(pack_w)
             ids = list(pools[pk])
             natural = bench and i % 2 == 0
-            w = [1.0 if natural else (washer_boost if has_washer(pools[pk][t]) else 1.0) for t in ids]
+            w = [1.0 if natural else (washer_boost if hit(pools[pk][t]) else 1.0) for t in ids]
             t = rng.choices(ids, weights=w)[0]
             if not natural and rng.random() < aug and t in made:
                 t = made[t]
@@ -413,9 +495,9 @@ if modal is not None:
         calls = []
         for prof, jobs in sorted(groups.items()):
             for i in range(0, len(jobs), chunk):
-                calls.append((name, prof, jobs[i:i + chunk], f"{prof}_{len(calls):04d}", bool(bench)))
+                calls.append((name, prof, jobs[i:i + chunk], f"{prof}_{len(calls):04d}", bool(bench), focus))
         if smoke:
-            calls = [(n_, p, j[:smoke], sh, b) for n_, p, j, sh, b in calls[:3]]
+            calls = [(n_, p, j[:smoke], sh, b, f) for n_, p, j, sh, b, f in calls[:3]]
         print(f"[gen] {len(calls)} calls, {sum(len(c[2]) for c in calls)} scenes, seeds {seed0}-{s - 1} -> "
               f"{os.environ.get('RC_DET_VOLUME', 'alex-det')}:/team-det/data/{name}", flush=True)
         t0, n, nerr = time.time(), 0, 0
@@ -575,6 +657,8 @@ if modal is not None:
                         # same-class best match (recall of the right class, even when another box overlaps more)
                         same = [ious[k] for k in range(len(bx)) if cl[k] == c]
                         csame = [float(cf[k]) for k in range(len(bx)) if cl[k] == c and ious[k] >= 0.5]
+                        biou = max([ious[k] for k in range(len(bx)) if NAMES[cl[k]].startswith("bolt")] or [0.0])
+                        border = int(box[0] < 15 or box[1] < 15 or box[2] > w - 15 or box[3] > h - 15)
                         gt_rows.append([fkey, nm, view, frame, prof, int(deg), NAMES[c],
                                         int(mo["px"]) if mo else int((box[2] - box[0]) * (box[3] - box[1]) * 0.6),
                                         mo["state"] if mo else "?", int(bool(mo and mo.get("clutter"))),
@@ -582,7 +666,8 @@ if modal is not None:
                                         int(bool(same) and max(same) >= 0.5),
                                         round(float(cf[j]), 3) if found else 0.0,
                                         round(max(csame), 3) if csame else 0.0,
-                                        (mo or {}).get("name", ""), f"{meta.get('tag', '')}_{frame}"])
+                                        (mo or {}).get("name", ""), f"{meta.get('tag', '')}_{frame}",
+                                        border, round(float(biou), 3)])
                     for k in range(len(bx)):
                         ious = [_iou(tuple(bx[k]), g[1]) for g in gts]
                         same = [ious[q] for q in range(len(gts)) if gts[q][0] == cl[k]]
@@ -603,7 +688,7 @@ if modal is not None:
 
 
 GT_COLS = ["frame_key", "set", "view", "frame", "profile", "deg", "cls", "px", "state", "clutter", "found", "pred",
-           "found_cls", "conf", "conf_cls", "name", "scene"]
+           "found_cls", "conf", "conf_cls", "name", "scene", "border", "bolt_iou"]
 DET_COLS = ["frame_key", "set", "view", "frame", "profile", "deg", "cls", "conf", "tp", "iou"]
 
 
@@ -635,10 +720,13 @@ def report(res: dict, base: str = "det_alex_v1", min_px: int = 40) -> str:
     G = {m: gtf(m) for m in models}
     D = {m: detf(m) for m in models}
     slices = {
-        "bench step0 (all)": lambda x: x["set"].startswith("washer_bench") and x["frame"] == "s0",
-        "bench step0 clean": lambda x: x["set"].startswith("washer_bench") and x["frame"] == "s0" and not x["deg"],
+        "bench step0 (all)": lambda x: "bench" in x["set"] and x["frame"] == "s0",
+        "bench step0 clean": lambda x: "bench" in x["set"] and x["frame"] == "s0" and not x["deg"],
+        "washer bench step0": lambda x: x["set"].startswith("washer_bench") and x["frame"] == "s0",
+        "nut bench step0": lambda x: x["set"].startswith("nut_bench") and x["frame"] == "s0",
         "held-out washer_v1 val": lambda x: x["set"] == "washer_v1",
         "held-out hard_v1 val": lambda x: x["set"] == "hard_v1",
+        "held-out hard_seated val (goal-state scenes: seated washers / nuts, bolts in bores)": lambda x: x["set"] == "hard_seated",
     }
     for sname, f in slices.items():
         L.append(f"\n### {sname}: class-correct recall (GT >= {min_px} px) | precision of detections")
@@ -653,12 +741,28 @@ def report(res: dict, base: str = "det_alex_v1", min_px: int = 40) -> str:
                 tp = sum(x["tp"] for x in d)
                 cells.append(f"R {_wilson(k, len(g))[:5]} n{len(g):<5d} P {tp / max(len(d), 1):.3f} n{len(d):<5d}")
             L.append(f"{c:13s} " + " ".join(f"{s:>34s}" for s in cells))
+    # nut -> bolt confusion (Ian's 24 phantom bolts): GT nuts M12-M24 (all bench frames, step 0 + border wrist looks),
+    # border-truncated (box within 15 px of the image edge) vs not: predicted as a bolt (best match IoU >= 0.5) or
+    # overlapped by any bolt detection (IoU >= 0.3)
+    if any(len(r) > 17 for m in models for r in res[m]["gt"][:1]):
+        L.append("\n### nut -> bolt on bench frames (GT nut_m12/16/20/24): pred-as-bolt | any bolt box IoU>=0.3 | n")
+        for sl, f in (("border-truncated", lambda x: x.get("border") == 1), ("interior", lambda x: x.get("border") == 0)):
+            for frm in ("s0", "b*"):
+                cells = []
+                for m in models:
+                    g = [x for x in G[m] if "bench" in x["set"] and x["cls"] in ("nut_m12", "nut_m16", "nut_m20", "nut_m24")
+                         and f(x) and (x["frame"] == "s0" if frm == "s0" else x["frame"].startswith("b"))]
+                    pb = sum(1 for x in g if x["found"] and x["pred"].startswith("bolt"))
+                    ob = sum(1 for x in g if (x.get("bolt_iou") or 0) >= 0.3)
+                    rc = sum(x["found_cls"] for x in g)
+                    cells.append(f"{m[:14]}: {pb / max(len(g), 1):.3f} | {ob / max(len(g), 1):.3f} | rec {rc / max(len(g), 1):.3f} (n {len(g)})")
+                L.append(f"  {sl:17s} {frm:3s} " + "  ".join(cells))
     # step-0 SCENE level (the planner's view): per true part instance, the runtime association rule
     # (reconstruct_parts: same class in >= 2 views at conf >= 0.25, else one view at >= 0.40 side / 0.35 wrist)
     def inst(m):
         out = defaultdict(dict)
         for x in G[m]:
-            if x["set"].startswith("washer_bench") and x["frame"] == "s0" and x.get("name"):
+            if "bench" in x["set"] and x["frame"] == "s0" and x.get("name"):
                 out[(x["scene"], x["name"])][x["view"]] = x
         return out
 
@@ -690,16 +794,17 @@ def report(res: dict, base: str = "det_alex_v1", min_px: int = 40) -> str:
                     lost = sum(ok(I[base][k]) and not ok(I[m][k]) for k in ks)
                     L.append(f"  paired {m:14s} {c:13s} n {len(ks):5d} +{gain:3d} -{lost:3d} net {gain - lost:+d}")
     # washer step-0 detail, paired by object
-    L.append("\n### bench step-0 washers: class-correct recall by size x view / profile / px bin (95% Wilson)")
+    L.append("\n### bench step-0 washers + small nuts: class-correct recall by size x view / profile / px / state (95% Wilson)")
     bins = [(0, 40), (40, 150), (150, 400), (400, 1500), (1500, 10 ** 9)]
-    for c in ("washer_m12", "washer_m16", "washer_m20", "washer_m33"):
+    for c in ("washer_m12", "washer_m16", "washer_m20", "washer_m33", "nut_m12", "nut_m16", "nut_m20"):
         for dim, keyf in (("view", lambda x: x["view"]), ("profile", lambda x: x["profile"]),
+                          ("state", lambda x: x["state"]),
                           ("px", lambda x: next(f"{a}-{b}" for a, b in bins if a <= x["px"] < b)),
                           ("clutter", lambda x: "clutter" if x["clutter"] else "task")):
             grp = defaultdict(lambda: defaultdict(list))
             for m in models:
                 for x in G[m]:
-                    if x["set"].startswith("washer_bench") and x["frame"] == "s0" and x["cls"] == c:
+                    if "bench" in x["set"] and x["frame"] == "s0" and x["cls"] == c:
                         grp[keyf(x)][m].append(x)
             for gk in sorted(grp):
                 L.append(f"  {c:11s} {dim:7s} {gk:11s} " + " ".join(
@@ -713,7 +818,7 @@ def report(res: dict, base: str = "det_alex_v1", min_px: int = 40) -> str:
             if m == base:
                 continue
             for c in NAMES:
-                keys = [k for k, x in idx[base].items() if x["cls"] == c and x["set"].startswith("washer_bench")
+                keys = [k for k, x in idx[base].items() if x["cls"] == c and "bench" in x["set"]
                         and x["frame"] == "s0" and k in idx[m]]
                 gain = sum(idx[m][k]["found_cls"] and not idx[base][k]["found_cls"] for k in keys)
                 lost = sum(idx[base][k]["found_cls"] and not idx[m][k]["found_cls"] for k in keys)
@@ -724,7 +829,7 @@ def report(res: dict, base: str = "det_alex_v1", min_px: int = 40) -> str:
     for m in models:
         cnt = defaultdict(lambda: defaultdict(int))
         for x in G[m]:
-            if x["set"].startswith("washer_bench") and x["frame"] == "s0" and x["cls"].startswith("washer"):
+            if "bench" in x["set"] and x["frame"] == "s0" and x["cls"].startswith(("washer", "nut_m12", "nut_m16", "nut_m20")):
                 cnt[x["cls"]][x["pred"] or "MISS"] += 1
         L.append(f"  {m}: " + "; ".join(f"{c}: " + ", ".join(f"{p} {n}" for p, n in sorted(v.items(), key=lambda t: -t[1])[:4])
                                         for c, v in sorted(cnt.items())))
@@ -733,7 +838,9 @@ def report(res: dict, base: str = "det_alex_v1", min_px: int = 40) -> str:
 
 if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "aug":
     # derived washer-clutter copies, validated by the engine itself (invalid copies are dropped)
-    made = write_aug_pack(random.Random(20261128))
+    kind = sys.argv[2] if len(sys.argv) > 2 else "washer"
+    made = write_aug_pack(random.Random(20261128 if kind == "washer" else 20261129), kind)
+    AUG_DIR = AUG_DIR if kind == "washer" else AUG_DIR_N
     sys.path.insert(0, str(ROOT / "tools"))
     sys.path.insert(0, str(ROOT))
     from fastener_pack import _engine
