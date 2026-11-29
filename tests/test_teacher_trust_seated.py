@@ -127,3 +127,12 @@ def test_geom_bolt_down_its_bore_is_done_even_unplaced_and_tilted():
     t.cfg.trust_seated_geom = False
     b.cls = lambda: "tilted"
     assert not t.trust_own_placement(_goal())
+
+
+def test_seat_check_empty_but_part_further_than_it_can_go_is_a_phantom():
+    t = _teacher(seatcheck=True)
+    t.s.extra = {"seat_filled": {"hole_a": {"part": "p0", "step": 128, "p": [0.01]}}}
+    _look(t, (0.12, 0.03), 130, cls="standing")
+    assert t._seatcheck(_goal()) is None
+    assert t.trust_own_placement(_goal())
+    assert any("further than it can have gone" in e for e in t.trace.events)

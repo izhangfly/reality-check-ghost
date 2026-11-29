@@ -3841,7 +3841,17 @@ class Teacher:
         off = None
         if cur is not None and cur.stamp > step + 2 and cur.confidence >= 0.5:
             d = float(np.linalg.norm(cur.pos[:2] - seat.xy))
-            if cur.cls() in ("lying", "on_edge") or d > 0.03:
+            # a part that left its seat lands within its own length of it (bolt) / 6 cm (nut): an estimate further
+            # out is a phantom or a re-assigned detection, not evidence (b&n eval 9320003: seat check 0.02 and the
+            # bolt 'standing' 124 mm away, from one look, re-opened a bolt let go 47 mm down its bore: 700 steps)
+            reach = (cur.kit.length + cur.kit.head_height + 0.02) if cur.shape == "bolt" else 0.06
+            if d > reach:
+                if (name, int(cur.stamp)) not in self.__dict__.setdefault("_ts_far_logged", set()):
+                    self._ts_far_logged.add((name, int(cur.stamp)))
+                    self.trace.events.append(f"{self.step}: {name} trust_seated: look at {cur.stamp} puts it "
+                                             f"{1000 * d:.0f} mm from {goal.seat}, {cur.cls()}: further than it can "
+                                             f"have gone, ignored")
+            elif cur.cls() in ("lying", "on_edge") or d > 0.03:
                 off = np.array(cur.pos[:2], dtype=float)
                 if not looks or cur.stamp - looks[-1][0] >= self.cfg.trust_seated_gap:
                     looks.append((int(cur.stamp), off))
