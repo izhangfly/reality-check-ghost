@@ -393,6 +393,17 @@ class TeacherConfig:
     wd_budget_main: bool = False    # the same budget in the first rounds (before any park)
     wd_search: float = 0.03     # m: re-look viewpoint offset for a part whose grasps missed (0 = off)
     wd_sanity: bool = True      # camera sources: drop part estimates below the table (keep the last plausible one)
+    # issue #202 (look / retry waste on camera sources; both default off = the code path is unchanged)
+    # miss_same_aim > 0 (m, e.g. 0.001): a grasp missed, and the next attempt's hover look leaves the aim within this
+    # of the spot that just missed: no second descent there (b7 sweep, 861 hidden-like camera reps: 746 such
+    # re-descents, 28 caught the part = 4 %, ~48 steps each). It counts as the second miss at that spot at once (the
+    # existing escalation: forced re-look, then 'suspect' and the other goals).
+    miss_same_aim: float = 0.0
+    # verify_skip_probed: no verify look (wrist to 22 cm above the seat + verify_steps) right after a part is let go
+    # in a seat whose walls its probe touched on both sides (touch evidence that it is between them); the placement
+    # is trusted as with trust_probed. Only the look right after the release is skipped, never a watchdog look.
+    verify_skip_probed: bool = False
+    verify_skip_window: int = 40    # ... 'right after': within this many steps of the release
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -1062,6 +1073,10 @@ class Teacher:
             self._edge_abort[name] = self._edge_abort.get(name, 0) + 1
             self.trace.events.append(f"{self.step}: {name} hover look reads it on edge: push it over first")
             return
+        self._aim_skip = None
+        if self._same_aim_as_miss(name):
+            self._aim_skip = name
+            return
         self._set_phase(f"descend:{name}")
         if not self.inhand_reliable:     # fingers occlude the part on the way down: commit to the hover estimate
             frozen = tgt()
@@ -1082,6 +1097,27 @@ class Teacher:
         self._centre_plan = (0, 0.0)
         if n_sq and not self.inhand_reliable and self.grasped(name):
             yield from self.centre_squeeze(name, g_open, n_sq, step_deg)
+
+    def _same_aim_as_miss(self, name: str) -> bool:
+        """`miss_same_aim`: the last grasp at this part missed and the estimate the hover look just refreshed still
+        puts the aim within the tolerance of that spot: descending again repeats the miss."""
+        tol = self.cfg.miss_same_aim
+        if tol <= 0 or self.inhand_reliable or name in getattr(self, "_reopened", ()):
+            return False
+        spots = getattr(self, "miss_spots", {}).get(name)
+        last = getattr(self, "_miss_last", None)
+        if not spots or last != name:
+            return False                 # no miss yet, or something else was grasped since
+        try:
+            now = np.asarray(self.pose(name)[0][:2], float)
+        except (KeyError, ValueError):
+            return False
+        d = float(np.linalg.norm(now - np.asarray(spots[-1], float)))
+        if not d < tol:
+            return False
+        self.trace.events.append(f"{self.step}: {name} aim unchanged since the miss ({1000 * d:.1f} mm): "
+                                 f"no second descent")
+        return True
 
     def _onedge_abort_now(self, name: str) -> bool:
         """(onedge_abort) A flat-nut grasp of `name` whose hover look now reads the nut on edge, within the cap."""
@@ -1142,6 +1178,8 @@ class Teacher:
         """Holding from proprio only, in gripper-reading units so it holds on the engine and on the real 2F-140: the
         fingers stopped clearly above an empty close and not far above this part's expected squeeze reading. A part
         too thin to tell from an empty close (the M12 nut) counts as held (the next look checks it)."""
+        if getattr(self, "_aim_skip", None) == name:
+            return False                 # miss_same_aim: no descent was made, nothing is held
         k = self.s.parts[name].kit
         kit_id = self.s.parts[name].kit_id
         soft = getattr(self, "_soft_gap", None)
@@ -2482,6 +2520,9 @@ class Teacher:
     def verify_look(self, name: str, seat) -> Iterator[Action]:
         """Point the wrist camera down at the seat from ~22 cm above it and tell the source (Hint.VERIFY), so a
         camera source can check the part in its seat before the teacher decides to retry."""
+        if self._probed_seated(name, seat):
+            self.trace.events.append(f"{self.step}: {name} probed in {seat.seat_id}: no verify look")
+            return
         self._set_phase(f"verify:{name}")
         p, R = self.site_cmd()
         Rs = self._topdown_R(R[:, 1])
@@ -2489,6 +2530,16 @@ class Teacher:
         yield from self.move((above, Rs), self.cfg.v_fast, tol_p=0.01, tol_r=0.05, max_steps=60)
         self.src.hint("verify_sc" if self.cfg.seatcheck else Hint.VERIFY, name, self.step)
         yield from self.hold(self.cfg.verify_steps)
+
+    def _probed_seated(self, name: str, seat) -> bool:
+        """`verify_skip_probed`: this part was let go, within the last verify_skip_window steps, in the seat whose
+        walls its probe touched on both sides at most 60 steps before the release."""
+        if not self.cfg.verify_skip_probed or self.inhand_reliable or seat is None or name not in self.placed:
+            return False
+        pr = getattr(self, "_probed_at", {}).get(name)
+        step = self.placed[name][0]
+        return (pr is not None and pr[1] is not None and pr[1] == getattr(seat, "seat_id", None)
+                and 0 <= step - pr[0] <= 60 and 0 <= self.step - step <= self.cfg.verify_skip_window)
 
     def trust_own_placement(self, goal) -> bool:
         """With a camera source: after a completed placement, believe the hand's estimate of where the part was
@@ -2498,7 +2549,7 @@ class Teacher:
         if goal.part in self._misread:
             return True          # verify_seat: a grasp at the look that put it off its seat found nothing
         step, pp, Rp = self.placed[goal.part]
-        if self.cfg.trust_probed and goal.seat:
+        if (self.cfg.trust_probed or self.cfg.verify_skip_probed) and goal.seat:
             pr = self._probed_at.get(goal.part)
             seat_p = self.s.seats.get(goal.seat)
             if pr is not None and seat_p is not None and pr[1] == seat_p.seat_id and 0 <= step - pr[0] <= 60:
@@ -2800,6 +2851,7 @@ class Teacher:
                 spot = np.array(aimed[1][:2] if aimed is not None and aimed[0] == name else self.pose(name)[0][:2])
                 spots = self.miss_spots.setdefault(name, [])
                 spots.append(spot)
+                self._miss_last = name
                 if not self.inhand_reliable and len(spots) >= 2 and float(np.linalg.norm(spots[-1] - spots[-2])) < 0.01:
                     # two misses at the same estimated spot: the estimate is suspect. Look again (a stale state gets
                     # a full refresh with the wrist look); if it still says the same spot, try the other goals first
@@ -2975,6 +3027,7 @@ class Teacher:
                 yield from self.hold(8)
                 continue
             self._hold_read = self._reading()          # hold_check: the reading a secure hold gives
+            self._miss_last = None
             self._reopened.pop(name, None)             # really held: the re-open was right
             # -------- place
             try:
@@ -3157,6 +3210,8 @@ class Teacher:
         goal through trust_own_placement's own fresh-look rule."""
         if not getattr(self, "_insert_stalled", {}).get(name) or name not in self.placed:
             return
+        if self._probed_seated(name, seat):
+            return          # verify_skip_probed: the probe's walls are the evidence (no re-detect, no re-open)
         if self._seatcheck(goal):
             return          # seatcheck: the learned verdict on the look just made says seated (no re-detect, no re-open)
         step = self.placed[name][0]
