@@ -421,6 +421,12 @@ class TeacherConfig:
     ordered_look_unmoved: float = 0.02   # the part counts as unmoved within this of its step-0 xy (m)
     ordered_look_h: float = 0.22         # wrist height over the table for the survey looks (m)
     ordered_survey_max: int = 4          # at most this many wrist looks for a missing goal part, after the tripod look
+    # blindspot_survey (flag, default off): the same missing-goal survey for UNORDERED plans too, with the step-0 blind
+    # spot as the first fixed look after same-kind candidates. Step-0 census (b4/b5, det_op_v1): 12 goal parts with ZERO
+    # visible pixels in every camera, all wide-profile, all in x 0.84-0.91, y -0.30..-0.50 (out of every frame, or the
+    # left one's view blocked).
+    blindspot_survey: bool = False
+    blindspot_xy: tuple = (0.875, -0.40)
     # audit #3 (flag, default off), camera sources, UNORDERED plan with a mention the step-0 look found no part for
     # (plan_missing > 0): the re-plan above ran only for ordered plans, so a nut hidden at step 0 and seen later was
     # never planned. On: after each goal attempt, the source's "replan" hint (a full re-detection and a re-plan, no arm
@@ -4530,6 +4536,8 @@ class Teacher:
         used = {g.part for g in self.s.goals} | set(self.alias.values())
         cand = sorted((p.confidence, n) for n, p in self.s.parts.items() if n not in used and p.shape in kinds)
         spots = [np.asarray(self.s.parts[n].pos[:2], float) for _c, n in cand]
+        if self.cfg.blindspot_survey:
+            spots.append(np.asarray(self.cfg.blindspot_xy, float))
         if self.s.parts:
             xy = np.array([np.asarray(p.pos[:2], float) for p in self.s.parts.values()])
             c, lo, hi = xy.mean(axis=0), xy.min(axis=0), xy.max(axis=0)
@@ -4632,7 +4640,8 @@ class Teacher:
         if self.cfg.watchdog and self.cfg.wd_sanity and not self.inhand_reliable:
             self.src = _PlausibleParts(self.src, self.trace)
             self.s = self._observe(self.step)
-        if self._plan_missing() > 0 and self.cfg.ordered_look_first and self.s.ordered and not self.inhand_reliable:
+        if self._plan_missing() > 0 and self.cfg.ordered_look_first and (self.s.ordered or self.cfg.blindspot_survey) \
+                and not self.inhand_reliable:
             # an ordered instruction names a part the step-0 look did not find: the plan has fewer goals than the
             # instruction, and the goals that are left would go first. Look for it before any goal.
             yield from self._find_missing_goals()
