@@ -365,6 +365,12 @@ class TeacherConfig:
     release_guide_gap: float = 0.0015    # m of pad gap over the ring's outer diameter in the first opening
                                          # (truth lab: 1.25-2 mm best, 0.7 mm and less pinches it, 2.5 mm and more loses it)
     release_guide_wait: int = 3          # steps held there before the full opening
+    # (flag, default off) M20 over the M16 bore: the pads come down on the block with the ring still ~13 mm above it
+    # and the hand stalls with its command up to 31 mm below the live wrist (sweep: 45 of 60 low-Q M20 cases, truth
+    # state too). Opening the pads releases that stored error: the hand drops onto the ring and shoves it (position
+    # 2-4 mm, tilt 3 deg). Pull the command back to the live pose (no preload), pads still closed, then open.
+    release_unload: bool = False
+    release_unload_min: float = 0.003    # m: only when the live wrist is this far from its command
     staged_release: bool = False    # washers and nuts under 20 mm: crack the pads open, rise 1 cm, then open fully
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
     # washer forms on a camera source (issue #155; all off = the code path is unchanged)
@@ -2346,8 +2352,26 @@ class Teacher:
                 if self.out_of_time():
                     self.trace.events.append(f"{self.step}: {name} out of steps: let go on the shank")
                     break
+        if self.cfg.release_unload and track_xy is None and not base:
+            yield from self._unload()
         yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait,
                                 guided=track_xy is None and not base)
+
+    def _unload(self) -> Iterator[Action]:
+        """(release_unload) The commanded site pose is held far from the live wrist by a contact (the pads on the block):
+        move the command back to the live pose, pads still closed, so opening them stores no error to snap out."""
+        p_cmd, R_cmd = self.site_cmd()
+        p_live = np.asarray(self.r.site_live()[0], float)
+        gap = float(np.linalg.norm(p_live - p_cmd))
+        if gap < self.cfg.release_unload_min:
+            return
+        self.trace.events.append(f"{self.step}: {self.held} unload {1000 * gap:.1f} mm of contact error before the release")
+        for _ in range(12):
+            p_live = np.asarray(self.r.site_live()[0], float)
+            dq, ep, _er = self.arm.step_toward(self.q, p_live, R_cmd, self.cfg.v_fine, 0.5)
+            if ep < 0.0005:
+                break
+            yield from self._emit(dq, 0.0)
 
     def out_of_time(self) -> bool:
         """True when another insertion retry would not finish inside the step budget (`endgame_release`)."""
