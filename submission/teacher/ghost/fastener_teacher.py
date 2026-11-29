@@ -559,16 +559,31 @@ class TeacherConfig:
                                         # M33-on-M30 reps stalled; 0 = no gate)
     wob_settle_steps: int = 12      # ... with the in-hand look skipped (this flag or wob_tip_look): hold still this many
                                     # steps over the tip instead (the held washer stops swinging), then settle the joints
-    # wob_quick (RC_WOB_QUICK=1, default OFF = bit-identical): washer onto a standing bolt, step trim. With the in-hand
+    # wob_quick (RC_WOB_QUICK=1, stack-16-wobq: default ON; 0 = bit-identical): washer onto a standing bolt, step trim. With the in-hand
     # look skipped, hold wob_quick_settle steps over the tip instead of wob_settle_steps and align wob_quick_align
     # steps instead of 10; let go with a ramp (pads cracked wob_quick_crack past the ring for wob_quick_ramp steps,
     # then the full opening) and wait wob_quick_wait steps instead of release_wait before the back-off.
-    wob_quick: bool = field(default_factory=lambda: os.environ.get("RC_WOB_QUICK", "0").strip() == "1")
+    wob_quick: bool = field(default_factory=lambda: os.environ.get("RC_WOB_QUICK", "1").strip() == "1")
     wob_quick_settle: int = 2
     wob_quick_align: int = 3
     wob_quick_crack: float = 0.003
     wob_quick_ramp: int = 3
     wob_quick_wait: int = 2
+    # wash_clear_axis (RC_WASH_CLEAR_AXIS=1, default OFF = bit-identical): flat washer grasp, closing axis. The pads
+    # close along whatever axis the hand arrives with; when an open fingertip (wash_clear_span from the washer centre)
+    # would then be within wash_clear_min of another part (the standing bolt, a decoy) or wash_clear_min - 2 cm of
+    # the fixture block, take the best of 8 axes instead. wash_wall_yaw's edge axis still wins.
+    wash_clear_axis: bool = field(default_factory=lambda: os.environ.get("RC_WASH_CLEAR_AXIS", "0").strip() == "1")
+    wash_clear_span: float = 0.075
+    wash_clear_min: float = 0.045
+    # btw_guard (RC_BTW_GUARD=1, default OFF = bit-identical): bolt through a washer lying over the hole, shank
+    # diameter >= btw_guard_min_diam only (M30: 2 mm play in the washer bore, the shank shoves the washer on its way
+    # through): stop with the tip btw_guard_over above the washer, settled to btw_guard_tol, then go down at v_fine
+    # (no fast_contact speed-up on the first try).
+    btw_guard: bool = field(default_factory=lambda: os.environ.get("RC_BTW_GUARD", "0").strip() == "1")
+    btw_guard_min_diam: float = 0.028
+    btw_guard_over: float = 0.015
+    btw_guard_tol: float = 0.0012
     press_seat: bool = False    # after a bolt is let go in its bore: closed pads press its head press_depth down
     press_depth: float = 0.0015
     # (flag, default off) loss audit #6, camera sources: the same press, only where it can seat the bolt: the head
@@ -2178,6 +2193,7 @@ class Teacher:
     def pick_washer(self, name: str, wall: bool = False) -> Iterator[Action]:
         g = self.s.parts[name].kit
         cfg = self.cfg
+        clear_axis: list = []     # wash_clear_axis: chosen once per grasp ([None] = keep the hand's axis)
 
         def pose():
             p, R = self.pose(name)
@@ -2187,11 +2203,51 @@ class Teacher:
                 along = self._wall_edge_dir(p[:2], 0.5 * g.outer_diameter + cfg.wash_wall_clear)
                 if along is not None:
                     closing = along
+                    clear_axis[:] = [None]
+            if cfg.wash_clear_axis and not clear_axis:
+                clear_axis.append(self._wash_clear_dir(name, p[:2], closing))
+            if clear_axis and clear_axis[0] is not None:
+                closing = clear_axis[0]
             Rs = self._topdown_R(closing)
             bottom = float(p[2]) - 0.5 * g.thickness
             return self._site_for_pad_tip(p, Rs, g.outer_diameter, max(self.s.table_z + 0.0008, bottom + 0.0008)), Rs
 
         yield from self._grasp_at(name, *pose(), width=g.outer_diameter, approach=DOWN, track=pose)
+
+    def _wash_clear_dir(self, name: str, xy: np.ndarray, default: np.ndarray) -> np.ndarray | None:
+        """`wash_clear_axis`: a closing axis whose two open fingertips stay clear of the fixture block and of every
+        other part, or None when the hand's own axis (`default`) is clear enough or nothing is better."""
+        xy = np.asarray(xy, float)[:2]
+        others = [np.asarray(q.pos, float)[:2] for k, q in self.s.parts.items() if k != name]
+        fx = getattr(self.s, "fixture", None)
+
+        def d_fix(pt: np.ndarray) -> float:
+            if fx is None:
+                return 1.0
+            c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+            dx, dy = float(pt[0]) - fx.x, float(pt[1]) - fx.y
+            hx, hy = fx.half_footprint
+            return math.hypot(max(abs(c * dx + sn * dy) - hx, 0.0), max(abs(-sn * dx + c * dy) - hy, 0.0))
+
+        def score(cdir: np.ndarray) -> float:
+            u = np.asarray(cdir, float)[:2]
+            u = u / max(1e-9, float(np.linalg.norm(u)))
+            tips = [xy + sg * self.cfg.wash_clear_span * u for sg in (1.0, -1.0)]
+            return min(min(d_fix(t) for t in tips) + 0.02,
+                       min([float(np.linalg.norm(t - o)) for t in tips for o in others] or [1.0]))
+
+        s0 = score(default)
+        if s0 >= self.cfg.wash_clear_min:
+            return None
+        cands = [np.array([math.cos(a), math.sin(a), 0.0]) for a in np.linspace(0.0, math.pi, 8, endpoint=False)]
+        best = max(cands, key=score)
+        if score(best) <= s0 + 1e-6:
+            return None
+        if float(best[:2] @ np.asarray(default, float)[:2]) < 0:      # same axis, the sign nearer the hand's
+            best = -best
+        self.trace.events.append(f"{self.step}: {name} closing axis turned clear of the fixture / other parts "
+                                 f"({1000 * s0:.0f} -> {1000 * score(best):.0f} mm)")
+        return best
 
     def _wall_edge_dir(self, xy: np.ndarray, clear: float) -> np.ndarray | None:
         """`wash_wall_yaw`: world direction of the fixture footprint edge that xy lies within `clear` outside of (the
@@ -2843,6 +2899,13 @@ class Teacher:
             if float(zf[2]) > float(tgt[2]) + 0.002:
                 yield from self.move(lambda: self.site_for_part(self._corrected(zf), Rp), self.cfg.v_near, grip=0.0,
                                      tol_p=0.001, tol_r=0.015, settle=0.003, max_steps=30)
+        guard = bool(self.cfg.btw_guard and on and on in self.s.parts and self.s.parts[on].kit.shape == WASHER
+                     and float(g.diameter) >= self.cfg.btw_guard_min_diam)
+        if guard:
+            zg = centre_for(top + (-g.tip_x + g.under_head_x) + self.cfg.btw_guard_over)
+            if float(zg[2]) > float(tgt[2]) + 0.002:
+                yield from self.move(lambda: self.site_for_part(self._corrected(zg), Rp), self.cfg.v_near, grip=0.0,
+                                     tol_p=self.cfg.btw_guard_tol, tol_r=0.015, settle=0.003, max_steps=30)
         for k, (ox, oy) in enumerate(offsets):
             off = np.array([ox, oy, 0.0])
             yield from self.descend_watch(lambda: (self.site_for_part(self._corrected(tgt) + off, Rp)[0],
