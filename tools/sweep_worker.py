@@ -33,12 +33,26 @@ def _arm_hook() -> None:
     globals()["_KINDS"] = {f.name: type(f.default) for f in dataclasses.fields(ft.TeacherConfig)}
 
 
+_ENV_ORIG: dict = {}
+
+
 def _set_arm(text: str) -> None:
+    """k=v sets a TeacherConfig field; env.NAME=v sets an environment variable for this job only (restored before the
+    next), e.g. env.RC_DETECTOR_PATH=/weights/perception/detector_b.pt for a paired detector A/B."""
     _ARM.clear()
+    for name, val in _ENV_ORIG.items():
+        if val is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = val
     for kv in (text or "").split(","):
         if not kv:
             continue
         k, v = kv.split("=", 1)
+        if k.startswith("env."):
+            _ENV_ORIG.setdefault(k[4:], os.environ.get(k[4:]))
+            os.environ[k[4:]] = v
+            continue
         t = _KINDS[k]
         _ARM[k] = (v.lower() in ("1", "true", "yes")) if t is bool else t(v)
 
