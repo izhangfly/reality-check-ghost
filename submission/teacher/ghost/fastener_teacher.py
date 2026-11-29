@@ -116,6 +116,17 @@ class GraspMemory:
         return ("relook", "cell", "strategy")[(max(k, 1) - 1) % 3]
 
 
+def look_gate_verdict(shift: float, k: int, gate_m: float, k_min: int) -> str:
+    """(look_gate) After k steps of a grasp-hover look whose estimate has moved `shift` m since the look began:
+    "wait" (no look has landed yet, or fewer than k_min steps held), "end" (the first look agreed with the estimate
+    to within gate_m: stop looking) or "full" (it moved the part further: keep the whole look)."""
+    if not shift > 1e-7:
+        return "wait"
+    if shift >= gate_m:
+        return "full"
+    return "end" if k >= k_min else "wait"
+
+
 @dataclass
 class TeacherConfig:
     v_fast: float = 0.55        # m/s free-space site speed
@@ -150,6 +161,13 @@ class TeacherConfig:
     hover_look_n: int = 0  # speed-port: off (bolts-only 3 steps: b&n -8 steps but 2 tray/wide first-grasp miss loops)
     hover_look_first_only: bool = False   # hover_look_n only on a part's first attempt with no failed grasp
     hover_look_shapes: str = "bolt"   # speed-port: bolts only; comma list of part shapes hover_look_n applies to ("" = every shape)
+    # look_gate (RC_LOOK_GATE=1, default off = unchanged): the 12-step grasp-hover look ends early once the source's
+    # first wrist look has landed (the estimate changed) and moved the part less than look_gate_m: the follow-up look
+    # is then dropped like hover_look_n. A first look that moves it further, or none landing, keeps the full look.
+    # Unlike hover_look_n it is decided per look from the measured shift, not per shape.
+    look_gate: bool = os.environ.get("RC_LOOK_GATE", "0") == "1"
+    look_gate_m: float = float(os.environ.get("RC_LOOK_GATE_MM", "5.5")) / 1000.0
+    look_gate_min: int = int(os.environ.get("RC_LOOK_GATE_MIN", "3"))   # steps held before the gate may end the look
     # carry_blend: carry_to rises only carry_blend_rise above the grasp and comes down to carry_blend_drop over the
     # approach pose (instead of up to transit_z and back down at v_near), when the straight joint line between those
     # two poses is clear (held part over table / fixture, robot vs scene, safety box); else the plain carry.
@@ -1476,7 +1494,26 @@ class Teacher:
                     name not in self.suspect
             if short:
                 look = int(cfg.hover_look_n)
-            if look:        # a camera source re-looks (twice) from here: track its estimate while hovering
+            gate = cfg.look_gate and not short and not self.inhand_reliable and look > cfg.look_gate_min \
+                and self.trace.attempts.get(name, 0) <= 1 and name not in self.suspect
+            if gate:
+                xy0, k = np.array(self.pose(name)[0][:2], float), 0
+                while k < look:
+                    yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=1)
+                    k += 1
+                    d = float(np.linalg.norm(np.array(self.pose(name)[0][:2], float) - xy0)) \
+                        if name in self.s.parts else float("inf")
+                    verdict = look_gate_verdict(d, k, cfg.look_gate_m, cfg.look_gate_min)
+                    if verdict == "end":
+                        self.trace.events.append(
+                            f"{self.step}: {name} look gate: first look moved it {1000 * d:.1f} mm, look ends at {k}/{look}")
+                        short = True
+                        break
+                    if verdict == "full":     # a large first shift: the rest of the look and its follow-up
+                        yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0,
+                                             max_steps=look - k)
+                        break
+            elif look:      # a camera source re-looks (twice) from here: track its estimate while hovering
                 yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
             if short:
                 self._drop_followup(name)
