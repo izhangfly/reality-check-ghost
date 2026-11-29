@@ -453,6 +453,18 @@ class TeacherConfig:
     # constant 112.6 mm residual to the step limit).
     wd_replace_max: int = 0     # 0 = off (unbounded re-places, the previous behaviour)
     wd_replace_tol: float = 0.005   # residual change under this counts as unchanged (m; above re-look noise)
+    # s7007 divergence guards (all default off):
+    # blocked_descent_reacquire: abort a camera-source grasp descent that stalls far (> blocked_descent_min_dist)
+    # from its frozen target (e.g. wedged against the fixture at 814-1255 N for max_steps=120) without closing, then
+    # lift and rescan/relook before retrying.
+    blocked_descent_reacquire: bool = False
+    blocked_descent_grace: int = 18         # descent steps before stall check activates
+    blocked_descent_window: int = 12        # steps over which live site travel < blocked_descent_min_move = stalled
+    blocked_descent_min_move: float = 0.002 # m live site progress over window
+    blocked_descent_min_dist: float = 0.020 # m live distance to target (never triggers close to the part)
+    # overwidth_miss_relook: when grasped() rejects an over-width close (r > empty + 0.02 and r >= upper, e.g. 0.323
+    # / 30.9 mm on an M16 shank: fixture or larger part, not air), force a relook/rescan instead of blind retry.
+    overwidth_miss_relook: bool = False
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -1127,11 +1139,36 @@ class Teacher:
             self.trace.events.append(f"{self.step}: {name} hover look reads it on edge: push it over first")
             return
         self._set_phase(f"descend:{name}")
+        self._descent_blocked = None
+        frozen = None
         if not self.inhand_reliable:     # fingers occlude the part on the way down: commit to the hover estimate
             frozen = tgt()
             tgt = lambda: frozen  # noqa: E731
             self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
-        yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
+        stop_descend = None
+        if cfg.blocked_descent_reacquire and not self.inhand_reliable and frozen is not None:
+            hist: list[np.ndarray] = []
+            target_p = np.asarray(frozen[0], float)
+
+            def stop_descend() -> bool:
+                cur_p = np.asarray(self.r.site_live()[0], float)
+                hist.append(cur_p)
+                if len(hist) <= max(cfg.blocked_descent_grace, cfg.blocked_descent_window):
+                    return False
+                dist = float(np.linalg.norm(cur_p - target_p))
+                prog = float(np.linalg.norm(cur_p - hist[-1 - cfg.blocked_descent_window]))
+                if dist > cfg.blocked_descent_min_dist and prog < cfg.blocked_descent_min_move:
+                    self._descent_blocked = name
+                    self.trace.events.append(
+                        f"{self.step}: {name} descent blocked ({1000 * dist:.0f} mm short): abort and relook"
+                    )
+                    return True
+                return False
+
+        yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120,
+                             stop=stop_descend)
+        if self._descent_blocked == name:
+            return
         self._set_phase(f"close:{name}")
         k = self.s.parts[name].kit
         self._soft_gap = (max(0.0, width - cfg.soft_close_depth)
@@ -1206,6 +1243,9 @@ class Teacher:
         """Holding from proprio only, in gripper-reading units so it holds on the engine and on the real 2F-140: the
         fingers stopped clearly above an empty close and not far above this part's expected squeeze reading. A part
         too thin to tell from an empty close (the M12 nut) counts as held (the next look checks it)."""
+        self._overwidth_miss = None
+        if getattr(self, "_descent_blocked", None) == name:
+            return False
         k = self.s.parts[name].kit
         kit_id = self.s.parts[name].kit_id
         soft = getattr(self, "_soft_gap", None)
@@ -1219,7 +1259,8 @@ class Teacher:
         exp = self.expected_reading(kit_id, kind)
         tiny = exp < empty + 0.02
         upper = float(self.r.grip_for_gap((k.across_flats * 2 / math.sqrt(3) if head else k.width) + 0.008))
-        if (r > empty + 0.02 or tiny) and r < max(upper, exp + 0.06):
+        bound = max(upper, exp + 0.06)
+        if (r > empty + 0.02 or tiny) and r < bound:
             if head and self.cfg.head_catch_shank and k.shape == "bolt":
                 e_sh = self.expected_reading(kit_id, "shank")
                 if abs(r - e_sh) + 0.01 < abs(r - exp):
@@ -1235,6 +1276,8 @@ class Teacher:
                     self.grasp_kind = ""
                     self.trace.events.append(f"{self.step}: {name} head grasp caught the shank")
             return True
+        if not tiny and r > empty + 0.02 and r >= bound:
+            self._overwidth_miss = (name, float(r), float(self.r.gap()))
         return False
 
     def pose(self, name: str) -> tuple[np.ndarray, np.ndarray]:
@@ -2985,6 +3028,38 @@ class Teacher:
                 spot = np.array(aimed[1][:2] if aimed is not None and aimed[0] == name else self.pose(name)[0][:2])
                 spots = self.miss_spots.setdefault(name, [])
                 spots.append(spot)
+                blocked = getattr(self, "_descent_blocked", None) == name
+                self._descent_blocked = None
+                ow = getattr(self, "_overwidth_miss", None)
+                self._overwidth_miss = None
+                ow_hit = bool(self.cfg.overwidth_miss_relook and not self.inhand_reliable
+                              and ow is not None and ow[0] == name)
+                if (blocked and self.cfg.blocked_descent_reacquire and not self.inhand_reliable) or ow_hit:
+                    if ow_hit and not blocked:
+                        self.trace.events.append(
+                            f"{self.step}: {name} over-width close ({ow[2] * 1000:.1f} mm, r={ow[1]:.3f}): relook"
+                        )
+                    yield from self.gripper(self.preshape(g.width), max_steps=16)
+                    yield from self.lift(0.10)
+                    stamp0 = self.s.parts[name].stamp
+                    if blocked and name not in self._rescanned:
+                        self._rescanned.add(name)
+                        yield from self.rescan(name)
+                    else:
+                        yield from self.relook(name, force=True)
+                        now = self.pose(name)[0][:2]
+                        if float(np.linalg.norm(now - spot)) < 0.01 and self.s.parts[name].stamp <= stamp0 and \
+                                name not in self._rescanned:
+                            self._rescanned.add(name)
+                            yield from self.rescan(name)
+                    now = self.pose(name)[0][:2]
+                    if len(spots) >= 2 and float(np.linalg.norm(spots[-1] - spots[-2])) < 0.01 and \
+                            float(np.linalg.norm(now - spot)) < 0.01:
+                        self.suspect[name] = spot.copy()
+                        self._suspect_step[name] = self.step
+                        self.trace.events.append(f"{self.step}: {name} estimate suspect at the same spot, next goal")
+                        return
+                    continue
                 if not self.inhand_reliable and len(spots) >= 2 and float(np.linalg.norm(spots[-1] - spots[-2])) < 0.01:
                     # two misses at the same estimated spot: the estimate is suspect. Look again (a stale state gets
                     # a full refresh with the wrist look); if it still says the same spot, try the other goals first
