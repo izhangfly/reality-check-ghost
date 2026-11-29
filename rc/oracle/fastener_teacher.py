@@ -1197,7 +1197,15 @@ class Teacher:
         no_stall = self.cfg.no_stall and stop is None and (tol_p > 0 or tol_r > 0) and \
             not getattr(self, "_endgame_open", False) and not self.phase.startswith(
                 ("descend", "close", "insert", "release", "lower", "probe", "push", "press", "centre"))
+        # no_stall descend arm (same flag): the command reaches the grasp target but the live wrist stays held
+        # short (governor zeroing commands, sagging or pinned joints); without this the settle wait spins to
+        # max_steps and then closes blind at the wrong height — a certain miss. Bail so the grasp reads as a miss
+        # and the existing miss path (suspect / re-look / re-aim) runs instead of burning the cap and closing bad.
+        descend_stall = self.cfg.no_stall and stop is None and settle is not None and \
+            self.phase.startswith("descend")
         idle = 0
+        idle_d = 0
+        qerr_best = math.inf
         for _ in range(max_steps):
             p, R = target() if callable(target) else target
             dq, ep, er = self.arm.step_toward(self.q, p, R, v, w)
@@ -1208,16 +1216,37 @@ class Teacher:
                 still = float(np.max(np.abs(self.r.joint_vel()))) < 0.01
                 if qerr < settle or (still and qerr < 5 * settle):   # settled, or stopped against contact/sag
                     return
+                held_short = qerr > 2 * settle
+            else:
+                held_short = False
             if stop is not None and stop():
                 return
             yield from self._emit(dq, g)
+            sent = self._dq_sent[-1] if self.cfg.safety else dq
+            zero_cmd = float(np.max(np.abs(sent))) < self.cfg.no_stall_dq
             if no_stall:
-                sent = self._dq_sent[-1] if self.cfg.safety else dq
                 far = ep > max(tol_p, 0.003) or er > max(tol_r, 0.01)
-                idle = idle + 1 if far and float(np.max(np.abs(sent))) < self.cfg.no_stall_dq else 0
+                idle = idle + 1 if far and zero_cmd else 0
                 if idle >= self.cfg.no_stall_n:
                     self.trace.events.append(f"{self.step}: no_stall: move held at {1e3 * ep:.1f} mm / {er:.3f} rad "
                                              f"from its target with a zero command ({self.phase}): move on")
+                    return
+            if descend_stall:
+                # stuck = held short with a zero command AND making no progress toward the command;
+                # a healthy settle wait converges every step, so this only fires when genuinely pinned
+                if held_short and zero_cmd:
+                    if qerr < qerr_best - 1e-4:
+                        qerr_best = qerr
+                        idle_d = 0
+                    else:
+                        idle_d += 1
+                else:
+                    idle_d = 0
+                if idle_d >= self.cfg.no_stall_n:
+                    self._move_stalled = True
+                    self.trace.events.append(
+                        f"{self.step}: no_stall: descend commanded at the target but the wrist is held "
+                        f"{qerr:.3f} rad short with a zero command ({self.phase}): abort the grasp as a miss")
                     return
 
     def move_path(self, waypoints: list[tuple[np.ndarray, np.ndarray, float]], grip: float | None = None,
@@ -1606,6 +1635,12 @@ class Teacher:
             tgt = lambda: frozen  # noqa: E731
             self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
         yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=cfg.descend_settle, max_steps=120)
+        if getattr(self, "_move_stalled", False):
+            # no_stall descend arm: the wrist never got there — closing would be a blind miss at the wrong height.
+            # Leave the pads open and return: grasped() is false, so the caller's miss path (re-look / re-aim) runs.
+            self._move_stalled = False
+            self.miss_spots.setdefault(name, []).append(tuple(np.round(self.pose(name)[0][:2], 3)))
+            return
         self._set_phase(f"close:{name}")
         k = self.s.parts[name].kit
         self._soft_gap = (max(0.0, width - cfg.soft_close_depth)
