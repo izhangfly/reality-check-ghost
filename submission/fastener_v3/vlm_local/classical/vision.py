@@ -703,12 +703,40 @@ def _calib_wide2() -> bool:
     return os.environ.get("RC_CALIB_WIDE2", "1") != "0"  # sub16w: default on (+1.74 [+0.04,+3.80], #230)
 
 
+def _calib_robot() -> bool:
+    """RC_CALIB_ROBOT=1 (default off): robot-anchored tripod refinement. The robot is a perfectly known object in the
+    step-0 tripod views (start pose, exact joint readings): its silhouette (pedestal column, base, shoulder, upper
+    arm; robot_rim.py, rendered offline from the engine at the nominal tripod poses) sits well above the table plane,
+    so it breaks the position-vs-rotation ambiguity that the coplanar table border and the low fixture leave at
+    +-5 cm tripod shifts. After the usual fit (step-0 / start-pose calls only): a valley search plus a 6-DoF
+    refinement on table + fixture + robot-rim contrast (_robot_refine); kept only when the table + fixture score does
+    not drop by more than RC_CALIB_ROBOT_TOL. Adds ~0.15-0.19 s per tripod at step 0; later refreshes are untouched."""
+    return os.environ.get("RC_CALIB_ROBOT", "0") != "0"
+
+
+def _robot_rim_for(cam_name: str, proprio: dict[str, Any] | None) -> np.ndarray | None:
+    """Rim rows (x, y, z, nu, nv) of the robot silhouette in tripod `cam_name`, or None (flag off, not the real cell,
+    or the arm not at the start pose the rims were rendered at)."""
+    if not _calib_robot() or _cell.CELL_NAME != "real" or not proprio:
+        return None
+    try:
+        from . import robot_rim as _rr
+        q = np.asarray(proprio.get("joint_pos"), float)
+        if q.shape != (6,) or float(np.max(np.abs(q - np.asarray(_rr.HOME_Q, float)))) > 0.01:
+            return None
+        rim = np.asarray(_rr.RIMS.get(cam_name) or [], float)
+        return rim if rim.ndim == 2 and len(rim) >= 30 else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _calibrate_side_camera(
     img: np.ndarray,
     cam_name: str,
     maps: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
     robot_mask: np.ndarray | None,
     fixture_xyyaw: np.ndarray | None,
+    robot_rim: np.ndarray | None = None,
 ) -> tuple[Camera, dict[str, Any]]:
     nom_pos, nom_mat = side_camera_pose(cam_name)
     H, W = img.shape[:2]
@@ -832,13 +860,130 @@ def _calibrate_side_camera(
         if sc > best_sc:
             best_sc, best_dp, best_dr = sc, dp, dr
 
+    rob_info: dict[str, Any] = {}
+    if robot_rim is not None:
+        best_dp, best_dr, rob_info = _robot_refine(img, robot_rim, nom_pos, nom_mat, f, cx, cy, grad_fine,
+                                                   eval_cam_batch, best_dp, best_dr, pmax, rmax)
     cam = Camera(cam_name, nom_pos + best_dp, nom_mat @ _rodrigues_batch(best_dr[None])[0], SIDE_CAMERA_FOVY, W, H)
     info = {
         "dpos": best_dp.tolist(),
         "drot_deg": np.degrees(best_dr).tolist(),
         "score": float(best_sc),
     }
+    if rob_info:
+        info["robot"] = rob_info
     return cam, info
+
+
+def _rotvec_from_mats(R: np.ndarray) -> np.ndarray:
+    """Batch log map SO(3) -> rotation vectors (B, 3, 3) -> (B, 3)."""
+    tr = np.clip(0.5 * (np.trace(R, axis1=1, axis2=2) - 1.0), -1.0, 1.0)
+    th = np.arccos(tr)
+    w = np.stack([R[:, 2, 1] - R[:, 1, 2], R[:, 0, 2] - R[:, 2, 0], R[:, 1, 0] - R[:, 0, 1]], axis=-1)
+    s = np.sin(th)
+    k = np.where(s > 1e-9, th / (2.0 * np.where(s > 1e-9, s, 1.0)), 0.5)
+    return w * k[:, None]
+
+
+def _robot_refine(img, rim, nom_pos, nom_mat, f, cx, cy, grad_fine, eval_cam_batch, dp0, dr0, pmax, rmax):
+    """RC_CALIB_ROBOT: refine (dpos, drot) on the table + fixture score plus the robot silhouette contrast (robot_rim
+    rows: 3D silhouette point, 2D outward image normal at the nominal pose). The table / fixture fit leaves a valley
+    where a camera shift is undone by a rotation; the robot (farther, higher) moves along it. Stage 1 searches that
+    valley: position offsets on a grid, each with the rotation that keeps the current optical-axis target (on the
+    table) fixed in the image, scored on blurred contrast with a wide capture range. Stage 2: 6-DoF coordinate
+    descent on the fine score. Kept only when the table + fixture score drops by at most RC_CALIB_ROBOT_TOL."""
+    w_rob = float(os.environ.get("RC_CALIB_ROBOT_W", "3.0"))
+    tol = float(os.environ.get("RC_CALIB_ROBOT_TOL", "0.08"))
+    span = float(os.environ.get("RC_CALIB_ROBOT_SPAN", "0.03"))
+    imf = img.astype(np.float32)
+    chans = [imf[..., k] for k in range(3)]
+    chans_blur = [_box_blur(c, 3) for c in chans]
+    pts = rim[:, :3]
+    nu, nv = rim[:, 3][None, :], rim[:, 4][None, :]
+
+    def rob_batch(dps, drs, chs, off):
+        cpos = nom_pos[None, :] + dps
+        cmat = np.einsum("ij,bjk->bik", nom_mat, _rodrigues_batch(drs))
+        u0, v0, d0 = _project_batch_cam(pts, cpos, cmat, f, cx, cy)
+        diff = np.zeros_like(u0)
+        ok = d0 > 0.1
+        for ch in chs:
+            a, ok1 = _bilinear_sample(ch, u0 - off * nu, v0 - off * nv)   # robot side
+            b, ok2 = _bilinear_sample(ch, u0 + off * nu, v0 + off * nv)   # background side
+            diff += np.abs(a - b)
+            ok &= ok1 & ok2
+        sc = np.where(ok, np.clip(diff / 75.0, 0.0, 2.0), 0.0)
+        return sc.sum(axis=-1) / np.maximum(ok.sum(axis=-1), 8)
+
+    def total(dps, drs, fine=True):
+        base = eval_cam_batch(dps, drs, grad_fine, 2.5)
+        return base + w_rob * rob_batch(dps, drs, chans, 2.5), base
+
+    dp, dr = dp0.copy(), dr0.copy()
+    t0, b0 = total(dp[None], dr[None])
+    rob0 = float(t0[0] - b0[0])
+
+    # Stage 1: valley search
+    cmat0 = nom_mat @ _rodrigues_batch(dr[None])[0]
+    cpos0 = nom_pos + dp
+    fwd = -cmat0[:, 2]
+    tgt = cpos0 + fwd * ((0.03 - cpos0[2]) / fwd[2] if fwd[2] < -0.05 else 1.0)
+    g = np.linspace(-span, span, int(os.environ.get("RC_CALIB_ROBOT_GRID", "7")))
+    gx, gy, gz = np.meshgrid(g, g, g, indexing="ij")
+    deltas = np.stack([gx.ravel(), gy.ravel(), gz.ravel()], axis=-1)
+    newpos = cpos0[None, :] + deltas
+    d_old = (tgt - cpos0) / np.linalg.norm(tgt - cpos0)
+    d_new = tgt[None, :] - newpos
+    d_new /= np.linalg.norm(d_new, axis=1, keepdims=True)
+    ax_ = np.cross(np.broadcast_to(d_old, d_new.shape), d_new)
+    sn = np.linalg.norm(ax_, axis=1)
+    cs = d_new @ d_old
+    ang_ = np.arctan2(sn, cs)
+    rv = ax_ * (ang_ / np.maximum(sn, 1e-12))[:, None]
+    R_al = _rodrigues_batch(rv)
+    cmat_new = np.einsum("bij,jk->bik", R_al, cmat0)
+    drs_v = _rotvec_from_mats(np.einsum("ji,bjk->bik", nom_mat, cmat_new))
+    dps_v = dp[None, :] + deltas
+    okb = np.all(np.abs(dps_v) <= pmax, axis=1) & np.all(np.abs(drs_v) <= rmax, axis=1)
+    dps_v, drs_v = dps_v[okb], drs_v[okb]
+    sc_v = eval_cam_batch(dps_v, drs_v, grad_fine, 2.5) + w_rob * rob_batch(dps_v, drs_v, chans_blur, 5.0)
+    order = np.argsort(sc_v)[::-1][:int(os.environ.get("RC_CALIB_ROBOT_STARTS", "3"))]
+    starts = [(dp, dr)] + [(dps_v[i], drs_v[i]) for i in order]
+
+    best = (float(t0[0]), dp, dr)
+    for sdp, sdr in starts:
+        cdp, cdr = sdp.copy(), sdr.copy()
+        sc = float(total(cdp[None], cdr[None])[0][0])
+        for r_step, p_step in ((math.radians(0.4), 0.008), (math.radians(0.2), 0.004),
+                               (math.radians(0.09), 0.002), (math.radians(0.04), 0.001)):
+            for _ in range(5):
+                dps, drs = [], []
+                for ax in range(3):
+                    for sgn in (-1.0, 1.0):
+                        r2 = cdr.copy()
+                        r2[ax] += sgn * r_step
+                        if abs(r2[ax]) <= rmax:
+                            dps.append(cdp); drs.append(r2)
+                        p2 = cdp.copy()
+                        p2[ax] += sgn * p_step
+                        if abs(p2[ax]) <= pmax:
+                            dps.append(p2); drs.append(cdr)
+                dps_a, drs_a = np.array(dps), np.array(drs)
+                c_scs, _ = total(dps_a, drs_a)
+                k = int(np.argmax(c_scs))
+                if c_scs[k] > sc + 1e-6:
+                    sc, cdp, cdr = float(c_scs[k]), dps_a[k], drs_a[k]
+                else:
+                    break
+        if sc > best[0]:
+            best = (sc, cdp, cdr)
+    _, dp, dr = best
+    t1, b1 = total(dp[None], dr[None])
+    base1 = float(b1[0])
+    keep = base1 >= float(b0[0]) - tol
+    info = {"kept": bool(keep), "base0": float(b0[0]), "base1": base1, "rob0": rob0, "rob1": float(t1[0] - b1[0]),
+            "ddpos_mm": (1000.0 * (dp - dp0)).tolist(), "cand_dp": dp.tolist(), "cand_dr": dr.tolist()}
+    return (dp, dr, info) if keep else (dp0, dr0, info)
 
 
 def _seats_from_fixture_pose(fx: float, fy: float, fyaw: float) -> tuple[dict[str, list[float]], dict[str, dict[str, Any]]]:
@@ -2419,7 +2564,12 @@ def _estimate_scene_classical(obs: dict[str, Any], fixture_hint: dict[str, Any] 
     rob_masks: dict[str, np.ndarray] = {}
     for name, img in (("left", img_left), ("right", img_right)):
         if img is not None:
-            cam_cal, info = _calibrate_side_camera(img, name, maps_by_view[name], rob_masks_nom[name], fixture_xyyaw)
+            rim = _robot_rim_for(name, proprio)
+            if rim is None:
+                cam_cal, info = _calibrate_side_camera(img, name, maps_by_view[name], rob_masks_nom[name], fixture_xyyaw)
+            else:
+                cam_cal, info = _calibrate_side_camera(img, name, maps_by_view[name], rob_masks_nom[name], fixture_xyyaw,
+                                                       robot_rim=rim)
             cams[name] = cam_cal
             cam_cal_info[name] = info
             rob_masks[name] = _project_capsules_mask(capsules, cam_cal, pad_px=4.0)
