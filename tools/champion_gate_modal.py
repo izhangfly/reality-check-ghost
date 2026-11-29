@@ -21,6 +21,7 @@ Env contract (read at import time, on the local side; champion_gate.py sets ever
     CG_GPU       "RTX-PRO-6000,L40S" (comma list = Modal GPU fallback order)
     CG_TASK_PACKS  optional task-pack dir for `rc_engine --task-packs` (stand-in tasks + profiles/eval.json, the
                  way the organisers mount the hidden packs and their private eval profile)
+    CG_POLICY_ENV  optional comma list KEY=VAL baked into the image env (the policy process inherits it)
 
     modal run tools/champion_gate_modal.py --plan PLAN.json --act-budget-s 60 --out FILE.json
 PLAN.json = {"slices": {"<name>": [{"task": id, "seed": n, "profile": "public"|"eval"}, ...], ...}}: one container
@@ -48,6 +49,22 @@ _IMAGE = os.environ.get("CG_IMAGE", "ghcr.io/lucasucal/rc-policy:missing-CG_IMAG
 _TASK_PACKS = os.environ.get("CG_TASK_PACKS", "")
 _GPU = [g.strip() for g in os.environ.get("CG_GPU", "RTX-PRO-6000,L40S").split(",") if g.strip()]
 
+
+def _policy_extra() -> dict[str, str]:
+    """CG_POLICY_ENV='RC_HEAVY_QUICK_GRASP=1,OTHER=0' is baked into the image so the policy process sees it.
+    Empty (the default) leaves the policy env unchanged."""
+    out: dict[str, str] = {}
+    for part in os.environ.get("CG_POLICY_ENV", "").split(","):
+        if "=" not in part:
+            continue
+        k, v = part.split("=", 1)
+        if k.strip():
+            out[k.strip()] = v.strip()
+    return out
+
+
+_POL = _policy_extra()
+
 R_PACK, R_ART, R_TP = "/opt/rc-pack", "/opt/cg", "/opt/cg-task-packs"
 ENGINE_PORT, POLICY_PORT = 8090, 8080
 _IGN = ["**/__pycache__", "**/.venv", ".venv"]
@@ -60,7 +77,7 @@ img = (
     .run_commands("(command -v apt-get >/dev/null && apt-get update -qq && DEBIAN_FRONTEND=noninteractive "
                   "apt-get install -y -qq --no-install-recommends libegl1 libgl1 libglx-mesa0 libosmesa6 "
                   ">/dev/null && rm -rf /var/lib/apt/lists/*) || true")
-    .env({"PYTHONUNBUFFERED": "1"})
+    .env({"PYTHONUNBUFFERED": "1", **_POL})
 )
 if _PACK:
     img = (img.add_local_dir(f"{_PACK}/engine", f"{R_PACK}/engine", ignore=_IGN)

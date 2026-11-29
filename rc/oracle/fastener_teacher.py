@@ -121,6 +121,10 @@ class TeacherConfig:
     w_fast: float = 2.5         # rad/s free-space rotation
     v_near: float = 0.30        # approach speed within a few cm
     v_fine: float = 0.06        # final descent / insertion
+    # RC_HEAVY_QUICK_GRASP=1 (default off, so the unset path stays the one below): M24/M30 bolts going to the
+    # tray, and M24/M30/M36 nuts, descend at 0.20 m/s, close for 9 steps and lift at 0.25 m/s. Bolts into holes,
+    # M16 parts and washers are unchanged.
+    heavy_quick_grasp: bool = False
     carry_frac: float = 1.0     # joint-space carry speed, fraction of the per-step limits
     carry_frac_bolt: float = 1.0    # same with a bolt in the hand (heavy brass bolts slip)
     release_wait: int = 2       # steps holding still after opening, before backing off
@@ -1179,6 +1183,30 @@ class Teacher:
     def preshape(self, width: float) -> float:
         return self.r.grip_for_gap(width + self.cfg.preshape_margin)
 
+    def _heavy_quick_enabled(self) -> bool:
+        if self.cfg.heavy_quick_grasp:
+            return True
+        return os.environ.get("RC_HEAVY_QUICK_GRASP", "").strip() == "1"
+
+    def _hq_now(self) -> bool:
+        return bool(getattr(self, "_hq", False))
+
+    def _heavy_quick(self, name: str, seat) -> bool:
+        """M24/M30 bolts into the tray, and M24/M30/M36 nuts. Not hole bolts, M16 parts or washers."""
+        if not self._heavy_quick_enabled():
+            return False
+        part = self.s.parts.get(name)
+        if part is None:
+            return False
+        kid = part.kit_id
+        if part.kit.shape == "bolt":
+            if seat is None or seat.kind != TRAY:
+                return False
+            return kid.startswith(("bolt_m24", "bolt_m30"))
+        if part.kit.shape == "nut":
+            return kid in ("nut_m24", "nut_m30", "nut_m36")
+        return False
+
     def _grasp_at(self, name: str, ps: np.ndarray, Rs: np.ndarray, width: float, approach: np.ndarray,
                   hover: float | None = None, track: Callable[[], tuple[np.ndarray, np.ndarray]] | None = None,
                   gm_yaw: tuple | None = None) -> Iterator[Action]:
@@ -1245,7 +1273,10 @@ class Teacher:
             frozen = tgt()
             tgt = lambda: frozen  # noqa: E731
             self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
-        yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
+        if self._hq_now():
+            yield from self.move(tgt, 0.20, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
+        else:
+            yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
         self._set_phase(f"close:{name}")
         k = self.s.parts[name].kit
         self._soft_gap = (max(0.0, width - cfg.soft_close_depth)
@@ -1253,7 +1284,10 @@ class Teacher:
                           max(0.0, width - cfg.soft_close_nut)
                           if cfg.soft_close_nut > 0 and k.shape == "nut" and k.across_flats < 0.02 else None)
         self._soft_close = self.r.grip_for_gap(self._soft_gap) if self._soft_gap is not None else None
-        yield from self.gripper(0.0, max_steps=30)
+        if self._hq_now():
+            yield from self.gripper(0.0, max_steps=9, min_steps=9)
+        else:
+            yield from self.gripper(0.0, max_steps=30)
         yield from self.hold(2, 0.0)
         self._centred = False
         n_sq, step_deg = getattr(self, "_centre_plan", (0, 0.0))
@@ -3249,6 +3283,7 @@ class Teacher:
             self._soft_close = None
             self._held_onedge = None
             self.grasp_kind = ""
+            self._hq = False
             st = self.state_of(name)
             self._picked_state = st
             self.trace.events.append(f"{self.step}: {name} attempt {attempt + 1} state {st}")
@@ -3282,6 +3317,7 @@ class Teacher:
                 yield from self.push_over_bolt(name)
                 continue
             # -------- grasp
+            self._hq = self._heavy_quick(name, seat)
             if g.shape == "bolt":
                 if st == "lying":
                     # by the head (let go nearer the seat) unless the bolt is long: a long bolt held at its head
@@ -3525,7 +3561,10 @@ class Teacher:
             self.held, self.T_sp = None, None
             self.measure_hold(name)                    # grasp frame from the estimate right after the re-look
             self._set_phase(f"lift:{name}")
-            yield from self.lift(0.06 if st != "tilted" else 0.05)
+            if self._hq_now():
+                yield from self.lift(0.06 if st != "tilted" else 0.05, v=0.25)
+            else:
+                yield from self.lift(0.06 if st != "tilted" else 0.05)
             self.src.hint(Hint.GRASPED, name, self.step)
             if not self.grasped(name):
                 self.held, self.T_sp = None, None
