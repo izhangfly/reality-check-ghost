@@ -288,6 +288,14 @@ class TeacherConfig:
     probe_stall_frac: float = 0.3   # ... or its per-step advance under this fraction of the commanded, twice
     probe_overrun: float = 0.002    # command may run this far past `reach` while waiting for the stall (m)
     probe_reach_extra: float = 0.004  # probe travel beyond the nominal clearance (m)
+    # pad-nut port (rival inventory #5 + nut-pocket block; each default off, A/B on camera cells):
+    pad_y_extra: float = 0.0          # camera sources: extra in-hand offset along the site +y (closing axis, m) on top of
+                                      # the pad midpoint, for held nuts and M30 bolts (sim pads are asymmetric)
+    pocket_drop: float = 0.0          # > 0: after centring, raise the nut so its bottom face is this far above the
+                                      # pocket floor (m) before letting go (rival: floor + t/2 + 3 mm)
+    pocket_base_bias: float = 0.0     # nut let go this far (m, xy) toward the robot base from the centred pose
+    pocket_release_ramp: int = 0      # > 0: open over this many steps, to AF + release_margin for an M24 nut, fully
+                                      # open for the others (0 = the plain release: AF + margin, as fast as it goes)
     probe_lift: float = 0.001   # part lifted this far while probing (m)
     probe_debug: bool = False   # log every probe's (command, live) travel in the trace
     stale_push: bool = False    # camera sources: after a nut push, a look that still puts it at the pre-push spot is
@@ -1004,6 +1012,10 @@ class Teacher:
                     yaw = math.pi / 2 + k * math.pi / 3
                     x = np.array([math.cos(yaw), math.sin(yaw), 0.0])
                 tR = frame(z=np.array([0.0, 0.0, zsign]), x=x)
+        if not self.inhand_reliable and self.cfg.pad_y_extra and (
+                sp.shape == "nut" or (sp.shape == "bolt" and "m30" in str(sp.kit_id))):
+            tp = tp.copy()
+            tp[1] += self.cfg.pad_y_extra
         self.T_sp = (tp, tR)
         self.held = name
 
@@ -2086,8 +2098,9 @@ class Teacher:
         yield from self.hold(10)
 
     # ================================================================ skills: placing
-    def release(self, width: float, back: np.ndarray, n_wait: int = 6, guided: bool = False) -> Iterator[Action]:
-        g = self.r.grip_for_gap(width + self.cfg.release_margin)
+    def release(self, width: float, back: np.ndarray, n_wait: int = 6, guided: bool = False, ramp: int = 0,
+                full: bool = False) -> Iterator[Action]:
+        g = self.r.grip_for_gap(1.0 if full else width + self.cfg.release_margin)
         self._set_phase(f"release:{self.held}")
         staged = None
         if guided and self.cfg.release_guided and self.held in self.s.parts:
@@ -2105,7 +2118,12 @@ class Teacher:
             p0, R0 = self.site_cmd()
             yield from self.move((p0 + np.array([0.0, 0.0, 0.01]), R0), self.cfg.v_fine, tol_p=0.001, tol_r=0.02,
                                  max_steps=20)
-        yield from self.gripper(g, max_steps=15)
+        if ramp > 0:       # pocket_release_ramp: open gently, the command stepped linearly over `ramp` steps
+            g0 = float(self.grip)
+            for i in range(1, ramp + 1):
+                yield from self._emit(np.zeros(6), g0 + (g - g0) * i / ramp)
+        else:
+            yield from self.gripper(g, max_steps=15)
         yield from self.hold(n_wait, g)
         p, R = self.site_cmd()
         if self.held:      # where the hand let it go (the teacher's own estimate, used if perception goes stale)
@@ -2868,8 +2886,29 @@ class Teacher:
             self._probe_seat = seat.seat_id
             yield from self.probe_centre(name, axes, reach, live_servo=self.cfg.live_servo_pocket)
         elif seated:
-            yield from self.align_part_xy(name, c[:2], c[2], Rq, steps=4)
-        yield from self.release(g.across_flats, back=np.array([0, 0, 0.07]), n_wait=self.cfg.release_wait)
+            yield from self.align_part_xy(name, c[:2] + self._pocket_bias(seat), c[2], Rq, steps=4)
+        if seated and self.cfg.pocket_base_bias > 0 and self.cfg.pocket_probe and not self.inhand_reliable \
+                and getattr(self, "_probe_moved", None) is not None:
+            # pocket_base_bias: shift the centred nut toward the robot base before letting go
+            yield from self.servo_live_xy(self.r.site_live()[0][:2] + self._pocket_bias(seat), self.site_cmd()[0],
+                                          self.site_cmd()[1], name)
+        if seated and self.cfg.pocket_drop > 0:
+            # pocket_drop: let go with the nut's bottom face pocket_drop above the floor (it was let go ~0.8 mm up)
+            p_s, R_s = self.site_cmd()
+            up = max(0.0, self.cfg.pocket_drop - 0.0008)
+            yield from self.move((p_s + np.array([0.0, 0.0, up]), R_s), self.cfg.v_fine, grip=0.0, tol_p=0.0004,
+                                 tol_r=0.01, max_steps=8)
+        ramp = int(self.cfg.pocket_release_ramp)
+        full = ramp > 0 and "m24" not in str(g.kit_id)
+        yield from self.release(g.across_flats, back=np.array([0, 0, 0.07]), n_wait=self.cfg.release_wait, ramp=ramp,
+                                full=full)
+
+    def _pocket_bias(self, seat) -> np.ndarray:
+        """pocket_base_bias: xy shift (m) toward the robot base (the base frame origin) for a nut let go in `seat`."""
+        b = float(self.cfg.pocket_base_bias)
+        xy = np.asarray(seat.xy, float)[:2]
+        n = float(np.linalg.norm(xy))
+        return np.zeros(2) if b <= 0 or n < 1e-6 else -b * xy / n
 
     def _settle(self, max_steps: int = 10, tol: float = 0.0002) -> Iterator[Action]:
         """Hold until the live wrist stops moving (two successive live readings within tol)."""
