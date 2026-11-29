@@ -706,7 +706,7 @@ def _calib_wide2() -> bool:
 def _calib_gate_mode() -> str:
     """RC_CALIB_GATE (default "1"): the WIDE2 fit only where the default fit shows a large tripod shift.
     The default fit runs first; if its solution sits near the default bounds (|dpos| >= RC_CALIB_GATE_P on any axis or
-    |drot| >= RC_CALIB_GATE_R deg on any axis: the signature of a 3-5 cm shift explained by rotation), the WIDE2 fit
+    |drot| >= RC_CALIB_GATE_R (3.0) deg on any axis: the signature of a 3-5 cm shift explained by rotation), the WIDE2 fit
     runs and is used instead. Small shifts (all public reps, most eval reps) keep the default fit bit-identically.
     RC_CALIB_WIDE2=1 still forces WIDE2 everywhere; RC_CALIB_GATE=0 restores the plain default fit."""
     return os.environ.get("RC_CALIB_GATE", "1")
@@ -725,7 +725,7 @@ def _calibrate_side_camera(
     if _calib_gate_mode() == "0":
         return cam, info
     gp = float(os.environ.get("RC_CALIB_GATE_P", "0.025"))
-    gr = float(os.environ.get("RC_CALIB_GATE_R", "2.5"))
+    gr = float(os.environ.get("RC_CALIB_GATE_R", "3.0"))
     big = (max(abs(v) for v in info["dpos"]) >= gp) or (max(abs(v) for v in info["drot_deg"]) >= gr)
     if not big:
         return cam, info

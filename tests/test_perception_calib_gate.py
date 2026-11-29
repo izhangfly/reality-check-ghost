@@ -35,7 +35,7 @@ def test_large_rotation_uses_wide2(monkeypatch):
     calls = []
     monkeypatch.delenv("RC_CALIB_WIDE2", raising=False)
     monkeypatch.delenv("RC_CALIB_GATE", raising=False)
-    monkeypatch.setattr(V, "_calibrate_side_camera_fit", _fake(calls, [0.0, 0.0, 0.0], [0.0, 3.1, 0.0]))
+    monkeypatch.setattr(V, "_calibrate_side_camera_fit", _fake(calls, [0.0, 0.0, 0.0], [0.0, 3.2, 0.0]))
     cam, _ = V._calibrate_side_camera(None, "left", None, None, None)
     assert cam == "W2"
 
