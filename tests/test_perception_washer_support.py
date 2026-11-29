@@ -60,7 +60,7 @@ def test_geometry_rejects_conflicting_evidence(case):
 
 
 @pytest.mark.parametrize(('flag', 'name', 'miss_step', 'invalidate', 'corrected'), [
-    (None, 'p0', 50, None, False),
+    (None, 'p0', 50, None, True),     # sub18: default on (unset = enabled)
     ('0', 'p0', 50, None, False),
     ('1', 'p1', 50, None, False),
     ('1', 'p0', 2, None, False),

@@ -2970,7 +2970,7 @@ class Teacher:
                 yield from self.pick_washer(name)
             if not self.grasped(name):
                 self.trace.events.append(f"{self.step}: {name} grasp missed")
-                if g.shape == WASHER and os.environ.get("RC_WASHER_SUPPORT_PLANE") == "1":
+                if g.shape == WASHER and os.environ.get("RC_WASHER_SUPPORT_PLANE", "1") == "1":
                     self._report_empty_washer_close(name)
                 if name in self._reopened:
                     # verify_seat re-opened it on a look that put it off the seat, and nothing is there: that look

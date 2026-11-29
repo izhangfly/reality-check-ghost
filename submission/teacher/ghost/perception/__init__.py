@@ -288,7 +288,7 @@ class Estimator:
     # ----------------------------------------------------------------- public
     def hint(self, event: str, part: str, step: int) -> None:
         if event == "empty_washer_close":
-            if os.environ.get("RC_WASHER_SUPPORT_PLANE") == "1":
+            if os.environ.get("RC_WASHER_SUPPORT_PLANE", "1") == "1":
                 self._empty_washer = (part, step)
             return
         if event in ("grasped", "released"):
@@ -1053,7 +1053,7 @@ class Estimator:
         miss = getattr(self, "_empty_washer", None)
         if (miss is not None and miss[0] == name and 0 < step - miss[1] <= 60
                 and self.held is None and cur.shape == "washer" and pts[0] is not None
-                and os.environ.get("RC_WASHER_SUPPORT_PLANE") == "1"):
+                and os.environ.get("RC_WASHER_SUPPORT_PLANE", "1") == "1"):
             table_center = _washer_table_center(cur, d, cam, self.state)
             if table_center is not None:
                 zs = [float(table_center[2])] * 3

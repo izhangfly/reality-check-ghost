@@ -107,7 +107,7 @@ _LEN_ADJ = r"(?:(?!(?:bolt|nut|washer|the|a|an|and|or|then|to|into|in|on|it|its|
 
 
 def _bolt_length_on() -> bool:
-    return os.environ.get("RC_BOLT_LENGTH", "0") == "1"
+    return os.environ.get("RC_BOLT_LENGTH", "1") == "1"
 
 
 def _bolt_lengths(t: str) -> str:
@@ -406,7 +406,7 @@ def _goal_seat_word(seg: str) -> str | None:
 
 def _attach_destinations(text: str, mentions: list[_Mention]) -> list[_Mention]:
     t = " " + text.lower().replace(",", " , ").replace(".", " . ") + " "
-    locative = os.environ.get("RC_PLAN_LOCATIVE", "0") == "1"
+    locative = os.environ.get("RC_PLAN_LOCATIVE", "1") == "1"
     keep: list[_Mention] = []
     for i, m in enumerate(mentions):
         if m.avoid:
@@ -669,7 +669,7 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
         used.add(i)
         chosen.append((m, i))
         refs.append((m.start, m.kind, i))
-    washer_bore = os.environ.get("RC_PLANNER_WASHER_BORE", "0") == "1"
+    washer_bore = os.environ.get("RC_PLANNER_WASHER_BORE", "1") == "1"
     through_bore = _through_bolt_bore(text, low, raw, chosen, parts, seats) if washer_bore else None
     default_over: set[int] = set()              # washers whose over-hole came from the unsized default (audit #9)
     for m, i in chosen:

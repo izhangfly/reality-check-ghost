@@ -59,7 +59,7 @@ def test_flag_on_fixes(monkeypatch, text, parts, want, old):
 
 @pytest.mark.parametrize("text,parts,want,old", FIXED, ids=[c[0] for c in FIXED])
 def test_flag_off_is_old_plan(monkeypatch, text, parts, want, old):
-    monkeypatch.delenv("RC_PLAN_LOCATIVE", raising=False)
+    monkeypatch.setenv("RC_PLAN_LOCATIVE", "0")   # sub18: default on, so off is explicit
     assert _goals(text, parts) == old
 
 

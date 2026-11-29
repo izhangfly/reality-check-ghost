@@ -76,7 +76,7 @@ def test_impossible_size_keeps_the_rest_of_the_plan(monkeypatch):
 
 
 def test_flag_off_is_the_old_plan(monkeypatch):
-    monkeypatch.delenv("RC_BOLT_LENGTH", raising=False)
+    monkeypatch.setenv("RC_BOLT_LENGTH", "0")   # sub18: default on, so off is explicit
     assert _goals("Put the 50 mm bolt into its hole.", BN) == [(1, "bore_m24")]      # the bug: the decoy
     assert _goals("Put the 80 mm bolt into its hole.", BN) == [(1, "bore_m24")]
 

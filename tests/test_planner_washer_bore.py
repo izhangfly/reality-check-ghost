@@ -69,7 +69,7 @@ def _goals(text, parts):
 def test_unsized_over_hole_follows_the_bolt_through_it(text, parts, want_on, want_off, monkeypatch):
     monkeypatch.setenv("RC_PLANNER_WASHER_BORE", "1")
     assert _goals(text, parts) == want_on
-    monkeypatch.delenv("RC_PLANNER_WASHER_BORE")
+    monkeypatch.setenv("RC_PLANNER_WASHER_BORE", "0")   # sub18: default on, so off is explicit
     assert _goals(text, parts) == want_off
 
 
@@ -77,7 +77,7 @@ def test_unsized_over_hole_follows_the_bolt_through_it(text, parts, want_on, wan
 def test_must_not_change(text, parts, want, monkeypatch):
     monkeypatch.setenv("RC_PLANNER_WASHER_BORE", "1")
     on = plan(text, parts, SEATS)
-    monkeypatch.delenv("RC_PLANNER_WASHER_BORE")
+    monkeypatch.setenv("RC_PLANNER_WASHER_BORE", "0")   # sub18: default on, so off is explicit
     off = plan(text, parts, SEATS)
     assert repr(on) == repr(off)
     assert [(g.part, g.dest) for g in on.goals] == want
