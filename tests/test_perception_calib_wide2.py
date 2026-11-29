@@ -16,7 +16,7 @@ def _vision():
 def test_wide2_default_off(monkeypatch):
     V = _vision()
     monkeypatch.delenv("RC_CALIB_WIDE2", raising=False)
-    assert V._calib_wide2() is True   # sub16w build: default on
+    assert V._calib_wide2() is False   # sub19n build: WIDE2 off
     monkeypatch.setenv("RC_CALIB_WIDE2", "1")
     assert V._calib_wide2() is True
 
