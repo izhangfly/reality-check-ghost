@@ -522,7 +522,7 @@ class TeacherConfig:
     # (3) a different strategy: nudge the part and look again, or lay a standing bolt down / swap head and shank for
     # a lying one; then (1)-(3) again. A cell that failed is never executed again (a grasp that has no unblocked
     # variant left is not made); the memory is cleared when the goal is met. Nothing changes until the first miss.
-    grasp_memory: bool = False
+    grasp_memory: bool = True  # sub19: on (PR #249, +0.50 [-0.08,+1.20], 3 rescues / 0 losses, zero-miss reps bit-identical)
     gm_shadow: bool = False         # measurement only: record the failed cells and count grasps that land in one,
                                     # change nothing (the base arm of an A/B, to count the repeats grasp_memory removes)
     gm_cell_xy: float = 0.01        # m, quantisation of the estimate xy

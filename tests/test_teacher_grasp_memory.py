@@ -11,9 +11,9 @@ from rc.oracle import fastener_teacher as ft
 from rc.oracle.fastener_teacher import GraspMemory
 
 
-def test_defaults_off():
+def test_defaults_sub19():
     c = ft.TeacherConfig()
-    assert not c.grasp_memory and not c.gm_shadow
+    assert c.grasp_memory and not c.gm_shadow   # sub19: grasp_memory on
 
 
 def test_memory_blocks_a_repeated_cell():
