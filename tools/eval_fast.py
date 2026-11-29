@@ -218,6 +218,13 @@ def worker_run(job) -> dict:
     extra = {}
     if len(job) > 3:
         cfg, profile, arm = (list(job[3:]) + ["", "public", ""])[:3]
+        # "env.NAME=value" items in the job cfg set environment variables for this job only (flags read per call)
+        env = dict(kv[4:].split("=", 1) for kv in cfg.split(",") if kv.startswith("env."))
+        cfg = ",".join(kv for kv in cfg.split(",") if kv and not kv.startswith("env."))
+        for k in _JOB_CFG.pop("env", ()):
+            os.environ.pop(k, None)
+        os.environ.update(env)
+        _JOB_CFG["env"] = list(env)
         base = _JOB_CFG.setdefault("base", _INFO.get("cfg", ""))
         if _JOB_CFG.get("cur") != cfg:
             m._apply_cfg(",".join(x for x in (base, cfg) if x))
