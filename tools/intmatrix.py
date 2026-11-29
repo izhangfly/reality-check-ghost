@@ -448,9 +448,11 @@ def report2(names: list[str], base: str) -> str:
         if t.get("pack") in ("onbolt", "thinwasher", "smallnut", "ordered", "jl1", "loopcells", "nutpocket"):
             _groups.setdefault(t["pack"], set()).add(t["task"])
     _extra = set().union(*_groups.values()) if _groups else set()   # extra cells, reported separately
+    _tall = set(suite.get("tall_hl1") or [])      # hl1 tasks re-run on extra seeds (>= 3400): their own group
+    _tallk = {(j[0], int(j[1])) for j in suite["jobs"] if j[0] in _tall and int(j[1]) >= 3400}
     keys_by = {"tray": [k for k in keys if k[0] == "bolt_to_tray"],
                "bn": [k for k in keys if k[0] == "bolt_and_nut_to_fixture"],
-               "hl1": [k for k in keys if not k[0].startswith("bolt_") and k[0] not in _extra]}
+               "hl1": [k for k in keys if not k[0].startswith("bolt_") and k[0] not in _extra and k not in _tallk]}
     cfg = load_arms()
     data = {n: _rows2(n) for n in names}
     common = [k for k in keys if all(k in data[n] for n in names)]
@@ -494,8 +496,11 @@ def report2(names: list[str], base: str) -> str:
         pv = [float(d[k].get("points") or 0) for k in d if prof[k] == "public"]
         ev = [float(d[k].get("points") or 0) for k in d if prof[k] == "eval"]
         L.append(f"- {n}: {sum(pv) / max(len(pv), 1):.1f} (n={len(pv)}) / {sum(ev) / max(len(ev), 1):.1f} (n={len(ev)})")
-    for gname, gset in sorted(_groups.items()):
-      xk = [k for k in keys if k[0] in gset and all(k in data[n] for n in names)]
+    _gk = {g: [k for k in keys if k[0] in gs] for g, gs in _groups.items()}
+    if _tallk:
+        _gk["onbolt_tall (hl1 tasks, extra seeds)"] = [k for k in keys if k in _tallk]
+    for gname, gkeys in sorted(_gk.items()):
+      xk = [k for k in gkeys if all(k in data[n] for n in names)]
       if xk:
         L += ["", f"Extra cells ({gname}), n={len(xk)} paired: mean pts / success, paired d vs base [90% CI], "
                   "episodes with a wrong-size part moved / with est!=true kit at a grasp:", ""]

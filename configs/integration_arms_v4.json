@@ -430,6 +430,20 @@
    "cfg": "place_sup=true,place_sup_wob_len=0",
    "parent": "P197_off",
    "note": "place_sup=1, place_sup_wob_len=0"
+  },
+  {
+   "name": "P201_on",
+   "base": "f5ef64e",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "cfg": "seat_supervise=true",
+   "parent": "P197_off",
+   "note": "PR #201 seat_supervise=1 (branch 190-seat-supervisor f5ef64e on build-sub13b)"
   }
  ]
 }

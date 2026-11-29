@@ -9,7 +9,7 @@
    "note": "PR #55 hl1 pack (validated hidden proxy); eval-like profile = its profiles/eval.json"
   }
  },
- "seeds": "hl1+jl1 2016 (3:1); b&n 2512-2543; tray 2272-2287; nut-in-pocket (v4_16-18 + c_hex ly/oe) and washer-on-bolt (v4_26-28 + c_onb) x4 (2 eval + 2 public), seeds 3200+10i+r; judge timing",
+ "seeds": "hl1+jl1 2016 (3:1); b&n 2512-2543; tray 2272-2287; nut-in-pocket (v4_16-18 + c_hex ly/oe) and washer-on-bolt (v4_26-28 + c_onb) x4 (2 eval + 2 public), seeds 3200+10i+r; judge timing; + c_onb decoy cells x4 (3300+); + TALL-bolt washer-on-bolt hl1 tasks (M33 on M24x70: tr081/084/087/089; M33 on M30x100: tr077/078/086/090) x4 (2 eval + 2 public), seeds 3400+10k+r, reported as group onbolt_tall",
  "engine": "60b22ac",
  "state": "perception",
  "pairing": "every arm of a batch runs the same job in the same container (one process per arm)",
@@ -1677,6 +1677,27 @@
    "n_goals": 1,
    "band": "onbolt (reported separately)",
    "weight": 0.0
+  },
+  {
+   "task": "c_onb_st_w33b30_decoy",
+   "pack": "onbolt",
+   "n_goals": 1,
+   "band": "onbolt (reported separately)",
+   "weight": 0.0
+  },
+  {
+   "task": "c_onb_st_w16b16_decoy",
+   "pack": "onbolt",
+   "n_goals": 1,
+   "band": "onbolt (reported separately)",
+   "weight": 0.0
+  },
+  {
+   "task": "c_onb_st_w20b16_decoy",
+   "pack": "onbolt",
+   "n_goals": 1,
+   "band": "onbolt (reported separately)",
+   "weight": 0.0
   }
  ],
  "jobs": [
@@ -3209,6 +3230,236 @@
    "v4_28_onbolt_washer_m33_bolt_m30",
    3343,
    "public"
+  ],
+  [
+   "c_onb_st_w33b30_decoy",
+   3300,
+   "eval"
+  ],
+  [
+   "c_onb_st_w33b30_decoy",
+   3301,
+   "eval"
+  ],
+  [
+   "c_onb_st_w33b30_decoy",
+   3302,
+   "public"
+  ],
+  [
+   "c_onb_st_w33b30_decoy",
+   3303,
+   "public"
+  ],
+  [
+   "c_onb_st_w16b16_decoy",
+   3310,
+   "eval"
+  ],
+  [
+   "c_onb_st_w16b16_decoy",
+   3311,
+   "eval"
+  ],
+  [
+   "c_onb_st_w16b16_decoy",
+   3312,
+   "public"
+  ],
+  [
+   "c_onb_st_w16b16_decoy",
+   3313,
+   "public"
+  ],
+  [
+   "c_onb_st_w20b16_decoy",
+   3320,
+   "eval"
+  ],
+  [
+   "c_onb_st_w20b16_decoy",
+   3321,
+   "eval"
+  ],
+  [
+   "c_onb_st_w20b16_decoy",
+   3322,
+   "public"
+  ],
+  [
+   "c_onb_st_w20b16_decoy",
+   3323,
+   "public"
+  ],
+  [
+   "tr081_washer_on_bolt",
+   3400,
+   "eval"
+  ],
+  [
+   "tr081_washer_on_bolt",
+   3401,
+   "eval"
+  ],
+  [
+   "tr081_washer_on_bolt",
+   3402,
+   "public"
+  ],
+  [
+   "tr081_washer_on_bolt",
+   3403,
+   "public"
+  ],
+  [
+   "tr084_washer_on_bolt",
+   3410,
+   "eval"
+  ],
+  [
+   "tr084_washer_on_bolt",
+   3411,
+   "eval"
+  ],
+  [
+   "tr084_washer_on_bolt",
+   3412,
+   "public"
+  ],
+  [
+   "tr084_washer_on_bolt",
+   3413,
+   "public"
+  ],
+  [
+   "tr087_washer_on_bolt",
+   3420,
+   "eval"
+  ],
+  [
+   "tr087_washer_on_bolt",
+   3421,
+   "eval"
+  ],
+  [
+   "tr087_washer_on_bolt",
+   3422,
+   "public"
+  ],
+  [
+   "tr087_washer_on_bolt",
+   3423,
+   "public"
+  ],
+  [
+   "tr089_washer_on_bolt",
+   3430,
+   "eval"
+  ],
+  [
+   "tr089_washer_on_bolt",
+   3431,
+   "eval"
+  ],
+  [
+   "tr089_washer_on_bolt",
+   3432,
+   "public"
+  ],
+  [
+   "tr089_washer_on_bolt",
+   3433,
+   "public"
+  ],
+  [
+   "tr077_washer_on_bolt",
+   3440,
+   "eval"
+  ],
+  [
+   "tr077_washer_on_bolt",
+   3441,
+   "eval"
+  ],
+  [
+   "tr077_washer_on_bolt",
+   3442,
+   "public"
+  ],
+  [
+   "tr077_washer_on_bolt",
+   3443,
+   "public"
+  ],
+  [
+   "tr078_washer_on_bolt",
+   3450,
+   "eval"
+  ],
+  [
+   "tr078_washer_on_bolt",
+   3451,
+   "eval"
+  ],
+  [
+   "tr078_washer_on_bolt",
+   3452,
+   "public"
+  ],
+  [
+   "tr078_washer_on_bolt",
+   3453,
+   "public"
+  ],
+  [
+   "tr086_washer_on_bolt",
+   3460,
+   "eval"
+  ],
+  [
+   "tr086_washer_on_bolt",
+   3461,
+   "eval"
+  ],
+  [
+   "tr086_washer_on_bolt",
+   3462,
+   "public"
+  ],
+  [
+   "tr086_washer_on_bolt",
+   3463,
+   "public"
+  ],
+  [
+   "tr090_washer_on_bolt",
+   3470,
+   "eval"
+  ],
+  [
+   "tr090_washer_on_bolt",
+   3471,
+   "eval"
+  ],
+  [
+   "tr090_washer_on_bolt",
+   3472,
+   "public"
+  ],
+  [
+   "tr090_washer_on_bolt",
+   3473,
+   "public"
   ]
+ ],
+ "tall_hl1": [
+  "tr081_washer_on_bolt",
+  "tr084_washer_on_bolt",
+  "tr087_washer_on_bolt",
+  "tr089_washer_on_bolt",
+  "tr077_washer_on_bolt",
+  "tr078_washer_on_bolt",
+  "tr086_washer_on_bolt",
+  "tr090_washer_on_bolt"
  ]
 }
