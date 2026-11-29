@@ -116,6 +116,13 @@ class GraspMemory:
         return ("relook", "cell", "strategy")[(max(k, 1) - 1) % 3]
 
 
+def _mf_on(part: str) -> bool:
+    """RC_MULTI_FAST=1 with `part` not listed in RC_MF_OFF."""
+    if os.environ.get("RC_MULTI_FAST", "0").strip() != "1":
+        return False
+    return part not in [t.strip() for t in os.environ.get("RC_MF_OFF", "").split(",")]
+
+
 @dataclass
 class TeacherConfig:
     v_fast: float = 0.55        # m/s free-space site speed
@@ -168,7 +175,7 @@ class TeacherConfig:
     # orient_time_w > 0: orient_part also prices the carry TIME, this much per rad of the largest joint change (the
     # joint-space carry is as long as its largest joint move: a pi turn of wrist 3 alone is ~68 steps at the step
     # limit, and the plain cost weighs wrist 3 at 0.2 x 0.15 per rad). Only re-ranks within the site-z window.
-    orient_time_w: float = 0.0
+    orient_time_w: float = field(default_factory=lambda: 0.6 if _mf_on("orient") else 0.0)   # RC_MULTI_FAST: 0.6
     # release_open_clear > 0: release() stops waiting on the opening pads once their gap is the part's width + this
     # (clear of it on both sides) instead of until the fingers stop moving (up to 15 steps), then holds n_wait as before
     release_open_clear: float = 0.0
@@ -717,6 +724,14 @@ class TeacherConfig:
     # or a nut that seated in its pocket without a stall, while another goal is still unmet, when the hand's own
     # estimate already counts it as placed. Saves the 40-80 step rise to 22 cm over the seat on every non-last goal
     # (sort/multi reps spend 300-480 steps per bolt and run out at 1200); the rounds and the watchdog still re-check.
+    # RC_MULTI_FAST (default off; multi-step tasks: washer onto a bolt, bolt through a washer, multi-goal sort).
+    # Parts, each switched off by name in RC_MF_OFF (comma list) for ablation:
+    #   orient  orient_time_w 0.6: the carry's free roll about the part axis also priced by the largest joint change
+    #   probe   the touch bore probe (v2) for EVERY bolt going through a washer, not the M16 only (trace 29 Nov:
+    #           cov_bolt_through_washer M30 quality 0.19-0.25, limit 'bolt_m30x100 position', no probe ran)
+    #   order   unordered goals of one rank (hole / pocket / tray) taken in the order of least hand travel
+    mf_probe: bool = field(default_factory=lambda: _mf_on("probe"))
+    mf_order: bool = field(default_factory=lambda: _mf_on("order"))
     mg_skip_verify: bool = field(default_factory=lambda: os.environ.get("RC_MG_SKIP_VERIFY", "1").strip() == "1")
     # ... only when short of steps: fewer than this many steps left per other unmet goal (0 = always skip). The
     # unconditional skip (0) cut 9 steps/pair but lost quality (the verify look also refreshes the fixture / seat
@@ -2790,7 +2805,7 @@ class Teacher:
             fc0 = np.array(self._fix_corr, float).copy()
             self._learn_seat_offset(name, seat)          # (a line offset is the hand's tilt, not the fixture)
             learned_now = not np.array_equal(fc0, self._fix_corr)
-        v2 = self.cfg.bore_probe_v2 and (not self.cfg.bore_probe_v2_kits
+        v2 = self.cfg.bore_probe_v2 and (not self.cfg.bore_probe_v2_kits or self.cfg.mf_probe
                                          or g.kit_id in self.cfg.bore_probe_v2_kits.split(",")) \
             and (not self.cfg.bore_probe_v2_through_only
                  or (bool(on) and on in self.s.parts and self.s.parts[on].kit.shape == WASHER))
@@ -4360,7 +4375,44 @@ class Teacher:
             if g.on:                   # after the goal of the part it rests on
                 base += 5
             return base
-        return sorted(goals, key=key)
+        goals = sorted(goals, key=key)
+        return self._order_by_travel(goals, key) if self.cfg.mf_order else goals
+
+    def _order_by_travel(self, goals: list, key) -> list:
+        """mf_order: within each run of goals of one rank, the order with the least hand travel in the plane (hand
+        -> part -> its seat -> next part ...). Only called for instructions without an order."""
+        import itertools
+
+        def spot(g, end: bool):
+            try:
+                if not end:
+                    return np.asarray(self.s.parts[g.part].pos[:2], float)
+                if g.seat:
+                    return np.asarray(self.s.seats[g.seat].xy, float)[:2]
+                return np.asarray(self.s.parts[g.on].pos[:2], float)
+            except Exception:  # noqa: BLE001 - an unknown part / seat: leave the order alone
+                return None
+        out, at = [], np.asarray(self.site_cmd()[0][:2], float)
+        for _k, run in itertools.groupby(goals, key=key):
+            run = list(run)
+            if 1 < len(run) <= 6 and all(spot(g, e) is not None for g in run for e in (False, True)):
+                best, best_d = run, None
+                for perm in itertools.permutations(run):
+                    d, p = 0.0, at
+                    for g in perm:
+                        a, b = spot(g, False), spot(g, True)
+                        d += float(np.linalg.norm(a - p)) + float(np.linalg.norm(b - a))
+                        p = b
+                    if best_d is None or d < best_d - 1e-6:
+                        best, best_d = list(perm), d
+                if [g.part for g in best] != [g.part for g in run]:
+                    self.trace.events.append(f"{self.step}: goal order by travel: {','.join(g.part for g in best)}")
+                run = best
+            out.extend(run)
+            last = spot(run[-1], True) if run else None
+            if last is not None:
+                at = last
+        return out
 
     # ---------------------------------------------- self-correction: slip, verify-in-seat, escalation ladder
     def _ep_left(self) -> int:
