@@ -21,9 +21,9 @@ Stages (each FAILs closed: a network error, a missing file or an exception is a 
                           of every task on 'eval')
                 standins  8 hidden-like stand-in tasks (configs/champion_gate/standins) x --standin-reps (2),
                           split over --standin-shards (3) more containers
-              NO-GO on any error, protective stop or /act budget-out in any slice, selfcheck failure, or public
-              success < --min-success. Scores are reported per slice (public / eval-like / standins); an eval-like
-              mean far below public is a WARN.
+              NO-GO on any error, protective stop or /act budget-out in any slice, selfcheck or scorer failure,
+              an invalid engine score for a completed episode, or public success < --min-success. Scores are
+              reported per slice (public / eval-like / standins); an eval-like mean far below public is a WARN.
 Prints a per-rep table, writes the JSON (default runs/champion_gate/<git sha8>-<hf sha8>.json) and exits
 0 = GO, 1 = NO-GO, 2 = usage error.
 """
@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import ipaddress
 import json
+import math
 import os
 import re
 import shutil
@@ -485,6 +486,14 @@ def end_class(r: dict) -> str:
     return er or "ended"
 
 
+def _finite_score(value: Any) -> bool:
+    return type(value) is int or (isinstance(value, float) and math.isfinite(value))
+
+
+def _completed_without_score(row: dict) -> bool:
+    return bool(row.get("completed") or row.get("success")) and not _finite_score(row.get("score"))
+
+
 def evaluate_replica(rep: dict, *, reps_expected: int, min_success: float, act_budget_s: float,
                      act_warn_frac: float = 0.5) -> dict:
     st = _stage(True)
@@ -498,6 +507,13 @@ def evaluate_replica(rep: dict, *, reps_expected: int, min_success: float, act_b
         st["reasons"].append(f"rc_runtime --selfcheck rc={sc.get('rc')}: {str(sc.get('tail', ''))[-300:]}")
     if len(rows) < reps_expected:
         st["reasons"].append(f"only {len(rows)} of {reps_expected} reps completed")
+    score = rep.get("score")
+    aggregate = score if isinstance(score, dict) else {}
+    aggregate_failure = rep.get("agg_failure") or aggregate.get("error")
+    if aggregate_failure:
+        st["reasons"].append(f"official runner aggregate failed: {str(aggregate_failure)[:400]}")
+    elif rows and not _finite_score(aggregate.get("total")):
+        st["reasons"].append("official runner aggregate has no finite total")
     classes: dict[str, int] = {}
     for r in rows:
         c = end_class(r)
@@ -507,6 +523,8 @@ def evaluate_replica(rep: dict, *, reps_expected: int, min_success: float, act_b
         if c.startswith(("error:", "protective_stop", "budget")):
             ps = r.get("protective_stop") or {}
             st["reasons"].append(f"{tag}: {c}" + (f" value={ps.get('value')} step={ps.get('step')}" if ps else ""))
+        if _completed_without_score(r):
+            st["reasons"].append(f"{tag}: completed episode has no finite engine score")
         tot = (r.get("act") or {}).get("total_s") or 0.0
         if tot > act_warn_frac * act_budget_s:
             st["warnings"].append(f"{tag}: /act total {tot:.1f} s > {act_warn_frac:.0%} of the {act_budget_s:g} s budget")
@@ -520,11 +538,11 @@ def evaluate_replica(rep: dict, *, reps_expected: int, min_success: float, act_b
     for r in rows:
         by.setdefault(r.get("task"), []).append(r)
     per_task = {t: {"n": len(xs), "success": sum(1 for x in xs if x.get("success")),
-                    "mean_score": round(sum((x.get("score") or 0.0) for x in xs) / len(xs), 2)} for t, xs in by.items()}
+                    "mean_score": _mean(xs)} for t, xs in by.items()}
     if n and succ / n < min_success:
         st["reasons"].append(f"success {succ}/{n} = {succ / n:.0%} < --min-success {min_success:.0%}")
     st["summary"] = {"n": n, "success": succ, "end_classes": classes, "per_task": per_task,
-                     "runner_score": rep.get("score"), "act_overall": rep.get("act_overall"),
+                     "runner_score": score, "act_overall": rep.get("act_overall"),
                      "startup": rep.get("startup"), "memory": rep.get("memory"), "gpu": rep.get("gpu"),
                      "mujoco_gl": rep.get("mujoco_gl"), "selfcheck_rc": sc.get("rc")}
     st["ok"] = not st["reasons"]
@@ -532,7 +550,10 @@ def evaluate_replica(rep: dict, *, reps_expected: int, min_success: float, act_b
 
 
 def _mean(rows: list[dict]) -> float | None:
-    return round(sum((r.get("score") or 0.0) for r in rows) / len(rows), 2) if rows else None
+    if not rows or any(_completed_without_score(r) for r in rows):
+        return None
+    scores = [r.get("score") for r in rows]
+    return round(sum(score for score in scores if _finite_score(score)) / len(rows), 2)
 
 
 def slice_summary(rows: list[dict]) -> dict:
@@ -543,12 +564,13 @@ def slice_summary(rows: list[dict]) -> dict:
                 for t, xs in by.items()}
     task_means = [v["mean_score"] for v in per_task.values()]
     return {"n": len(rows), "success": sum(1 for r in rows if r.get("success")), "per_task": per_task,
-            "task_mean": round(sum(task_means) / len(task_means), 2) if task_means else None}
+            "task_mean": round(sum(task_means) / len(task_means), 2)
+            if task_means and None not in task_means else None}
 
 
 def evaluate_slices(rep: dict, plan: dict, *, min_success: float, act_budget_s: float,
                     eval_drop_warn: float = 20.0) -> dict:
-    """NO-GO on any error / protective stop / budget-out in ANY slice, or public-profile success < min_success.
+    """NO-GO on any error / protective stop / budget-out / scorer failure, or low public-profile success.
     Reports 'public', 'eval-like' (the eval-profile reps of the public slice) and 'standins' separately;
     an eval-like task mean more than eval_drop_warn points below public is a WARN."""
     st = _stage(True)
