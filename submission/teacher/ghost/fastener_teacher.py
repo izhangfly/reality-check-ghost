@@ -1113,13 +1113,13 @@ class Teacher:
         for _ in range(n):
             yield from self._emit(np.zeros(6), g)
 
-    def gripper(self, g: float, max_steps: int = 25, min_steps: int = 3, stall_tol: float = 3e-4) -> Iterator[Action]:
+    def gripper(self, g: float, max_steps: int = 25, min_steps: int = 3) -> Iterator[Action]:
         """Command the gripper and wait until the fingers stop moving."""
         last = None
         for i in range(max_steps):
             yield from self._emit(np.zeros(6), g)
             gap = self.r.gap()
-            if i >= min_steps and last is not None and abs(gap - last) < stall_tol:
+            if i >= min_steps and last is not None and abs(gap - last) < 3e-4:
                 break
             last = gap
 
@@ -1127,7 +1127,7 @@ class Teacher:
         return self.arm.fk(self.q)
 
     def move(self, target: Callable[[], tuple[np.ndarray, np.ndarray]] | tuple[np.ndarray, np.ndarray],
-             v: float, w: float | None = None, grip: float | Callable[[], float] | None = None, tol_p: float = 0.002,
+             v: float, w: float | None = None, grip: float | None = None, tol_p: float = 0.002,
              tol_r: float = 0.02, max_steps: int = 200, settle: float | None = None,
              stop: Callable[[], bool] | None = None) -> Iterator[Action]:
         """Drive the commanded site pose to `target` (a pose, or a callable re-evaluated every step).
@@ -1146,7 +1146,7 @@ class Teacher:
                     return
             if stop is not None and stop():
                 return
-            yield from self._emit(dq, g() if callable(g) else g)
+            yield from self._emit(dq, g)
 
     def move_path(self, waypoints: list[tuple[np.ndarray, np.ndarray, float]], grip: float | None = None,
                   tol_p: float = 0.01, tol_r: float = 0.08) -> Iterator[Action]:
@@ -1431,7 +1431,6 @@ class Teacher:
         """Pre-shape, go to hover (back off along -approach), descend, close, verify."""
         cfg = self.cfg
         hv = cfg.hover if hover is None else hover
-        fc = self._fast_contact_ok(name)
         g_open = self.preshape(width)
         self._set_phase(f"approach:{name}")
         tgt = track if track is not None else (lambda: (ps, Rs))
@@ -1503,37 +1502,7 @@ class Teacher:
             frozen = tgt()
             tgt = lambda: frozen  # noqa: E731
             self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
-        # Early close during the last 8 mm of top-down descent for flat nuts and non-head bolts
-        # (bolt head grasps need full settled depth so the short hex head is not pinched high/tilted).
-        fc_close = (fc and float(approach[2]) < -0.8
-                    and getattr(self, "_lean_top", None) != name
-                    and getattr(self, "grasp_kind", "") != "head")
-        close_steps = 0
-        if fc_close:
-            closing = False
-            ap_u = np.asarray(approach, float)
-            ap_u = ap_u / max(float(np.linalg.norm(ap_u)), 1e-9)
-
-            def _grip_descend() -> float:
-                nonlocal closing, close_steps
-                if closing:
-                    close_steps += 1
-                    return 0.0
-                p_t, R_t = tgt()
-                p_l, R_l = self.r.site_live()
-                d = p_t - p_l
-                along = abs(float(d @ ap_u))
-                lat = float(np.linalg.norm(d - float(d @ ap_u) * ap_u))
-                if along <= 0.008 and lat <= 0.002 and float(np.linalg.norm(rot_err(R_t, R_l))) <= 0.06:
-                    closing = True
-                    close_steps += 1
-                    return 0.0
-                return g_open
-
-            g_desc: float | Callable[[], float] = _grip_descend
-        else:
-            g_desc = g_open
-        yield from self.move(tgt, cfg.v_near, grip=g_desc, tol_p=0.001, tol_r=0.01, settle=cfg.descend_settle, max_steps=120)
+        yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=cfg.descend_settle, max_steps=120)
         self._set_phase(f"close:{name}")
         k = self.s.parts[name].kit
         self._soft_gap = (max(0.0, width - cfg.soft_close_depth)
@@ -1541,11 +1510,8 @@ class Teacher:
                           max(0.0, width - cfg.soft_close_nut)
                           if cfg.soft_close_nut > 0 and k.shape == "nut" and k.across_flats < 0.02 else None)
         self._soft_close = self.r.grip_for_gap(self._soft_gap) if self._soft_gap is not None else None
-        if fc:
-            yield from self.gripper(0.0, max_steps=30, min_steps=1 if close_steps >= 2 else 2, stall_tol=5e-4)
-        else:
-            yield from self.gripper(0.0, max_steps=30)
-            yield from self.hold(2, 0.0)
+        yield from self.gripper(0.0, max_steps=30)
+        yield from self.hold(2, 0.0)
         self._centred = False
         n_sq, step_deg = getattr(self, "_centre_plan", (0, 0.0))
         self._centre_plan = (0, 0.0)
@@ -3436,7 +3402,6 @@ class Teacher:
             yaw_t = self._yaw_least_wrist3(yaw_t, pre, flip, math.pi / 3)
         Rp = rot_z(yaw_t) @ (np.diag([1.0, -1.0, -1.0]) if flip else np.eye(3))
         Rs = Rp @ self.T_sp[1].T
-        fc_pocket = self._fast_contact_ok(name)
         self._set_phase(f"carry:{name}")
         yield from self.carry_to(pre, Rp, Rs, approach_up=0.04)
         yield from self.move(lambda: self.site_for_part(pre, Rp), self.cfg.v_near, grip=0.0, tol_p=0.0015,
@@ -3451,8 +3416,7 @@ class Teacher:
         top_c = c + np.array([0, 0, seat.top_z - seat.floor_z + 0.0015])
         yield from self.move(lambda: self.site_for_part(self._corrected(top_c), Rp), self.cfg.v_near, grip=0.0,
                              tol_p=0.0015, tol_r=0.01, settle=0.01, max_steps=60)
-        yield from self.align_part_xy(name, c[:2], top_c[2], Rp,
-                                      steps=4 if fc_pocket else max(6, self.cfg.align_steps_pocket // 2),
+        yield from self.align_part_xy(name, c[:2], top_c[2], Rp, steps=max(6, self.cfg.align_steps_pocket // 2),
                                       tol=self.cfg.align_tol_pocket)
         seated = False
         # tries: as planned, then the hand frame is off sideways (2 / 4 mm rings), then the flats are off (yaw)
@@ -3479,8 +3443,7 @@ class Teacher:
             if k:
                 yield from self.move(lambda: self.site_for_part(self._corrected(top_c + dxy + np.array([0, 0, 0.002])), Rq),
                                      self.cfg.v_near, grip=0.0, tol_p=0.0015, tol_r=0.01, max_steps=40)
-            v_ins = 0.10 if (fc_pocket and k == 0) else self.cfg.v_fine
-            yield from self.descend_watch(lambda: self.site_for_part(self._corrected(c) + dxy, Rq), v_ins, 90,
+            yield from self.descend_watch(lambda: self.site_for_part(self._corrected(c) + dxy, Rq), self.cfg.v_fine, 90,
                                           comply_gain=self.cfg.pocket_comply)
             seated = self.last_descend
             if seated:

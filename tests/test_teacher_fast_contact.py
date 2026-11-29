@@ -7,8 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
-from rc.oracle.fastener_state import HOLE, KIT, POCKET, PartState
-from rc.oracle.fastener_teacher import DOWN, Teacher, TeacherConfig
+from rc.oracle.fastener_state import HOLE, PartState
+from rc.oracle.fastener_teacher import Teacher, TeacherConfig
 
 SUB = Path(__file__).resolve().parents[1] / "submission" / "teacher"
 
@@ -21,15 +21,10 @@ def _stub_teacher(parts: dict, goals: list | None = None, **cfg_kw):
     t._picked_state = "flat"
     t._held_onedge = None
     t._oe_now = None
-    t._lean_top = None
     t.grasp_kind = ""
     t._soft_close = None
     t._soft_gap = None
     t._hold_read = None
-    t._centre_plan = (0, 0.0)
-    t._gm = {}
-    t._gm_last = None
-    t.gm_stats = {}
     t.placed = {}
     t.step = 0
     t.grip = 1.0
@@ -107,81 +102,6 @@ def test_scope_bolts_and_flat_nuts_only():
     assert t._fast_contact_ok("n30") is False
 
 
-def test_grasp_parallel_close_and_washer_untouched():
-    parts = {
-        "n30": _part("n30", "nut_m30", "flat"),
-        "b16": _part("b16", "bolt_m16x50", "lying"),
-        "w33": _part("w33", "washer_m33", "flat"),
-    }
-    cases = [
-        ("n30", "", False, False, False),   # flag off -> unchanged
-        ("n30", "", True, True, True),      # flat nut -> early close + fast gripper + hold(0)
-        ("b16", "head", True, True, False), # head bolt -> fast gripper + hold(0), NO early close
-        ("w33", "", True, False, False),    # washer -> completely untouched
-    ]
-    for name, gk, fc, expect_fc, expect_early in cases:
-        t = _stub_teacher(parts, fast_contact=fc)
-        t.platform = "sim"
-        t.grasp_kind = gk
-        t._picked_state = "lying" if name == "b16" else "flat"
-        calls = {"move": [], "gripper": [], "hold": [], "desc_grips": []}
-        t.go_high = lambda *a, **k: iter(())
-
-        live_zs = [0.020, 0.007, 0.002]
-        idx = {"i": 0}
-        t.r.site_live = lambda: (np.array([0.0, 0.0, live_zs[min(idx["i"], len(live_zs) - 1)]]), np.eye(3))
-
-        def fake_move(tgt, v, grip=None, settle=None, **kw):
-            calls["move"].append((v, settle, callable(grip), grip if not callable(grip) else None))
-            if callable(grip):
-                for step_i in range(len(live_zs)):
-                    idx["i"] = step_i
-                    calls["desc_grips"].append(grip())
-            return iter(())
-
-        def fake_gripper(g, max_steps=25, min_steps=3, stall_tol=3e-4):
-            calls["gripper"].append((g, max_steps, min_steps, stall_tol))
-            return iter(())
-
-        def fake_hold(n, grip=None):
-            calls["hold"].append((n, grip))
-            return iter(())
-
-        t.move = fake_move
-        t.gripper = fake_gripper
-        t.hold = fake_hold
-
-        w = parts[name].kit.width
-        list(t._grasp_at(name, np.zeros(3), np.eye(3), width=w, approach=DOWN))
-
-        assert abs(calls["move"][0][3] - (w + t.cfg.preshape_margin)) < 1e-9
-        assert calls["move"][-1][1] == t.cfg.descend_settle
-        assert calls["move"][-1][2] is expect_early
-        if expect_early:
-            assert abs(calls["desc_grips"][0] - (w + t.cfg.preshape_margin)) < 1e-9
-            assert calls["desc_grips"][1] == 0.0 and calls["desc_grips"][2] == 0.0
-        if expect_fc:
-            assert calls["gripper"][-1][3] == 5e-4
-            assert calls["hold"] == []
-        else:
-            assert calls["gripper"][-1][2] == 3 and calls["gripper"][-1][3] == 3e-4
-            assert calls["hold"] == [(2, 0.0)]
-
-
-def test_side_grasp_does_not_early_close():
-    parts = {"b16": _part("b16", "bolt_m16x50", "tilted")}
-    t = _stub_teacher(parts, fast_contact=True)
-    t.platform = "sim"
-    t._picked_state = "tilted"
-    t.go_high = lambda *a, **k: iter(())
-    move_grips = []
-    t.move = lambda tgt, v, grip=None, **kw: (move_grips.append(callable(grip)), iter(()))[1]
-    t.gripper = lambda *a, **k: iter(())
-    t.hold = lambda *a, **k: iter(())
-    list(t._grasp_at("b16", np.zeros(3), np.eye(3), width=0.016, approach=np.array([1.0, 0.0, 0.0])))
-    assert all(not is_fn for is_fn in move_grips)
-
-
 def test_fast_release_bolt_vs_last_goal_vs_washer():
     g1 = types.SimpleNamespace(part="b16")
     g2 = types.SimpleNamespace(part="n30")
@@ -190,10 +110,9 @@ def test_fast_release_bolt_vs_last_goal_vs_washer():
         "w33": _part("w33", "washer_m33", "flat"),
     }
 
-    # Case 1: bolt with another open goal -> open_clear 0.008, wait 0, v_near back-off
+    # Bolt with another open goal -> open_clear 0.008, wait 0, smooth v_near back-off
     t = _stub_teacher(parts, goals=[g1, g2], fast_contact=True)
     t.held = "b16"
-    # Note: gap() is first checked at i=1 (short-circuit on i >= 1)
     gaps = iter([0.033, 0.036])
     t.r.gap = lambda: next(gaps)
     emits, holds, moves = [], [], []
@@ -205,7 +124,7 @@ def test_fast_release_bolt_vs_last_goal_vs_washer():
     assert holds == [0]                 # n_wait=0 because n30 is still open
     assert moves == [t.cfg.v_near]
 
-    # Case 2: bolt as ONLY / last open goal -> keeps n_wait=4
+    # Bolt as last open goal -> open_clear 0.008, keeps n_wait=4, smooth v_near back-off
     t2 = _stub_teacher(parts, goals=[g1], fast_contact=True)
     t2.held = "b16"
     gaps2 = iter([0.033, 0.036])
@@ -218,7 +137,7 @@ def test_fast_release_bolt_vs_last_goal_vs_washer():
     assert holds2 == [4]
     assert moves2 == [t2.cfg.v_near]
 
-    # Case 3: washer (guided=True) -> untouched (release_guided runs, keeps n_wait, v_near)
+    # Washer (guided=True) -> completely untouched
     t3 = _stub_teacher(parts, goals=[types.SimpleNamespace(part="w33"), g2], fast_contact=True)
     t3.held = "w33"
     grips3, holds3, moves3 = [], [], []
@@ -230,67 +149,47 @@ def test_fast_release_bolt_vs_last_goal_vs_washer():
     assert holds3 == [t3.cfg.release_guide_wait, 2]
     assert moves3 == [t3.cfg.v_near]
 
+    # Flag off -> bolt uses full gripper() + keeps n_wait=4
+    t4 = _stub_teacher(parts, goals=[g1, g2], fast_contact=False)
+    t4.held = "b16"
+    gripper_calls, holds4 = [], []
+    t4.gripper = lambda g, max_steps=25, min_steps=3: (gripper_calls.append(g), iter(()))[1]
+    t4.hold = lambda n, grip=None: (holds4.append(n), iter(()))[1]
+    t4.move = lambda tgt, v, **kw: iter(())
+    list(t4.release(0.024, back=np.array([0.0, 0.0, 0.06]), n_wait=4))
+    assert len(gripper_calls) == 1
+    assert holds4 == [4]
 
-def test_place_hole_and_pocket_speeds():
-    # place_hole: two-phase 0.006 + try-0 at 0.10 + retry k=1 at v_fine
+
+def test_place_hole_try0_speed_and_retry_fallback():
     b = _part("b16", "bolt_m16x50", "lying")
-    t = _stub_teacher({"b16": b}, fast_contact=True)
-    t.held = "b16"
-    t.grasp_kind = "head"
-    t.s.fixture = types.SimpleNamespace(yaw=0.0, x=0.0, y=0.0)
     seat = types.SimpleNamespace(seat_id="h0", kind=HOLE, xy=np.array([0.5, 0.0]), top_z=0.115, radius=0.010, chamfer=0.002)
-    t.measure_hold = lambda name: None
-    t.orient_part = lambda *a, **k: (np.eye(3), np.eye(3))
-    t.carry_to = lambda *a, **k: iter(())
-    t.align_part_xy = lambda *a, **k: iter(())
-    t.pad_low_z_free = lambda *a, **k: 0.25
-    t.release = lambda *a, **k: iter(())
-    t.pose = lambda name: (np.array([0.5, 0.0, 0.14]), np.eye(3))
-    t._insert_stalled = {}
-    t.out_of_time = lambda: False
-    t.move = lambda *a, **k: iter(())
-    desc_vs = []
 
-    def fake_dw(tgt, v, *a, **k):
-        desc_vs.append(v)
-        t.last_descend = len(desc_vs) >= 2
-        return iter(())
+    def run_hole(fc: bool):
+        t = _stub_teacher({"b16": b}, fast_contact=fc)
+        t.held = "b16"
+        t.grasp_kind = "head"
+        t.s.fixture = types.SimpleNamespace(yaw=0.0, x=0.0, y=0.0)
+        t.measure_hold = lambda name: None
+        t.orient_part = lambda *a, **k: (np.eye(3), np.eye(3))
+        t.carry_to = lambda *a, **k: iter(())
+        t.align_part_xy = lambda *a, **k: iter(())
+        t.pad_low_z_free = lambda *a, **k: 0.25
+        t.release = lambda *a, **k: iter(())
+        t.pose = lambda name: (np.array([0.5, 0.0, 0.14]), np.eye(3))
+        t._insert_stalled = {}
+        t.out_of_time = lambda: False
+        t.move = lambda *a, **k: iter(())
+        desc_vs = []
 
-    t.descend_watch = fake_dw
-    list(t.place_hole("b16", seat))
-    assert desc_vs == [0.10, t.cfg.v_fine]
-
-    # place_pocket: skips pre align (1 pre-insert align at top_c instead of 2), try-0 at 0.12, retry at v_fine
-    n = _part("n30", "nut_m30", "flat")
-    pseat = types.SimpleNamespace(seat_id="p0", kind=POCKET, xy=np.array([0.5, 0.0]),
-                                  top_z=0.115, floor_z=0.104, flat_normal_yaw=0.0, across_flats=0.050)
-
-    def run_pocket(fc: bool):
-        tp = _stub_teacher({"n30": n}, fast_contact=fc)
-        tp.held = "n30"
-        tp.measure_hold = lambda name: None
-        tp.carry_to = lambda *a, **k: iter(())
-        tp.pose = lambda name: (np.array([0.5, 0.0, 0.15]), np.eye(3))
-        tp._yaw_least_wrist3 = lambda yaw, *a, **k: yaw
-        tp._insert_stalled = {}
-        tp.out_of_time = lambda: False
-        tp.release = lambda *a, **k: iter(())
-        tp.move = lambda *a, **k: iter(())
-        aligns = []
-        tp.align_part_xy = lambda *a, **k: (aligns.append((float(a[2]), k.get("steps"))), iter(()))[1]
-        p_vs = []
-
-        def fake_dw_p(tgt, v, *a, **k):
-            p_vs.append(v)
-            tp.last_descend = len(p_vs) >= 2
+        def fake_dw(tgt, v, *a, **k):
+            desc_vs.append(v)
+            t.last_descend = len(desc_vs) >= 2
             return iter(())
 
-        tp.descend_watch = fake_dw_p
-        list(tp.place_pocket("n30", pseat))
-        return aligns, p_vs
+        t.descend_watch = fake_dw
+        list(t.place_hole("b16", seat))
+        return desc_vs
 
-    aligns_off, vs_off = run_pocket(False)
-    aligns_on, vs_on = run_pocket(True)
-    assert aligns_off[1][1] == 10 and aligns_on[1][1] == 4
-    assert vs_off == [0.06, 0.06]
-    assert vs_on == [0.10, 0.06]
+    assert run_hole(False) == [0.06, 0.06]
+    assert run_hole(True) == [0.10, 0.06]
