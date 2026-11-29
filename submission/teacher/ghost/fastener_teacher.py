@@ -1438,6 +1438,9 @@ class Teacher:
                     name not in self.suspect
             if short:
                 look = int(cfg.hover_look_n)
+            nut_n = self._nut_hover_look(name)
+            if nut_n and not short:
+                short, look = True, nut_n
             if look:        # a camera source re-looks (twice) from here: track its estimate while hovering
                 yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
             if short:
@@ -1751,6 +1754,22 @@ class Teacher:
                 return
         self._centred = True
         self.trace.events.append(f"{self.step}: {name} centred by {n} squeeze(s)")
+
+    def _nut_hover_look(self, name: str) -> int:
+        """RC_NUT_HOVER_LOOK=n (default 0 = off): a camera source holds the grasp-hover look at a flat NUT n steps
+        instead of 12, on its first attempt with no failed grasp (after a miss or a re-try: the full look again).
+        The arm stands still for the whole look; a nut bound for a pocket is centred by the pocket probe anyway.
+        Bolts are not touched (hover_look_n=3 on bolts: first-grasp miss loops, speed-port)."""
+        try:
+            n = int(os.environ.get("RC_NUT_HOVER_LOOK", "0"))
+        except ValueError:
+            return 0
+        if n <= 0 or self.inhand_reliable or name not in self.s.parts or self.s.parts[name].shape != "nut":
+            return 0
+        mem = self._gm.get(name)
+        if (mem is not None and mem.n_fail > 0) or self.trace.attempts.get(name, 0) > 1 or name in self.suspect:
+            return 0
+        return n
 
     def _drop_followup(self, name: str) -> None:
         """hover_look_n: cancel the camera source's pending follow-up wrist look at `name` (it would land during the
