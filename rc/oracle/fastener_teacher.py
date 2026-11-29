@@ -738,6 +738,11 @@ class TeacherConfig:
     # (p >= 0.5). A bolt whose kit skips the bore probe counts when let go upright, tip >= 15 mm down its bore.
     trust_seated: bool = field(default_factory=lambda: os.environ.get("RC_TRUST_SEATED", "0").strip() == "1")
     trust_seated_gap: int = 25
+    # (flag, default off; env RC_TRUST_SEATED_GEOM=1) a bolt whose confident estimate is not lying, within 10 mm of
+    # its bore's axis, with its tip 8 mm or more below the seat top (and its under-head no more than 45 mm below it)
+    # is in the bore: done, whatever the look says about its tilt and whether or not this hand put it there. Looser
+    # than seat_ok (10 deg, radius + 2 mm), which a noisy estimate of a seated bolt fails.
+    trust_seated_geom: bool = field(default_factory=lambda: os.environ.get("RC_TRUST_SEATED_GEOM", "0").strip() == "1")
 
 
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
@@ -3713,6 +3718,8 @@ class Teacher:
     def trust_own_placement(self, goal) -> bool:
         """With a camera source: after a completed placement, believe the hand's estimate of where the part was
         let go unless a fresh estimate (newer than the release, confident) puts it clearly out of its seat."""
+        if not self.inhand_reliable and self._ts_bolt_in_bore(goal):
+            return True          # trust_seated_geom: the estimate itself has the bolt down its bore
         if self.inhand_reliable or goal.part not in self.placed:
             return False
         if goal.part in self._misread:
@@ -3767,6 +3774,26 @@ class Teacher:
             return self.seat_ok(goal)
         finally:
             self.s.parts[goal.part] = saved
+
+    def _ts_bolt_in_bore(self, goal) -> bool:
+        """trust_seated_geom: the confident estimate of this bolt is not lying and has its shank down its bore."""
+        if not self.cfg.trust_seated_geom or not goal.seat or getattr(goal, "on", ""):
+            return False
+        seat, ps = self.s.seats.get(goal.seat), self.s.parts.get(goal.part)
+        if seat is None or ps is None or seat.kind != HOLE or ps.shape != "bolt" or ps.confidence < 0.5:
+            return False
+        if self.held == goal.part or ps.cls() in ("lying", "on_edge"):
+            return False
+        k = ps.kit
+        tip, uh = ps.point(k.tip_x), ps.point(k.under_head_x)
+        mid = 0.5 * (tip + uh)
+        ok = (float(np.linalg.norm(mid[:2] - seat.xy)) < 0.010 and float(tip[2]) < seat.top_z - 0.008
+              and seat.top_z - 0.045 < float(uh[2]) < seat.top_z + 0.010 and float(tip[2]) < float(uh[2]))
+        if ok and goal.part not in self.__dict__.setdefault("_ts_geom_logged", set()):
+            self._ts_geom_logged.add(goal.part)
+            self.trace.events.append(f"{self.step}: {goal.part} trust_seated_geom: estimate has it down {goal.seat} "
+                                     f"(tip {1000 * (seat.top_z - float(tip[2])):.0f} mm below the top, {ps.cls()})")
+        return ok
 
     def _ts_clean_seated(self, goal) -> bool:
         """trust_seated: this bolt-in-bore / nut-in-pocket placement went in without a stall and the hand let it go

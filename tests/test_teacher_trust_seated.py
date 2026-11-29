@@ -105,3 +105,18 @@ def test_unprobed_bolt_let_go_deep_and_upright_is_trusted():
     t2.placed["p0"] = (100, np.array([0.0, 0.0, -0.06]), t2.placed["p0"][2])     # tip 10 mm down: not enough
     _look(t2, (0.05, 0.02), 130)
     assert not t2.trust_own_placement(_goal())
+
+
+def test_geom_bolt_down_its_bore_is_done_even_unplaced_and_tilted():
+    t = _teacher(trust_seated=False, trust_seated_geom=True)
+    t.placed, t.held = {}, None
+    b = _bolt([0.004, 0.0, -0.002], 130, "tilted")
+    b.kit.under_head_x = 0.0
+    b.point = lambda x: b.pos + x * np.array([0.2, 0.0, -0.98])
+    t.s.parts["p0"] = b
+    assert t.trust_own_placement(_goal())
+    b.cls = lambda: "lying"
+    assert not t.trust_own_placement(_goal())
+    t.cfg.trust_seated_geom = False
+    b.cls = lambda: "tilted"
+    assert not t.trust_own_placement(_goal())
