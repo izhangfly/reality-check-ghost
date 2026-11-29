@@ -90,3 +90,29 @@ def test_push_settle():
     t.src.inhand_reliable = True
     t.cfg = TeacherConfig(push_settle=1)
     assert t._push_settle_steps() == 4                      # truth mode keeps its wait
+
+
+def _go_high_caps(held, **cfg):
+    t = Teacher.__new__(Teacher)
+    t.cfg = TeacherConfig(**cfg)
+    t.held = held
+    t.arm = types.SimpleNamespace(step_safe=0.0)
+    seen = []
+
+    def inner(grip, p_next=None, R_next=None):
+        seen.append((t._step_cap(), t.arm.step_safe))
+        yield None
+
+    t._go_high = inner
+    list(t.go_high(0.0))
+    return seen[0], (t._step_cap(), t.arm.step_safe)
+
+
+def test_step_safe_empty():
+    from rc.oracle.fastener_geom import STEP_SAFE
+    assert TeacherConfig().step_safe_empty == 0.0
+    assert _go_high_caps(None) == ((STEP_SAFE, 0.0), (STEP_SAFE, 0.0))                       # off: unchanged
+    inside, after = _go_high_caps(None, step_safe_empty=0.049)
+    assert inside == (0.049, 0.049) and after == (STEP_SAFE, 0.0)                            # empty hand, restored
+    assert _go_high_caps("b", step_safe_empty=0.049)[0] == (STEP_SAFE, 0.0)                  # a held part: unchanged
+    assert _go_high_caps(None, step_safe_empty=0.2)[0][0] == 0.0495                          # never past the clamp
