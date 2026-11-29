@@ -421,6 +421,23 @@ class TeacherConfig:
     # back (+35 steps per b&n rep): b&n -0.52 [-0.74, -0.29]. A bolt that is the LAST goal never gets the press (the
     # episode ends 6 steps after the release), and M30 heads rest on the flat face (sink 0): the audit's M30 case is
     # untouched. Stays off.
+    # bore_stall_recovery (#191, default off): a bolt whose descent into its bore stalls with the tool more than
+    # bore_stall_above over the insert depth while the command is more than bore_stall_lag under the tool, on two
+    # consecutive steps, is jammed on the rim or wall. Lift bore_stall_lift, then circle outward (bore_stall_r0 to
+    # bore_stall_r1) about the stall point pressing at most bore_stall_press under the tool, bore_stall_steps steps a try,
+    # bore_stall_tries tries an insert, until the tool drops bore_stall_drop; then finish the descent at that offset.
+    # Idea from a rival team's public description of their insert recovery (FHL-08/reality_check_learn, no licence:
+    # nothing of theirs is copied); the motion and the trigger are written here from that one-line description.
+    bore_stall_recovery: bool = False
+    bore_stall_above: float = 0.006
+    bore_stall_lag: float = 0.004
+    bore_stall_lift: float = 0.008
+    bore_stall_r0: float = 0.002
+    bore_stall_r1: float = 0.004
+    bore_stall_press: float = 0.003
+    bore_stall_drop: float = 0.004
+    bore_stall_steps: int = 48
+    bore_stall_tries: int = 2
     press_chamfer: bool = False
     press_chamfer_v: float = 0.015          # m/s over the press stroke
     press_chamfer_depth: float = 0.0015     # past the expected head top (m)
@@ -1982,11 +1999,16 @@ class Teacher:
             wide = [(r * math.cos(a), r * math.sin(a)) for r in rings for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
             offsets = offsets[:n_rim] + wide + [(0.0, 0.0)]     # the last entry is never tried: lay down first
             n_rim = len(offsets) - 1
+        stall_tries = 0
         for k, (ox, oy) in enumerate(offsets):
             off = np.array([ox, oy, 0.0])
             yield from self.descend_watch(lambda: (self.site_for_part(self._corrected(tgt) + off, Rp)[0],
                                                    self.site_for_part(self._corrected(tgt) + off, Rp)[1]),
                                           self.cfg.v_fine)
+            if self.cfg.bore_stall_recovery and not self.last_descend:
+                stall_tries += yield from self.bore_stall_recover(
+                    name, lambda d, off=off: self.site_for_part(self._corrected(tgt) + off + d, Rp),
+                    self.cfg.bore_stall_tries - stall_tries)
             if self.last_descend or k == len(offsets) - 1:
                 break
             tip_z = float((self.pose(name)[0] + g.tip_x * self.pose(name)[1][:, 0])[2])
@@ -2201,6 +2223,67 @@ class Teacher:
                     return
                 if i - reached_at >= 10:
                     return
+
+    def bore_stalled(self, depth_z: float) -> bool:
+        """bore_stall_recovery: the tool is held up more than bore_stall_above over the insert depth `depth_z` (site
+        height) while its command is more than bore_stall_lag under it. Proprio only."""
+        live_z, cmd_z = float(self.r.site_live()[0][2]), float(self.site_cmd()[0][2])
+        return live_z - depth_z > self.cfg.bore_stall_above and live_z - cmd_z > self.cfg.bore_stall_lag
+
+    def bore_stall_recover(self, name: str, target: Callable[[np.ndarray], tuple[np.ndarray, np.ndarray]],
+                           tries: int) -> Iterator[Action]:
+        """bore_stall_recovery, after a descent that stalled (`last_descend` False). `target(d)` is the site pose of
+        the insert shifted by the xy offset d. If the stall holds on two consecutive steps: lift, circle outward
+        about the stall point pressing a little under it, and when the tool drops (the tip found the bore) finish
+        the descent at that offset; at most `tries` tries. Returns the tries used (0: no stall, nothing commanded
+        beyond the one confirming step); `last_descend` is the final descent's."""
+        cfg = self.cfg
+        used = 0
+        d = np.zeros(3)
+        confirmed = False                                        # a try that found no drop leaves the stall standing
+        while used < tries and not self.last_descend and not self.out_of_time():
+            ps_t, Rs_t = target(d)
+            depth_z = float(ps_t[2])
+            if not confirmed:
+                if not self.bore_stalled(depth_z):
+                    break
+                yield from self._emit(np.zeros_like(self.q), 0.0)   # hold: the stall must show on a second step
+                if not self.bore_stalled(depth_z):
+                    break
+            used += 1
+            if not confirmed:                                    # a second try circles about the same point
+                stall = np.asarray(self.r.site_live()[0], float).copy()
+                cmd0 = np.asarray(self.site_cmd()[0], float).copy()
+            self.trace.events.append(f"{self.step}: {name} insert stalled {1000 * (stall[2] - depth_z):.1f} mm above "
+                                     f"depth: lift and circle out (try {used})")
+            up = np.array([cmd0[0], cmd0[1], stall[2] + cfg.bore_stall_lift])
+            yield from self.move((up, Rs_t), cfg.v_fine, grip=0.0, tol_p=0.001, tol_r=0.02, max_steps=40)
+            sign = 1.0 if used % 2 else -1.0                     # the second try circles the other way
+            dropped = False
+            for i in range(cfg.bore_stall_steps):
+                f = i / max(cfg.bore_stall_steps - 1, 1)
+                r = cfg.bore_stall_r0 + (cfg.bore_stall_r1 - cfg.bore_stall_r0) * f
+                ang = sign * 2.0 * math.pi * i / 16.0
+                c = np.array([r * math.cos(ang), r * math.sin(ang), 0.0])
+                # press at most bore_stall_press under where the tool is now (never above the stall point's press
+                # height), so the command follows the tool down once the tip finds the bore
+                low = min(float(stall[2]), float(self.r.site_live()[0][2])) - cfg.bore_stall_press
+                p_des = np.array([cmd0[0] + c[0], cmd0[1] + c[1], low])
+                dq, _ep, _er = self.arm.step_toward(self.q, p_des, Rs_t, cfg.v_fine, 0.5)
+                yield from self._emit(dq, 0.0)
+                if float(self.r.site_live()[0][2]) < stall[2] - cfg.bore_stall_drop:
+                    dropped = True
+                    break
+            if not dropped:
+                self.trace.events.append(f"{self.step}: {name} no drop in {cfg.bore_stall_steps} steps")
+                confirmed = True
+                continue
+            confirmed = False
+            d = d + np.array([float(self.site_cmd()[0][0] - cmd0[0]), float(self.site_cmd()[0][1] - cmd0[1]), 0.0])
+            self.trace.events.append(f"{self.step}: {name} dropped at [{1000 * d[0]:.1f}, {1000 * d[1]:.1f}] mm: "
+                                     f"finishing the insert there")
+            yield from self.descend_watch(lambda d=d: target(d), cfg.v_fine)
+        return used
 
     def _laydown_capped(self, name: str) -> bool:
         """Camera sources, laydown_cap on: this part has been laid down for a re-grasp `laydown_cap` times."""
