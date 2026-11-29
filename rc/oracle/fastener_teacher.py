@@ -740,6 +740,12 @@ class TeacherConfig:
     push_settle: int = field(default_factory=lambda: int(os.environ.get("RC_PUSH_SETTLE", "-1") or -1))
 
 
+    # step_safe_empty (RC_STEP_SAFE_EMPTY=rad, default 0 = unchanged): per-joint step cap used only inside go_high
+    # with an empty hand (the rise to transit height and the travel above the next pose), instead of STEP_SAFE
+    # (0.046). Held parts, descents, grasps and releases keep the normal cap (global step_safe cost washer-on-bolt).
+    step_safe_empty: float = field(default_factory=lambda: float(os.environ.get("RC_STEP_SAFE_EMPTY", "0") or 0))
+
+
 def head_grasp_len_limit(cfg: TeacherConfig) -> float:
     """Longest bolt (m) taken by the head. RC_M30_BORE_SHANK=1 (default off) keeps the 80 mm cap.
 
@@ -868,7 +874,7 @@ class Teacher:
                 self._soft_left = cfg.soft_steps     # held back by a contact: slow down until well clear of it
             vmax = cfg.flange_vmax if self._soft_left <= 0 else min(cfg.flange_vmax, cfg.soft_vmax)
             self._soft_left -= 1
-            dq = govern(self.q, dq, vmax, cfg.box_margin, cfg.joint_margin_deg, cfg.step_safe or STEP_SAFE,
+            dq = govern(self.q, dq, vmax, cfg.box_margin, cfg.joint_margin_deg, self._step_cap(),
                         q_live=q_live, dq_prev=prev, snap_tol=cfg.snap_tol, snap_v=cfg.snap_v,
                         q_filt=self._qf if cfg.servo_guard and self.held is None else None,
                         servo_vmax=cfg.servo_vmax, servo_floor=cfg.servo_floor)
@@ -1833,9 +1839,27 @@ class Teacher:
         yield from self.move((hi, R1), self.cfg.v_fast, w=self.cfg.w_fast, grip=grip, tol_p=0.005, tol_r=0.03,
                              max_steps=150)
 
+    def _step_cap(self) -> float:
+        return getattr(self, "_ss_empty", 0.0) or self.cfg.step_safe or STEP_SAFE
+
     def go_high(self, grip: float, p_next: np.ndarray | None = None, R_next: np.ndarray | None = None
                 ) -> Iterator[Action]:
-        """Rise to transit height (if low) and travel above the next pose."""
+        """Rise to transit height (if low) and travel above the next pose. step_safe_empty: with an empty hand,
+        under that per-joint step cap."""
+        ss = min(float(self.cfg.step_safe_empty), 0.0495)       # the engine clamps at 0.05
+        if ss <= 0 or self.held is not None:
+            yield from self._go_high(grip, p_next, R_next)
+            return
+        self._ss_empty = ss
+        self.arm.step_safe = ss
+        try:
+            yield from self._go_high(grip, p_next, R_next)
+        finally:
+            self._ss_empty = 0.0
+            self.arm.step_safe = float(self.cfg.step_safe)
+
+    def _go_high(self, grip: float, p_next: np.ndarray | None = None, R_next: np.ndarray | None = None
+                 ) -> Iterator[Action]:
         cfg = self.cfg
         p, R = self.site_cmd()
         far = p_next is not None and float(np.linalg.norm(p_next[:2] - p[:2])) > 0.08
