@@ -670,6 +670,9 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
         used.add(i)
         chosen.append((m, i))
         refs.append((m.start, m.kind, i))
+    washer_bore = os.environ.get("RC_PLANNER_WASHER_BORE", "0") == "1"
+    through_bore = _through_bolt_bore(text, low, raw, chosen, parts, seats) if washer_bore else None
+    default_over: set[int] = set()              # washers whose over-hole came from the unsized default (audit #9)
     for m, i in chosen:
         dest = None
         if m.dest == "through" and m.on_mention is not None and m.kind == "bolt":
@@ -702,6 +705,10 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
             # "over the hole" without a size: the hole the instruction's bolt (if any) goes to, else the largest
             bores = sorted((k for k in seats if k.startswith("bore_")), key=lambda k: -int(k.split("_m")[1]))
             dest = f"over:{bores[0]}" if bores else None
+            if washer_bore:
+                # audit #9 (RC_PLANNER_WASHER_BORE=1): the bore of the bolt sent through it, else the largest as before
+                dest = f"over:{through_bore}" if through_bore else dest
+                default_over.add(i)
         else:
             dest = _seat_for(m, parts[i], seats)
         if dest is None:
@@ -721,8 +728,13 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
             if "through" not in t2[m.end:nxt] and m.dest != "through":
                 continue
             # the bolt goes into the washer's hole and rests on the washer: dest "through:<seat>:<washer index>"
+            dest = f"through:{seat}:{washer}"
+            if washer_bore and washer in default_over:
+                # audit #9: the washer's hole was a guess, so a bolt of another size keeps its own hole
+                own = _bore_for(m, parts[i], seats)
+                dest = own if own and own != seat else dest
             out.goals = [g for g in out.goals if g.part != i]
-            out.goals.append(Goal(i, f"through:{seat}:{washer}", m.text))
+            out.goals.append(Goal(i, dest, m.text))
             out.notes = [n for n in out.notes if "'" + m.text + "'" not in n]
     _pair_washer_bolt(out, parts, seats)
     seen_parts: set[int] = set()
@@ -739,6 +751,25 @@ def _plan(instruction: str, parts: list[dict], seats: dict, use_avoid: bool = Tr
         elif re.search(r" after (?!that|this|which|it\b|wards)", low) and not lead.startswith("after "):
             out.goals.reverse()                  # "Seat the nut after inserting the bolt" -> bolt first
     return out
+
+
+def _through_bolt_bore(text: str, low: str, raw: list[_Mention], chosen: list, parts: list[dict],
+                       seats: dict) -> str | None:
+    """Audit #9: the hole of the bolt sent through the washer ("..., then insert the M24 bolt through it"), found
+    the way the "through it" pass finds that bolt. None when no such bolt is named or they need different holes."""
+    t2 = " " + text.lower().replace(",", " , ").replace(".", " . ") + " "
+    starts = sorted(x.start for x in raw)
+    through_ref = re.search(r"through (it|the washer)", low) is not None
+    bores = set()
+    for m, i in chosen:
+        if m.kind != "bolt":
+            continue
+        nxt = next((st for st in starts if st > m.start), len(t2))
+        if m.dest == "through" or (through_ref and "through" in t2[m.end:nxt]):
+            b = _bore_for(m, parts[i], seats)
+            if b:
+                bores.add(b)
+    return next(iter(bores)) if len(bores) == 1 else None
 
 
 def _bore_for(m: _Mention, part: dict, seats: dict) -> str | None:
