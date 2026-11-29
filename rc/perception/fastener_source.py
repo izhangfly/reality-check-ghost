@@ -232,6 +232,8 @@ class Estimator:
         self._order_cue = ""
         self._plan_missing, self._plan_missing_kinds, self._plan_instr = 0, [], ""
         self.relook_along = None
+        if os.environ.get("RC_CAL_ARM", "0") == "1":
+            getattr(self.V, "_ARM_CAL", {}).clear()
 
     # ----------------------------------------------------------------- public
     def hint(self, event: str, part: str, step: int) -> None:
@@ -260,6 +262,8 @@ class Estimator:
             if EPISODE_RESET:
                 self._reset_episode()
             self._full(obs, step, first=True)
+            if os.environ.get("RC_CAL_ARM", "0") == "1" and hasattr(self.V, "arm_cal_observe"):
+                self.V.arm_cal_observe(obs)
         elif self.pending:
             ev, part, _ = self.pending.pop(0)
             self.pending.clear()
@@ -297,6 +301,14 @@ class Estimator:
             if part in self.state.parts and part != self.held:
                 self._wrist_relook(obs, step, part)
         elif step - self.last_full >= self.refresh and self.held is None:
+            self._full(obs, step, first=False)
+        elif (
+            os.environ.get("RC_CAL_ARM", "0") == "1"
+            and 0 < step <= 26
+            and self.held is None
+            and hasattr(self.V, "arm_cal_observe")
+            and self.V.arm_cal_observe(obs)
+        ):
             self._full(obs, step, first=False)
         oc = getattr(self, "_open_claim", None)
         if oc is not None and self.state is not None:
@@ -838,6 +850,10 @@ class Estimator:
             self.state.extra["order_cue"] = getattr(self, "_order_cue", "")   # teacher soft_then (#80)
             self.state.extra["plan_missing"] = int(getattr(self, "_plan_missing", 0))   # teacher ordered_look_first
             self.state.extra["plan_missing_kinds"] = list(getattr(self, "_plan_missing_kinds", []))
+            if os.environ.get("RC_CAL_ARM", "0") == "1":
+                cal = raw.get("camera_calibration") or {}
+                self.state.extra["cal_conf"] = float(cal.get("cal_conf", 1.0))
+                self.state.extra["cal_low_conf"] = bool(cal.get("cal_low_conf", False))
         else:
             named = self._match(parts, self.state.parts)
             keep = dict(self.state.parts)
@@ -851,6 +867,11 @@ class Estimator:
                             v = replace(v, R=self._rot("nut", ax))
                     keep[k] = v
             self.state = replace(self.state, parts=keep, step=step)
+            if os.environ.get("RC_CAL_ARM", "0") == "1":
+                cal = raw.get("camera_calibration") or {}
+                if "cal_low_conf" in cal:
+                    self.state.extra["cal_conf"] = float(cal.get("cal_conf", 1.0))
+                    self.state.extra["cal_low_conf"] = bool(cal.get("cal_low_conf", False))
         self.log.append({"step": step, "kind": "full", "n": len(parts)})
 
     def _plan(self, obs: dict, parts: dict, seats: dict):
@@ -925,7 +946,8 @@ class Estimator:
             self.log.append({"step": step, "kind": "relook_error", "part": name, "error": repr(exc)})
             return False
         cur = self.state.parts[name]
-        radius = 0.08
+        cal_low = os.environ.get("RC_CAL_ARM", "0") == "1" and bool((self.state.extra or {}).get("cal_low_conf", False))
+        radius = 0.14 if cal_low else 0.08
         exp = self._expect.pop(name, None)
         if exp is not None and cur.shape == "nut":
             # #121: look for the pushed nut where the teacher predicts it landed, lying flat (the track itself still
@@ -1024,7 +1046,7 @@ class Estimator:
             # mm, sd ~14 mm: at hover height the 119 mm bolt overflows the image, so an end keypoint is missing and the
             # shank anchor is used): keep the current (multi-view) along coordinate unless the look says the bolt moved
             # more than LYING_ALONG_MOVE_M along its axis. Across-axis position and the axis still update.
-            if BOLT_ALONG_FIX:
+            if BOLT_ALONG_FIX and not cal_low:
                 ax = np.array([R[0, 0], R[1, 0]])
                 if np.linalg.norm(ax) > 0.5:
                     ax = ax / np.linalg.norm(ax)
@@ -1091,7 +1113,7 @@ class Estimator:
         new_kit = self._measure_kit(cur, cls, pts, d, (w, h)) or cur.kit_id
         if ONEDGE_FIX and cur.shape == "nut" and (cls == FS.ON_EDGE or fit is None or fit["edge_iou"] >= fit["flat_iou"]):
             new_kit = cur.kit_id          # the across-flats reading assumes a flat hexagon: not one that may be on edge
-        if float(np.linalg.norm(pos[:2] - cur.pos[:2])) < RELOOK_MOVE_GATE_M:
+        if not cal_low and float(np.linalg.norm(pos[:2] - cur.pos[:2])) < RELOOK_MOVE_GATE_M:
             pos = cur.pos.copy()          # agrees with the current estimate: keep the (better) multi-view position
         parts[name] = replace(cur, pos=pos, R=R, kit_id=new_kit, stamp=step, confidence=max(cur.confidence, float(d.conf)))
         if cls != cls0:

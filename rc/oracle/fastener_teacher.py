@@ -1118,7 +1118,8 @@ class Teacher:
         if self._look_open(name):
             self._spend_look(name)
             self.src.hint(Hint.HOVER, name, self.step)
-            look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
+            cal_low = not self.inhand_reliable and bool((getattr(self.s, "extra", None) or {}).get("cal_low_conf", False))
+            look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 20 if cal_low else 12)
             if look:        # a camera source re-looks (twice) from here: track its estimate while hovering
                 yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
         if self._onedge_abort_now(name):
