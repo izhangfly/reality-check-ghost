@@ -1,0 +1,95 @@
+{
+ "task_id": "tr151_public_like",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (public_like, fastseat generator). parts bolt=bolt_m16x50 {'lying': 2, 'standing': 1, 'leaning': 1}, decoy=bolt_m30x100, nut=nut_m30 {'lying': 1, 'on_edge': 1}. goals bolt bore bore_m16; nut pocket hex_m30. decoys decoy not in bore_m16,bore_m24,bore_m30.",
+ "instructions": [
+  "Put the smaller of the two bolts in the hole that matches its size and seat the nut in its hex pocket.",
+  "Stand the smaller of the two bolts in the smallest hole, and then seat the nut in the medium-sized hex pocket, and leave the other bolt where it is.",
+  "Insert the M16 bolt into the hole that matches its size and place the nut flat in the M30 hex pocket.",
+  "Stand the bolt in its hole, and then press the nut flat into the M30 hex pocket.",
+  "Place the M16 bolt head up in the smallest hole, and then seat the M30 nut in the M30 hex pocket."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.67,
+     -0.145
+    ],
+    "jitter": [
+     0.032,
+     0.013
+    ],
+    "yaw_deg": 200.0,
+    "yaw_jitter_deg": 90.0,
+    "pose": {
+     "lying": 2,
+     "standing": 1,
+     "leaning": 1
+    }
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.704,
+     -0.348
+    ],
+    "jitter": [
+     0.017,
+     0.045
+    ],
+    "yaw_deg": -72.0,
+    "yaw_jitter_deg": 90.0
+   }
+  },
+  {
+   "id": "nut",
+   "part": "nut_m30",
+   "spawn": {
+    "xy": [
+     0.491,
+     -0.353
+    ],
+    "jitter": [
+     0.035,
+     0.019
+    ],
+    "yaw_deg": -161.0,
+    "yaw_jitter_deg": 45.0,
+    "pose": {
+     "lying": 1,
+     "on_edge": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m16"
+  },
+  {
+   "part": "nut",
+   "seat": "hex_m30"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  }
+ ],
+ "ordered": false,
+ "spawn_swap": true,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family public_like; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

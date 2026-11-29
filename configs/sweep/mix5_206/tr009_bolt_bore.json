@@ -1,0 +1,102 @@
+{
+ "task_id": "tr009_bolt_bore",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (bolt_bore, fastseat generator). parts bolt=bolt_m16x50, decoy=bolt_m24x70 {'lying': 3, 'standing': 1}. goals bolt bore bore_m16. decoys decoy not in bore_m16,bore_m24,bore_m30.",
+ "instructions": [
+  "Put the smaller bolt in its hole.",
+  "Put the smaller bolt in the smallest hole.",
+  "Put the bolt in the smallest hole.",
+  {
+   "text": "Seat the bolt nearer the tray in the M16 hole.",
+   "when": [
+    "nearest:bolt:tray"
+   ]
+  },
+  {
+   "text": "Insert the bolt nearest the robot head up into the M16 hole.",
+   "when": [
+    "nearest:bolt:robot"
+   ]
+  },
+  "Stand the bolt in the smallest hole.",
+  {
+   "text": "Put the bolt nearer the tray in its hole.",
+   "when": [
+    "nearest:bolt:tray"
+   ]
+  },
+  "Stand the smaller of the two bolts in its matching hole.",
+  "Insert the smaller of the two bolts into its matching hole."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.567,
+     -0.228
+    ],
+    "jitter": [
+     0.027,
+     0.045
+    ],
+    "yaw_deg": 73.0,
+    "yaw_jitter_deg": 90.0
+   }
+  },
+  {
+   "id": "decoy",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.889,
+     -0.22
+    ],
+    "jitter": [
+     0.038,
+     0.021
+    ],
+    "yaw_deg": -7.0,
+    "yaw_jitter_deg": 180.0,
+    "pose": {
+     "lying": 3,
+     "standing": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m16"
+  }
+ ],
+ "decoys": [
+  {
+   "part": "decoy",
+   "not_in": [
+    "bore_m16",
+    "bore_m24",
+    "bore_m30"
+   ]
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m12"
+  },
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  },
+  {
+   "part": "washer_m16"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family bolt_bore; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

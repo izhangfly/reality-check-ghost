@@ -1,0 +1,70 @@
+{
+ "task_id": "tr022_nut_pocket",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (nut_pocket, fastseat generator). parts nut1=nut_m24 {'lying': 1, 'on_edge': 1}, nut2=nut_m36. goals nut1 pocket hex_m24; nut2 pocket hex_m36.",
+ "instructions": [
+  "Place the smaller of the two nuts flat in its matching hex pocket and press the bigger nut flat into its matching hex pocket.",
+  {
+   "text": "Seat the nut nearer the tray in the M24 hex pocket and put the nut in the M36 hex pocket.",
+   "when": [
+    "nearest:nut1:tray"
+   ]
+  },
+  "Seat each nut in the hex pocket that matches its size.",
+  "Place each nut flat in its own hex pocket.",
+  "Set the M24 nut into the smallest hex pocket and press the nut flat into the M36 hex pocket.",
+  "Seat the nut in the M24 hex pocket, then press the nut flat into the M36 hex pocket.",
+  "Put every nut in its matching hex pocket."
+ ],
+ "parts": [
+  {
+   "id": "nut1",
+   "part": "nut_m24",
+   "spawn": {
+    "xy": [
+     0.905,
+     -0.019
+    ],
+    "jitter": [
+     0.016,
+     0.031
+    ],
+    "yaw_deg": -77.0,
+    "yaw_jitter_deg": 15.0,
+    "pose": {
+     "lying": 1,
+     "on_edge": 1
+    }
+   }
+  },
+  {
+   "id": "nut2",
+   "part": "nut_m36",
+   "spawn": {
+    "xy": [
+     0.901,
+     -0.202
+    ],
+    "jitter": [
+     0.025,
+     0.026
+    ],
+    "yaw_deg": -33.0,
+    "yaw_jitter_deg": 30.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "nut1",
+   "seat": "hex_m24"
+  },
+  {
+   "part": "nut2",
+   "seat": "hex_m36"
+  }
+ ],
+ "ordered": false,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family nut_pocket; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

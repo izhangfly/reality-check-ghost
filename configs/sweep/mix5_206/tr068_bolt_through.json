@@ -1,0 +1,72 @@
+{
+ "task_id": "tr068_bolt_through",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (bolt_through, fastseat generator). parts washer=washer_m33, bolt=bolt_m30x100 {'lying': 1, 'standing': 1}. goals washer washer_hole bore_m30; bolt bolt_through bore_m30 on washer. Ordered.",
+ "instructions": [
+  "Lay the washer on the fixture over the M30 hole, and only then slide the bolt through the washer down into the hole that matches its size.",
+  "First lay the washer on the fixture over the largest hole, then insert the M30 bolt into its hole through the washer.",
+  "Place the washer over the largest hole, and only then insert the bolt into its matching hole through the washer.",
+  "Lay the washer on the fixture over the M30 hole first, then insert the M30 bolt into the largest hole through the washer.",
+  "Place the M33 washer over the M30 hole first, then push the M30 bolt through the washer and into its matching hole."
+ ],
+ "parts": [
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.81,
+     -0.286
+    ],
+    "jitter": [
+     0.042,
+     0.036
+    ],
+    "yaw_deg": 145.0,
+    "yaw_jitter_deg": 15.0
+   }
+  },
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.535,
+     -0.351
+    ],
+    "jitter": [
+     0.042,
+     0.028
+    ],
+    "yaw_deg": -86.0,
+    "yaw_jitter_deg": 30.0,
+    "pose": {
+     "lying": 1,
+     "standing": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "washer",
+   "seat": "bore_m30"
+  },
+  {
+   "part": "bolt",
+   "seat": "bore_m30",
+   "on": "washer"
+  }
+ ],
+ "ordered": true,
+ "clutter": [
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "nut_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family bolt_through; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

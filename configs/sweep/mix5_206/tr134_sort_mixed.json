@@ -1,0 +1,61 @@
+{
+ "task_id": "tr134_sort_mixed",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (sort_mixed, fastseat generator). parts nut=nut_m30, washer=washer_m33. goals nut pocket hex_m30; washer washer_hole bore_m30.",
+ "instructions": [
+  "Seat the nut in the hex pocket that matches its size, and then lay the washer flat over the M30 hole.",
+  "Seat the nut in the medium-sized hex pocket and place the washer over the M30 hole.",
+  "Set the nut into the M30 hex pocket and lay the washer flat over the largest hole.",
+  "Press the nut flat into its hex pocket, and then lay the M33 washer on the fixture over the largest hole.",
+  "Put the nut in its hex pocket, and then lay the washer on the fixture over the M30 hole.",
+  "Press the nut flat into the M30 hex pocket and center the M33 washer over the big hole.",
+  "Seat the M30 nut in the medium-sized hex pocket, then place the washer over the M30 hole."
+ ],
+ "parts": [
+  {
+   "id": "nut",
+   "part": "nut_m30",
+   "spawn": {
+    "xy": [
+     0.597,
+     -0.141
+    ],
+    "jitter": [
+     0.035,
+     0.034
+    ],
+    "yaw_deg": -31.0,
+    "yaw_jitter_deg": 90.0
+   }
+  },
+  {
+   "id": "washer",
+   "part": "washer_m33",
+   "spawn": {
+    "xy": [
+     0.914,
+     -0.212
+    ],
+    "jitter": [
+     0.018,
+     0.018
+    ],
+    "yaw_deg": -8.0,
+    "yaw_jitter_deg": 90.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "nut",
+   "seat": "hex_m30"
+  },
+  {
+   "part": "washer",
+   "seat": "bore_m30"
+  }
+ ],
+ "ordered": false,
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family sort_mixed; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

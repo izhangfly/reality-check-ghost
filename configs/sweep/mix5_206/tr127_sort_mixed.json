@@ -1,0 +1,74 @@
+{
+ "task_id": "tr127_sort_mixed",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (sort_mixed, fastseat generator). parts bolt=bolt_m30x100 {'lying': 2, 'standing': 1, 'leaning': 1}, nut=nut_m24. goals bolt bore bore_m30; nut pocket hex_m24.",
+ "instructions": [
+  "Seat the bolt in its hole, then place the nut flat in its hex pocket.",
+  "Insert the bolt into the M30 hole and put the nut in its matching hex pocket.",
+  "Put the bolt in the M30 hole, then seat the M24 nut in the hex pocket that matches its size.",
+  "Seat the bolt in the M30 hole, and then seat the M24 nut in the smallest hex pocket.",
+  "Put the bolt in the big hole, and then put the nut in the smallest hex pocket.",
+  "Seat the M30 bolt in the M30 hole, and then press the M24 nut flat into the hex pocket that matches its size.",
+  "Insert the M30 bolt head up into the largest hole and set the nut into the smallest hex pocket."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m30x100",
+   "spawn": {
+    "xy": [
+     0.728,
+     -0.147
+    ],
+    "jitter": [
+     0.031,
+     0.016
+    ],
+    "yaw_deg": 163.0,
+    "yaw_jitter_deg": 30.0,
+    "pose": {
+     "lying": 2,
+     "standing": 1,
+     "leaning": 1
+    }
+   }
+  },
+  {
+   "id": "nut",
+   "part": "nut_m24",
+   "spawn": {
+    "xy": [
+     0.871,
+     -0.276
+    ],
+    "jitter": [
+     0.032,
+     0.049
+    ],
+    "yaw_deg": 123.0,
+    "yaw_jitter_deg": 45.0
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m30"
+  },
+  {
+   "part": "nut",
+   "seat": "hex_m24"
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m20"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family sort_mixed; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

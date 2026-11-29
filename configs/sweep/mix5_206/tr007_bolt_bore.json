@@ -1,0 +1,56 @@
+{
+ "task_id": "tr007_bolt_bore",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (bolt_bore, fastseat generator). parts bolt=bolt_m16x50 {'lying': 2, 'standing': 1, 'leaning': 1}. goals bolt bore bore_m16.",
+ "instructions": [
+  "Stand the bolt in its hole.",
+  "Put the bolt in the hole that matches its size.",
+  "Seat the bolt in the smallest hole.",
+  "Stand the M16 bolt in the smallest hole.",
+  "Put the bolt in its hole.",
+  "Seat the bolt in the M16 hole."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m16x50",
+   "spawn": {
+    "xy": [
+     0.713,
+     -0.134
+    ],
+    "jitter": [
+     0.027,
+     0.012
+    ],
+    "yaw_deg": 183.0,
+    "yaw_jitter_deg": 90.0,
+    "pose": {
+     "lying": 2,
+     "standing": 1,
+     "leaning": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m16"
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "nut_m16"
+  },
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "washer_m16"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family bolt_bore; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}

@@ -1,0 +1,226 @@
+{
+ "task_id": "tr136_variants",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Hidden-like (variants, fastseat generator). variant 0: parts bolt=bolt_m16x50 {'lying': 2, 'standing': 1, 'leaning': 1}, decoy=bolt_m24x70. goals bolt bore bore_m16. decoys decoy not in bore_m16,bore_m24,bore_m30. variant 1: parts bolt=bolt_m24x70 {'lying': 2, 'standing': 1, 'leaning': 1}, decoy=bolt_m16x50. goals bolt bore bore_m24. decoys decoy not in bore_m16,bore_m24,bore_m30. variant 2: parts bolt=bolt_m30x100 {'lying': 2, 'standing': 1, 'leaning': 1}, decoy=bolt_m16x50. goals bolt bore bore_m30. decoys decoy not in bore_m16,bore_m24,bore_m30.",
+ "variants": [
+  {
+   "parts": [
+    {
+     "id": "bolt",
+     "part": "bolt_m16x50",
+     "spawn": {
+      "xy": [
+       0.708,
+       -0.133
+      ],
+      "jitter": [
+       0.032,
+       0.013
+      ],
+      "yaw_deg": 20.0,
+      "yaw_jitter_deg": 45.0,
+      "pose": {
+       "lying": 2,
+       "standing": 1,
+       "leaning": 1
+      }
+     }
+    },
+    {
+     "id": "decoy",
+     "part": "bolt_m24x70",
+     "spawn": {
+      "xy": [
+       0.957,
+       0.077
+      ],
+      "jitter": [
+       0.017,
+       0.031
+      ],
+      "yaw_deg": 41.0,
+      "yaw_jitter_deg": 30.0
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m16"
+    }
+   ],
+   "decoys": [
+    {
+     "part": "decoy",
+     "not_in": [
+      "bore_m16",
+      "bore_m24",
+      "bore_m30"
+     ]
+    }
+   ],
+   "instructions": [
+    "Insert the smaller bolt into its hole.",
+    "Insert the M16 bolt into the hole that matches its size, and leave the other bolt where it is.",
+    "Insert the smaller bolt head up into the hole that matches its size.",
+    "Insert the bolt into the smallest hole, and leave the other bolt where it is.",
+    "Put the M16 bolt in the M16 hole.",
+    "Place the M16 bolt head up in its hole."
+   ]
+  },
+  {
+   "parts": [
+    {
+     "id": "bolt",
+     "part": "bolt_m24x70",
+     "spawn": {
+      "xy": [
+       0.662,
+       -0.143
+      ],
+      "jitter": [
+       0.023,
+       0.021
+      ],
+      "yaw_deg": 194.0,
+      "yaw_jitter_deg": 180.0,
+      "pose": {
+       "lying": 2,
+       "standing": 1,
+       "leaning": 1
+      }
+     }
+    },
+    {
+     "id": "decoy",
+     "part": "bolt_m16x50",
+     "spawn": {
+      "xy": [
+       0.944,
+       -0.138
+      ],
+      "jitter": [
+       0.026,
+       0.049
+      ],
+      "yaw_deg": 46.0,
+      "yaw_jitter_deg": 15.0
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m24"
+    }
+   ],
+   "decoys": [
+    {
+     "part": "decoy",
+     "not_in": [
+      "bore_m16",
+      "bore_m24",
+      "bore_m30"
+     ]
+    }
+   ],
+   "instructions": [
+    "Stand the larger of the two bolts in the hole that matches its size.",
+    "Put the bolt in the medium-sized hole.",
+    "Insert the M24 bolt into its matching hole.",
+    "Stand the M24 bolt in the M24 hole.",
+    "Stand the M24 bolt in the second-largest hole.",
+    "Insert the M24 bolt head up into the M24 hole.",
+    {
+     "text": "Put the bolt nearest the robot in the M24 hole.",
+     "when": [
+      "nearest:bolt:robot"
+     ]
+    }
+   ]
+  },
+  {
+   "parts": [
+    {
+     "id": "bolt",
+     "part": "bolt_m30x100",
+     "spawn": {
+      "xy": [
+       0.706,
+       -0.143
+      ],
+      "jitter": [
+       0.03,
+       0.022
+      ],
+      "yaw_deg": 16.0,
+      "yaw_jitter_deg": 30.0,
+      "pose": {
+       "lying": 2,
+       "standing": 1,
+       "leaning": 1
+      }
+     }
+    },
+    {
+     "id": "decoy",
+     "part": "bolt_m16x50",
+     "spawn": {
+      "xy": [
+       0.969,
+       0.198
+      ],
+      "jitter": [
+       0.0149,
+       0.036
+      ],
+      "yaw_deg": -53.0,
+      "yaw_jitter_deg": 180.0
+     }
+    }
+   ],
+   "goals": [
+    {
+     "part": "bolt",
+     "seat": "bore_m30"
+    }
+   ],
+   "decoys": [
+    {
+     "part": "decoy",
+     "not_in": [
+      "bore_m16",
+      "bore_m24",
+      "bore_m30"
+     ]
+    }
+   ],
+   "instructions": [
+    "Put the larger bolt in its hole.",
+    {
+     "text": "Place the bolt nearest the robot head up in its matching hole.",
+     "when": [
+      "nearest:bolt:robot"
+     ]
+    },
+    "Stand the bolt in the M30 hole.",
+    {
+     "text": "Insert the bolt nearer the tray into the big hole.",
+     "when": [
+      "nearest:bolt:tray"
+     ]
+    },
+    "Insert the bigger bolt into its hole.",
+    "Seat the M30 bolt in the M30 hole."
+   ]
+  }
+ ],
+ "ordered": false,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  }
+ ],
+ "notes": "Hidden-like stand-in (not organiser content) from Alex's generator fastseat-tasks-v1, split train, family variants; converted to the real-cell layout. Built by tools/eval_suite_fastener.py."
+}
