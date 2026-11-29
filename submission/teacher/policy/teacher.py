@@ -294,7 +294,8 @@ class TeacherPolicy(Policy):
                 self.ctrl = None
             if self.ctrl is None and self._make_controller is not None and self.state is not None:
                 self.ctrl = self._make_controller(self.view, self.state,
-                                                  hint_fn=getattr(self._perception, "hint", None))
+                                                  hint_fn=getattr(self._perception, "hint", None),
+                                                  wrist_fn=getattr(self._perception, "wrist_view", None))
             if self.ctrl is not None:
                 dq, grip = self.ctrl.step(self.state, self.view)
         except Exception:  # noqa: BLE001  a skill bug holds this step; the next step tries again

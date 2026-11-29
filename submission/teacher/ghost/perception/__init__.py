@@ -211,6 +211,7 @@ class Estimator:
             self._edge_axis = {}
             self._expect = {}
             self._open_claim = None
+            self._last_wrist = None
             self._full(obs, step, first=True)
         elif self.pending:
             ev, part, _ = self.pending.pop(0)
@@ -889,6 +890,7 @@ class Estimator:
             radius = 0.06
         kit, cls = cur.kit, cur.cls()
         self._last_wrist = (img, cam)
+        self._last_wrist_step = int(step)
         # plane height of keypoints 0, 1, 2 for this pose class (world z, table top = 0)
         if cur.shape == "bolt" and cls == FS.LYING:
             zs = [kit.lying_radius] * 3
@@ -1164,6 +1166,15 @@ def estimate(obs: dict[str, Any], prev_state: Any = None):
         load()
     step = int(obs.get("step", 0) or 0)
     return _EST.update(obs, step)
+
+
+def wrist_view():
+    """(img, cam, base_world, step) of the last wrist re-look (teacher learned_grasp), or None."""
+    est = _EST
+    lw = getattr(est, "_last_wrist", None) if est is not None else None
+    if lw is None:
+        return None
+    return lw[0], lw[1], est._base_world(), int(getattr(est, "_last_wrist_step", -10**9))
 
 
 def hint(event: str, part: str, step: int) -> None:

@@ -318,6 +318,17 @@ class TeacherConfig:
     soft_final_open: float = 0.003   # ... pad gap over the OD the pads open to before the re-close (m)
     soft_close_nut: float = 0.006     # nuts under 20 mm across (M12): the same partial close; a full close
                                       # squeezes the M12 nut out of the pads (sim: gap reads 0, 0/6 grasps)
+    # learned_grasp (#195, flag, default off): at the grasp hover of a thin washer or a small nut (M12-M20), score
+    # candidate grasps (xy / depth / yaw offsets, soft close depth) with the learned success model on the last wrist
+    # frame (rc/oracle/grasp_model.py, <weights>/perception/grasp.ts) and take the best one when its P(success) beats
+    # the nominal grasp's by learned_grasp_margin. No weights / no wrist frame / out of scope: the nominal grasp.
+    learned_grasp: bool = False
+    learned_grasp_margin: float = 0.10
+    learned_grasp_max_age: int = 40   # steps: the wrist frame must come from this grasp's hover looks
+    learned_grasp_xy_only: bool = True    # candidates: xy offsets and the predicted correction only, at the nominal
+                                          # depth / yaw / soft close (the touch and hold checks are calibrated there)
+    learned_grasp_redetect: float = 0.0   # (needs learned_grasp) validity under this: full re-detection and a fresh
+                                          # hover before the grasp, once per part; 0 = off
     thin_washer_lift: float = 0.0068  # how far a thin washer rides up the pads when they close (in-hand frame)
     carry_frac_small: float = 0.45  # carry speed for thin washers (< 4 mm) and nuts under 20 mm across: a light
                                     # part pinched on its edge is flung out of the pads at full speed
@@ -1036,17 +1047,30 @@ class Teacher:
             self.trace.events.append(f"{self.step}: {name} hover look reads it on edge: push it over first")
             return
         self._set_phase(f"descend:{name}")
+        self._lg_close = None
         if not self.inhand_reliable:     # fingers occlude the part on the way down: commit to the hover estimate
-            frozen = tgt()
-            tgt = lambda: frozen  # noqa: E731
+            self._lg_valid = None
+            alt = self._lg_pick(name, tgt(), width)      # learned_grasp (None: the nominal grasp)
+            if alt is None and self._lg_redetect_now(name):
+                # learned_grasp_redetect: the scorer says the part is not within ~15 mm of this estimate (a stale or
+                # mis-bound track): a full re-detection, back to the hover over the new estimate, look, score again
+                self._lg_redetects[name] = self._lg_redetects.get(name, 0) + 1
+                yield from self._request_redetect(f"learned grasp: {name} not under the estimate "
+                                                  f"(valid {self._lg_valid:.2f})")
+                self._set_phase(f"approach:{name}")
+                yield from self.go_high(g_open, hover_pose()[0], hover_pose()[1])
+                yield from self.move(hover_pose, cfg.v_fast, grip=g_open, tol_p=0.004, tol_r=0.03)
+                self.src.hint(Hint.HOVER, name, self.step)
+                yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
+                self._set_phase(f"descend:{name}")
+                alt = self._lg_pick(name, tgt(), width)
+            frozen = tgt() if alt is None else alt
             self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
+            tgt = lambda: frozen  # noqa: E731
         yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
         self._set_phase(f"close:{name}")
         k = self.s.parts[name].kit
-        self._soft_gap = (max(0.0, width - cfg.soft_close_depth)
-                          if cfg.soft_close_depth > 0 and k.shape == "washer" and k.thickness < 0.004 else
-                          max(0.0, width - cfg.soft_close_nut)
-                          if cfg.soft_close_nut > 0 and k.shape == "nut" and k.across_flats < 0.02 else None)
+        self._set_soft_gap(k, width)
         self._soft_close = self.r.grip_for_gap(self._soft_gap) if self._soft_gap is not None else None
         yield from self.gripper(0.0, max_steps=30)
         yield from self.hold(2, 0.0)
@@ -1055,6 +1079,127 @@ class Teacher:
         self._centre_plan = (0, 0.0)
         if n_sq and not self.inhand_reliable and self.grasped(name):
             yield from self.centre_squeeze(name, g_open, n_sq, step_deg)
+
+    def _nominal_close(self, k) -> float:
+        """The soft close depth of this kit (m under its width; 0 = a full close)."""
+        cfg = self.cfg
+        if cfg.soft_close_depth > 0 and k.shape == "washer" and k.thickness < 0.004:
+            return float(cfg.soft_close_depth)
+        if cfg.soft_close_nut > 0 and k.shape == "nut" and k.across_flats < 0.02:
+            return float(cfg.soft_close_nut)
+        return 0.0
+
+    def _set_soft_gap(self, k, width: float) -> None:
+        depth = self._nominal_close(k)
+        lg = getattr(self, "_lg_close", None)
+        if lg is not None and depth > 0:
+            depth = float(lg)            # learned_grasp picked another soft close depth
+        self._soft_gap = max(0.0, width - depth) if depth > 0 else None
+        self._soft_close = self.r.grip_for_gap(self._soft_gap) if self._soft_gap is not None else None
+
+    def _lg_redetect_now(self, name: str) -> bool:
+        """learned_grasp_redetect: the last learned_grasp score put the part outside the estimate's reach."""
+        thr = self.cfg.learned_grasp_redetect
+        v = getattr(self, "_lg_valid", None)
+        if thr <= 0 or v is None or v >= thr or self.inhand_reliable:
+            return False
+        self.__dict__.setdefault("_lg_redetects", {})
+        return self._lg_redetects.get(name, 0) < 1
+
+    def _lg_scope(self, name: str, width: float) -> str | None:
+        """learned_grasp scope: the kit id of a flat thin washer / small nut grasped across its width, else None."""
+        ps = self.s.parts.get(name) if self.s is not None else None
+        if ps is None or self._oe_now == name:
+            return None
+        k = ps.kit
+        from .grasp_model import in_scope
+        if not in_scope(ps.kit_id):
+            return None
+        full = k.outer_diameter if k.shape == "washer" else k.across_flats
+        if abs(float(width) - float(full)) < 1e-6:
+            return ps.kit_id
+        if k.shape == "nut" and abs(float(width) - float(k.thickness)) < 1e-6:
+            return ps.kit_id                 # a small nut grasped on edge (onedge_grasp)
+        return None
+
+    @staticmethod
+    def _lg_apply(target: tuple[np.ndarray, np.ndarray], c) -> tuple[np.ndarray, np.ndarray]:
+        """A candidate (dx, dy, dz, dyaw, close) applied to the nominal grasp target: dx / dy along the target site's
+        x / y (horizontal), dz along world z, dyaw about the site z."""
+        ps, Rs = (np.asarray(t, float) for t in target)
+        dx, dy, dz, dyaw = (float(v) for v in c[:4])
+        ex, ey = Rs[:, 0].copy(), Rs[:, 1].copy()
+        ex[2] = ey[2] = 0.0
+        ex /= max(1e-9, float(np.linalg.norm(ex)))
+        ey /= max(1e-9, float(np.linalg.norm(ey)))
+        return ps + dx * ex + dy * ey + np.array([0.0, 0.0, dz]), Rs @ rot_z(dyaw)
+
+    def _lg_inputs(self, name: str, kit_id: str):
+        """(crop, ctx, nominal close, the wrist frame step) for the learned grasp scorer, or None."""
+        from . import grasp_model as GM
+        fn = getattr(self.src, "wrist_view", None)
+        v = fn() if callable(fn) else None
+        if v is None:
+            return None
+        img, cam, base, vstep = v
+        now = int(getattr(self.s, "step", self.step))
+        if img is None or cam is None or not 0 <= now - int(vstep) <= self.cfg.learned_grasp_max_age:
+            return None
+        centre = np.asarray(self.pose(name)[0], float) + np.asarray(base, float)
+        crop = GM.wrist_crop(img, cam, centre)
+        if crop is None:
+            return None
+        k = self.s.parts[name].kit
+        nc = self._nominal_close(k)
+        lw = getattr(self, "_lg_width", None)
+        flat = not (k.shape == "nut" and lw is not None and abs(lw - k.across_flats) > 1e-6)
+        return crop, GM.ctx_vec(kit_id, GM.cam_height(cam, centre), flat, nc > 0), nc, int(vstep)
+
+    def _lg_pick(self, name: str, target: tuple[np.ndarray, np.ndarray], width: float):
+        """learned_grasp: the best-scoring candidate grasp target (setting self._lg_close), or None = nominal."""
+        if not self.cfg.learned_grasp:
+            return None
+        try:
+            kit_id = self._lg_scope(name, width)
+            if kit_id is None:
+                return None
+            self._lg_width = float(width)
+            from . import grasp_model as GM
+            sc = GM.scorer()
+            if sc is None:
+                return None
+            got = self._lg_inputs(name, kit_id)
+            if got is None:
+                self.trace.events.append(f"{self.step}: {name} learned grasp: no wrist crop, nominal")
+                return None
+            crop, ctx, nc, vstep = got
+            cands, p, corr = sc.score_full(crop, ctx, kit_id, nc)
+            if self.cfg.learned_grasp_xy_only:
+                keep = (np.abs(cands[:, 2]) < 1e-9) & (np.abs(cands[:, 3]) < 1e-9) & \
+                    (np.abs(cands[:, 4] - (nc if nc > 0 else 0.0)) < 1e-6)
+                keep[0] = True
+                cands, p = cands[keep], p[keep]
+            i = int(np.argmax(p))
+            valid = getattr(sc, "last_valid", None)
+            self._lg_valid = valid
+            self._lg_last = {"p0": round(float(p[0]), 3), "pbest": round(float(p[i]), 3), "i": i,
+                             "valid": None if valid is None else round(valid, 3),
+                             "corr_mm": None if corr is None else [round(1000 * float(v), 1) for v in corr],
+                             "cand": [round(float(v), 4) for v in cands[i]]}
+            if i == 0 or float(p[i] - p[0]) < self.cfg.learned_grasp_margin:
+                self.trace.events.append(f"{self.step}: {name} learned grasp: nominal (p {p[0]:.2f}, best {p[i]:.2f}"
+                                         f"{'' if valid is None else f', valid {valid:.2f}'})")
+                return None
+            c = cands[i]
+            self._lg_close = float(c[4]) if nc > 0 else None
+            self.trace.events.append(
+                f"{self.step}: {name} learned grasp: p {p[0]:.2f} -> {p[i]:.2f} at dx {1000 * c[0]:+.0f} dy "
+                f"{1000 * c[1]:+.0f} dz {1000 * c[2]:+.1f} mm yaw {math.degrees(c[3]):+.0f} close {1000 * c[4]:.0f} mm")
+            return self._lg_apply(target, c)
+        except Exception as exc:  # noqa: BLE001  the learned pick must never break a grasp
+            self.trace.events.append(f"{self.step}: {name} learned grasp error {type(exc).__name__}: nominal")
+            self._lg_close = None
+            return None
 
     def _onedge_abort_now(self, name: str) -> bool:
         """(onedge_abort) A flat-nut grasp of `name` whose hover look now reads the nut on edge, within the cap."""

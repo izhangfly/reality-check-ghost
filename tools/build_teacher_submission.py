@@ -31,6 +31,7 @@ VENDOR = {
     "rc/planner/fastener_planner.py": "planner.py",
     "rc/perception/fastener_source.py": "perception/__init__.py",
     "rc/seatcheck/model.py": "perception/seatcheck.py",
+    "rc/oracle/grasp_model.py": "grasp_model.py",
 }
 # Whole folders (Ian's perception): source dir -> ghost/ dir. ghost/perception is put on sys.path by the policy so
 # `import vlm_local` resolves to the vendored copy. Licence files travel with the code they cover.
@@ -134,7 +135,7 @@ def build_weights(src: Path, out: Path) -> None:
     if missing:
         raise SystemExit(f"weights source {src} lacks {missing}")
     out.mkdir(parents=True, exist_ok=True)
-    for n in need + ["perception/cell.json", "perception/statehead.ts", "perception/statehead.json", "perception/seatcheck.pt", "perception/seatcheck.json", "LICENSE", "NOTICE.md"]:
+    for n in need + ["perception/cell.json", "perception/statehead.ts", "perception/statehead.json", "perception/seatcheck.pt", "perception/seatcheck.json", "perception/grasp.ts", "perception/grasp.json", "LICENSE", "NOTICE.md"]:
         if (src / n).is_file():
             (out / n).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src / n, out / n)
