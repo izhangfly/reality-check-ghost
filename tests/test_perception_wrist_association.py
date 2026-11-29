@@ -79,6 +79,7 @@ class WristScene:
 
 @pytest.mark.parametrize("reverse", [False, True])
 def test_same_kit_decoy_cannot_move_the_committed_grasp(monkeypatch, reverse):
+    monkeypatch.setenv("RC_WRIST_BIAS", "legacy")   # the expected xy below includes the legacy washer bias
     scene = WristScene(monkeypatch)
     # The target is 14 mm from the predicted location and the decoy is 20 mm away.
     # Both get the same 10 mm kit preference and their actual centres are 34 mm apart.
