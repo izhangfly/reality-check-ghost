@@ -6,7 +6,7 @@ from pathlib import Path
 SUB = Path(__file__).resolve().parents[1] / "submission" / "teacher"
 FLAGS = {"speed_probe": "RC_SPEED_PROBE", "speed_probe_v": "RC_SPEED_PROBE_V", "speed_centre": "RC_SPEED_CENTRE",
          "speed_carry": "RC_SPEED_CARRY", "speed_waits": "RC_SPEED_WAITS", "speed_look": "RC_SPEED_LOOK",
-         "speed_verify": "RC_SPEED_VERIFY", "speed_centre1": "RC_SPEED_CENTRE1"}
+         "speed_verify": "RC_SPEED_VERIFY", "speed_centre1": "RC_SPEED_CENTRE1", "speed_w3": "RC_SPEED_W3"}
 
 
 def _cfg_module(monkeypatch, env: dict):
@@ -19,7 +19,7 @@ def _cfg_module(monkeypatch, env: dict):
     return importlib.reload(ft)
 
 
-ON = {"speed_probe", "speed_probe_v", "speed_centre", "speed_waits"}   # stack: FINAL3 minus centre1
+ON = {"speed_probe", "speed_probe_v", "speed_centre", "speed_waits", "speed_w3"}   # stack: FINAL3 minus centre1, + w3
 
 
 def test_speed_flags_stack_defaults(monkeypatch):
