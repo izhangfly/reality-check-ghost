@@ -453,6 +453,11 @@ class TeacherConfig:
     # constant 112.6 mm residual to the step limit).
     wd_replace_max: int = 0     # 0 = off (unbounded re-places, the previous behaviour)
     wd_replace_tol: float = 0.005   # residual change under this counts as unchanged (m; above re-look noise)
+    # wd_fresh_verdict (audit #12): the watchdog decides what to re-open from the seatcheck verdicts of its own verify
+    # looks (newer than the pass's first look), whatever `placed` says, and clears `placed` only for goals without a
+    # fresh verdict. Off: every `placed` is popped first, so _seatcheck never sees those verdicts and a seated bolt
+    # whose loose estimate test fails is re-opened (holes first, up to wd_goal_budget) before the out-of-band nut.
+    wd_fresh_verdict: bool = False
     # optional action noise (recording recovery data): std of joint-delta noise in rad, probability per step
     noise_std: float = 0.0
     noise_prob: float = 0.0
@@ -3217,15 +3222,18 @@ class Teacher:
             return False
         return True
 
-    def _seatcheck(self, goal) -> bool | None:
+    def _seatcheck(self, goal, since: int | None = None) -> bool | None:
         """seatcheck_v1 verdict on this goal's seat from a look made after the part's last release: True (seated),
-        False (empty / near-miss: not placed) or None (no fresh verdict, flag off, or unsure)."""
-        if not self.cfg.seatcheck or self.inhand_reliable or not goal.seat or goal.part not in self.placed:
+        False (empty / near-miss: not placed) or None (no fresh verdict, flag off, or unsure). `since` (watchdog,
+        wd_fresh_verdict): a look at or after this step instead, whether or not the part is in `placed`."""
+        if not self.cfg.seatcheck or self.inhand_reliable or not goal.seat or \
+                (since is None and goal.part not in self.placed):
             return None
         if not self.cfg.seatcheck_through and any(g.seat == goal.seat and g.on for g in getattr(self.s, "goals", ())):
             return None
         e = (self.s.extra or {}).get("seat_filled", {}).get(goal.seat)
-        if not e or e.get("part") != goal.part or int(e.get("step", -1)) < self.placed[goal.part][0]:
+        t0 = self.placed[goal.part][0] if since is None else since
+        if not e or e.get("part") != goal.part or int(e.get("step", -1)) < t0:
             return None
         p = float(e["p"][0])
         seen = self.__dict__.setdefault("_sc_logged", set())
@@ -3716,6 +3724,23 @@ class Teacher:
                 self.trace.events.append(f"{self.step}: wd {name} search look moved the estimate")
                 return
 
+    def _wd_fresh_verdicts(self, goals, since: int) -> dict:
+        """wd_fresh_verdict: {goal part: True/False} for each goal with a seatcheck verdict on its seat from a look at
+        or after `since` (the watchdog pass's own verify looks), independent of `placed`."""
+        out = {}
+        for g in goals:
+            part = self.alias.get(g.part, g.part)
+            g2 = g if part == g.part else type(g)(**{**g.__dict__, "part": part})
+            try:
+                v = self._seatcheck(g2, since=since)
+            except (KeyError, ValueError, TypeError, AttributeError):
+                v = None
+            if v is not None:
+                out[g.part] = v
+        if out:
+            self.trace.events.append(f"{self.step}: wd fresh seatcheck {out}")
+        return out
+
     def watchdog(self, goals) -> Iterator[Action]:
         """Parked, and still being stepped: some goal is not met (see TeacherConfig.watchdog)."""
         cfg = self.cfg
@@ -3724,6 +3749,7 @@ class Teacher:
             if self._left() < cfg.wd_min_left:
                 return
             self.trace.events.append(f"{self.step}: wd pass {k + 1}: still running {cfg.wd_hold} steps after park")
+            t_look = self.step
             # fresh wrist looks at every goal's seat (perception re-classifies and re-measures the part in it)
             if not self.inhand_reliable:
                 seen = []
@@ -3738,10 +3764,15 @@ class Teacher:
                         pass
                     if self._left() < cfg.wd_min_left:
                         return
+            # wd_fresh_verdict: a seatcheck verdict from this pass's own looks decides the goal (seated: kept, not
+            # re-opened; not seated: re-opened); only the goals without one fall back to the estimate test below
+            fresh = self._wd_fresh_verdicts(goals, t_look) if cfg.wd_fresh_verdict else {}
             # own placements are no longer trusted: the episode says otherwise
             for g in goals:
-                self.placed.pop(g.part, None)
-            reopen = [g for g in goals if g.part in self.s.parts and not self._goal_done(g)]
+                if g.part not in fresh:
+                    self.placed.pop(g.part, None)
+            reopen = [g for g in goals if g.part in self.s.parts and
+                      (not fresh[g.part] if g.part in fresh else not self._goal_done(g))]
             if not reopen:
                 # every goal looks seated, yet not met: a near miss. Re-place one, tightest band first, rotating
                 cands = sorted((g for g in goals if g.part in self.s.parts),
@@ -3773,6 +3804,10 @@ class Teacher:
                         return
                     cands = live
                 force = cands[k % len(cands)]
+                if force.part in fresh:
+                    # a near miss the look called seated: drop its placement too, or do_goal stops at the verdict
+                    self.placed.pop(self.alias.get(force.part, force.part), None)
+                    self.placed.pop(force.part, None)
                 if cfg.wd_replace_max > 0:
                     self._wd_replace_res[force.part] = self._wd_residual(force)
                 self._wd_force = force.part

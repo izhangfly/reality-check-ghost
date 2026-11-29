@@ -211,3 +211,99 @@ def test_wd_replace_reset_when_residual_moves():
     repl = [e for e in t.trace.events if "all goals look seated: re-place" in e]
     assert len(repl) == t.cfg.wd_passes, t.trace.events
     assert not any("futile" in e for e in t.trace.events)
+
+
+def _wd_bolt_nut(t, nut_p):
+    """Audit #12 shape: a bolt seated in its bore (seatcheck p 0.97 from the watchdog's own look) whose loose estimate
+    test fails, and a nut out of band in its pocket (verdict nut_p from the same look; None = no verdict). Both placed
+    before the park. The stubbed verify_look posts the verdicts at the look's step; _goal_budgeted records the goal."""
+    from types import SimpleNamespace
+
+    from rc.oracle.fastener_state import HOLE, POCKET
+    seats = {"h0": SimpleNamespace(xy=np.array([0.55, 0.05]), top_z=0.0, kind=HOLE),
+             "k0": SimpleNamespace(xy=np.array([0.55, -0.05]), top_z=0.0, kind=POCKET)}
+    parts = {"b": SimpleNamespace(pos=np.array([0.55, 0.05, 0.0]), shape="bolt"),
+             "n": SimpleNamespace(pos=np.array([0.556, -0.05, 0.0]), shape="nut")}
+    goals = [SimpleNamespace(part="b", seat="h0", on=None), SimpleNamespace(part="n", seat="k0", on=None)]
+    t.s = SimpleNamespace(parts=parts, seats=seats, goals=goals, ordered=False, table_z=-0.187, extra={})
+    t.placed = {"b": (500, None, None), "n": (600, None, None)}
+    t.suspect, t.miss_spots, t.pushes, t.head_missed = {}, {}, {}, set()
+    t.hold = lambda *a, **k: iter([])
+    t._park = lambda: iter([])
+    t.seat_ok = lambda g: False                        # the estimate test fails for both (perception noise)
+    t.trust_own_placement = lambda g: g.part in t.placed
+
+    def verify_look(name, seat):
+        sid = "h0" if name == "b" else "k0"
+        p = 0.97 if name == "b" else nut_p
+        if p is not None:
+            t.s.extra.setdefault("seat_filled", {})[sid] = {"part": name, "step": t.step, "p": [p]}
+        return iter([])
+    t.verify_look = verify_look
+    t.opened = []
+
+    def budgeted(g, budget):
+        t.opened.append(g.part)
+        return iter([])
+    t._goal_budgeted = budgeted
+    return goals
+
+
+@pytest.mark.parametrize("nut_p", [0.01, None])
+def test_wd_fresh_verdict_reopens_only_the_unseated_nut(nut_p):
+    """wd_fresh_verdict (audit #12): the watchdog's own fresh 'seated' verdict on the bolt keeps it placed and closed;
+    only the nut (fresh 'not seated', or no verdict and failing the estimate test) is re-opened."""
+    from rc.oracle.fastener_teacher import TeacherConfig
+    t = _bare_teacher(TeacherConfig(watchdog=True, wd_passes=1, wd_fresh_verdict=True))
+    goals = _wd_bolt_nut(t, nut_p)
+    for _ in t.watchdog(goals):
+        pass
+    assert t.opened == ["n"], t.trace.events
+    assert "b" in t.placed                              # the seated bolt's placement is not cleared
+    assert any("wd re-open ['n']" in e for e in t.trace.events), t.trace.events
+
+
+def test_wd_fresh_verdict_off_reopens_the_seated_bolt_first():
+    """Flag off (default): the bug as audited: `placed` is popped before reopen is decided, the fresh 'seated' verdict
+    is never read, and the bolt (holes first) is re-opened ahead of the nut."""
+    from rc.oracle.fastener_teacher import TeacherConfig
+    t = _bare_teacher(TeacherConfig(watchdog=True, wd_passes=1))
+    assert TeacherConfig().wd_fresh_verdict is False
+    goals = _wd_bolt_nut(t, 0.01)
+    for _ in t.watchdog(goals):
+        pass
+    assert t.opened == ["b", "n"], t.trace.events
+    assert not t.placed
+
+
+def test_wd_fresh_verdict_ignores_verdicts_older_than_the_pass():
+    """A verdict from before the watchdog's look (here: the bolt's 'seated' at step 550) is not fresh: fall back to
+    the old path for that goal (placement cleared, estimate test fails, re-opened)."""
+    from rc.oracle.fastener_teacher import TeacherConfig
+    t = _bare_teacher(TeacherConfig(watchdog=True, wd_passes=1, wd_fresh_verdict=True))
+    goals = _wd_bolt_nut(t, 0.01)
+    look = t.verify_look
+
+    def verify_look(name, seat):
+        if name == "b":
+            t.s.extra.setdefault("seat_filled", {})["h0"] = {"part": "b", "step": 550, "p": [0.97]}
+            return iter([])
+        return look(name, seat)
+    t.verify_look = verify_look
+    for _ in t.watchdog(goals):
+        pass
+    assert t.opened == ["b", "n"], t.trace.events
+    assert "b" not in t.placed
+
+
+def test_wd_fresh_verdict_all_seated_forces_a_replace():
+    """Every goal seated by a fresh verdict, yet the episode runs: the near-miss re-place still happens, and the
+    forced part's placement is cleared so do_goal does not stop at the verdict (pocket nut before the bolt)."""
+    from rc.oracle.fastener_teacher import TeacherConfig
+    t = _bare_teacher(TeacherConfig(watchdog=True, wd_passes=1, wd_fresh_verdict=True))
+    goals = _wd_bolt_nut(t, 0.95)
+    for _ in t.watchdog(goals):
+        pass
+    assert t.opened == ["n"], t.trace.events
+    assert "n" not in t.placed and "b" in t.placed
+    assert any("all goals look seated: re-place n" in e for e in t.trace.events), t.trace.events
