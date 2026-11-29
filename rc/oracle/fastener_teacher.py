@@ -2220,7 +2220,7 @@ class Teacher:
             return best[1], Rs
 
         ps, Rs = pose()
-        if os.environ.get("RC_ORGANIC", "0") == "1":
+        if os.environ.get("RC_ORGANIC", "1") == "1":
             side_sign[0] = self._side_grasp_sign(name, ps, Rs)
             ps, Rs = pose()
         if self.cfg.lean_topdown and not self._pose_reachable(ps, Rs, 0.08):
