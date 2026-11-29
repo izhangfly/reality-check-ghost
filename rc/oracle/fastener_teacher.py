@@ -438,6 +438,31 @@ class TeacherConfig:
     release_unload: bool = True  # sub16: on (#225, +0.64 on top of #224)
     release_unload_min: float = 0.003    # m: only when the live wrist is this far from its command
     staged_release: bool = False    # washers and nuts under 20 mm: crack the pads open, rise 1 cm, then open fully
+    # ---- woh-tray-port (re-implemented controller techniques; every flag default off = code path unchanged)
+    woh_rest_low: bool = False      # washer over a hole: let go with the ring 1.0 mm above the face (not 1.5 mm)
+    woh_ramp_release: bool = False  # washer over a hole: open to the live gap + 1 mm, ramp to + 6 mm over 4 steps,
+                                    # hold 2, back off 4 cm straight up at 0.15 m/s (no full opening at the seat)
+    woh_clamp: bool = False         # washer over a hole, ring bore wider than the pads (M33): three-point bore clamp,
+                                    # one pad inside the ring's bore, one outside its rim on the side away from the
+                                    # fixture; centre 0.5 (sqrt(r_in^2 - w^2) + r_out), w = pad half width; ramped close
+    woh_clamp_depth: float = 0.004  # ... pad tips this far below the ring's top
+    woh_clamp_floor: float = 0.0015  # ... and at least this far above the table
+    # A/B 1 (perception, 96 reps): a caught clamp seats the M33 at Q ~1.0, but 104 closes found nothing (-0.3 mm: the
+    # inner pad came down on the ring, the 22 mm pre-shape leaves its back corners ~1.4 mm of sideways room in the
+    # bore). Pre-shape the pads only woh_clamp_open past the wall (inner pad centred in the bore: ~3 mm of room), and
+    # after an empty close fall back to the diameter grasp at once (no 1.5 mm-out retry).
+    woh_clamp_open: float = 0.0132
+    tray_quick_look: bool = False   # tray goals, camera: hover look holds 1 step (washers 3) instead of 12
+    tray_settle_cap: int = 0        # tray goals, nuts and bolts: the pick descent waits at most this many steps for
+                                    # the joints to settle once on target (0 = off: up to the move's step limit)
+    tray_low_place: bool = False    # tray goals: 5 cm pick lift, 2 cm place hover (not 6), last 2 cm at 0.20 m/s and
+                                    # let go at once (no joint settle, no wait after opening)
+    tray_bolt_quick: bool = False   # lying bolt to the tray: pick lift at 0.35 m/s, let go 2 cm above its tray pose
+    sat_tol_rival: bool = False     # seat_ok: washer over a bore within 4 mm (not 5), bolt in a bore within 5 mm
+    laydown_pickspot: bool = False  # lay-down of a part held within 3 cm of the fixture: carry it back over its pick
+                                    # spot and let go 3 cm above the table
+    keep_mention_order: bool = False  # unordered plans: keep the instruction's goal order (washer-on-bolt goals still
+                                      # after their bolt) instead of holes, pockets, then tray
     staged_crack: float = 0.003     # ... pad gap over the part width for the first opening (m)
     # washer forms on a camera source (issue #155; all off = the code path is unchanged)
     wob_tip_look: bool = True  # on: the step-0 side-camera depth of a standing bolt can be ~3 cm off (cov3 s2214002 truth: 28 mm); the close look finds it within 2 mm  # washer onto a standing bolt, camera: an empty-hand wrist look at the standing bolt
@@ -755,7 +780,7 @@ class Teacher:
         gap = float(self.r.gap())
         kind = getattr(self, "grasp_kind", "")
         self.touch_log.append((self.step, name, self.s.parts[name].kit_id, kind, gap))
-        if not self.cfg.touch_check or self.platform != "sim":
+        if not self.cfg.touch_check or self.platform != "sim" or kind == "clamp":
             return None
         best, r_best, _ = self.touch_classify(name, gap)
         r_want = abs(gap - self.touch_expected_now(want, kind if KIT[want].shape == "bolt" else ""))
@@ -916,16 +941,20 @@ class Teacher:
     def move(self, target: Callable[[], tuple[np.ndarray, np.ndarray]] | tuple[np.ndarray, np.ndarray],
              v: float, w: float | None = None, grip: float | None = None, tol_p: float = 0.002,
              tol_r: float = 0.02, max_steps: int = 200, settle: float | None = None,
-             stop: Callable[[], bool] | None = None) -> Iterator[Action]:
+             stop: Callable[[], bool] | None = None, settle_cap: int = 0) -> Iterator[Action]:
         """Drive the commanded site pose to `target` (a pose, or a callable re-evaluated every step).
         `settle`: also wait until the live joints are within this (rad) of the command."""
         w = self.cfg.w_fast if w is None else w
         g = self.grip if grip is None else grip
+        n_on = 0
         for _ in range(max_steps):
             p, R = target() if callable(target) else target
             dq, ep, er = self.arm.step_toward(self.q, p, R, v, w)
             if ep < tol_p and er < tol_r:
                 if settle is None:
+                    return
+                n_on += 1
+                if settle_cap > 0 and n_on > settle_cap:     # tray_settle_cap: on target, waited long enough
                     return
                 qerr = float(np.max(np.abs(self.r.joint_pos() - self.q)))
                 still = float(np.max(np.abs(self.r.joint_vel()))) < 0.01
@@ -967,7 +996,14 @@ class Teacher:
             tp = tp.copy()
             mid = getattr(self.r, "pad_mid_y", None)       # the squeeze centres the part between the pads
             tp[1] = float(mid(self.r.gap())) if mid is not None else 0.0
-            if getattr(self, "_centred", False) and sp.shape != "bolt":
+            cl = getattr(self, "_clamp", None)
+            if cl is not None and cl[0] == name:
+                # woh_clamp: the three contacts fix the ring: its centre sits rc from the pad midpoint, back along d
+                midx = getattr(self.r, "pad_mid_x", None)
+                tp[0] = float(midx(self.r.gap())) if midx is not None else 0.0
+                sgn = 1.0 if float((Rs.T @ cl[2])[1]) > 0 else -1.0
+                tp[1] = tp[1] - sgn * cl[1]
+            elif getattr(self, "_centred", False) and sp.shape != "bolt":
                 midx = getattr(self.r, "pad_mid_x", None)    # centring squeezes: centred along the pads too
                 tp[0] = float(midx(self.r.gap())) if midx is not None else 0.0
                 # the last close drags the part a little along the wrist's turn (sim: 0.75 mm nut, 0.55 washer)
@@ -1181,11 +1217,11 @@ class Teacher:
 
     def _grasp_at(self, name: str, ps: np.ndarray, Rs: np.ndarray, width: float, approach: np.ndarray,
                   hover: float | None = None, track: Callable[[], tuple[np.ndarray, np.ndarray]] | None = None,
-                  gm_yaw: tuple | None = None) -> Iterator[Action]:
+                  gm_yaw: tuple | None = None, close_ramp: int = 0, open_gap: float | None = None) -> Iterator[Action]:
         """Pre-shape, go to hover (back off along -approach), descend, close, verify."""
         cfg = self.cfg
         hv = cfg.hover if hover is None else hover
-        g_open = self.preshape(width)
+        g_open = self.preshape(width) if open_gap is None else self.r.grip_for_gap(open_gap)
         self._set_phase(f"approach:{name}")
         tgt = track if track is not None else (lambda: (ps, Rs))
         gm = None
@@ -1222,6 +1258,8 @@ class Teacher:
             self._spend_look(name)
             self.src.hint(Hint.HOVER, name, self.step)
             look = cfg.look_steps if self.inhand_reliable else max(cfg.look_steps, 12)
+            if cfg.tray_quick_look and not self.inhand_reliable and getattr(self, "_goal_kind", "") == TRAY:
+                look = 3 if self.s.parts[name].shape == "washer" else 1
             if look:        # a camera source re-looks (twice) from here: track its estimate while hovering
                 yield from self.move(hover_pose, cfg.v_near, grip=g_open, tol_p=0.0, tol_r=0.0, max_steps=look)
         if self._onedge_abort_now(name):
@@ -1245,7 +1283,12 @@ class Teacher:
             frozen = tgt()
             tgt = lambda: frozen  # noqa: E731
             self._grasp_est = (name, *self.pose(name))   # the estimate the grasp was aimed at
-        yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120)
+        if name in self.s.parts:
+            self.__dict__.setdefault("_pick_xy", {})[name] = np.array(self.pose(name)[0][:2], float)
+        cap = cfg.tray_settle_cap if getattr(self, "_goal_kind", "") == TRAY and \
+            self.s.parts[name].shape != "washer" else 0     # washers: capped settles missed 61/96 (A/B 1)
+        yield from self.move(tgt, cfg.v_near, grip=g_open, tol_p=0.001, tol_r=0.01, settle=0.002, max_steps=120,
+                             settle_cap=cap)
         self._set_phase(f"close:{name}")
         k = self.s.parts[name].kit
         self._soft_gap = (max(0.0, width - cfg.soft_close_depth)
@@ -1253,8 +1296,13 @@ class Teacher:
                           max(0.0, width - cfg.soft_close_nut)
                           if cfg.soft_close_nut > 0 and k.shape == "nut" and k.across_flats < 0.02 else None)
         self._soft_close = self.r.grip_for_gap(self._soft_gap) if self._soft_gap is not None else None
-        yield from self.gripper(0.0, max_steps=30)
-        yield from self.hold(2, 0.0)
+        if close_ramp > 0:      # woh_clamp: ramp the close over close_ramp steps, then hold as long at the target
+            for i in range(close_ramp):
+                yield from self._emit(np.zeros(6), g_open * (1.0 - (i + 1) / close_ramp))
+            yield from self.hold(close_ramp, 0.0)
+        else:
+            yield from self.gripper(0.0, max_steps=30)
+            yield from self.hold(2, 0.0)
         self._centred = False
         n_sq, step_deg = getattr(self, "_centre_plan", (0, 0.0))
         self._centre_plan = (0, 0.0)
@@ -1798,7 +1846,75 @@ class Teacher:
             bottom = float(p[2]) - 0.5 * g.thickness
             return self._site_for_pad_tip(p, Rs, g.outer_diameter, max(self.s.table_z + 0.0008, bottom + 0.0008)), Rs
 
+        self._clamp = None
+        if self._clamp_ok(name):
+            yield from self.pick_washer_clamp(name)
+            return
         yield from self._grasp_at(name, *pose(), width=g.outer_diameter, approach=DOWN, track=pose)
+
+    def _clamp_geom(self, g) -> tuple[float, float] | None:
+        """woh_clamp: (clamp centre radius, pad gap across the ring wall) for washer kit g, or None when its bore
+        cannot take a pad (bore radius <= pad half width + 1 mm)."""
+        w = float(self.r.pad_half[0])
+        r_in, r_out = 0.5 * g.hole, 0.5 * g.outer_diameter
+        if r_in < w + 0.001:
+            return None
+        r_i = math.sqrt(r_in * r_in - w * w)       # inner pad face: its two corners on the bore's edge
+        return 0.5 * (r_i + r_out), r_out - r_i
+
+    def _clamp_ok(self, name: str) -> bool:
+        if not self.cfg.woh_clamp or getattr(self, "_goal_kind", "") != "washer_hole" or name not in self.s.parts:
+            return False
+        g = self.s.parts[name].kit
+        return g.shape == "washer" and self._clamp_geom(g) is not None and getattr(self, "_clamp_miss", {}).get(name, 0) < 1
+
+    def pick_washer_clamp(self, name: str) -> Iterator[Action]:
+        """woh_clamp: grasp the ring's wall on the side away from the fixture, one pad inside the bore and one
+        outside the rim (the inner pad's corners on the bore edge and the outer pad centre it: three points). A
+        close that ends at an empty close missed it: the diameter grasp at once. (The gap reading under a clamp is
+        not the pad spacing: the loaded pads tilt on their linkage, a held M33 wall reads ~7 mm.)"""
+        g = self.s.parts[name].kit
+        rc, ww = self._clamp_geom(g)
+        fx = self.s.fixture
+        p0 = self.s.parts[name].pos
+        d = np.array([p0[0] - fx.x, p0[1] - fx.y, 0.0])
+        d = d / np.linalg.norm(d) if np.linalg.norm(d) > 1e-6 else np.array([1.0, 0.0, 0.0])
+
+        def pose():
+            p, _R = self.pose(name)
+            Rs = self._topdown_R(d)
+            top = float(p[2]) + 0.5 * g.thickness
+            tip = max(self.s.table_z + self.cfg.woh_clamp_floor, top - self.cfg.woh_clamp_depth)
+            c = np.array([p[0], p[1], 0.0]) + rc * d
+            return self._site_for_pad_tip(c, Rs, ww, tip), Rs
+
+        self._clamp = (name, rc, d.copy(), ww)
+        self.grasp_kind = "clamp"
+        yield from self._grasp_at(name, *pose(), width=ww, approach=DOWN, track=pose, close_ramp=8,
+                                  open_gap=ww + self.cfg.woh_clamp_open)
+        gap = float(self.r.gap())
+        if gap > 0.003:
+            self.trace.events.append(f"{self.step}: {name} bore clamp {1000 * gap:.1f} mm (wall {1000 * ww:.1f})")
+            return
+        self.trace.events.append(f"{self.step}: {name} bore clamp missed ({1000 * gap:.1f} mm): diameter grasp")
+        m = self.__dict__.setdefault("_clamp_miss", {})
+        m[name] = m.get(name, 0) + 1
+        self._clamp = None
+        self.grasp_kind = ""
+        if self.out_of_time():
+            return
+        yield from self.gripper(self.preshape(g.outer_diameter), max_steps=16)
+        yield from self.lift(0.02)
+        self._centre_plan = (self.cfg.centre_washer, 90.0)     # centring squeezes as without the clamp
+
+        def pose2():
+            p, _R = self.pose(name)
+            _p, Rn = self.site_cmd()
+            Rs = self._topdown_R(Rn[:, 1])
+            bottom = float(p[2]) - 0.5 * g.thickness
+            return self._site_for_pad_tip(p, Rs, g.outer_diameter, max(self.s.table_z + 0.0008, bottom + 0.0008)), Rs
+
+        yield from self._grasp_at(name, *pose2(), width=g.outer_diameter, approach=DOWN, track=pose2)
 
     def pick_standing_bolt_coaxial(self, name: str) -> Iterator[Action]:
         """Bolt on its head, shank up: pads around the top of the shank, site pointing down the axis."""
@@ -2086,11 +2202,26 @@ class Teacher:
         yield from self.hold(10)
 
     # ================================================================ skills: placing
-    def release(self, width: float, back: np.ndarray, n_wait: int = 6, guided: bool = False) -> Iterator[Action]:
+    def release(self, width: float, back: np.ndarray, n_wait: int = 6, guided: bool = False,
+                ramp: bool = False) -> Iterator[Action]:
         g = self.r.grip_for_gap(width + self.cfg.release_margin)
         self._set_phase(f"release:{self.held}")
         staged = None
-        if guided and self.cfg.release_guided and self.held in self.s.parts:
+        v_back = self.cfg.v_near
+        if ramp and self.held in self.s.parts:
+            # woh_ramp_release: unclamp to the live gap + 1 mm, ramp to + 6 mm over 4 steps, hold 2, back off 4 cm
+            # straight up at 0.15 m/s; the pads never spring wide at the seat
+            staged = self.part_from_site(*self.r.site_live())
+            cl = getattr(self, "_clamp", None)
+            w0 = cl[3] if cl is not None and cl[0] == self.held else width   # the pad spacing (not the loaded reading)
+            yield from self.gripper(self.r.grip_for_gap(w0 + 0.001), max_steps=8, min_steps=1)
+            for i in range(4):
+                yield from self.hold(1, self.r.grip_for_gap(w0 + 0.001 + 0.005 * (i + 1) / 4))
+            g = self.r.grip_for_gap(w0 + 0.006)
+            yield from self.hold(2, g)
+            back, v_back, n_wait = np.array([0.0, 0.0, 0.04]), 0.15, 0
+            guided = False
+        elif guided and self.cfg.release_guided and self.held in self.s.parts:
             # release_guided: let it settle between the barely open pads before they spring wide
             staged = self.part_from_site(*self.r.site_live())
             gg = self.r.grip_for_gap(width + self.cfg.release_guide_gap)
@@ -2105,7 +2236,8 @@ class Teacher:
             p0, R0 = self.site_cmd()
             yield from self.move((p0 + np.array([0.0, 0.0, 0.01]), R0), self.cfg.v_fine, tol_p=0.001, tol_r=0.02,
                                  max_steps=20)
-        yield from self.gripper(g, max_steps=15)
+        if not ramp:
+            yield from self.gripper(g, max_steps=15)
         yield from self.hold(n_wait, g)
         p, R = self.site_cmd()
         if self.held:      # where the hand let it go (the teacher's own estimate, used if perception goes stale)
@@ -2115,12 +2247,13 @@ class Teacher:
         self.held, self.T_sp = None, None
         self._hold_read = None
         self._held_onedge = None
+        self._clamp = None
         if self.cfg.safety and not self._pose_path_safe(p + back, R):
             # the back-off would take a joint origin out of the safety box (a side-grasped bolt released into a
             # hole near the left edge: wrist 2 at y = 0.45): back off straight up instead
             back = np.array([0.0, 0.0, float(np.linalg.norm(back))])
         self._soft_close = None
-        yield from self.move((p + back, R), self.cfg.v_near, grip=g, tol_p=0.005, tol_r=0.05)
+        yield from self.move((p + back, R), v_back, grip=g, tol_p=0.005, tol_r=0.05)
 
     def _pose_path_safe(self, p: np.ndarray, R: np.ndarray) -> bool:
         """The IK solution for site pose (p, R) from the commanded target, and the joint line to it, stay inside the
@@ -2187,7 +2320,8 @@ class Teacher:
             if standing:
                 axis_opts, z = [np.array([0, 0, -1.0])], seat.floor_z + 0.5 * (g.length + g.head_height) + 0.004
             else:
-                axis_opts, z = [fy, -fy], seat.floor_z + 0.5 * g.across_flats + 0.006
+                axis_opts, z = [fy, -fy], seat.floor_z + 0.5 * g.across_flats + (
+                    0.020 if self.cfg.tray_bolt_quick else 0.006)
             body_axis = np.array([1.0, 0, 0])
         else:
             axis_opts, z = [UP, -UP], seat.floor_z + 0.5 * g.thickness + 0.005
@@ -2215,7 +2349,8 @@ class Teacher:
             self.trace.events.append(f"{self.step}: no collision-free tray pose, unchecked")
             ch = self.orient_part(body_axis, axis_opts, zpref, centre, check_ik=False)
         Rp, Rs = ch
-        yield from self.carry_to(centre, Rp, Rs, approach_up=0.06)
+        low = self.cfg.tray_low_place
+        yield from self.carry_to(centre, Rp, Rs, approach_up=0.02 if low else 0.06)
         if pose == "standing" and float(np.linalg.norm(rot_err(self.site_for_part(centre, Rp)[1], Rs))) > math.radians(2):
             ch2 = self.orient_part(body_axis, axis_opts, zpref, centre, n_roll=36)
             if ch2 is not None:
@@ -2223,6 +2358,11 @@ class Teacher:
                 yield from self.move(lambda: (self.site_for_part(centre, Rp)[0] + np.array([0, 0, 0.06]), Rs),
                                      self.cfg.v_near, grip=0.0, tol_p=0.003, tol_r=0.02)
         self._set_phase(f"lower:{name}")
+        if low:     # tray_low_place: the last 2 cm at 0.20 m/s, let go on arrival
+            yield from self.move(lambda: self.site_for_part(centre, Rp), 0.20, grip=0.0, tol_p=0.002,
+                                 tol_r=0.02, max_steps=80)
+            yield from self.release(g.width, back=-0.08 * Rs[:, 2], n_wait=0)
+            return
         yield from self.move(lambda: self.site_for_part(centre, Rp), self.cfg.v_near, grip=0.0, tol_p=0.002,
                              tol_r=0.02, settle=0.01, max_steps=80)
         yield from self.release(g.width, back=-0.08 * Rs[:, 2])
@@ -2513,6 +2653,16 @@ class Teacher:
         d = self._free_dir(name, 0.07)
         p0 = self.s.parts[name].pos
         land = np.array([p0[0] + 0.07 * d[0], p0[1] + 0.07 * d[1], self.s.table_z + g.lying_radius + 0.002])
+        pick = getattr(self, "_pick_xy", {}).get(name)
+        if self.cfg.laydown_pickspot and pick is not None:
+            fx = self.s.fixture
+            c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+            dx, dy = p0[0] - fx.x, p0[1] - fx.y
+            lx, ly = c * dx + sn * dy, -sn * dx + c * dy
+            dfix = math.hypot(max(abs(lx) - fx.half_footprint[0], 0), max(abs(ly) - fx.half_footprint[1], 0))
+            if dfix < 0.03:     # held over / next to the fixture: back over the pick spot, let go 3 cm up
+                land = np.array([pick[0], pick[1], self.s.table_z + g.lying_radius + 0.03])
+                self.trace.events.append(f"{self.step}: {name} lay-down back over its pick spot")
         a_now = self.pose(name)[1][:, 0]
         h = np.array([a_now[0], a_now[1], 0.0])
         h = h / np.linalg.norm(h) if np.linalg.norm(h) > 0.2 else np.array([1.0, 0, 0])
@@ -2600,7 +2750,8 @@ class Teacher:
         """Washer flat on the block top, centred on the hole axis (WASHER_CENTRE_TOL 5 mm)."""
         g = self.s.parts[name].kit
         self.measure_hold(name)
-        c = np.array([seat.xy[0], seat.xy[1], seat.top_z + 0.5 * g.thickness + 0.0015])
+        c = np.array([seat.xy[0], seat.xy[1], seat.top_z + 0.5 * g.thickness
+                      + (0.001 if self.cfg.woh_rest_low else 0.0015)])
         yield from self._place_flat(name, c, release_up=0.06)
 
     def place_washer_on_bolt(self, name: str, base: str) -> Iterator[Action]:
@@ -2749,7 +2900,10 @@ class Teacher:
         if self.cfg.release_unload and track_xy is None and not base:
             yield from self._unload()
         yield from self.release(g.width, back=np.array([0, 0, release_up]), n_wait=self.cfg.release_wait,
-                                guided=track_xy is None and not base)
+                                guided=track_xy is None and not base,
+                                ramp=(self.cfg.woh_ramp_release or getattr(self, "_clamp", None) is not None)
+                                and track_xy is None and not base)   # a clamp always: a wide opening sweeps the
+                                                                     # inner pad across the bore into the far wall
 
     def _unload(self) -> Iterator[Action]:
         """(release_unload) The commanded site pose is held far from the live wrist by a contact (the pads on the block):
@@ -3143,7 +3297,8 @@ class Teacher:
                 ok = float(ps.R[2, 0]) < -math.cos(math.radians(10))
             return ok
         if seat.kind == HOLE and k.shape == "washer":
-            return (flat_tilt() < math.radians(12) and float(np.linalg.norm(ps.pos[:2] - seat.xy)) < 0.005
+            return (flat_tilt() < math.radians(12) and float(np.linalg.norm(ps.pos[:2] - seat.xy)) < (
+                0.004 if self.cfg.sat_tol_rival else 0.005)
                     and abs(float(ps.pos[2]) - seat.top_z - 0.5 * k.thickness) < 0.003)
         if seat.kind == HOLE and k.shape == "bolt":
             rest = seat.top_z
@@ -3153,7 +3308,8 @@ class Teacher:
             tilt = math.acos(max(-1.0, min(1.0, float(ps.R[2, 0]))))
             tip, uh = ps.point(k.tip_x), ps.point(k.under_head_x)
             off = max(np.linalg.norm(tip[:2] - seat.xy), np.linalg.norm(uh[:2] - seat.xy))
-            return (tilt < math.radians(10) and off < seat.radius + 0.002 and float(tip[2]) < seat.top_z - 0.01
+            lim = min(seat.radius + 0.002, 0.005) if self.cfg.sat_tol_rival else seat.radius + 0.002
+            return (tilt < math.radians(10) and off < lim and float(tip[2]) < seat.top_z - 0.01
                     and float(uh[2]) < rest + 0.006)
         if seat.kind == POCKET and k.shape == "nut":
             off = float(np.linalg.norm(ps.pos[:2] - seat.xy))
@@ -3211,6 +3367,8 @@ class Teacher:
         name = goal.part
         seat = self.s.seats[goal.seat] if goal.seat else None
         g = self.s.parts[name].kit
+        self._goal_kind = ("" if seat is None else "washer_hole" if seat.kind == HOLE and g.shape == "washer"
+                           else seat.kind)
         if self.touch_kit.get(name, want) != want:
             return                                     # touch already ruled this part out and nothing replaced it
         if name in self.suspect and name in self.s.parts and getattr(self, "_round", 0) < 1 and \
@@ -3319,6 +3477,8 @@ class Teacher:
                     yield from self.look_at_base(goal.on)
                 if seat is None or seat.kind == HOLE:
                     self._centre_plan = (self.cfg.centre_washer, 90.0)
+                    if self._clamp_ok(name):
+                        self._centre_plan = (0, 0.0)       # woh_clamp: the three contacts centre the ring
                 yield from self.pick_washer(name)
             if not self.grasped(name):
                 self.trace.events.append(f"{self.step}: {name} grasp missed")
@@ -3525,7 +3685,10 @@ class Teacher:
             self.held, self.T_sp = None, None
             self.measure_hold(name)                    # grasp frame from the estimate right after the re-look
             self._set_phase(f"lift:{name}")
-            yield from self.lift(0.06 if st != "tilted" else 0.05)
+            tray = seat is not None and seat.kind == TRAY
+            yield from self.lift(0.05 if st == "tilted" or (tray and self.cfg.tray_low_place) else 0.06,
+                                 v=0.35 if tray and self.cfg.tray_bolt_quick and g.shape == "bolt" and
+                                 goal.pose != "standing" else None)
             self.src.hint(Hint.GRASPED, name, self.step)
             if not self.grasped(name):
                 self.held, self.T_sp = None, None
@@ -3663,6 +3826,8 @@ class Teacher:
             return goals
         # unordered: holes before pockets (a nut in place never blocks a bolt), then tray
         rank = {HOLE: 0, POCKET: 1, TRAY: 2}
+        if self.cfg.keep_mention_order:     # mention order; a goal resting on another part after that part
+            return sorted(goals, key=lambda g: 5 if g.on else 0)
 
         def key(g):
             kind = self.s.seats[g.seat].kind if g.seat else TRAY
