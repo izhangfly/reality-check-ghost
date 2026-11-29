@@ -595,6 +595,28 @@ class TeacherConfig:
     # deterministic, cov_bolt_through_washer s3500000-63 public + eval profile: +1.3 mm +0.83 [-0.03, +1.67] (n 128,
     # public +1.43 [+0.22, +2.61]), 0 new failures, 0 stops; -1.3 mm -1.86, +2.0 mm -1.34, +2.6 mm -4.14 (n 64 each).
     btw_inhand_z: float = 0.0013
+    # m30_lone_low (seat-port #3, flag): the M30x100 into its bore, when it is the only bolt among the plan's goals
+    # and goes straight in (no washer): head grasp with the pads' lower edge head_grasp_low_gap over the bearing face
+    # (the head_grasp_low pose, otherwise short bolts only), let go with the pads m30_low_clear over the block top,
+    # a gentle release (open to the head's corners + m30_low_rel_gap, back off m30_low_retreat straight up, then
+    # open over m30_low_open_steps steps).
+    # Camera A/B (paired, deterministic, s4100000-31 x public + eval profile, cov_bolt_m30_hole / v4_15 /
+    # cov_bolt_nut_washer): the rival's low grasp + 2 mm release -1.47 [-2.73, -0.16] (n 272), the release style
+    # alone -0.28 (the 6-step hold latches before the back-off matters). Releasing HIGHER with our head grasp wins:
+    # pads 9 mm over the block (was 4) +4.62 [+3.21, +6.14] (s4100400-31, n 192) and on fresh seeds s4100500-31
+    # +4.74 [+3.47, +6.12] (n 192, 0 new failures, 4 rescues, 0 stops); 2 mm -1.60, 0.5 mm -2.94, 6 mm +3.14,
+    # 12 mm +3.32, 15 mm +2.87. Shipped: m30_lone_low with m30_low_grasp off and m30_lone_clear 9 mm.
+    m30_lone_low: bool = True
+    m30_low_grasp: bool = False     # parts of m30_lone_low (A/B components): the low head grasp ...
+    m30_low_gentle: bool = True     # ... and the gentle release (m30_low_clear applies with the low grasp)
+    m30_lone_clear: float = 0.009   # m30_lone_low without the low grasp: pads this far over the block (0 = 4 mm)
+    m30_low_clear: float = 0.002
+    m30_low_rel_gap: float = 0.006
+    m30_low_retreat: float = 0.03
+    m30_low_open_steps: int = 4
+    # shank_inhand_y (flag, 0 = off): M30x100 held by the shank into a bore: held-part offset this far along site y.
+    # Camera A/B s4100000-31 (n 192): +0.68 mm +0.44 [-0.27, +1.37], -0.68 mm -0.01: null, off.
+    shank_inhand_y: float = 0.0
     verify_seat: bool = True    # sub7-build: on. an insertion that never dropped in is not 'placed' on the hand's estimate alone: the
                                 # cameras must see it in the seat, else the goal is re-opened
     # audit #13 (flag, default off): a lay-down for a re-grasp let go through release(), which recorded it in `placed`;
@@ -1917,7 +1939,8 @@ class Teacher:
                     s = max(s, g.tip_x + self.cfg.stand_grasp_frac * (g.under_head_x - g.tip_x))
             if on_head:
                 s = g.head_x + 0.5 * g.head_height - float(self.r.pad_half[0]) - 0.001
-                if self.cfg.head_grasp_low and g.length <= self.cfg.head_grasp_low_max_len + 1e-6:
+                if (self.cfg.head_grasp_low and g.length <= self.cfg.head_grasp_low_max_len + 1e-6) or \
+                        (getattr(self, "_m30_low", False) and self.cfg.m30_low_grasp):
                     # pad bottom edge just above the bearing face (the pads overhang the head's end): let go ~5 mm
                     # above its rest, still vertical, instead of ~35 mm (it lands leaning in the bore)
                     s = g.under_head_x + float(self.r.pad_half[0]) + self.cfg.head_grasp_low_gap
@@ -2474,6 +2497,15 @@ class Teacher:
                 self.trace.events.append(f"{self.step}: {name} held offset {1000 * self.cfg.btw_inhand_z:+.1f} mm "
                                          f"along the site z (through-washer head grip)")
         press = self._head_press_ok(name, seat, on)
+        m30_low = bool(getattr(self, "_m30_low", False) and getattr(self, "grasp_kind", "") == "head" and not on)
+        if self.cfg.shank_inhand_y and g.kit_id == "bolt_m30x100" and not on \
+                and getattr(self, "grasp_kind", "") not in ("head", "coaxial") and self.T_sp is not None \
+                and getattr(self, "_shy_tsp", None) is not self.T_sp:
+            tp_, tR_ = self.T_sp
+            tp_ = np.asarray(tp_, float).copy()
+            tp_[1] += float(self.cfg.shank_inhand_y)
+            self.T_sp = (tp_, tR_)
+            self._shy_tsp = self.T_sp
         # headings for the (horizontal) site z: away from the robot along the fixture x first
         hx = np.array([math.cos(fx.yaw), math.sin(fx.yaw), 0.0])
         hy = np.array([-math.sin(fx.yaw), math.cos(fx.yaw), 0.0])
@@ -2546,7 +2578,9 @@ class Teacher:
         self._set_phase(f"insert:{name}")
         # lowest bearing-face height with the pads clear of the top face
         _ps, _ = self.site_for_part(pre, Rp)
-        clear = self.pad_low_z_free(_ps, Rs, g.across_flats if self.grasp_kind == "head" else g.diameter) - top - 0.004
+        clear = self.pad_low_z_free(_ps, Rs, g.across_flats if self.grasp_kind == "head" else g.diameter) - top - \
+            (self.cfg.m30_low_clear if m30_low and self.cfg.m30_low_grasp else
+             self.cfg.m30_lone_clear if m30_low and self.cfg.m30_lone_clear > 0 else 0.004)
         uh_release = max(rest_uh + 0.001, (pre[2] + g.under_head_x) - clear + release_lift)
         if press:
             # pads' lowest corner head_press_clear over the seated head's top: after the drop the closing pads pass
@@ -2677,6 +2711,20 @@ class Teacher:
         if press and tip_z < top - 0.01:
             yield from self.release_press(name, rest_uh + g.head_height)
             return
+        if m30_low:
+            self.trace.events.append(f"{self.step}: {name} m30 lone release (low grasp {self.cfg.m30_low_grasp}, "
+                                     f"gentle {self.cfg.m30_low_gentle})")
+        if m30_low and self.cfg.m30_low_gentle:
+            # gentle: unclamp just past the head's corners, lift the pads off straight up, then open (a full open
+            # swings the pads on their arc and nudges the head off-centre)
+            corners = g.across_flats * 2.0 / math.sqrt(3.0)
+            yield from self.release(corners + self.cfg.m30_low_rel_gap - self.cfg.release_margin,
+                                    back=np.array([0.0, 0.0, self.cfg.m30_low_retreat]), n_wait=self.cfg.release_wait)
+            g0, g1 = self.r.grip_for_gap(corners + self.cfg.m30_low_rel_gap), self.r.grip_for_gap(corners + 0.02)
+            n = max(1, self.cfg.m30_low_open_steps)
+            for i in range(1, n + 1):
+                yield from self._emit(np.zeros(6), g0 + (g1 - g0) * i / n)
+            return
         yield from self.release(rel_w, back=-0.06 * Rs[:, 2], n_wait=self.cfg.release_wait + 2)
         if self.cfg.press_seat and not self.inhand_reliable and tip_z < top - 0.02:
             yield from self.press_head(name, np.asarray(self._corrected(tgt)[:2], float), rest_uh + g.head_height)
@@ -2693,6 +2741,16 @@ class Teacher:
                 yield from self.press_head(name, np.asarray(self._corrected(tgt)[:2], float),
                                            rest_uh + g.head_height, v=self.cfg.press_chamfer_v,
                                            depth=self.cfg.press_chamfer_depth, slow_from=0.004)
+
+    def _lone_bolt_plan(self) -> bool:
+        """m30_lone_low: exactly one of the plan's goals moves a bolt."""
+        alias = getattr(self, "alias", {})
+        n = 0
+        for x in self.s.goals:
+            p = self.s.parts.get(alias.get(x.part, x.part))
+            if p is not None and p.shape == "bolt":
+                n += 1
+        return n == 1
 
     def _head_press_ok(self, name: str, seat, on: str = "") -> bool:
         """head_press gate: a head grasp of a listed kit into a hole, no washer; a single goal, or the last goal in
@@ -3713,6 +3771,8 @@ class Teacher:
                                and not (self.cfg.head_miss_fallback and name in self.head_missed))
                     if on_head:
                         self.grasp_kind = "head"
+                    self._m30_low = bool(on_head and self.cfg.m30_lone_low and g.kit_id == "bolt_m30x100"
+                                         and not goal.on and self._lone_bolt_plan())
                     yield from self.pick_lying_bolt(name, near_tip=(goal.pose == "standing"), on_head=on_head)
                 elif st == "standing" and seat is not None and seat.kind == TRAY:
                     self.grasp_kind = "coaxial"
