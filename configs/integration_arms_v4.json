@@ -221,6 +221,78 @@
    },
    "parent": "S12n",
    "note": "SUB13 build-sub13 aefae99 = sub12n + #176 ordered_look_first, HF 3e3a6a1"
+  },
+  {
+   "name": "P181",
+   "base": "d8a31d5",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": null,
+   "note": "package build of PR #181 d8a31d5 (flags default off)"
+  },
+  {
+   "name": "P181_off",
+   "pkg": "P181",
+   "base": "d8a31d5",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "parent": null,
+   "note": "OFF (= build-sub13 behaviour)"
+  },
+  {
+   "name": "P181_lc",
+   "pkg": "P181",
+   "base": "d8a31d5",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "cfg": "look_cap=3",
+   "parent": "P181_off",
+   "note": "look_cap=3"
+  },
+  {
+   "name": "P181_wd",
+   "pkg": "P181",
+   "base": "d8a31d5",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "cfg": "wd_replace_max=2,wd_replace_tol=0.005",
+   "parent": "P181_off",
+   "note": "wd_replace_max=2, tol 0.005"
+  },
+  {
+   "name": "P181_both",
+   "pkg": "P181",
+   "base": "d8a31d5",
+   "merge": [],
+   "weights": "k3e3a",
+   "env": {
+    "RC_ONEDGE_FIX": "1",
+    "RC_GOAL_VIEWS": "1",
+    "RC_STATEHEAD": "1"
+   },
+   "cfg": "look_cap=3,wd_replace_max=2,wd_replace_tol=0.005",
+   "parent": "P181_off",
+   "note": "both"
   }
  ]
 }

@@ -154,7 +154,31 @@ def _worker(arm: str, weights: str, cfg: str, job: list, q, env: dict | None = N
             _start.update({n: _np.asarray(cell.env.part_pose(n)[0], float) for n in cell.env.part_body})
             return o
         cell.reset = _reset
+        # full teacher event log (watchdog / look-cap counters): keep every Teacher built in this episode
+        _teachers: list = []
+        try:
+            import ghost.fastener_teacher as _ft
+            if not getattr(_ft.Teacher, "_im_wrapped", False):
+                _oi = _ft.Teacher.__init__
+
+                def _ti(self, *a, **k):
+                    _oi(self, *a, **k)
+                    _teachers.append(self)
+                _ft.Teacher.__init__ = _ti
+                _ft.Teacher._im_wrapped = True
+        except Exception:  # noqa: BLE001
+            pass
         r = m.run_one((task, seed, False))
+        try:
+            import re as _re2
+            evs = [e for t in _teachers for e in getattr(getattr(t, "trace", None), "events", [])]
+            pats = {"wd_replace": r"re-?plac", "wd_futile": r"futile", "wd_any": r"\bwd\b|watchdog", "look_cap": r"look cap",
+                    "grasp_missed": r"grasp missed", "laid_down": r"laid down"}
+            r["ev_counts"] = {k: sum(1 for e in evs if _re2.search(v, str(e), _re2.I)) for k, v in pats.items()}
+            r["ev_n"] = len(evs)
+            r["ev_tail"] = [str(e)[:160] for e in evs[-8:]]
+        except Exception as exc:  # noqa: BLE001
+            r["ev_err"] = repr(exc)[:120]
         cell.reset = _orig_reset
         try:
             e = cell.env
