@@ -922,7 +922,7 @@ class Estimator:
             s = (zs[k] - o[2]) / v[2]
             return o + s * v if s > 0 else None
 
-        best, bd = None, radius
+        best, best_rank = None, None
         for d in dets:
             if d.kind != cur.shape:
                 continue
@@ -933,9 +933,12 @@ class Estimator:
             if anchor is None:
                 continue
             dist = float(np.linalg.norm(anchor[:2] - cur.pos[:2]))
-            same = d.class_name == cur.kit_id
-            if dist - (0.01 if same else 0.0) < bd:
-                best, bd = (d, pts, anchor), dist
+            cost = dist - (0.01 if d.class_name == cur.kit_id else 0.0)
+            if not cost < radius:  # also rejects non-finite distances
+                continue
+            rank = (cost, -float(d.conf), float(anchor[0]), float(anchor[1]), d.class_name, tuple(d.xyxy))
+            if best_rank is None or rank < best_rank:
+                best, best_rank = (d, pts, anchor), rank
         if best is None:
             self.log.append({"step": step, "kind": "relook_nomatch", "part": name, "n_dets": len(dets),
                              **({"expected": [round(float(v), 4) for v in exp]} if exp is not None else {})})
