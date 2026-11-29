@@ -295,6 +295,14 @@ class TeacherConfig:
     pocket_drop: float = 0.0          # > 0: after centring, raise the nut so its bottom face is this far above the
                                       # pocket floor (m) before letting go (rival: floor + t/2 + 3 mm)
     pocket_base_bias: float = 0.0     # nut let go this far (m, xy) toward the robot base from the centred pose
+    # inter-goal overhead (multi-goal reps run out of steps; each default off, A/B on camera cells):
+    ig_skip_verify: bool = False      # camera sources: no settle / lift / verify look after a goal whose seat probe just
+                                      # confirmed it (both walls touched, let go right after, no stalled insertion),
+                                      # while another goal is still open; the last open goal keeps its verify look
+    ig_hop: bool = False              # with ig_skip_verify: after a skipped verify look (empty hand just above the
+                                      # fixture), go to the next pick in one rising line instead of straight up first
+    goal_order_near: bool = False     # unordered plans: within each rank (holes, pockets, tray, on-part), take next the
+                                      # part whose step-0 estimate is nearest the hand / the last seat (greedy travel)
     pocket_release_ramp: int = 0      # > 0: open over this many steps, to AF + release_margin for an M24 nut, fully
                                       # open for the others (0 = the plain release: AF + margin, as fast as it goes)
     probe_lift: float = 0.001   # part lifted this far while probing (m)
@@ -568,6 +576,7 @@ class Teacher:
         self._kit0: dict[str, str] = {}
         self._fix_corr = np.zeros(2)          # fixture offset learned by touch (camera sources)
         self._probed_at: dict[str, tuple[int, str | None]] = {}   # part -> (step, seat) of its last successful probe
+        self._ig_trusted: set[str] = set()    # ig_skip_verify: parts placed on the probe's word (no verify look)
         self.s: FastenerState = self._observe(0)
         self.grip = 1.0
         self._soft_close: float | None = None
@@ -1229,7 +1238,8 @@ class Teacher:
         else:
             if not self.platform:
                 self.platform = "sim"
-            yield from self.go_high(g_open, hover_pose()[0], hover_pose()[1])
+            hop = bool(self.__dict__.pop("_ig_hop_next", False)) and self.held is None
+            yield from self.go_high(g_open, hover_pose()[0], hover_pose()[1], **({"hop": True} if hop else {}))
         yield from self.move(hover_pose, cfg.v_fast, grip=g_open, tol_p=0.004, tol_r=0.03)
         if self._look_open(name):
             self._spend_look(name)
@@ -1545,13 +1555,14 @@ class Teacher:
         self._centred = True
         self.trace.events.append(f"{self.step}: {name} centred by {n} squeeze(s)")
 
-    def go_high(self, grip: float, p_next: np.ndarray | None = None, R_next: np.ndarray | None = None
-                ) -> Iterator[Action]:
-        """Rise to transit height (if low) and travel above the next pose."""
+    def go_high(self, grip: float, p_next: np.ndarray | None = None, R_next: np.ndarray | None = None,
+                hop: bool = False) -> Iterator[Action]:
+        """Rise to transit height (if low) and travel above the next pose. `hop` (ig_hop): no straight-up leg, one
+        rising line to above the next pose."""
         cfg = self.cfg
         p, R = self.site_cmd()
         far = p_next is not None and float(np.linalg.norm(p_next[:2] - p[:2])) > 0.08
-        if far and p[2] < self.transit_z - 0.02:
+        if far and p[2] < self.transit_z - 0.02 and not hop:
             yield from self.move((np.array([p[0], p[1], self.transit_z]), R), cfg.v_fast, grip=grip,
                                  tol_p=0.02, tol_r=0.2)
         if p_next is not None and far:
@@ -3612,6 +3623,13 @@ class Teacher:
                     self.trace.events.append(f"{self.step}: {name} search offset undone (laid down, not seated)")
                 self.trace.events.append(f"{self.step}: {name} laid down, not placed: no verify look")
                 continue
+            if self._ig_probe_confirmed(goal, name, seat):
+                self.__dict__.setdefault("_ig_trusted", set()).add(name)
+                self._ig_hop_next = bool(self.cfg.ig_hop)
+                self.trace.events.append(f"{self.step}: {name} probe-confirmed in {goal.seat}: no verify look, next goal")
+                self._gm_forget(goal)
+                return
+            self.__dict__.get("_ig_trusted", set()).discard(name)
             yield from self.hold(6)
             yield from self.lift(0.05)
             if not self.inhand_reliable and seat is not None and self.cfg.verify_steps:
@@ -3622,6 +3640,36 @@ class Teacher:
             if sc or (sc is None and self.seat_ok(goal)):
                 self._gm_forget(goal)
                 return
+
+    def _ig_probe_confirmed(self, goal, name: str, seat) -> bool:
+        """ig_skip_verify: the seat probe touched this goal's seat walls with the part in it and the hand let go right
+        after (no stalled insertion), and some other goal is still open (the last open goal keeps its verify look)."""
+        if not self.cfg.ig_skip_verify or self.inhand_reliable or seat is None or name not in self.placed:
+            return False
+        if self._insert_stalled.get(name):
+            return False
+        pr = self._probed_at.get(name)
+        rel = self.placed[name][0]
+        if pr is None or pr[1] != seat.seat_id or not 0 <= rel - pr[0] <= 60:
+            return False
+        others = [g for g in self.s.goals if self.alias.get(g.part, g.part) != name]
+        try:
+            return any(not self._goal_done(g) for g in others)
+        except Exception:  # noqa: BLE001
+            return False
+
+    def _ig_trusted_done(self, goal) -> bool:
+        """A part placed on the probe's word (ig_skip_verify) stays placed unless a confident look newer than its
+        release shows it fallen over or out of its seat."""
+        if goal.part not in self.__dict__.get("_ig_trusted", ()) or goal.part not in self.placed:
+            return False
+        step = self.placed[goal.part][0]
+        cur = self.s.parts.get(goal.part)
+        seat = self.s.seats.get(goal.seat) if goal.seat else None
+        if cur is not None and seat is not None and cur.stamp > step + 2 and cur.confidence >= 0.5:
+            if cur.cls() in ("lying", "on_edge") or float(np.linalg.norm(cur.pos[:2] - seat.xy)) > 0.03:
+                return False
+        return True
 
     def _place(self, goal, name: str, g, seat) -> Iterator[Action]:
         if seat is None:
@@ -3646,6 +3694,8 @@ class Teacher:
             sc = self._seatcheck(g2)
             if sc is not None:
                 return sc
+            if self.cfg.ig_skip_verify and self._ig_trusted_done(g2):
+                return True
             return self.seat_ok(g2) or self.trust_own_placement(g2)
         except (KeyError, ValueError):
             return False
@@ -3710,7 +3760,32 @@ class Teacher:
             if g.on:                   # after the goal of the part it rests on
                 base += 5
             return base
-        return sorted(goals, key=key)
+        out = sorted(goals, key=key)
+        if not self.cfg.goal_order_near:
+            return out
+        # goal_order_near: greedy shortest hops, never across ranks (from the hand, then from each goal's seat)
+        cur = np.asarray(self.site_cmd()[0], float)[:2]
+        res, i = [], 0
+        while i < len(out):
+            j = i
+            while j < len(out) and key(out[j]) == key(out[i]):
+                j += 1
+            grp = out[i:j]
+            while grp:
+                def hop(g):
+                    pp = self.s.parts.get(g.part)
+                    return float(np.linalg.norm(np.asarray(pp.pos, float)[:2] - cur)) if pp is not None else 1e9
+                nxt = min(grp, key=hop)
+                grp.remove(nxt)
+                res.append(nxt)
+                st = self.s.seats.get(nxt.seat) if nxt.seat else None
+                pp = self.s.parts.get(nxt.part)
+                cur = np.asarray(st.xy, float)[:2] if st is not None else (
+                    np.asarray(pp.pos, float)[:2] if pp is not None else cur)
+            i = j
+        if [g.part for g in res] != [g.part for g in out]:
+            self.trace.events.append(f"0: goal_order_near: {[g.part for g in out]} -> {[g.part for g in res]}")
+        return res
 
     # ---------------------------------------------- self-correction: slip, verify-in-seat, escalation ladder
     def _ep_left(self) -> int:
