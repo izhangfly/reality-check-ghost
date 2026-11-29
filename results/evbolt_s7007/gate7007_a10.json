@@ -1,0 +1,324 @@
+{
+ "gate_version": 1,
+ "created": "2026-11-29T00:51:16+00:00",
+ "repo": "https://github.com/tng4480/kestrel-loop@182b296fa1196b7200f0b9909cce75b5f6b26584",
+ "weights": "tng4480/kestrel-loop@3e3a6a16897a97358aead6435c6479c4eb0330db",
+ "args": {
+  "repo": "https://github.com/tng4480/kestrel-loop@182b296fa1196b7200f0b9909cce75b5f6b26584",
+  "weights": "tng4480/kestrel-loop@3e3a6a16897a97358aead6435c6479c4eb0330db",
+  "pack": null,
+  "reps_per_task": 4,
+  "eval_every": 4,
+  "seed_start": 7004,
+  "tasks": "bolt_and_nut_to_fixture",
+  "standins": "/home/deploy/team/ghost/configs/champion_gate/standins",
+  "standin_reps": 0,
+  "standin_shards": 3,
+  "eval_drop_warn": 20.0,
+  "allow_check_warn": [],
+  "act_budget_s": 60.0,
+  "min_success": 0.5,
+  "expect_digest": null,
+  "gpu": "A10",
+  "fallback_gpu": "A10",
+  "modal_bin": "/home/deploy/robotics_hack/.venv/bin/modal",
+  "modal_retries": 4,
+  "allow": [],
+  "skip_replica": false,
+  "out": "/tmp/claude-1000/-home-deploy-robotics-hack/fbc24e58-3663-45ab-9859-bb33f63aab3f/scratchpad/evb/gate7007_a10.json",
+  "work_dir": null,
+  "keep_work": true
+ },
+ "stages": {
+  "pack": {
+   "ok": true,
+   "reasons": [],
+   "warnings": [],
+   "published_from": "b19c5a62c68c830ffa174b880e1d592a42abd9bc",
+   "fresh_pack": "/tmp/champion-gate-hot5bg_l/pack/x/reality-check-practice",
+   "release": {
+    "release_id": "rc-policy-v13",
+    "image": "ghcr.io/lucasucal/rc-policy@sha256:2f1c2229eb45fd94bba7bdaf0bee623246d96f2664f24396ff41adc872842f99",
+    "manifest_digest": "sha256:2f1c2229eb45fd94bba7bdaf0bee623246d96f2664f24396ff41adc872842f99",
+    "amd64_digest": "sha256:35798e9e7beb1bad67e375b3b8b6ad4173672dd4bd72c33e182bfba9ea3850f4"
+   },
+   "pack_used": "/tmp/champion-gate-hot5bg_l/pack/x/reality-check-practice"
+  },
+  "fetch": {
+   "ok": true,
+   "reasons": [],
+   "warnings": [],
+   "repo": "https://github.com/tng4480/kestrel-loop",
+   "git_sha": "182b296fa1196b7200f0b9909cce75b5f6b26584",
+   "hf_repo": "tng4480/kestrel-loop",
+   "hf_sha": "3e3a6a16897a97358aead6435c6479c4eb0330db"
+  },
+  "checks": {
+   "ok": true,
+   "reasons": [],
+   "warnings": [
+    "dtypes: warn dtype_unchecked_format perception/detector.pt: 2 file(s) with extension .pt (perception/detector.pt...) cannot be dtype-checked cheaply; numeric format is your responsibility. This check reads file headers only; it cannot see dtype casts or quantization applied when your code loads the model (for example load_in_4bit). See /numeric-formats. FP32, BF16 and FP16 are the baseline; consider merging adapters onto a BF16 base."
+   ],
+   "lines": [
+    "Checks: repository: no findings",
+    "Checks: model snapshot: no findings",
+    "Checks: numeric formats: 1 finding(s)",
+    "  warn dtype_unchecked_format perception/detector.pt: 2 file(s) with extension .pt (perception/detector.pt...) cannot be dtype-checked cheaply; numeric format is your responsibility. This check reads file headers only; it cannot see dtype casts or quantization applied when your code loads the model (for example load_in_4bit). See /numeric-formats. FP32, BF16 and FP16 are the baseline; consider merging adapters onto a BF16 base."
+   ]
+  },
+  "sanitise": {
+   "ok": true,
+   "reasons": [],
+   "warnings": [],
+   "files_scanned": 49
+  },
+  "replica": {
+   "ok": true,
+   "reasons": [],
+   "warnings": [
+    "[public] ran on NVIDIA A10, not the judging RTX PRO 6000 (Modal fallback): /act timing and policy_timeout results may differ from a judged run",
+    "[eval-like] task mean 0.0 is 86.2 points below public 86.21 (n=1): the judged 1-in-4 eval reps may cost points"
+   ],
+   "slices": {
+    "public": {
+     "runner_score": {
+      "scorer": "engine-v2",
+      "total": 64.654295,
+      "breakdown": {
+       "bolt_and_nut_to_fixture": 64.654295
+      }
+     },
+     "act_overall": {
+      "calls": 2862,
+      "p50_ms": 7.4,
+      "p95_ms": 8.9,
+      "max_ms": 562.1
+     },
+     "startup": {
+      "readyz_s": 11.04,
+      "warmup_s": 0.59,
+      "warmup_acts": 3
+     },
+     "memory": {
+      "samples": 190,
+      "policy_rss_gib": 5.42,
+      "gpu_used_peak_gib": 0.87,
+      "gpu_baseline_gib": 0.0,
+      "gpu_over_baseline_gib": 0.87,
+      "combined_upper_gib": 6.28,
+      "note": "policy RSS + GPU memory over the pre-start baseline; the GPU figure includes the engine's renderer, so it is an upper bound on the policy's"
+     },
+     "gpu": "NVIDIA A10",
+     "mujoco_gl": "egl",
+     "selfcheck_rc": 0,
+     "end_classes": {
+      "success": 3,
+      "step_limit": 1
+     },
+     "policy_log_tail": "ST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[ghost] ep=5cdd673b67e54936bf32ad1c5f83fa12 step=1100 phase=push:p0 held=None placed= done=0 err=0 act_s=10.9 ph(+0)= ev(+0)=\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n[rc_runtime] 127.0.0.1 \"POST /act HTTP/1.1\" 200 -\n",
+     "engine_log_tail": "[rc_engine] loaded 8 pack tasks\n[rc_engine] serving 1 tasks on 127.0.0.1:8090\n",
+     "traceback": null
+    }
+   },
+   "rows": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7004,
+     "profile": "public",
+     "success": true,
+     "score": 84.48047920365278,
+     "doneness": 1.0,
+     "speed": 9.480479203652784,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 622,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 622,
+      "total_s": 7.498,
+      "p50_ms": 7.3,
+      "p95_ms": 8.7,
+      "max_ms": 479.8
+     },
+     "safety_peaks": {
+      "tcp_force_n": 13.623095838257381,
+      "momentum_kg_m_s": 6.008250282052824,
+      "power_w": 42.63216678072248
+     },
+     "wall_s": 19.0,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7005,
+     "profile": "public",
+     "success": true,
+     "score": 87.40134003723715,
+     "doneness": 1.0,
+     "speed": 12.40134003723715,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 508,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 508,
+      "total_s": 6.031,
+      "p50_ms": 7.1,
+      "p95_ms": 8.7,
+      "max_ms": 464.6
+     },
+     "safety_peaks": {
+      "tcp_force_n": 19.572722850768056,
+      "momentum_kg_m_s": 6.064946940657865,
+      "power_w": 31.37158985623614
+     },
+     "wall_s": 15.5,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7006,
+     "profile": "public",
+     "success": true,
+     "score": 86.73536254994691,
+     "doneness": 1.0,
+     "speed": 11.735362549946915,
+     "quality": 1.0,
+     "quality_limit": null,
+     "steps": 532,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 532,
+      "total_s": 6.182,
+      "p50_ms": 7.1,
+      "p95_ms": 8.7,
+      "max_ms": 562.1
+     },
+     "safety_peaks": {
+      "tcp_force_n": 13.232602397995219,
+      "momentum_kg_m_s": 5.82517675231013,
+      "power_w": 34.20632623585789
+     },
+     "wall_s": 16.0,
+     "end_class": "success",
+     "slice": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7007,
+     "profile": "eval",
+     "success": false,
+     "score": 0.0,
+     "doneness": 0.0,
+     "speed": 0.0,
+     "quality": 0.0,
+     "quality_limit": null,
+     "steps": 1200,
+     "completed": true,
+     "end_reason": null,
+     "failure_code": null,
+     "message": "",
+     "protective_stop": null,
+     "held": {},
+     "clamps": {},
+     "act": {
+      "calls": 1200,
+      "total_s": 14.908,
+      "p50_ms": 7.6,
+      "p95_ms": 9.2,
+      "max_ms": 420.7
+     },
+     "safety_peaks": {
+      "tcp_force_n": 814.2294584721129,
+      "momentum_kg_m_s": 4.671961291212393,
+      "power_w": 87.55132646405565
+     },
+     "wall_s": 37.4,
+     "end_class": "step_limit",
+     "slice": "eval-like"
+    }
+   ],
+   "summary": {
+    "public": {
+     "n": 3,
+     "success": 3,
+     "per_task": {
+      "bolt_and_nut_to_fixture": {
+       "n": 3,
+       "success": 3,
+       "mean_score": 86.21
+      }
+     },
+     "task_mean": 86.21
+    },
+    "eval-like": {
+     "n": 1,
+     "success": 0,
+     "per_task": {
+      "bolt_and_nut_to_fixture": {
+       "n": 1,
+       "success": 0,
+       "mean_score": 0.0
+      }
+     },
+     "task_mean": 0.0
+    }
+   },
+   "image": "ghcr.io/lucasucal/rc-policy@sha256:2f1c2229eb45fd94bba7bdaf0bee623246d96f2664f24396ff41adc872842f99"
+  }
+ },
+ "plan": {
+  "slices": {
+   "public": [
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7004,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7005,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7006,
+     "profile": "public"
+    },
+    {
+     "task": "bolt_and_nut_to_fixture",
+     "seed": 7007,
+     "profile": "eval"
+    }
+   ]
+  }
+ },
+ "work_dir": "/tmp/champion-gate-hot5bg_l",
+ "verdict": "GO",
+ "reasons": [],
+ "warnings": [
+  "checks: dtypes: warn dtype_unchecked_format perception/detector.pt: 2 file(s) with extension .pt (perception/detector.pt...) cannot be dtype-checked cheaply; numeric format is your responsibility. This check reads file headers only; it cannot see dtype casts or quantization applied when your code loads the model (for example load_in_4bit). See /numeric-formats. FP32, BF16 and FP16 are the baseline; consider merging adapters onto a BF16 base.",
+  "replica: [public] ran on NVIDIA A10, not the judging RTX PRO 6000 (Modal fallback): /act timing and policy_timeout results may differ from a judged run",
+  "replica: [eval-like] task mean 0.0 is 86.2 points below public 86.21 (n=1): the judged 1-in-4 eval reps may cost points"
+ ]
+}
