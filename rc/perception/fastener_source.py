@@ -83,7 +83,7 @@ WRIST_BIAS_REFIT_M = {"washer_m33": (-0.0019, -0.0017), "nut_m36": (-0.0023, -0.
 
 
 def wrist_bias_table() -> dict:
-    mode = os.environ.get("RC_WRIST_BIAS", "off").strip().lower()  # sub14: default off (PR #204; the legacy table is stale for det_alex_v1)
+    mode = os.environ.get("RC_WRIST_BIAS", "refit").strip().lower()  # sub14r: default refit (per-kit: washer_m33, nut_m36; 0 for the rest)
     if mode in ("off", "0", "none"):
         return {}
     if mode == "refit":
