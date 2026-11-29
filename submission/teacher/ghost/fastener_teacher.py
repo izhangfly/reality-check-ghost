@@ -672,7 +672,7 @@ class TeacherConfig:
     # or a nut that seated in its pocket without a stall, while another goal is still unmet, when the hand's own
     # estimate already counts it as placed. Saves the 40-80 step rise to 22 cm over the seat on every non-last goal
     # (sort/multi reps spend 300-480 steps per bolt and run out at 1200); the rounds and the watchdog still re-check.
-    mg_skip_verify: bool = field(default_factory=lambda: os.environ.get("RC_MG_SKIP_VERIFY", "").strip() == "1")
+    mg_skip_verify: bool = field(default_factory=lambda: os.environ.get("RC_MG_SKIP_VERIFY", "1").strip() == "1")
     # ... only when short of steps: fewer than this many steps left per other unmet goal (0 = always skip). The
     # unconditional skip (0) cut 9 steps/pair but lost quality (the verify look also refreshes the fixture / seat
     # estimates the next goals insert against): 48 multi pairs -0.41 [-0.94,+0.12]
