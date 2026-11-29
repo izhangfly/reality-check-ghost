@@ -246,10 +246,11 @@ class Estimator:
         if event.startswith("expect:"):
             # the teacher's predicted landing spot of a pushed nut (#121): the next wrist look at this part matches
             # near that spot, as a flat nut, instead of near its stale on-edge track
-            self._approached[part] = max(self._approached.get(part, 0), 2)   # pushed: may have moved (RC_MATCH_GUARD)
             try:
                 x, y = (float(v) for v in event[7:].split(","))
-                self._expect[part] = np.array([x, y], float)
+                if np.isfinite(x) and np.isfinite(y):
+                    self._expect[part] = np.array([x, y], float)
+                    self._approached[part] = max(self._approached.get(part, 0), 2)   # pushed: may have moved (RC_MATCH_GUARD)
             except ValueError:
                 pass
             return
