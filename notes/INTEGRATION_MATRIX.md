@@ -464,3 +464,6 @@ HLS-lite (PR #89 cell masses T1 .10 / S1 .25 / W1 .10 / M2 .28 / O2 .12 / K2 .15
 |---|---|---|---|---|
 | S11n | 86.4 | 88.8 | - | - |
 | S12n | 86.4 | 88.8 | +0.0 [+0.0, +0.0] | - |
+
+## SUB11n (7da8b55) vs SUB13 (aefae99, = sub12n + #176 ordered_look_first), hl1 only (seed 2013), HF 3e3a6a1, judge timing, 152/152
+hl1 87.9 -> 88.4, paired d +0.46 [+0.0, +1.37]; only one rep differs (tr156_public_like 7.5 -> 77.0); success 146 -> 147; no errors; max /act 3735 / 3266 ms.
