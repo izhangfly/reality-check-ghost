@@ -662,6 +662,15 @@ class TeacherConfig:
     # a lying one; then (1)-(3) again. A cell that failed is never executed again (a grasp that has no unblocked
     # variant left is not made); the memory is cleared when the goal is met. Nothing changes until the first miss.
     grasp_memory: bool = True  # sub19: on (PR #249, +0.50 [-0.08,+1.20], 3 rescues / 0 losses, zero-miss reps bit-identical)
+    # (flag) washer pick next to the fixture (truth diag 29 Nov, M33 onto a standing M30, seeds 3300200-223: every
+    # first-pick miss of a correctly located flat M33 had its centre 31-52 mm outside the fixture footprint, i.e. the
+    # rim 1-22 mm from the 115 mm block face, with the pads closing along the face normal: the outer pad lands on the
+    # block. Grasp memory turned the yaw only after 3-4 offset misses, and a parallel close then grasped it). On: a
+    # washer whose centre is within its radius + wash_wall_clear outside a footprint edge closes along that edge.
+    # Only for a washer going onto a standing bolt (fresh A/B 4200000+, CPU: on every washer pick it rescued one
+    # tray rep and lost one bolt-through-washer rep; on the washer-on-bolt picks 1 rescue, 0 new failures).
+    wash_wall_yaw: bool = True
+    wash_wall_clear: float = 0.035
     gm_shadow: bool = False         # measurement only: record the failed cells and count grasps that land in one,
                                     # change nothing (the base arm of an A/B, to count the repeats grasp_memory removes)
     gm_cell_xy: float = 0.01        # m, quantisation of the estimate xy
@@ -1999,18 +2008,43 @@ class Teacher:
         yield from self._grasp_at(name, *pose(), width=g.thickness, approach=DOWN, track=pose,
                                   gm_yaw=(0.0, math.pi))     # pads on the end faces: only the other side is the same grasp
 
-    def pick_washer(self, name: str) -> Iterator[Action]:
+    def pick_washer(self, name: str, wall: bool = False) -> Iterator[Action]:
         g = self.s.parts[name].kit
         cfg = self.cfg
 
         def pose():
             p, R = self.pose(name)
             _p, Rn = self.site_cmd()
-            Rs = self._topdown_R(Rn[:, 1])
+            closing = Rn[:, 1]
+            if cfg.wash_wall_yaw and wall:
+                along = self._wall_edge_dir(p[:2], 0.5 * g.outer_diameter + cfg.wash_wall_clear)
+                if along is not None:
+                    closing = along
+            Rs = self._topdown_R(closing)
             bottom = float(p[2]) - 0.5 * g.thickness
             return self._site_for_pad_tip(p, Rs, g.outer_diameter, max(self.s.table_z + 0.0008, bottom + 0.0008)), Rs
 
         yield from self._grasp_at(name, *pose(), width=g.outer_diameter, approach=DOWN, track=pose)
+
+    def _wall_edge_dir(self, xy: np.ndarray, clear: float) -> np.ndarray | None:
+        """`wash_wall_yaw`: world direction of the fixture footprint edge that xy lies within `clear` outside of (the
+        nearest such edge), or None (inside the footprint, or clear of every edge)."""
+        fx = getattr(self.s, "fixture", None)
+        if fx is None:
+            return None
+        c, sn = math.cos(fx.yaw), math.sin(fx.yaw)
+        dx, dy = float(xy[0]) - fx.x, float(xy[1]) - fx.y
+        lx, ly = c * dx + sn * dy, -sn * dx + c * dy
+        hx, hy = fx.half_footprint
+        ox, oy = abs(lx) - hx, abs(ly) - hy        # > 0: outside that pair of edges
+        if ox <= 0 and oy <= 0:
+            return None
+        best = None
+        if 0 < ox < clear and oy < clear:          # off an x end: the edge runs along the local y
+            best = (ox, np.array([-sn, c, 0.0]))
+        if 0 < oy < clear and ox < clear and (best is None or oy < best[0]):
+            best = (oy, np.array([c, sn, 0.0]))
+        return None if best is None else best[1]
 
     def pick_standing_bolt_coaxial(self, name: str) -> Iterator[Action]:
         """Bolt on its head, shank up: pads around the top of the shank, site pointing down the axis."""
@@ -3800,7 +3834,7 @@ class Teacher:
                     yield from self.look_at_base(goal.on)
                 if seat is None or seat.kind == HOLE:
                     self._centre_plan = (self.cfg.centre_washer, 90.0)
-                yield from self.pick_washer(name)
+                yield from self.pick_washer(name, wall=seat is None and bool(goal.on))
             if not self.grasped(name):
                 self.trace.events.append(f"{self.step}: {name} grasp missed")
                 if g.shape == WASHER and os.environ.get("RC_WASHER_SUPPORT_PLANE", "1") == "1":
