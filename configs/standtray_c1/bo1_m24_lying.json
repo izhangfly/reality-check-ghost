@@ -1,0 +1,49 @@
+{
+ "task_id": "bo1_m24_lying",
+ "kind": "tabletop",
+ "visibility": "public",
+ "description": "Stand-in: m24 bolt from lying into its bore.",
+ "instructions": [
+  "Put the bolt head-up in its matching hole.",
+  "Insert the bolt into the hole that matches its size."
+ ],
+ "parts": [
+  {
+   "id": "bolt",
+   "part": "bolt_m24x70",
+   "spawn": {
+    "xy": [
+     0.7,
+     -0.15
+    ],
+    "jitter": [
+     0.025,
+     0.015
+    ],
+    "yaw_deg": 0,
+    "yaw_jitter_deg": 30,
+    "pose": {
+     "lying": 1
+    }
+   }
+  }
+ ],
+ "goals": [
+  {
+   "part": "bolt",
+   "seat": "bore_m24"
+  }
+ ],
+ "decoys": [],
+ "ordered": false,
+ "spawn_swap": false,
+ "clutter": [
+  {
+   "part": "washer_m12"
+  },
+  {
+   "part": "nut_m12"
+  }
+ ],
+ "notes": "Stand-in (not organiser content): standing-bolt census, scratchpad gen_standtray.py."
+}
