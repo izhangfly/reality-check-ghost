@@ -41,7 +41,10 @@ image = (
                  if GPU is None else None)
     .pip_install("mujoco==4.0.1", "numpy==2.5.5", "opencv-python-headless==5.1.0.95", "pillow==13.0.0",
                  "scipy==1.18.1", "pyyaml==6.0.4", "ultralytics==8.4.216")
-    .env({"RC_PHASE_ERRORS": os.environ.get("RC_PHASE_ERRORS", "0"), "RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
+    # The pack marker sits beside engine/ and does not travel in the /engine mount.
+    .env({"RC_ENGINE_PUBLISHED_FROM": (ENGINE.parent / "PUBLISHED_FROM").read_text().strip()
+                                      if (ENGINE.parent / "PUBLISHED_FROM").is_file() else os.environ.get("RC_ENGINE_PUBLISHED_FROM", ""),
+          "RC_PHASE_ERRORS": os.environ.get("RC_PHASE_ERRORS", "0"), "RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
           "MUJOCO_GL": "egl" if GPU else "osmesa", "PYOPENGL_PLATFORM": "egl" if GPU else "osmesa",
           "YOLO_OFFLINE": "1"})
     .add_local_dir(str(ENGINE), "/engine", ignore=IGNORE)
@@ -56,20 +59,23 @@ HEADROOM = 6
 def fit_containers(want: int) -> int:
     """Containers this launch may use without the workspace going over its limit: two thirds of what other running
     apps leave free (so a launch right after still fits), capped at `want`. Only evaluated on the launching machine; containers keep the default."""
+    if want < 1:
+        raise ValueError("RC_MODAL_MAX must be positive")
     if not modal.is_local():
         return want
     import json as _json
     import subprocess as _sp
     try:
-        import shutil as _sh
-        cli = _sh.which("modal") or os.path.expanduser("~/.local/bin/modal")
-        apps = _json.loads(_sp.run([cli, "app", "list", "--json"], capture_output=True, text=True,
-                                   timeout=60).stdout)
+        result = _sp.run([sys.executable, "-m", "modal", "app", "list", "--json"], capture_output=True,
+                         text=True, timeout=60, check=True)
+        apps = _json.loads(result.stdout)
         used = sum(int(a.get("tasks") or 0) for a in apps if a.get("state") != "stopped")
     except Exception:  # noqa: BLE001  (no CLI or no network: fall back to a conservative share)
         return min(want, 32)
     free = WORKSPACE_LIMIT - HEADROOM - used
-    n = max(8, min(want, free * 2 // 3))    # leave a third of the free room for whoever launches next
+    if free <= 0:
+        raise SystemExit(f"No free evaluation slots with {used} containers in use and {HEADROOM} reserved")
+    n = min(want, max(1, free * 2 // 3))    # leave a third of the free room for whoever launches next
     print(f"[modal] workspace containers in use {used}/{WORKSPACE_LIMIT}; this launch uses up to {n}", flush=True)
     return n
 
@@ -101,6 +107,7 @@ def episode(job: tuple, state: str, pack: str, cfg: str, profile: str = "public"
 def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_fixture", pack: str = "",
          seeds: str = "100-111", cfg: str = "", nudge: bool = False, out: str = "", profile: str = "public"):
     sys.path.insert(0, str(ROOT / "tools"))
+    from eval_fast import mapped_results, pack_plan_rows, require_complete_collection
     from eval_fastener import parse_seeds, summarise
     task_list = tasks.split(",")
     if pack and task_list == ["all"]:
@@ -112,16 +119,17 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
           f"engine={ENGINE.parent.name}, weights={WEIGHTS.name}", flush=True)
     t0 = time.time()
     rows = []
-    for r in episode.map(jobs, kwargs={"state": state, "pack": pack, "cfg": cfg, "profile": profile}, order_outputs=False,
-                         return_exceptions=True):
-        if isinstance(r, Exception):
-            print(f"[modal-eval] container error: {r!r}", flush=True)
-            continue
+    path = Path(out or STORE / "runs" / "fastener" / f"modal_{state}_{int(time.time())}.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    errors = []
+    for r in mapped_results(episode, jobs, {"state": state, "pack": pack, "cfg": cfg, "profile": profile}, errors):
         rows.append(r)
         g = " ".join(f"{x['part']}->{x['seat']}:{'ok' if x['met'] else x['distance']}" for x in r.get("goals", []))
         print(f"[teacher-sub] {r['task']:26s} s{r['seed']:<3d} {'OK ' if r['success'] else 'no '} {r['points']:6.1f} pts "
               f"{r.get('steps', 0):4d} st err {r.get('policy_errors', 0)} | {g} {r.get('error', '')}"
               f"{' PSTOP ' + str(r['protective_stop']) if r.get('protective_stop') else ''}", flush=True)
+    planned = (dict(row, profile=profile) for row in pack_plan_rows(jobs))
+    require_complete_collection(path, planned, rows, errors)
     for r in rows:
         r.setdefault("quality", None)
         r.setdefault("instruction", "")
@@ -137,8 +145,6 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
     print("SAFETY PEAKS max " + ", ".join(f"{k} {max(v or [0]):.1f} (over {sum(x > lim[k] for x in v)})" for k, v in pk.items())
           + f"; /act max {max([r.get('act_ms_max', 0) or 0 for r in rows] or [0]):.0f} ms")
     print(f"TOTAL {sum(v['success'] for v in summ.values())}/{len(rows)} of {len(jobs)} in {time.time() - t0:.0f}s")
-    path = Path(out or STORE / "runs" / "fastener" / f"modal_{state}_{int(time.time())}.json")
-    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"summary": summ, "episodes": rows,
                                 "args": {"state": state, "tasks": tasks, "pack": pack, "seeds": seeds, "cfg": cfg, "profile": profile,
                                          "gpu": GPU or "cpu", "engine": str(ENGINE)}}, indent=1, default=str))

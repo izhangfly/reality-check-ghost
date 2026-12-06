@@ -69,7 +69,10 @@ image = (
                  if GPU is None else None)
     .pip_install("mujoco==4.0.1", "numpy==2.5.5", "opencv-python-headless==5.1.0.95", "pillow==13.0.0",
                  "scipy==1.18.1", "pyyaml==6.0.4", "ultralytics==8.4.216")
-    .env({"RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
+    # The pack marker sits beside engine/ and does not travel in the /engine mount.
+    .env({"RC_ENGINE_PUBLISHED_FROM": (ENGINE.parent / "PUBLISHED_FROM").read_text().strip()
+                                      if (ENGINE.parent / "PUBLISHED_FROM").is_file() else os.environ.get("RC_ENGINE_PUBLISHED_FROM", ""),
+          "RC_ENGINE": "/engine", "RC_WEIGHTS_DIR": "/weights", "RC_STORE": "/tmp/rc", "OMP_NUM_THREADS": "2",
           "MUJOCO_GL": "egl" if GPU else "osmesa", "PYOPENGL_PLATFORM": "egl" if GPU else "osmesa",
           "YOLO_OFFLINE": "1"})
     .add_local_dir(str(ENGINE), "/engine", ignore=IGNORE)
@@ -276,6 +279,7 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
          seeds: str = "100-111", cfg: str = "", nudge: bool = False, out: str = "", eval_fast: bool = False,
          order_from: str = "", jsonl: str = "", chunk: int = 0, deterministic: bool = False, plan: str = ""):
     sys.path.insert(0, str(ROOT / "tools"))
+    from eval_fast import mapped_results, pack_plan_rows, require_complete_collection
     from eval_fastener import parse_seeds, summarise
     task_list = tasks.split(",")
     if pack and task_list == ["all"]:
@@ -296,14 +300,10 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
           f"eval_fast={eval_fast}, deterministic={deterministic}, app={APP_NAME}, engine={ENGINE.name}/.., "
           f"weights={WEIGHTS.name}", flush=True)
     t0 = time.time()
-    rows, stats = [], []
+    rows, stats, errors = [], [], []
     with jpath.open("w") as jf:
-        for res in batch.map(chunks, kwargs={"state": state, "pack": pack, "cfg": cfg, "procs": PROCS,
-                                             "eval_fast": eval_fast, "deterministic": deterministic},
-                         order_outputs=False, return_exceptions=True):
-            if isinstance(res, Exception):
-                print(f"[modal-eval-packed] container error: {res!r}", flush=True)
-                continue
+        for res in mapped_results(batch, chunks, {"state": state, "pack": pack, "cfg": cfg, "procs": PROCS,
+                                                  "eval_fast": eval_fast, "deterministic": deterministic}, errors):
             stats.append(res["stats"])
             for r in res["rows"]:
                 rows.append(r)
@@ -320,6 +320,7 @@ def main(state: str = "perception", tasks: str = "bolt_to_tray,bolt_and_nut_to_f
                   f"{s['busy_s']}s ({'cold' if s['cold'] else 'warm'}) {s['host'][-6:]} cpu {s['cpu_model']} "
                   f"gpu {s['gpu_name']} util {s['gpu_util_mean']}% "
                   f"cpu cores {s['cpu_cores_mean']}/{s['cpu_reserved']}", flush=True)
+    require_complete_collection(path, pack_plan_rows(jobs), rows, errors)
     for r in rows:
         r.setdefault("quality", None)
         r.setdefault("instruction", "")

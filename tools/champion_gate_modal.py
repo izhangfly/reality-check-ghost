@@ -315,7 +315,7 @@ def replica(plan: list, act_budget_s: float = 60.0, warmup_acts: int = 3, act_ti
             if policy_p.poll() is not None:
                 out["errors"].append(f"policy server exited rc={policy_p.returncode} after rep {ordinal}")
                 break
-        try:  # the runner's own aggregate (informational; the gate scores slices itself)
+        try:  # the gate requires a valid aggregate alongside the per-episode scores
             agg = aggregate(results, [labels[t["task_id"]] for t in task_list],
                             hidden_labels=hidden_labels_for(task_list, labels))
             out["score"] = agg.score()
