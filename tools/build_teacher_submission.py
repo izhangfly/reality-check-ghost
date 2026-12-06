@@ -30,6 +30,7 @@ VENDOR = {
     "rc/oracle/fastener_teacher.py": "fastener_teacher.py",
     "rc/planner/fastener_planner.py": "planner.py",
     "rc/perception/fastener_source.py": "perception/__init__.py",
+    "rc/perception/sam3_washer.py": "perception/sam3_washer.py",
     "rc/seatcheck/model.py": "perception/seatcheck.py",
 }
 # Whole folders (Ian's perception): source dir -> ghost/ dir. ghost/perception is put on sys.path by the policy so
@@ -130,11 +131,19 @@ def build_weights(src: Path, out: Path) -> None:
     """The judged /weights layout the package reads: perception/detector.pt + classes.json (+ cell.json for the
     real-cell engine only), with the detector's licence files next to it (organiser weights: AGPL-3.0)."""
     need = ["perception/detector.pt", "perception/classes.json"]
+    extra = ["perception/cell.json", "perception/statehead.ts", "perception/statehead.json",
+             "perception/seatcheck.pt", "perception/seatcheck.json", "LICENSE", "NOTICE.md"]
+    if (src / "sam3").is_dir():
+        # A staged combined snapshot includes the offline processor and its distribution notices.
+        need.extend(f"sam3/{name}" for name in (
+            "model.safetensors", "config.json", "processor_config.json", "tokenizer.json",
+            "tokenizer_config.json", "special_tokens_map.json", "merges.txt", "vocab.json", "LICENSE", "NOTICE.md"))
+        extra.extend([".gitattributes", "README.md", "LICENSES.md", "MANIFEST.json", "upstream/kestrel-loop-README.md"])
     missing = [n for n in need if not (src / n).is_file()]
     if missing:
         raise SystemExit(f"weights source {src} lacks {missing}")
     out.mkdir(parents=True, exist_ok=True)
-    for n in need + ["perception/cell.json", "perception/statehead.ts", "perception/statehead.json", "perception/seatcheck.pt", "perception/seatcheck.json", "LICENSE", "NOTICE.md"]:
+    for n in need + extra:
         if (src / n).is_file():
             (out / n).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src / n, out / n)

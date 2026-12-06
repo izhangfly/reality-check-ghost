@@ -29,6 +29,8 @@ from typing import Any
 
 import numpy as np
 
+from .sam3_washer import MAX_DISAGREEMENT_M, load_washer_segmenter, refine_washer_xy
+
 HERE = Path(__file__).resolve()
 
 
@@ -259,6 +261,12 @@ class Estimator:
         self._edge_axis: dict[str, tuple[np.ndarray, np.ndarray]] = {}   # on-edge nut -> (fitted axis, xy) (#74)
         self._expect: dict[str, np.ndarray] = {}   # pushed nut -> xy (obs frame) where the teacher expects it (#121)
         self._open_claim = None   # part -> kit the last wrist measurement favoured (resize needs two)
+        self._sam3_washer_enabled = os.environ.get("RC_SAM3_WASHER", "1") == "1"
+        self._sam3_washer_segmenter = None
+        self._sam3_washer_error = ""
+        self._sam3_washer_failed_this_episode = False
+        self._sam3_washer_seen: set[str] = set()
+        self._sam3_washer_hold: tuple[str, np.ndarray] | None = None
         self.followup: tuple[str, int] | None = None
         self.followup_steps = 8
         self._empty_washer: tuple[str, int] | None = None
@@ -315,18 +323,23 @@ class Estimator:
             self._edge_axis = {}
             self._expect = {}
             self._open_claim = None
+            self._sam3_washer_failed_this_episode = False
+            self._sam3_washer_seen.clear()
+            self._sam3_washer_hold = None
             if EPISODE_RESET:
                 self._reset_episode()
             self._full(obs, step, first=True)
         elif self.pending:
             ev, part, _ = self.pending.pop(0)
             self.pending.clear()
+            self._sam3_washer_hold = None
             if ev == "hover" and part in self.state.parts:
                 if step - self.last_full > self.stale_steps:
                     self._full(obs, step, first=False)          # pushes and missed grasps move parts and flip them
-                if not self._wrist_relook(obs, step, part):
+                sam3 = {"sam3_stage": "hover"} if self._sam3_washer_target(part) else {}
+                if not self._wrist_relook(obs, step, part, **sam3):
                     self._full(obs, step, first=False)          # the part moved (a missed grasp knocks it): find it
-                    self._wrist_relook(obs, step, part)
+                    self._wrist_relook(obs, step, part, **sam3)
                 # second look a few steps into the descent: the arm has re-aimed on the first correction, so the
                 # part sits nearer the image centre and larger in it
                 self.followup = (part, step + self.followup_steps)
@@ -353,7 +366,10 @@ class Estimator:
             part, _ = self.followup
             self.followup = None
             if part in self.state.parts and part != self.held:
-                self._wrist_relook(obs, step, part)
+                hold = self._sam3_washer_hold
+                sam3 = {"sam3_stage": "followup"} if hold is not None and hold[0] == part else {}
+                self._wrist_relook(obs, step, part, **sam3)
+            self._sam3_washer_hold = None
         elif step - self.last_full >= self.refresh and self.held is None:
             self._full(obs, step, first=False)
         oc = getattr(self, "_open_claim", None)
@@ -962,7 +978,31 @@ class Estimator:
             self._plan_missing, self._plan_missing_kinds = miss0, kinds0
             self.log.append({"step": step, "kind": "replan_none", "missing": [miss0, miss1]})
 
-    def _wrist_relook(self, obs: dict, step: int, name: str) -> bool:
+    def _load_sam3_washer(self, *, warmup: bool = False):
+        if self._sam3_washer_segmenter is None:
+            try:
+                model_dir = Path(os.environ.get("RC_WEIGHTS_DIR") or "/weights") / "sam3"
+                device = os.environ.get("RC_SAM3_WASHER_DEVICE") or "auto"
+                segmenter = load_washer_segmenter(model_dir, device=device)
+                if warmup:
+                    segmenter.warmup()
+                self._sam3_washer_segmenter = segmenter
+            except Exception as exc:  # fail open on missing or unusable optional weights
+                self._sam3_washer_segmenter = False
+                self._sam3_washer_error = f"{type(exc).__name__}: {exc}"[:240]
+        return self._sam3_washer_segmenter
+
+    def _sam3_washer_target(self, name: str) -> bool:
+        if (not self._sam3_washer_enabled or self._sam3_washer_failed_this_episode
+                or self.held is not None or name in self._sam3_washer_seen
+                or len(self._sam3_washer_seen) >= 2):
+            return False
+        part = self.state.parts[name]
+        return (part.shape == "washer" and part.cls() == self.FS.FLAT
+                and abs(part.pos[2] - self.state.table_z - 0.5 * part.kit.thickness) <= 0.012
+                and any(goal.part == name for goal in self.state.goals))
+
+    def _wrist_relook(self, obs: dict, step: int, name: str, *, sam3_stage: str = "") -> bool:
         """Re-measure one part from the wrist camera alone. The detector's 2D keypoints are cast as rays from the
         wrist camera (pose from the joint readings) onto the plane each keypoint must lie in for the part's current
         pose class: the axis height of a lying bolt, the tip of a standing (head-down) bolt, the mid-plane of a flat
@@ -1159,6 +1199,27 @@ class Estimator:
             right[2] = up[2] = 0.0
             if np.linalg.norm(right) > 1e-6 and np.linalg.norm(up) > 1e-6:
                 pos = pos + bias[0] * right / np.linalg.norm(right) + bias[1] * up / np.linalg.norm(up)
+        if sam3_stage == "hover" and pts[0] is not None and self._sam3_washer_target(name):
+            self._sam3_washer_seen.add(name)
+            segmenter = self._load_sam3_washer()
+            if segmenter:
+                pos[:2], detail = refine_washer_xy(img, d.xyxy, cam, zs[0] + 0.5 * kit.thickness, pos[:2], segmenter)
+                if detail["reason"] == "accepted":
+                    self._sam3_washer_hold = (name, pos[:2].copy())
+                elif detail["reason"] == "inference_error":
+                    self._sam3_washer_failed_this_episode = True
+            else:
+                detail = {"reason": "unavailable", "error": self._sam3_washer_error}
+            self.log.append({"step": step, "kind": "sam3_washer", "part": name, **detail})
+        elif sam3_stage == "followup" and self._sam3_washer_hold is not None:
+            _, corrected = self._sam3_washer_hold
+            disagreement = float(np.linalg.norm(pos[:2] - corrected))
+            # Keep the single mask measurement through this grasp's second look while the detector agrees.
+            if pts[0] is not None and disagreement <= MAX_DISAGREEMENT_M:
+                pos[:2] = corrected
+            self.log.append({"step": step, "kind": "sam3_washer_followup", "part": name,
+                             "retained": pts[0] is not None and disagreement <= MAX_DISAGREEMENT_M,
+                             "disagreement_mm": round(disagreement * 1000, 2)})
         parts = dict(self.state.parts)
         new_kit = self._measure_kit(cur, cls, pts, d, (w, h)) or cur.kit_id
         if ONEDGE_FIX and cur.shape == "nut" and (cls == FS.ON_EDGE or fit is None or fit["edge_iou"] >= fit["flat_iou"]):
@@ -1273,6 +1334,12 @@ def load(weights_dir: str | None = None) -> None:
     if weights_dir:
         os.environ.setdefault("RC_WEIGHTS_DIR", str(weights_dir))
     _EST = Estimator()
+    if _EST._sam3_washer_enabled:
+        segmenter = _EST._load_sam3_washer(warmup=True)
+        if segmenter:
+            print(f"[teacher] sam3_washer=ready device={segmenter.device}", flush=True)
+        else:
+            print(f"[teacher] sam3_washer=unavailable error={_EST._sam3_washer_error}", flush=True)
     try:
         _EST.D.warmup_detector()
     except Exception:  # noqa: BLE001  the classical pipeline still runs without the detector
@@ -1289,6 +1356,10 @@ def new_episode() -> None:
         return
     old = _EST
     _EST = Estimator(refresh=old.refresh, match_radius=old.match_radius)
+    if _EST._sam3_washer_enabled:
+        # Only the warmed model or a failed model load carries over between episodes.
+        _EST._sam3_washer_segmenter = old._sam3_washer_segmenter
+        _EST._sam3_washer_error = old._sam3_washer_error
     try:
         _EST.V._HINT_CACHE.clear()
         _EST.V._TRIPOD_CACHE.clear()
