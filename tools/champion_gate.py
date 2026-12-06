@@ -34,9 +34,12 @@ Prints a per-rep table, writes the JSON (default runs/champion_gate/<git sha8>-<
 """
 from __future__ import annotations
 
+from collections import Counter
+
 import argparse
 import ipaddress
 import json
+import math
 import os
 import re
 import shutil
@@ -541,6 +544,22 @@ def merged_score(rep: dict, plan: dict, pack: Path) -> dict:
     return out
 
 
+def check_merged_score(scores: dict, plan: dict) -> list[str]:
+    """Every planned group must contribute all its episodes to the organizer's aggregate."""
+    groups = Counter()
+    for name, items in plan["slices"].items():
+        groups[slice_group(name)] += len(items)
+    groups["all"] = sum(groups.values())
+    reasons = []
+    for name, expected in groups.items():
+        result = scores.get(name) or {}
+        failure = result.get("failure") or result.get("error")
+        if failure or not _finite_score(result.get("total")) or result.get("n") != expected:
+            reasons.append(f"merged aggregate {name}: {failure or 'invalid score or episode count'} "
+                           f"(total={result.get('total')}, episodes={result.get('n')}/{expected})")
+    return reasons
+
+
 def replica_timing(rep: dict) -> dict:
     """Critical path (slowest slice, spawn to result) vs summed container time (what the GPUs are billed for)."""
     sl = rep.get("slices") or {}
@@ -571,6 +590,14 @@ def end_class(r: dict) -> str:
     return er or "ended"
 
 
+def _finite_score(value: Any) -> bool:
+    return type(value) is int or (isinstance(value, float) and math.isfinite(value))
+
+
+def _completed_without_score(row: dict) -> bool:
+    return bool(row.get("completed") or row.get("success")) and not _finite_score(row.get("score"))
+
+
 def evaluate_replica(rep: dict, *, reps_expected: int, min_success: float, act_budget_s: float,
                      act_warn_frac: float = 0.5) -> dict:
     st = _stage(True)
@@ -584,6 +611,13 @@ def evaluate_replica(rep: dict, *, reps_expected: int, min_success: float, act_b
         st["reasons"].append(f"rc_runtime --selfcheck rc={sc.get('rc')}: {str(sc.get('tail', ''))[-300:]}")
     if len(rows) < reps_expected:
         st["reasons"].append(f"only {len(rows)} of {reps_expected} reps completed")
+    score = rep.get("score")
+    aggregate = score if isinstance(score, dict) else {}
+    aggregate_failure = rep.get("agg_failure") or aggregate.get("error")
+    if aggregate_failure:
+        st["reasons"].append(f"official runner aggregate failed: {str(aggregate_failure)[:400]}")
+    elif rows and not _finite_score(aggregate.get("total")):
+        st["reasons"].append("official runner aggregate has no finite total")
     classes: dict[str, int] = {}
     for r in rows:
         c = end_class(r)
@@ -593,6 +627,8 @@ def evaluate_replica(rep: dict, *, reps_expected: int, min_success: float, act_b
         if c.startswith(("error:", "protective_stop", "budget")):
             ps = r.get("protective_stop") or {}
             st["reasons"].append(f"{tag}: {c}" + (f" value={ps.get('value')} step={ps.get('step')}" if ps else ""))
+        if _completed_without_score(r):
+            st["reasons"].append(f"{tag}: completed episode has no finite engine score")
         tot = (r.get("act") or {}).get("total_s") or 0.0
         if tot > act_warn_frac * act_budget_s:
             st["warnings"].append(f"{tag}: /act total {tot:.1f} s > {act_warn_frac:.0%} of the {act_budget_s:g} s budget")
@@ -606,11 +642,11 @@ def evaluate_replica(rep: dict, *, reps_expected: int, min_success: float, act_b
     for r in rows:
         by.setdefault(r.get("task"), []).append(r)
     per_task = {t: {"n": len(xs), "success": sum(1 for x in xs if x.get("success")),
-                    "mean_score": round(sum((x.get("score") or 0.0) for x in xs) / len(xs), 2)} for t, xs in by.items()}
+                    "mean_score": _mean(xs)} for t, xs in by.items()}
     if n and succ / n < min_success:
         st["reasons"].append(f"success {succ}/{n} = {succ / n:.0%} < --min-success {min_success:.0%}")
     st["summary"] = {"n": n, "success": succ, "end_classes": classes, "per_task": per_task,
-                     "runner_score": rep.get("score"), "act_overall": rep.get("act_overall"),
+                     "runner_score": score, "act_overall": rep.get("act_overall"),
                      "startup": rep.get("startup"), "memory": rep.get("memory"), "gpu": rep.get("gpu"),
                      "mujoco_gl": rep.get("mujoco_gl"), "selfcheck_rc": sc.get("rc")}
     st["ok"] = not st["reasons"]
@@ -618,7 +654,10 @@ def evaluate_replica(rep: dict, *, reps_expected: int, min_success: float, act_b
 
 
 def _mean(rows: list[dict]) -> float | None:
-    return round(sum((r.get("score") or 0.0) for r in rows) / len(rows), 2) if rows else None
+    if not rows or any(_completed_without_score(r) for r in rows):
+        return None
+    scores = [r.get("score") for r in rows]
+    return round(sum(score for score in scores if _finite_score(score)) / len(rows), 2)
 
 
 def slice_summary(rows: list[dict]) -> dict:
@@ -629,7 +668,8 @@ def slice_summary(rows: list[dict]) -> dict:
                 for t, xs in by.items()}
     task_means = [v["mean_score"] for v in per_task.values()]
     return {"n": len(rows), "success": sum(1 for r in rows if r.get("success")), "per_task": per_task,
-            "task_mean": round(sum(task_means) / len(task_means), 2) if task_means else None}
+            "task_mean": round(sum(task_means) / len(task_means), 2)
+            if task_means and None not in task_means else None}
 
 
 def evaluate_slices(rep: dict, plan: dict, *, min_success: float, act_budget_s: float,
@@ -640,8 +680,16 @@ def evaluate_slices(rep: dict, plan: dict, *, min_success: float, act_budget_s: 
     st = _stage(True)
     st["slices"], rows_all = {}, []
     st["gpus"], st["non_judged_gpu"] = {}, {}
+    reported = rep.get("slices") or {}
+    for name in sorted(reported.keys() - plan["slices"].keys()):
+        st["reasons"].append(f"unplanned replica slice {name}")
     for name, items in plan["slices"].items():
-        r = (rep.get("slices") or {}).get(name) or {"rows": [], "errors": [f"slice {name} missing"]}
+        r = reported.get(name) or {"rows": [], "errors": [f"slice {name} missing"]}
+        expected = Counter((item["task"], item["seed"], item["profile"]) for item in items)
+        actual = Counter((row.get("task"), row.get("seed"), row.get("profile")) for row in r.get("rows") or [])
+        for label, difference in (("missing planned", expected - actual), ("unplanned or duplicate", actual - expected)):
+            for (task, seed, profile), count in difference.items():
+                st["reasons"].append(f"[{name}] {label} row: task={task!r}, seed={seed!r}, profile={profile!r}, n={count}")
         ev = evaluate_replica(r, reps_expected=len(items), min_success=0.0, act_budget_s=act_budget_s)
         st["reasons"] += [f"[{name}] {x}" for x in ev["reasons"]]
         st["warnings"] += [f"[{name}] {x}" for x in ev["warnings"]]
@@ -774,6 +822,8 @@ def main(argv: list[str] | None = None) -> int:
                                          eval_drop_warn=a.eval_drop_warn)
                     ev["image"] = st_release(rec)
                     ev["merged_score"] = merged_score(rep, plan, pack)
+                    ev["reasons"].extend(check_merged_score(ev["merged_score"], plan))
+                    ev["ok"] = not ev["reasons"]
                     ev["timing"] = replica_timing(rep)
                     rec["stages"]["replica"] = ev
     except Exception as e:  # noqa: BLE001 - the gate itself crashing is a NO-GO
