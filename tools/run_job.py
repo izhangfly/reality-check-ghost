@@ -19,6 +19,7 @@ ALLOWED = {
     "rc.train.train", "rc.train.package", "rc.train.phase_head",
     "rc.data.factory", "rc.runner.practice", "rc.robust.forecast", "rc.flywheel.round",
     "rc.perception.bench",
+    "tools.pi05.modal_pi05_swarm",
 }
 
 
